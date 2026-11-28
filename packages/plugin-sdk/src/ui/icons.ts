@@ -214,6 +214,10 @@ export const ICONS = {
   ],
   "arrow-up": [["path", { d: "m5 12l7-7l7 7m-7 7V5" }]],
   "arrow-down": [["path", { d: "M12 5v14m7-7l-7 7l-7-7" }]],
+  download: [
+    ["path", { d: "M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }],
+    ["path", { d: "m7 10l5 5l5-5" }],
+  ],
   "arrow-right": [["path", { d: "M5 12h14m-7-7l7 7l-7 7" }]],
   "loader-circle": [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56" }]],
   sparkles: [
