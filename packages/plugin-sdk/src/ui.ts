@@ -16,6 +16,7 @@ export {
 } from "./tokens";
 export {
   codeDiff,
+  codeFileLines,
   type DiffHunk,
   type DiffLine,
   parseUnifiedDiff,

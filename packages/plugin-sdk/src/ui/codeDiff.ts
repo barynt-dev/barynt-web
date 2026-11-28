@@ -80,27 +80,124 @@ function splitRows(
   return rows;
 }
 
+/** Numbered text from a single revision, usable with the same viewer as a diff. */
+export function codeFileLines(
+  contents: string,
+  side: "old" | "new",
+): DiffHunk[] {
+  const lines = contents.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  return [
+    {
+      heading: "",
+      lines: lines.map((text, index) => ({
+        kind: "context",
+        text,
+        ...(side === "old" ? { oldLine: index + 1 } : { newLine: index + 1 }),
+      })),
+    },
+  ];
+}
+
+function changedSpan(text: string, other: string): [number, number] {
+  let start = 0;
+  let end = text.length;
+  let otherEnd = other.length;
+  while (start < end && start < otherEnd && text[start] === other[start])
+    start++;
+  while (
+    end > start &&
+    otherEnd > start &&
+    text[end - 1] === other[otherEnd - 1]
+  ) {
+    end--;
+    otherEnd--;
+  }
+  return [start, end];
+}
+
+function codeText(
+  value: string,
+  query: string,
+  span?: [number, number],
+): HTMLElement {
+  if (!query && !span) return el("code", "bui-code-diff-text", value);
+  const node = el("code", "bui-code-diff-text");
+  const hits: number[][] = [];
+  if (query) {
+    const literal = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    for (const match of value.matchAll(new RegExp(literal, "giu")))
+      hits.push([match.index, match.index + match[0].length]);
+  }
+  const cuts = [
+    ...new Set([0, value.length, ...(span ?? []), ...hits.flat()]),
+  ].sort((a, b) => a - b);
+  let hit = 0;
+  for (let i = 1; i < cuts.length; i++) {
+    const start = cuts[i - 1];
+    const end = cuts[i];
+    const part = value.slice(start, end);
+    while (hit < hits.length && hits[hit][1] <= start) hit++;
+    if (hit < hits.length && hits[hit][0] <= start)
+      node.append(el("mark", "bui-code-diff-match", part));
+    else if (span && start >= span[0] && end <= span[1])
+      node.append(el("strong", "bui-code-diff-inline-change", part));
+    else node.append(part);
+  }
+  return node;
+}
+
 /** Displays parsed text changes. Consumers can attach controls and annotations to lines. */
 export function codeDiff(options: {
   label: string;
   hunks: DiffHunk[];
   split?: boolean;
+  /** Labels above the two aligned revisions. */
+  sides?: { old: string; new: string };
+  /** Show only the line-number gutter of this revision. */
+  revision?: "old" | "new";
+  query?: string;
   lineAction?: (line: DiffLine, side: "old" | "new") => HTMLElement | undefined;
   annotation?: (line: DiffLine, side: "old" | "new") => HTMLElement | undefined;
-}): HTMLElement {
+}): HTMLElement & {
+  jumpChange(direction: -1 | 1): void;
+  jumpMatch(direction: -1 | 1): void;
+} {
   styled();
   const diff = el("div", "bui-code-diff");
   diff.setAttribute("role", "region");
   diff.setAttribute("aria-label", options.label);
   diff.tabIndex = 0;
+  const query = options.query?.trim() ?? "";
   const table = el("table", "bui-code-diff-table");
+  if (options.split && options.sides) {
+    table.append(
+      el(
+        "thead",
+        "bui-code-diff-versions",
+        el(
+          "tr",
+          undefined,
+          el("th", undefined, options.sides.old),
+          el("th", undefined, options.sides.new),
+        ),
+      ),
+    );
+  }
   table.setAttribute("role", "presentation");
   const cell = (
     line: DiffLine | undefined,
     side: "old" | "new",
     unified: boolean,
+    paired?: DiffLine,
   ) => {
     if (!line) return el("td", "bui-code-diff-empty");
+    const pairedChange =
+      paired &&
+      paired.kind !== line.kind &&
+      paired.kind !== "context" &&
+      line.kind !== "context";
+    const span = pairedChange ? changedSpan(line.text, paired.text) : undefined;
     const number = (value?: number) =>
       el("span", "bui-code-diff-number", value);
     const marker =
@@ -115,7 +212,7 @@ export function codeDiff(options: {
           ? [number(line.oldLine), number(line.newLine)]
           : [number(side === "old" ? line.oldLine : line.newLine)]),
         el("span", "bui-code-diff-marker", marker),
-        el("code", "bui-code-diff-text", line.text),
+        codeText(line.text, query, span),
         options.lineAction?.(line, side),
       ),
     );
@@ -124,7 +221,8 @@ export function codeDiff(options: {
     const body = el("tbody");
     const heading = el("td", "bui-code-diff-heading", hunk.heading);
     heading.colSpan = options.split ? 2 : 1;
-    body.append(el("tr", undefined, heading));
+    if (hunk.heading) body.append(el("tr", undefined, heading));
+    let previousWasChange = false;
     for (const [left, right] of options.split
       ? splitRows(hunk.lines)
       : hunk.lines.map((line): [undefined, DiffLine] => [undefined, line])) {
@@ -133,10 +231,20 @@ export function codeDiff(options: {
         ? el(
             "tr",
             undefined,
-            cell(left, "old", false),
-            cell(right, "new", false),
+            cell(left, "old", false, right),
+            cell(right, "new", false, left),
           )
-        : el("tr", undefined, cell(right, rightSide, true));
+        : el(
+            "tr",
+            undefined,
+            cell(right, options.revision ?? rightSide, !options.revision),
+          );
+      const change =
+        left?.kind === "removed" ||
+        right?.kind === "added" ||
+        right?.kind === "removed";
+      if (change && !previousWasChange) lineRow.dataset.change = "";
+      previousWasChange = change;
       body.append(lineRow);
       const leftNote = left && options.annotation?.(left, "old");
       const rightNote = right && options.annotation?.(right, rightSide);
@@ -158,5 +266,27 @@ export function codeDiff(options: {
     table.append(body);
   }
   diff.append(table);
-  return diff;
+  const jump = (selector: string, direction: -1 | 1) => {
+    const matches = [...table.querySelectorAll<HTMLElement>(selector)];
+    if (!matches.length) return;
+    const current = matches.findIndex((node) =>
+      node.hasAttribute("data-current"),
+    );
+    const next =
+      current < 0
+        ? direction > 0
+          ? 0
+          : matches.length - 1
+        : (current + direction + matches.length) % matches.length;
+    matches[current]?.removeAttribute("data-current");
+    const target = matches[next];
+    target.setAttribute("data-current", "");
+    const offset =
+      target.getBoundingClientRect().top - diff.getBoundingClientRect().top;
+    diff.scrollTop += offset - diff.clientHeight / 3;
+  };
+  return Object.assign(diff, {
+    jumpChange: (direction: -1 | 1) => jump("tr[data-change]", direction),
+    jumpMatch: (direction: -1 | 1) => jump(".bui-code-diff-match", direction),
+  });
 }
