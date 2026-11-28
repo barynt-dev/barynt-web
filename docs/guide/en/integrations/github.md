@@ -34,7 +34,7 @@ That's it: pull requests, branches, commits and checks of those repositories com
 
 ### A pull request's window
 
-A pull request's card in the panel stays short: its stages and what's next. **Details** at its foot opens a window with tabs: **Overview** (state, branch, author, size), **Workflows** (the runs on its branch, each opening its jobs and logs), **Reviews** and **Commits**. **Look** beside "Checks running" or "Checks failed" opens it at its workflows.
+A pull request's card in the panel stays short: its stages and what's next. **Details** at its foot opens a window with tabs: **Overview** (state, branch, author, size), **Workflows** (the runs on its branch, each opening its jobs and logs), **Reviews** and **Commits**. Click **Workflows** at any time to return to the list of runs. **Look** beside "Checks running" or "Checks failed" opens it at its workflows.
 
 ## Deployments
 
