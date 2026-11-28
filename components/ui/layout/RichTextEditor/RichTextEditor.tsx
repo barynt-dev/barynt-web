@@ -181,6 +181,7 @@ export interface RichTextEditorProps {
 
 export interface RichTextEditorHandle {
   focus: (position?: "end") => void;
+  cursorAnchor: () => ReferenceElement | null;
   replaceDocument: (doc: PMDoc) => void;
   insertDocument: (doc: PMDoc) => void;
   focusCode: (language: string) => void;
@@ -228,6 +229,10 @@ export function RichTextEditor({
   onSlashCommandRef.current = onSlashCommand;
   useImperativeHandle(ref, () => ({
     focus: (position) => editorRef.current?.commands.focus(position),
+    cursorAnchor: () => {
+      const view = editorRef.current?.view;
+      return view ? cursorReference(view) : null;
+    },
     replaceDocument: (doc) =>
       editorRef.current?.commands.setContent(doc as JSONContent, {
         emitUpdate: false,

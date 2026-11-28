@@ -93,7 +93,10 @@ export {
   user,
   userNote,
 } from "./ui/display";
-export { richTextMarkdownEditor } from "./ui/hostedMarkdown";
+export {
+  type EditorReferencePicker,
+  richTextMarkdownEditor,
+} from "./ui/hostedMarkdown";
 export { ICONS, type IconName } from "./ui/icons";
 export {
   button,

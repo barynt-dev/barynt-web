@@ -15,16 +15,40 @@ export type EditorBounds = {
   clipTop: number;
   clipBottom: number;
 };
+export type EditorReferenceSide = "old" | "new";
+export type EditorReferenceRange = { from: number; to: number };
+export type EditorReferenceChoice = {
+  id: string;
+  label: string;
+  sides: EditorReferenceSide[];
+};
+export type EditorReferences = {
+  choices: EditorReferenceChoice[];
+  selected?: string;
+  side?: EditorReferenceSide;
+  line?: number;
+  more?: boolean;
+};
+export type EditorReferenceSelection = {
+  id: string;
+  side: EditorReferenceSide;
+  lines?: EditorReferenceRange;
+};
+
 export type EditorCommand =
   | { kind: "focus" | "end" }
   | { kind: "set" | "insert" | "code"; value: string }
-  | { kind: "disabled"; value: boolean };
+  | { kind: "disabled"; value: boolean }
+  | { kind: "references"; value: EditorReferences }
+  | { kind: "referenceResult"; value: string | null };
 
 export type EditorNotice =
   | { kind: "ready" | "escape" }
   | { kind: "change"; value: string }
   | { kind: "slash"; id: string }
-  | { kind: "height"; value: number };
+  | { kind: "height"; value: number }
+  | { kind: "referencePick"; selection: EditorReferenceSelection }
+  | { kind: "referenceMore" };
 
 export interface EditorConnection {
   position(bounds: EditorBounds | null): void;

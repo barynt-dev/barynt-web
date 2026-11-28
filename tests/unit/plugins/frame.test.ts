@@ -339,3 +339,37 @@ it("accepts only bounded text definitions for plugin slash commands", () => {
     ],
   });
 });
+
+it("validates file choices before opening an editor reference picker", () => {
+  expect(
+    parseFrameMessage({
+      type: "editor:command",
+      id: 1,
+      command: {
+        kind: "references",
+        value: {
+          choices: [
+            {
+              id: "src/a.ts",
+              label: "src/a.ts",
+              sides: ["new", "invalid", "new"],
+            },
+            { id: "src/b.ts", label: "src/b.ts", sides: ["invalid"] },
+          ],
+          line: -1,
+          more: true,
+        },
+      },
+    }),
+  ).toEqual({
+    type: "editor:command",
+    id: 1,
+    command: {
+      kind: "references",
+      value: {
+        choices: [{ id: "src/a.ts", label: "src/a.ts", sides: ["new"] }],
+        more: true,
+      },
+    },
+  });
+});

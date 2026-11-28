@@ -8,6 +8,7 @@ export {
   METHODS,
   type NetResponse,
 } from "./api";
+export { parseEditorReferenceRange } from "./editorReference";
 export {
   currentLocale,
   type Messages,

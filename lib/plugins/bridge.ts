@@ -2,6 +2,8 @@ import type {
   EditorBounds,
   EditorCommand,
   EditorNotice,
+  EditorReferenceSide,
+  EditorReferences,
   EditorSlashCommand,
   ModalHeight,
   ModalSize,
@@ -291,6 +293,47 @@ export const THEME_TOKENS = HOST_TOKENS;
 /** A frame message as the host accepts it — anything else is dropped. */
 const EDITOR_TEXT_MAX = 65536;
 
+function parseEditorReferences(raw: unknown): EditorReferences | null {
+  if (!raw || typeof raw !== "object") return null;
+  const { choices, selected, side, line, more } = raw as Record<
+    string,
+    unknown
+  >;
+  if (!Array.isArray(choices)) return null;
+  return {
+    choices: choices.slice(0, 3000).flatMap((choice: unknown) => {
+      if (!choice || typeof choice !== "object") return [];
+      const { id, label, sides } = choice as Record<string, unknown>;
+      if (
+        typeof id !== "string" ||
+        id.length > 1024 ||
+        !id ||
+        typeof label !== "string" ||
+        !Array.isArray(sides)
+      )
+        return [];
+      const allowed = (["old", "new"] as const).filter((version) =>
+        sides.includes(version),
+      );
+      return allowed.length
+        ? [
+            {
+              id,
+              label: label.slice(0, 1024),
+              sides: allowed as EditorReferenceSide[],
+            },
+          ]
+        : [];
+    }),
+    ...(typeof selected === "string" && { selected: selected.slice(0, 1024) }),
+    ...(side === "old" || side === "new" ? { side } : {}),
+    ...(typeof line === "number" &&
+      Number.isSafeInteger(line) &&
+      line > 0 && { line }),
+    ...(more === true && { more }),
+  };
+}
+
 function parseEditorMessage(
   m: Record<string, unknown>,
 ): EditorFrameMessage | null {
@@ -381,6 +424,18 @@ function parseEditorMessage(
     case "editor:command": {
       if (!m.command || typeof m.command !== "object") return null;
       const { kind, value } = m.command as Record<string, unknown>;
+      if (kind === "references") {
+        const references = parseEditorReferences(value);
+        return references
+          ? { type: m.type, id, command: { kind, value: references } }
+          : null;
+      }
+      if (
+        kind === "referenceResult" &&
+        (value === null ||
+          (typeof value === "string" && value.length <= EDITOR_TEXT_MAX))
+      )
+        return { type: m.type, id, command: { kind, value } };
       if (kind === "focus" || kind === "end")
         return { type: m.type, id, command: { kind } };
       if (kind === "disabled" && typeof value === "boolean")

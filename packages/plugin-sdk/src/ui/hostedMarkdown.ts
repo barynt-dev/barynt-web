@@ -1,6 +1,8 @@
 import type {
   EditorCommand,
   EditorConnection,
+  EditorReferenceSelection,
+  EditorReferences,
   EditorSlashCommand,
 } from "../types";
 import { el, type Field, fieldShell, styled, uiHost } from "./core";
@@ -10,8 +12,16 @@ type Options = Parameters<typeof markdownEditor>[0] & {
   onEscape?: () => void;
   slashCommands?: (EditorSlashCommand & { run(): void })[];
 };
+export type EditorReferencePicker = {
+  options(): EditorReferences;
+  resolve(selection: EditorReferenceSelection): Promise<string>;
+  loadMore?(): Promise<void>;
+  onBusy?(busy: boolean): void;
+};
+
 type MarkdownField = Field<string> & {
   show(): void;
+  openReferences(picker: EditorReferencePicker): boolean;
   focusEnd(): void;
   insert(text: string): void;
   focusCode(language: string, fallbackRange?: [number, number]): void;
@@ -24,6 +34,9 @@ export function richTextMarkdownEditor(options: Options): MarkdownField {
     const field = markdownEditor(options);
     return Object.assign(field, {
       show() {},
+      openReferences() {
+        return false;
+      },
       focusEnd() {
         field.select(field.value.length, field.value.length);
       },
@@ -48,6 +61,7 @@ export function richTextMarkdownEditor(options: Options): MarkdownField {
   let ready = false;
   let last = "";
   const pending: EditorCommand[] = [];
+  let referencePicker: EditorReferencePicker | undefined;
 
   const send = (command: EditorCommand) => {
     if (ready) connection?.command(command);
@@ -62,6 +76,7 @@ export function richTextMarkdownEditor(options: Options): MarkdownField {
       ready = false;
       pending.length = 0;
       last = "";
+      referencePicker = undefined;
       return;
     }
     const r = slot.getBoundingClientRect();
@@ -90,6 +105,34 @@ export function richTextMarkdownEditor(options: Options): MarkdownField {
     }
     requestAnimationFrame(measure);
   };
+
+  async function pickReference(selection: EditorReferenceSelection) {
+    const picker = referencePicker;
+    if (!picker) return;
+    picker.onBusy?.(true);
+    try {
+      const value = await picker.resolve(selection);
+      if (referencePicker === picker) send({ kind: "referenceResult", value });
+    } catch {
+      if (referencePicker === picker)
+        send({ kind: "referenceResult", value: null });
+    } finally {
+      picker.onBusy?.(false);
+    }
+  }
+
+  async function moreReferences() {
+    const picker = referencePicker;
+    if (!picker) return;
+    try {
+      await picker.loadMore?.();
+    } catch {
+      // Keep the picker usable with the options it already has.
+    } finally {
+      if (referencePicker === picker)
+        send({ kind: "references", value: picker.options() });
+    }
+  }
 
   const show = () => {
     if (connection || !slot.isConnected) return;
@@ -120,6 +163,12 @@ export function richTextMarkdownEditor(options: Options): MarkdownField {
           case "slash":
             options.slashCommands?.find(({ id }) => id === notice.id)?.run();
             break;
+          case "referencePick":
+            void pickReference(notice.selection);
+            break;
+          case "referenceMore":
+            void moreReferences();
+            break;
           case "escape":
             options.onEscape?.();
             break;
@@ -135,6 +184,13 @@ export function richTextMarkdownEditor(options: Options): MarkdownField {
   return {
     el: wrapper,
     show,
+    openReferences(picker) {
+      show();
+      if (disabled || !connection) return false;
+      referencePicker = picker;
+      send({ kind: "references", value: picker.options() });
+      return true;
+    },
     get value() {
       return value;
     },

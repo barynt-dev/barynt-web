@@ -4,11 +4,18 @@ import type {
   EditorBounds,
   EditorCommand,
   EditorNotice,
+  EditorReferences,
   EditorSlashCommand,
 } from "@barynt/plugin-sdk";
+import type { ReferenceElement } from "@floating-ui/dom";
 import dynamic from "next/dynamic";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ReferencePicker } from "@/components/ui/layout/RichTextEditor/components/LinkForm/ReferencePicker";
 import type { RichTextEditorHandle } from "@/components/ui/layout/RichTextEditor/RichTextEditor";
+import editorStyles from "@/components/ui/layout/RichTextEditor/richTextEditor.module.scss";
+import { useFloatingPosition } from "@/components/ui/layout/RichTextEditor/useFloatingPosition";
 import { fromMarkdown, toMarkdown } from "@/lib/richtext";
 import type { PMNode } from "@/lib/richtext/types";
 import styles from "./pluginFrame.module.scss";
@@ -54,6 +61,13 @@ function editorDocument(source: string) {
   };
 }
 
+type ReferencePopup = {
+  anchor: ReferenceElement;
+  data: EditorReferences;
+  pending?: "more" | "pick";
+  failed?: boolean;
+};
+
 export function HostedMarkdownEditor({
   model,
   notice,
@@ -63,10 +77,28 @@ export function HostedMarkdownEditor({
   notice: (notice: EditorNotice) => void;
   register: (run: (command: EditorCommand) => void) => void;
 }) {
+  const t = useTranslations("editor");
   const editor = useRef<RichTextEditorHandle>(null);
+  const [popup, setPopup] = useState<ReferencePopup | null>(null);
+  const popupRef = useRef<ReferencePopup | null>(null);
+  const updatePopup = (next: ReferencePopup | null) => {
+    popupRef.current = next;
+    setPopup(next);
+  };
+  const closePopup = () => {
+    updatePopup(null);
+    editor.current?.focus();
+  };
+  const referencePosition = useFloatingPosition(popup?.anchor ?? null, popup);
+  const referenceAnchor = popup?.anchor;
+  const { floatingRef, style } = referencePosition;
+  useEffect(() => {
+    if (referenceAnchor && style.visibility === "visible")
+      floatingRef.current?.querySelector<HTMLInputElement>("input")?.focus();
+  }, [referenceAnchor, floatingRef, style.visibility]);
   const shell = useRef<HTMLDivElement>(null);
   const [disabled, setDisabled] = useState(false);
-  const [document] = useState(() => editorDocument(model.value));
+  const [initialDoc] = useState(() => editorDocument(model.value));
   const callbacks = useRef({ notice, register });
   callbacks.current = { notice, register };
   const visible = model.bounds !== null;
@@ -128,7 +160,7 @@ export function HostedMarkdownEditor({
         ref={editor}
         label={model.label}
         placeholder={model.placeholder}
-        value={document}
+        value={initialDoc}
         allowImages={false}
         portableMarkdown
         slashCommands={model.slashCommands}
@@ -154,6 +186,29 @@ export function HostedMarkdownEditor({
                 if (shell.current?.style.visibility !== "hidden")
                   editor.current?.focusCode(command.value);
                 break;
+              case "references": {
+                const previous = popupRef.current;
+                const anchor =
+                  previous?.anchor ?? editor.current?.cursorAnchor();
+                if (anchor && shell.current?.style.visibility !== "hidden")
+                  updatePopup({ anchor, data: command.value });
+                break;
+              }
+              case "referenceResult": {
+                const previous = popupRef.current;
+                if (previous?.pending !== "pick") break;
+                if (command.value === null) {
+                  updatePopup({
+                    ...previous,
+                    pending: undefined,
+                    failed: true,
+                  });
+                } else {
+                  updatePopup(null);
+                  editor.current?.insertDocument(editorDocument(command.value));
+                }
+                break;
+              }
               case "disabled":
                 setDisabled(command.value);
                 editor.current?.setDisabled(command.value);
@@ -169,6 +224,42 @@ export function HostedMarkdownEditor({
           })
         }
       />
+      {popup &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              className={editorStyles.floatingBackdrop}
+              data-editor-floating
+              aria-label={t("close")}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={closePopup}
+            />
+            <div
+              className={editorStyles.floatingLayer}
+              data-editor-floating
+              data-plugin-rich-editor
+              ref={referencePosition.floatingRef}
+              style={referencePosition.style}
+            >
+              <ReferencePicker
+                data={popup.data}
+                busy={Boolean(popup.pending)}
+                failed={Boolean(popup.failed)}
+                onClose={closePopup}
+                onPick={(selection) => {
+                  updatePopup({ ...popup, pending: "pick", failed: false });
+                  notice({ kind: "referencePick", selection });
+                }}
+                onMore={() => {
+                  updatePopup({ ...popup, pending: "more" });
+                  notice({ kind: "referenceMore" });
+                }}
+              />
+            </div>
+          </>,
+          document.body,
+        )}
     </div>
   );
 }
