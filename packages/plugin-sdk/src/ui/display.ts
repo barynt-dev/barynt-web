@@ -1824,6 +1824,64 @@ export function navList(options: { items: NavListItem[] }): HTMLElement {
   return node;
 }
 
+/** Shows a path change with its common directory and emphasis on the changed segments. */
+export function pathChange(options: {
+  before: string;
+  after: string;
+  beforeLabel: string;
+  afterLabel: string;
+}): HTMLElement {
+  styled();
+  const oldParts = options.before.split("/");
+  const newParts = options.after.split("/");
+  const limit = Math.min(oldParts.length, newParts.length);
+  let prefix = 0;
+  while (prefix + 1 < limit && oldParts[prefix] === newParts[prefix]) prefix++;
+  let suffix = 0;
+  while (
+    prefix + suffix < limit &&
+    oldParts[oldParts.length - suffix - 1] ===
+      newParts[newParts.length - suffix - 1]
+  )
+    suffix++;
+  const side = (parts: string[], label: string, kind: "before" | "after") => {
+    const end = parts.length - suffix;
+    const path = el(
+      "code",
+      "bui-path-change-path",
+      el("span", "bui-path-change-changed", parts.slice(prefix, end).join("/")),
+      end > prefix && suffix > 0 && "/",
+      parts.slice(end).join("/"),
+    );
+    const entry = el(
+      "div",
+      "bui-path-change-side",
+      el("span", "bui-path-change-label", label),
+      path,
+    );
+    entry.dataset.side = kind;
+    entry.title = parts.join("/");
+    return entry;
+  };
+  return el(
+    "div",
+    "bui-path-change",
+    prefix > 0 &&
+      el(
+        "code",
+        "bui-path-change-parent",
+        `${oldParts.slice(0, prefix).join("/")}/`,
+      ),
+    el(
+      "div",
+      "bui-path-change-pair",
+      side(oldParts, options.beforeLabel, "before"),
+      icon("arrow-right", { size: 16 }),
+      side(newParts, options.afterLabel, "after"),
+    ),
+  );
+}
+
 /** Lines added and removed: "+9 −4". */
 export function diffStat(options: {
   added: number;

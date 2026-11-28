@@ -67,6 +67,7 @@ export {
   notice,
   type PipelineStation,
   parseAnsi,
+  pathChange,
   pipeline,
   progressBar,
   progressRing,

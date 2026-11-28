@@ -36,6 +36,7 @@ import {
   multiSelect,
   notice,
   parseUnifiedDiff,
+  pathChange,
   pickMenu,
   progressBar,
   progressRing,
@@ -366,6 +367,12 @@ export default class UiKit extends Plugin {
       card({
         title: "Code diff",
         children: [
+          pathChange({
+            before: "src/legacy/menu.ts",
+            after: "src/review/menu.ts",
+            beforeLabel: "Before",
+            afterLabel: "After",
+          }),
           splitPane({
             sidebar: list({ items: [{ title: "menu.ts", icon: "file" }] }),
             content: codeDiff({

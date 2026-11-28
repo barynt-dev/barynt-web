@@ -682,6 +682,18 @@ button.bui-list-title:focus-visible { outline: none; }
 .bui-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .bui-diff { display: inline-flex; gap: var(--barynt-space-2); font-family: var(--barynt-font-family-mono); font-size: var(--barynt-font-size-sm); }
+.bui-path-change { min-width: 0; display: grid; gap: var(--barynt-space-2); }
+.bui-path-change-parent, .bui-path-change-path { font-family: var(--barynt-font-family-mono); overflow-wrap: anywhere; }
+.bui-path-change-parent, .bui-path-change-label { color: var(--barynt-color-text-subtle); font-size: var(--barynt-font-size-xs); }
+.bui-path-change-pair { display: flex; align-items: center; flex-wrap: wrap; gap: var(--barynt-space-2) var(--barynt-space-3); min-width: 0; }
+.bui-path-change-pair > .bui-icon { flex: none; color: var(--barynt-color-text-subtle); }
+.bui-path-change-side { display: grid; min-width: 0; gap: var(--barynt-space-1); }
+.bui-path-change-path { font-size: var(--barynt-font-size-sm); }
+.bui-path-change-changed:not(:empty) { border-radius: var(--barynt-radius-sm); background: color-mix(in srgb, var(--barynt-color-danger) 15%, transparent); color: var(--barynt-color-danger); }
+.bui-path-change-side[data-side="after"] .bui-path-change-changed:not(:empty) { background: color-mix(in srgb, var(--barynt-color-success) 15%, transparent); color: var(--barynt-color-success); }
+@media (max-width: 30rem) {
+  .bui-path-change-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+}
 .bui-diff-added { color: var(--barynt-color-success); }
 .bui-diff-removed { color: var(--barynt-color-danger); }
 
