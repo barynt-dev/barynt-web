@@ -2519,6 +2519,7 @@
     "actionDone": "“{name}” done.",
     "actionCopied": "Copied.",
     "actionsTitle": "Plugins",
+    "developmentActions": "Development",
     "cap": {
       "issues:read": "Read issues",
       "issues:write": "Create and change issues",

@@ -122,6 +122,7 @@ export type BadgeIcon =
   | "git-merge"
   | "git-branch"
   | "rocket"
+  | "play"
   | "pencil"
   | "trash"
   | "package";
@@ -244,6 +245,8 @@ export interface ActionResult {
   refresh?: boolean;
   /** Open this one of your issue panels in the issue. */
   openPanel?: string;
+  /** Opens a dialog rendered by one of this plugin’s issue panels. */
+  dialog?: ModalOptions & { panel: string };
   /** Text Barynt puts on the clipboard, up to 500 characters — your frame
    *  can't, it's hidden. */
   copy?: string;

@@ -84,8 +84,9 @@ Im Menü eines Issues, in den Schnellaktionen einer Karte und in der Befehlspale
 
 - **Branch erstellen** — in einem Repository des Projekts (bei mehreren fragt es, in welchem; das erste ist Standard), ausgehend von dessen Standard-Branch, benannt nach dem Schema aus den Einstellungen (`{type}/{key}-{title}`, z. B. `feature/web-42-session-cookie-behalten`). Angelegt mit deinem Token, falls du eins hinterlegt hast, sonst über die Verbindung. Danach wird das Issue je nach Einstellung dir zugewiesen und auf einen Status gesetzt.
 - **Branch-Namen kopieren** — der Branch des Issues, oder der Name, den er bekäme.
-- **Pull Request öffnen** — sein offener Pull Request, oder GitHubs Seite zum Öffnen eines neuen, der Titel beginnt mit dem Schlüssel des Issues.
-- **Workflow starten** — der Workflow, der in den Projekteinstellungen unter **GitHub Actions** eingetragen ist (eine Datei in `.github/workflows` mit `on: workflow_dispatch`), gestartet auf dem Branch des Issues. Das Panel **Entwicklung** hat denselben Button.
+- **Pull Request öffnen** — öffnet den vorhandenen offenen Pull Request auf GitHub.
+- **Pull Request erstellen** — öffnet GitHub mit dem Issue-Schlüssel im vorgeschlagenen Titel.
+- **Workflow starten** — öffnet in Barynt denselben Dialog wie das Plus unter **Workflows**. Wähle einen freigegebenen Workflow, Repository und Branch und fülle die Eingaben aus.
 
 **Issues im Pull Request verlinken:** ein Schalter unter **Pull Requests**. Sobald ein Pull Request an Issues arbeitet, kommentiert Barynt ihn mit einem Link zu jedem — einmal, als GitHub App.
 

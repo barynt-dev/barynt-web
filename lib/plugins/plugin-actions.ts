@@ -1,5 +1,7 @@
 import { BADGE_ICONS, BADGE_TONES, type BadgeTone } from "./badges";
 
+import { type FrameModal, parseFrameMessage } from "./bridge";
+
 // A plugin's actions (BARY-152): entries in an issue's "…" menu, in a
 // card's quick actions and in the command palette. Barynt runs one in the
 // plugin's hidden frame (slot `actions`) and shows what it answers. This is
@@ -22,6 +24,8 @@ export interface PluginActionEntry {
   /** A bundled icon name (`lucide:…`), or the plugin's mark. */
   icon: string;
   where: ActionPlace[];
+  menuGroup?: "development";
+  external?: boolean;
   /** Asked first, with this text. */
   confirm: string | null;
   danger: boolean;
@@ -36,6 +40,7 @@ export interface ActionResult {
   refresh?: boolean;
   /** Open the issue at this one of the plugin's issue panels. */
   openPanel?: string;
+  dialog?: FrameModal & { panel: string };
   /** Text Barynt puts on the clipboard — a branch's name (BARY-230). */
   copy?: string;
   /** An `https` address Barynt opens in a new tab (BARY-230). */
@@ -286,12 +291,31 @@ function formPer(
 export function parseActionResult(input: unknown): ActionResult {
   if (!input || typeof input !== "object" || Array.isArray(input)) return {};
   const r = input as Record<string, unknown>;
+  const dialog = r.dialog;
+  const panel =
+    dialog && typeof dialog === "object" && "panel" in dialog
+      ? dialog.panel
+      : undefined;
+  const modal =
+    typeof panel === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(panel)
+      ? parseFrameMessage({ ...(dialog as object), type: "openModal" })
+      : null;
   const message =
     typeof r.message === "string" && r.message.trim()
       ? r.message.trim().slice(0, 120)
       : undefined;
   return {
     ...(message && { message }),
+    ...(modal?.type === "openModal" &&
+      typeof panel === "string" && {
+        dialog: {
+          panel,
+          view: modal.view,
+          title: modal.title,
+          size: modal.size,
+          data: modal.data,
+        },
+      }),
     ...(typeof r.tone === "string" &&
       (BADGE_TONES as readonly string[]).includes(r.tone) && {
         tone: r.tone as BadgeTone,

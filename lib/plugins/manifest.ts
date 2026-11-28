@@ -310,6 +310,8 @@ const actionEntry = entry.extend({
     .optional(),
   confirm: z.string().trim().min(1).max(120).optional(),
   danger: z.boolean().optional(),
+  menuGroup: z.enum(["development"]).optional(),
+  external: z.boolean().optional(),
 });
 
 /** An issue panel: in the issue's main column (default), or a section of

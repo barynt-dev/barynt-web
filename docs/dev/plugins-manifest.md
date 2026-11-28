@@ -203,7 +203,7 @@ capability, and each entry an `id` that's unique in its list.
 | `widgetBlocks` | [building blocks](#building-blocks), up to 10 | `ui:dashboard-widget` | sandbox |
 | `issuePanels` | `{ id, title, icon? }`, up to 5 | `ui:issue-panel` | sandbox |
 | `issueBadges` | `{ id, title, icon? }`, up to 5 | `ui:issue-badge` | sandbox, declarative |
-| `actions` | `{ id, title, icon?, where?, confirm?, danger? }`, up to 20 — see [Actions](#actions) | `ui:action` | sandbox |
+| `actions` | `{ id, title, icon?, where?, confirm?, danger?, menuGroup?, external? }`, up to 20 — see [Actions](#actions) | `ui:action` | sandbox |
 | `fields` | custom fields, up to 20 | `fields:write` | all |
 | `settings` | settings, up to 30 | — | all |
 | `credentials` | credentials, up to 10 | a host in `network` | sandbox |
@@ -270,6 +270,8 @@ icons only from a fixed set. Each entry in `issueBadges` is one switch in
 plugin fills badges for now.
 
 ### Actions
+
+Set `menuGroup: "development"` to put an action in the issue menu’s Development group. Use `external: false` for actions that stay within Barynt and `external: true` for actions that open the plugin’s external service.
 
 An action is an entry people pick for an issue: in its **"…" menu**, in a
 **card's quick actions** (a long press on a phone or tablet) and in the

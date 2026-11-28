@@ -150,7 +150,12 @@ export function PluginFrame({
     values?: Record<string, string>;
   } | null;
   /** How it went: its answer (unchecked), or the error. */
-  onActionDone?: (seq: number, ok: boolean, result: unknown) => void;
+  onActionDone?: (
+    seq: number,
+    ok: boolean,
+    result: unknown,
+    openDialog: (options: FrameModal & { panel: string }) => void,
+  ) => void;
   /** An issue panel starts one of its plugin's actions (BARY-238). */
   onRunAction?: (actionId: string, choice?: string) => void;
   /** Save its settings page — Barynt's Save button was pressed. */
@@ -189,8 +194,8 @@ export function PluginFrame({
   // same place, told which view to show — a dialog, on a phone a sheet.
   const modals = useOptionalModal();
   const isPhone = useMediaQuery(PHONE_QUERY);
-  const openFrameModal = (m: FrameModal) => {
-    if (!modals) return;
+  const openFrameModal = (m: FrameModal, panel?: string) => {
+    if (!modals || (panel && !context.issueId)) return;
     const { focus: _, ...place } = context;
     modals.openModal(
       ({ close }) => (
@@ -205,6 +210,9 @@ export function PluginFrame({
               name={name}
               context={{
                 ...place,
+                ...(panel && {
+                  slot: { kind: "issuePanel", id: panel } as const,
+                }),
                 modal: {
                   view: m.view,
                   ...(m.data !== undefined && { data: m.data }),
@@ -365,6 +373,7 @@ export function PluginFrame({
             message.seq,
             message.ok,
             message.result,
+            ({ panel, ...dialog }) => openFrameModalRef.current(dialog, panel),
           );
         } else if (message.type === "badges") {
           callbacks.current.onBadges?.(message.seq, message.badges);

@@ -46,6 +46,7 @@ export const BADGE_ICONS = {
   "git-merge": "lucide:git-merge",
   "git-branch": "lucide:git-branch",
   rocket: "lucide:rocket",
+  play: "lucide:play",
   package: "lucide:package",
   // A menu's rename and delete (BARY-238).
   pencil: "lucide:pencil",

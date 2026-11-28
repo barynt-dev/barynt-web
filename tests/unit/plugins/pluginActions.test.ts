@@ -37,6 +37,26 @@ describe("an action's answer", () => {
       expect(parseActionResult(input)).toEqual({});
   });
 
+  it("can open a validated issue-panel dialog instead of finishing with a toast", () => {
+    const dialog = {
+      panel: "development",
+      view: "start",
+      title: "Start workflow",
+      size: "lg" as const,
+      data: { source: "issue-menu" },
+    };
+    expect(parseActionResult({ dialog })).toEqual({ dialog });
+    expect(
+      parseActionResult({ dialog: { ...dialog, panel: "../other" } }),
+    ).toEqual({});
+    expect(
+      parseActionResult({ dialog: { ...dialog, view: "https://example.com" } }),
+    ).toEqual({});
+    expect(
+      parseActionResult({ dialog: { ...dialog, data: "x".repeat(9000) } }),
+    ).toEqual({});
+  });
+
   it("may ask to pick one of a few first (BARY-238)", () => {
     expect(
       parseActionResult({

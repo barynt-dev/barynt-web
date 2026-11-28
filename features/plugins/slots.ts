@@ -365,6 +365,8 @@ export const getPluginIssueActions = cache(
           where: action.where ?? [...ACTION_PLACES],
           confirm: action.confirm ?? null,
           danger: action.danger ?? false,
+          ...(action.menuGroup && { menuGroup: action.menuGroup }),
+          ...(action.external !== undefined && { external: action.external }),
         }));
       })
       .sort(

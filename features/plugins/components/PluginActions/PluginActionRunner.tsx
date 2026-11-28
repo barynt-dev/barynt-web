@@ -93,7 +93,7 @@ function ActionFrame({ job }: { job: ActionJob }) {
       }}
       actionRequest={request}
       onError={fail}
-      onActionDone={(seq, ok, raw) => {
+      onActionDone={(seq, ok, raw, openDialog) => {
         if (seq !== job.key) return;
         if (!ok) return fail(String(raw));
         const result = parseActionResult(raw);
@@ -132,6 +132,11 @@ function ActionFrame({ job }: { job: ActionJob }) {
             const { key: _key, ...rest } = job;
             startPluginAction({ ...rest, values });
           });
+          return;
+        }
+        if (result.dialog) {
+          openDialog(result.dialog);
+          finishPluginAction(job.key);
           return;
         }
         // Done here, not in its frame: a hidden, sandboxed frame can neither
