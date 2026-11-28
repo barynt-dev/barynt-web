@@ -260,7 +260,9 @@ describe("inputs", () => {
 describe("data and overlays", () => {
   it("opens tabs lazily, with the keyboard too", () => {
     let drawn = 0;
+    const activations: string[] = [];
     const root = tabs({
+      onChange: (id) => activations.push(id),
       tabs: [
         { id: "a", label: "A", content: "first" },
         {
@@ -278,6 +280,10 @@ describe("data and overlays", () => {
     expect(drawn).toBe(1);
     const selected = root.querySelector('[aria-selected="true"]');
     expect(selected?.textContent).toBe("B");
+    root.selectTab("a");
+    root.selectTab("missing");
+    expect(root.querySelector('[aria-selected="true"]')?.textContent).toBe("A");
+    expect(activations).toEqual(["b", "a"]);
   });
 
   it("aligns numbers in a table, folds an accordion", () => {

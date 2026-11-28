@@ -73,8 +73,9 @@ export function tabs(options: {
   value?: string;
   /** What the tabs are about, for screen readers. */
   label?: string;
+  /** Fires on activation, even if the tab was already selected. */
   onChange?: (id: string) => void;
-}): HTMLElement {
+}): HTMLElement & { selectTab(id: string): void } {
   styled();
   const root = el("div", "bui-tabs");
   const listEl = el("div", "bui-tablist");
@@ -133,7 +134,14 @@ export function tabs(options: {
   });
   root.append(listEl, ...panels.values());
   open(current, false);
-  return root;
+  return Object.assign(root, {
+    selectTab(id: string) {
+      const button = buttons.find((tab) => tab.dataset.tab === id);
+      if (!button) return;
+      open(id, true);
+      button.focus();
+    },
+  });
 }
 
 /** Sections that open and close — for details most people don't need. */
