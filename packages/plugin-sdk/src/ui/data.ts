@@ -138,7 +138,7 @@ export function tabs(options: {
 
 /** Sections that open and close — for details most people don't need. */
 export function accordion(options: {
-  items: { title: string; content: Child; open?: boolean }[];
+  items: { title: string; content: Child; open?: boolean; trailing?: Child }[];
 }): HTMLElement {
   styled();
   const root = el("div", "bui-accordion");
@@ -146,7 +146,15 @@ export function accordion(options: {
     const details = el(
       "details",
       undefined,
-      el("summary", undefined, icon("chevron-right", { size: 14 }), item.title),
+      el(
+        "summary",
+        undefined,
+        icon("chevron-right", { size: 14 }),
+        item.trailing == null
+          ? item.title
+          : el("span", "bui-accordion-title", item.title),
+        item.trailing,
+      ),
       el("div", "bui-accordion-body", item.content),
     );
     details.open = item.open ?? false;

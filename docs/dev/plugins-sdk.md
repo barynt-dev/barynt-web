@@ -800,7 +800,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 | `logView({ lines \| sections, maxHeight?, start?, label?, fold?, tools?, actions? })` | a build's or a job's output: numbered lines `{ text, parts?, tone?, heading?, time? }` in a box that scrolls (`maxHeight: "none"`: as tall as it is, in a window), errors (`tone: "danger"`) and warnings marked. `sections` (`{ title, state?, meta?, lines, open? }`) splits it by a job's steps, as GitHub and GitLab do: each step a head with its state, name and duration, its own lines numbered from 1, the failed ones open, a step drawn when first opened. `parts` are styled runs (`{ text, color?, bold?, dim?, italic?, underline? }`, a terminal's eight colours); `parseAnsi(text)` makes them from ANSI escapes. `fold` folds the lines after each `heading`; `tools` adds a bar to search all of it (Enter / Shift+Enter, opening the step a hit is in), show the `time`s and fold or unfold all — `actions` at its end. Up to 50,000 lines a box |
 | `stageBar({ stages })` | the way through a few stations as a bar of segments — `{ label, state }` with `stepList`'s states — where something stands and what holds it up |
 | `stepList({ steps })` | steps with their state (`success`, `running`, `warning`, `danger`, `pending`) and, on the right, a note — a pipeline |
-| `navList({ items })` | rows that lead somewhere: `{ label, icon?, count?, href? \| onClick? }` with a › at the end |
+| `navList({ items })` | rows that lead somewhere: `{ label, icon?, count?, meta?, trailing?, href? \| onClick? }` with a › at the end |
 | `diffStat({ added, removed })` | "+9 −4" |
 
 ### Data and numbers
@@ -810,7 +810,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 | `table({ columns, rows, caption?, empty? })` | rows under headings; a cell is text or an element; `align: "end"` for numbers; scrolls sideways when narrow |
 | `keyValue({ items })` | labels and values side by side |
 | `tabs({ tabs, value?, label?, onChange? })` | tabs (arrow keys); a tab's `content` can be a function, drawn when first opened |
-| `accordion({ items })` | sections that open and close |
+| `accordion({ items })` | sections that open and close, with optional non-interactive `trailing` content in each heading |
 | `kpi({ value, label, trend? })` | a big number; `trend: { text, good? }` |
 | `list({ items, empty?, variant? })` | rows of `{ title, note?, meta?, href?, onClick?, icon?, tone?, lead?, aside?, onRemove?, removeLabel? }` — one line each, or two with `note` under the title; `lead` puts elements (an id, a hash) before the title, `aside` (badges) on the right, `onRemove` a ✕ at the end; with `href` the whole row opens it, with `onClick` it's a button; `tone` colours the icon. `variant: "cards"` draws each row as an outlined card |
 | `barChart({ bars, max? })` | horizontal bars of `{ label, value, color? }` |

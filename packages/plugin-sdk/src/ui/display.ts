@@ -1616,6 +1616,10 @@ export function navList(options: {
     label: string;
     icon?: IconName;
     count?: number;
+    /** Secondary text, such as a duration. */
+    meta?: string;
+    /** Non-interactive content, such as a status badge. */
+    trailing?: Child;
     href?: string;
     onClick?: () => void;
     /** Its state, in colour: the icon — and, for `danger`, the row. */
@@ -1631,6 +1635,8 @@ export function navList(options: {
       item.count !== undefined &&
         el("span", "bui-nav-count", String(item.count)),
       el("span", "bui-nav-label", item.label),
+      item.trailing,
+      item.meta !== undefined && el("span", "bui-nav-meta", item.meta),
       icon("chevron-right", { size: 16 }),
     ];
     let control: HTMLElement;
