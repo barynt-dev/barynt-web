@@ -9,6 +9,14 @@ export const ICONS = {
   x: [["path", { d: "M18 6L6 18M6 6l12 12" }]],
   plus: [["path", { d: "M5 12h14m-7-7v14" }]],
   minus: [["path", { d: "M5 12h14" }]],
+  "rows-2": [
+    ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+    ["path", { d: "M3 12h18" }],
+  ],
+  "columns-2": [
+    ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+    ["path", { d: "M12 3v18" }],
+  ],
   "chevron-down": [["path", { d: "m6 9l6 6l6-6" }]],
   "chevron-right": [["path", { d: "m9 18l6-6l-6-6" }]],
   "chevron-left": [["path", { d: "m15 18l-6-6l6-6" }]],

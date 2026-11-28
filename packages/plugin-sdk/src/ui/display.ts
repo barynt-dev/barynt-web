@@ -936,6 +936,8 @@ async function copyText(value: string): Promise<boolean> {
 export interface MenuItem {
   label: string;
   icon?: IconName;
+  /** Marks an option in a single-choice menu. */
+  selected?: boolean;
   /** It costs something — deleting, say. */
   danger?: boolean;
   onClick: () => void;
@@ -1004,6 +1006,7 @@ export function menuButton(options: {
           label: item.label,
           ...(item.icon && { icon: `lucide:${item.icon}` }),
           ...(item.danger && { danger: true }),
+          ...(item.selected && { selected: true }),
         })),
         { x: r.left, y: r.top, width: r.width, height: r.height },
       );
@@ -1021,9 +1024,16 @@ export function menuButton(options: {
         "bui-menu-item",
         item.icon && icon(item.icon, { size: 15 }),
         item.label,
+        item.selected &&
+          el("span", "bui-menu-check", icon("check", { size: 15 })),
       );
       entry.type = "button";
-      entry.setAttribute("role", "menuitem");
+      entry.setAttribute(
+        "role",
+        item.selected === undefined ? "menuitem" : "menuitemradio",
+      );
+      if (item.selected !== undefined)
+        entry.setAttribute("aria-checked", String(item.selected));
       if (item.danger) entry.dataset.danger = "";
       entry.addEventListener("click", () => {
         close();

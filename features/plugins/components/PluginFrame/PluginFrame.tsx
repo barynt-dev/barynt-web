@@ -628,7 +628,8 @@ export function PluginFrame({
                   }),
                 };
               })}
-              value={null}
+              value={menu.items.find((item) => item.selected)?.id ?? null}
+              checkMark
               onPick={(value) =>
                 closeMenu(value === null ? null : String(value))
               }

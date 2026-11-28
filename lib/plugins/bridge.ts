@@ -207,6 +207,7 @@ export interface FrameMenuItem {
   /** A bundled icon (`lucide:…`). */
   icon?: string;
   danger?: boolean;
+  selected?: boolean;
 }
 
 /** Host → frame. */
@@ -412,6 +413,7 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
             label,
             ...(typeof x.icon === "string" && { icon: x.icon }),
             ...(x.danger === true && { danger: true }),
+            ...(x.selected === true && { selected: true }),
           },
         ];
       });

@@ -39,6 +39,7 @@ export interface HostMenuItem {
   label: string;
   icon?: string;
   danger?: boolean;
+  selected?: boolean;
 }
 
 /** What Barynt does for the kit when the frame runs in it (BARY-238): its

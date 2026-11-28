@@ -51,6 +51,8 @@ export const BADGE_ICONS = {
   // A menu's rename and delete (BARY-238).
   pencil: "lucide:pencil",
   trash: "lucide:trash-2",
+  "rows-2": "lucide:rows-2",
+  "columns-2": "lucide:columns-2",
 } as const;
 export type BadgeIcon = keyof typeof BADGE_ICONS;
 

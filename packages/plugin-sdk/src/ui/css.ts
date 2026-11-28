@@ -602,6 +602,7 @@ button.bui-list-title:focus-visible { outline: none; }
   background: none; color: var(--barynt-color-text); font: inherit; font-size: var(--barynt-font-size-sm); text-align: start; cursor: pointer;
 }
 .bui-menu-item:hover { background: var(--barynt-color-surface-hovered); }
+.bui-menu-check { margin-inline-start: auto; color: var(--barynt-color-text-subtle); }
 .bui-menu-item[data-danger] { color: var(--barynt-color-danger); }
 .bui-copy-button { display: inline-grid; place-items: center; flex: none; width: 1.875rem; height: 1.875rem; border: 0; border-radius: var(--barynt-radius-sm); background: none; color: var(--barynt-color-text-subtle); cursor: pointer; }
 .bui-copy-button:hover { background: var(--barynt-color-surface-hovered); color: var(--barynt-color-text); }

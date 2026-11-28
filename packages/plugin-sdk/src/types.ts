@@ -333,7 +333,13 @@ export interface Host {
   /** A menu Barynt draws over the frame, at `anchor` (the button, in the
    *  frame's coordinates) — the picked item's id, `null` for none. */
   menu?(
-    items: { id: string; label: string; icon?: string; danger?: boolean }[],
+    items: {
+      id: string;
+      label: string;
+      icon?: string;
+      danger?: boolean;
+      selected?: boolean;
+    }[],
     anchor: { x: number; y: number; width: number; height: number },
   ): Promise<string | null>;
   /** An issue panel starts one of its plugin's actions for its issue. */
