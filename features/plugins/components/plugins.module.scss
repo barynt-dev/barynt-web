@@ -164,6 +164,20 @@
   }
 }
 
+.dialogFullHeight {
+  --modal-max-h: calc(100dvh - 2rem);
+
+  height: var(--modal-max-h);
+
+  @include bp.phone {
+    height: 100%;
+  }
+}
+
+.dialogBody.dialogFillBody {
+  overflow: hidden;
+}
+
 /* What a plugin asks for — the part someone confirms. */
 .capabilities {
   display: flex;

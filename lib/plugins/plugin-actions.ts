@@ -313,6 +313,7 @@ export function parseActionResult(input: unknown): ActionResult {
           view: modal.view,
           title: modal.title,
           size: modal.size,
+          ...(modal.height && { height: modal.height }),
           data: modal.data,
         },
       }),

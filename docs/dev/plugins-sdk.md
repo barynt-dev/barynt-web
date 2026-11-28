@@ -138,7 +138,7 @@ registerAction(action: { id: string; run(context: { issueId, choice?, values? })
 runAction(id: string, context?: { choice? }): void; // from an issue panel
 openSettings(level: "personal" | "project" | "workspace", focus?: string): void;
 reveal(el: HTMLElement): void; // scroll Barynt's page to a part of the frame
-openModal(options: { view: string; title: string; data?: unknown; size?: ModalSize }): void;
+openModal(options: { view: string; title: string; data?: unknown; size?: ModalSize; height?: "full" }): void;
 setModalSize(size: ModalSize | null): void;
 closeModal(): void; // from inside that window
 ```
@@ -164,7 +164,7 @@ this.registerAction({
 | `tone` | `neutral`, `primary`, `purple`, `info`, `success`, `warning`, `danger` |
 | `refresh` | load the page's data again — you changed something |
 | `openPanel` | open this one of your `issuePanels` in the issue |
-| `dialog` | open a dialog on the same issue. Pass `{ panel, view, title, data?, size? }`, where `panel` is a declared issue panel in this plugin |
+| `dialog` | open a dialog on the same issue. Pass `{ panel, view, title, data?, size?, height? }`, where `panel` is a declared issue panel in this plugin |
 | `copy` | text Barynt puts on the clipboard, up to 500 characters — the hidden frame can't |
 | `open` | an `https` address Barynt opens in a new tab |
 | `pick` | `{ title, options: [{ id, label, hint? }], icon? }` (up to 20; `icon` as `lucide:<BadgeIcon>`): ask first — Barynt shows the options and runs the action again with the one picked as `context.choice`; dismissed, nothing runs |
@@ -216,7 +216,7 @@ for that part — Barynt scrolls its page there, waiting for the frame to
 grow that far. A link "change it in the settings" from a panel lands on
 the setting itself. In tests, `host.settingsFocus` holds the last one.
 
-`this.openModal({ view, title, data?, size? })` opens a window of
+`this.openModal({ view, title, data?, size?, height? })` opens a window of
 Barynt's over the page — a dialog, a bottom sheet on a phone — with
 another frame of your plugin in it, for the same place (same `issueId`,
 project and slot). Barynt draws its head with `title` and the ✕; your
@@ -224,7 +224,7 @@ frame reads `context.modal` (`{ view, data }`) and draws that view
 instead of its usual one. For what doesn't fit a panel: an environment's
 details and history, say. `view` is a plain name (`a-z`, `0-9`, `-`),
 `data` JSON up to 8 KB; `size` is `sm` 420px, `md` 560px (default), `lg`
-760px, `xl` 1120px, or `full` for the available width. Use
+760px, `xl` 1120px, or `full` for the available width. Set `height: "full"` for a viewport-height dialog. Its frame fills the body and scrolls internally. On phones it fills the screen. Use
 `this.setModalSize(size)` to resize the existing dialog and
 `this.setModalSize(null)` to restore its opening size. From inside, `this.closeModal()` closes it, and `this.setBack(onBack)`
 puts a back arrow in the window's head, left of its title — for a second

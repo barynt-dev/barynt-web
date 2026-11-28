@@ -165,6 +165,20 @@ describe("bridge protocol", () => {
     });
   });
 
+  it("allows viewport height independently of a modal's width", () => {
+    const modal = {
+      type: "openModal",
+      view: "pull-request",
+      title: "Pull request",
+      size: "lg",
+    } as const;
+    expect(parseFrameMessage({ ...modal, height: "full" })).toEqual({
+      ...modal,
+      height: "full",
+    });
+    expect(parseFrameMessage({ ...modal, height: "200vh" })).toEqual(modal);
+  });
+
   it("accepts a full-width plugin modal and a validated size override", () => {
     expect(
       parseFrameMessage({

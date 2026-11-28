@@ -43,6 +43,7 @@ describe("an action's answer", () => {
       view: "start",
       title: "Start workflow",
       size: "lg" as const,
+      height: "full" as const,
       data: { source: "issue-menu" },
     };
     expect(parseActionResult({ dialog })).toEqual({ dialog });

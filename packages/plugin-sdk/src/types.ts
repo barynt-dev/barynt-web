@@ -22,6 +22,8 @@ export interface ModalOptions {
   /** `sm` 420px, `md` 560px (default), `lg` 760px, `xl` 1120px, or
    *  `full` for the available width. */
   size?: ModalSize;
+  /** Use the available viewport height instead of growing with the content. */
+  height?: "full";
 }
 
 /** A file to save (`download`): its name, and what's in it — text, or

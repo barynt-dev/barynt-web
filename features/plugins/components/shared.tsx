@@ -123,6 +123,7 @@ export function PluginDialog({
   children,
   footer,
   width,
+  fullHeight = false,
   onBack,
 }: {
   title: string;
@@ -133,6 +134,8 @@ export function PluginDialog({
   footer?: React.ReactNode;
   /** As `Modal`'s — 620px by default. */
   width?: number | string;
+  /** Fill the viewport with a scrollable plugin frame. */
+  fullHeight?: boolean;
   /** A back arrow before the title — a second view inside. */
   onBack?: () => void;
 }) {
@@ -143,6 +146,7 @@ export function PluginDialog({
     <Modal
       variant={sheet ? "sheet" : "dialog"}
       width={width}
+      className={fullHeight ? styles.dialogFullHeight : undefined}
       style={sheet ? swipe.style : undefined}
       {...(sheet ? swipe.handlers : {})}
     >
@@ -172,7 +176,14 @@ export function PluginDialog({
           })}
         />
       )}
-      <ModalBody ref={bodyRef} className={styles.dialogBody}>
+      <ModalBody
+        ref={bodyRef}
+        className={
+          fullHeight
+            ? `${styles.dialogBody} ${styles.dialogFillBody}`
+            : styles.dialogBody
+        }
+      >
         {children}
       </ModalBody>
       {footer && <ModalFooter>{footer}</ModalFooter>}

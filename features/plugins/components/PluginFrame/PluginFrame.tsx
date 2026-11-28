@@ -108,6 +108,7 @@ export function PluginFrame({
   headless,
   onBlockData,
   autoHeight,
+  fillHeight,
   badgeRequest,
   onBadges,
   actionRequest,
@@ -134,6 +135,8 @@ export function PluginFrame({
   /** As tall as its content, within these bounds (px) — a panel in an
    *  issue (BARY-150). Without, it fills its slot. */
   autoHeight?: { min: number; max: number };
+  /** A fixed-height modal gives this frame the remaining body space. */
+  fillHeight?: boolean;
   /** A batch of issues for its badges, sent once it's ready and whenever
    *  this changes (BARY-151). */
   badgeRequest?: { seq: number; issues: BadgeIssue[] } | null;
@@ -197,11 +200,14 @@ export function PluginFrame({
   const openFrameModal = (m: FrameModal, panel?: string) => {
     if (!modals || (panel && !context.issueId)) return;
     const { focus: _, ...place } = context;
+    const fullHeight = m.height === "full";
+    const sheet = isPhone && !fullHeight;
     modals.openModal(
       ({ close }) => (
         <FrameWindow
           title={m.title}
-          sheet={isPhone}
+          sheet={sheet}
+          fullHeight={fullHeight}
           close={close}
           initialSize={m.size}
           frame={(controls) => (
@@ -218,7 +224,9 @@ export function PluginFrame({
                   ...(m.data !== undefined && { data: m.data }),
                 },
               }}
-              autoHeight={{ min: 120, max: Number.POSITIVE_INFINITY }}
+              {...(fullHeight
+                ? { fillHeight: true }
+                : { autoHeight: { min: 120, max: Number.POSITIVE_INFINITY } })}
               onRunAction={onRunAction}
               onCloseModal={close}
               onModalBack={controls.setBack}
@@ -228,7 +236,11 @@ export function PluginFrame({
           )}
         />
       ),
-      { ...(isPhone && { placement: "bottom" as const }), label: m.title },
+      {
+        ...(sheet && { placement: "bottom" as const }),
+        ...(fullHeight && { centered: true }),
+        label: m.title,
+      },
     );
   };
   const openFrameModalRef = useRef(openFrameModal);
@@ -557,7 +569,7 @@ export function PluginFrame({
         referrerPolicy="no-referrer"
       />
       {/* A panel still starting: a skeleton where it'll be. */}
-      {autoHeight && state.status === "loading" && (
+      {(autoHeight || fillHeight) && state.status === "loading" && (
         <div className={styles.skeleton} aria-hidden>
           <span />
           <span />
@@ -645,12 +657,14 @@ function FrameWindow({
   sheet,
   close,
   initialSize,
+  fullHeight,
   frame,
 }: {
   title: string;
   sheet: boolean;
   close: () => void;
   initialSize: FrameModal["size"];
+  fullHeight: boolean;
   frame: (controls: {
     setBack: (on: boolean) => void;
     setSize: (size: FrameModal["size"] | null) => void;
@@ -666,6 +680,7 @@ function FrameWindow({
       sheet={sheet}
       close={close}
       width={MODAL_WIDTH[size ?? initialSize]}
+      fullHeight={fullHeight}
       {...(back && { onBack: () => setBackRequest((n) => n + 1) })}
     >
       {frame({ setBack, setSize, backRequest })}

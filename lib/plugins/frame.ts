@@ -205,7 +205,7 @@ const RUNTIME = `(() => {
         // one it's in (BARY-238).
         openModal: (options) => {
           const o = options && typeof options === "object" ? options : {};
-          send({ type: "openModal", view: o.view, title: o.title, data: o.data, size: o.size });
+          send({ type: "openModal", view: o.view, title: o.title, data: o.data, size: o.size, height: o.height });
         },
         closeModal: () => send({ type: "closeModal" }),
         // A back arrow in its window's head — or none (BARY-238).

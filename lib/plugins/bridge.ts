@@ -127,6 +127,7 @@ export interface FrameModal {
   title: string;
   data?: unknown;
   size: ModalSize;
+  height?: "full";
 }
 
 /** Most a file a frame saves may hold (characters of text or base64). */
@@ -358,6 +359,7 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
       title: title.slice(0, 120),
       ...(data !== undefined && { data }),
       size: isModalSize(m.size) ? m.size : "md",
+      ...(m.height === "full" && { height: "full" as const }),
     };
   }
   if (m.type === "openSettings")
