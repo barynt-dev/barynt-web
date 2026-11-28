@@ -189,6 +189,7 @@ describe("the UI kit", () => {
     const node = logView({
       tools: true,
       bulkFold: false,
+      maxStepsHeight: 460,
       sections: [
         {
           title: "Set up job",
@@ -236,6 +237,17 @@ describe("the UI kit", () => {
     expect(steps[0].open).toBe(true);
     expect(node.querySelectorAll("[data-hit]")).toHaveLength(2);
     expect(navigation?.hasAttribute("hidden")).toBe(false);
+    const stepList = node.querySelector('[role="region"]') as HTMLElement;
+    expect(stepList.style.maxHeight).toBe("460px");
+    Object.defineProperty(stepList, "clientHeight", { value: 460 });
+    const secondHit = node.querySelectorAll<HTMLElement>("[data-hit]")[1];
+    secondHit.getBoundingClientRect = () =>
+      ({ top: 500, bottom: 520, height: 20 }) as DOMRect;
+    const next = node.querySelector('[aria-label="Next"]') as HTMLButtonElement;
+    next.click();
+    expect(secondHit.hasAttribute("data-current")).toBe(true);
+    expect(stepList.scrollTop).toBe(280);
+    expect(node.scrollTop).toBe(0);
     search.value = "boom";
     search.dispatchEvent(new window.Event("input") as unknown as Event);
     expect(navigation?.hasAttribute("hidden")).toBe(true);

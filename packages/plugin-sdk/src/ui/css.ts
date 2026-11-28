@@ -54,6 +54,8 @@ button.bui-card-more > .bui-icon { margin-left: auto; }
 .bui-logview-tool[aria-pressed="true"] { color: var(--barynt-color-primary); background: var(--barynt-color-primary-subtle); }
 .bui-logview-tool:focus-visible { outline: 2px solid var(--barynt-color-focus); outline-offset: 1px; }
 .bui-logsteps { display: flex; flex-direction: column; }
+.bui-logsteps[data-scrollable] { overflow: auto; scrollbar-gutter: stable; }
+.bui-logsteps[data-scrollable] > .bui-logstep { flex: none; }
 .bui-logstep > summary { display: flex; align-items: center; gap: var(--barynt-space-2); min-height: var(--barynt-size-control); padding: 0 var(--barynt-space-1); border-radius: var(--barynt-radius-sm); list-style: none; cursor: pointer; font-size: var(--barynt-font-size-base); }
 .bui-logstep > summary::-webkit-details-marker { display: none; }
 .bui-logstep:not([data-empty]) > summary:hover { background: var(--barynt-color-surface-hovered); }

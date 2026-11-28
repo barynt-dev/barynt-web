@@ -1366,6 +1366,8 @@ export function logView(options: {
   /** A box's most height before it scrolls (px), or `none`: as tall as it
    *  is — in a window that scrolls. Default: 320 (`none` with sections). */
   maxHeight?: number | "none";
+  /** Maximum height (px) of the step list, below the search bar. */
+  maxStepsHeight?: number;
   /** Where a box opens: the first error (default), or the end. */
   start?: "error" | "end";
   /** What screen readers call it. */
@@ -1408,7 +1410,7 @@ export function logView(options: {
         ? null
         : b.rows.find((r) => r.dataset.tone === "danger");
     later(() => {
-      if (height === "none") return;
+      if (height === "none" || search) return;
       if (at)
         b.box.scrollTop = Math.max(0, at.offsetTop - b.box.clientHeight / 3);
       else if (options.start === "end") b.box.scrollTop = b.box.scrollHeight;
@@ -1427,6 +1429,13 @@ export function logView(options: {
   let body: HTMLElement;
   if (options.sections) {
     body = el("div", "bui-logsteps");
+    if (options.maxStepsHeight !== undefined) {
+      body.style.maxHeight = `${options.maxStepsHeight}px`;
+      body.dataset.scrollable = "";
+      body.tabIndex = 0;
+      body.setAttribute("role", "region");
+      body.setAttribute("aria-label", options.label ?? kitText("searchLog"));
+    }
     for (const section of options.sections) {
       const details = el("details", "bui-logstep") as HTMLDetailsElement;
       const state = section.state ?? "pending";
@@ -1493,6 +1502,12 @@ export function logView(options: {
       r.removeAttribute("data-current");
     }
   }
+  const scrollToHit = (box: HTMLElement, row: HTMLElement) => {
+    const viewportTop = box.getBoundingClientRect().top + box.clientTop;
+    const { top, bottom, height } = row.getBoundingClientRect();
+    if (top < viewportTop || bottom > viewportTop + box.clientHeight)
+      box.scrollTop += top - viewportTop + (height - box.clientHeight) / 2;
+  };
   const reveal = (row: HTMLElement) => {
     const block = blocks.find((b) => b.rows?.includes(row));
     if (block?.details) block.details.open = true;
@@ -1500,7 +1515,14 @@ export function logView(options: {
       "details.bui-log-group",
     ) as HTMLDetailsElement | null;
     if (group) group.open = true;
-    row.scrollIntoView({ block: "center" });
+    if (block && body.hasAttribute("data-scrollable")) {
+      if (height !== "none") scrollToHit(block.box, row);
+      scrollToHit(body, row);
+    } else if (block && !block.details && height !== "none") {
+      scrollToHit(block.box, row);
+    } else {
+      row.scrollIntoView({ block: "center" });
+    }
   };
   const go = (by: number) => {
     if (!hits.length) return;
@@ -1522,6 +1544,7 @@ export function logView(options: {
       mark(b);
       hits.push(...(b.rows ?? []).filter((r) => r.hasAttribute("data-hit")));
     }
+    count.style.minWidth = `max(2.5rem, ${String(hits.length).length * 2 + 1}ch)`;
     count.textContent = search ? (hits.length ? `0/${hits.length}` : "0") : "";
     if (hits.length) go(1);
   };
