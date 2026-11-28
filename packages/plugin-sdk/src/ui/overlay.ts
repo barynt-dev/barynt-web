@@ -14,6 +14,7 @@ export interface Dialog {
  *  the ✕ close it; focus stays inside while it's open. */
 export function dialog(options: {
   title: string;
+  size?: "wide";
   content?: Child[];
   actions?: Child[];
   onClose?: () => void;
@@ -21,6 +22,7 @@ export function dialog(options: {
   styled();
   const id = nextId();
   const node = el("dialog", "bui-dialog");
+  if (options.size) node.dataset.size = options.size;
   node.setAttribute("aria-labelledby", id);
   const title = el("h2", "bui-dialog-title", options.title);
   title.id = id;
