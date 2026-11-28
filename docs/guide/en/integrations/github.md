@@ -52,7 +52,7 @@ On a board card, a rocket and a bar per stage sit at the right of the pull reque
 
 ### Workflows
 
-Below the deployments, **Workflows** lists the GitHub Actions runs on the issue's branches that aren't a deployment: the newest of each workflow, failed ones first. It's one folded line ("4 passed") until you open it — and opens by itself when one failed. A click on a run opens it with its jobs and logs, like a deployment. Deployments fold the same way; what you leave open or closed stays so for you.
+Below the deployments, **Workflows** lists the GitHub Actions runs on the issue's branches that aren't a deployment: the newest of each workflow, failed ones first. It's one folded line ("4 passed") until you open it — and opens by itself when one failed. Click a run to see its jobs. **Workflow logs** shows that run’s available logs in the same window, grouped by job and searchable together. **All logs (zip)** downloads the run’s archive. Deployments fold the same way; what you leave open or closed stays so for you.
 
 **Start workflow…** starts one from the issue: pick the workflow, the repository and branch (the issue's), and fill in its inputs — Barynt reads them from the workflow's file (`on: workflow_dispatch` with `inputs`): text, a switch, a choice, an environment. The project can fill inputs from the issue (`{key}`, `{title}`, `{branch}`, `{assignee}`). It's started with your own GitHub account if you connected one, else through the app. The run shows up under Workflows.
 
