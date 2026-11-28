@@ -39,8 +39,10 @@ export function dialog(options: {
   if (options.actions?.length)
     node.append(el("div", "bui-dialog-foot", ...options.actions));
   node.addEventListener("close", () => {
-    options.onClose?.();
+    // A close event can arrive after the dialog has already been reopened.
+    if (node.open || !node.isConnected) return;
     node.remove();
+    options.onClose?.();
   });
   return {
     el: node,
