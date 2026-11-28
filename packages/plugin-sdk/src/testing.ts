@@ -10,6 +10,7 @@ import type {
   Method,
   Methods,
   ModalOptions,
+  ModalSize,
   SettingsLevel,
 } from "./types";
 
@@ -35,6 +36,8 @@ export interface TestHost extends Host {
   readonly settingsFocus: (string | undefined)[];
   /** Every window it opened (`openModal`), in order. */
   readonly openedModals: ModalOptions[];
+  /** Current window size override. */
+  readonly modalSizeOverride: ModalSize | null;
   /** How often it closed its window (`closeModal`). */
   readonly closedModals: number;
   /** Every file it saved (`download`), in order. */
@@ -80,6 +83,7 @@ export function createTestHost(
   const settingsFocus: (string | undefined)[] = [];
   const openedModals: ModalOptions[] = [];
   let closedModals = 0;
+  let modalSizeOverride: ModalSize | null = null;
   const downloads: DownloadFile[] = [];
   let back: (() => void) | null = null;
   let badgeHandler: Parameters<NonNullable<Host["serveBadges"]>>[0] | null =
@@ -95,6 +99,12 @@ export function createTestHost(
     openedSettings,
     settingsFocus,
     openedModals,
+    get modalSizeOverride() {
+      return modalSizeOverride;
+    },
+    modalSize: (size) => {
+      modalSizeOverride = size;
+    },
     get closedModals() {
       return closedModals;
     },

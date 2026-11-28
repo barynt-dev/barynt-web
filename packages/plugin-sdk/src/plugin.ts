@@ -9,6 +9,7 @@ import type {
   Host,
   Json,
   ModalOptions,
+  ModalSize,
   SettingsLevel,
 } from "./types";
 
@@ -100,6 +101,7 @@ export abstract class Plugin {
   readonly #closeModal: Host["closeModal"];
   readonly #download: Host["download"];
   readonly #modalBack: Host["modalBack"];
+  readonly #modalSize: Host["modalSize"];
   readonly #reveal: Host["reveal"];
   readonly #actions = new Map<
     string,
@@ -121,6 +123,7 @@ export abstract class Plugin {
     this.#closeModal = host.closeModal;
     this.#download = host.download;
     this.#modalBack = host.modalBack;
+    this.#modalSize = host.modalSize;
     this.#reveal = host.reveal;
     // The UI kit's toasts and menus are Barynt's own (BARY-238) — kept
     // where the kit, bundled apart, finds them.
@@ -255,6 +258,12 @@ export abstract class Plugin {
   setBack(onBack: (() => void) | null): void {
     if (!this.context.modal) return;
     this.#modalBack?.(onBack);
+  }
+
+  /** Resizes the current window. Pass `null` to restore its opening size. */
+  setModalSize(size: ModalSize | null): void {
+    if (!this.context.modal) return;
+    this.#modalSize?.(size);
   }
 
   /** In a window opened with `openModal`: closes it. */

@@ -132,7 +132,7 @@ export function PluginDialog({
   /** Its buttons — none: no footer. */
   footer?: React.ReactNode;
   /** As `Modal`'s — 620px by default. */
-  width?: number;
+  width?: number | string;
   /** A back arrow before the title — a second view inside. */
   onBack?: () => void;
 }) {

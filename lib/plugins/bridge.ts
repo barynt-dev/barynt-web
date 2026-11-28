@@ -1,3 +1,4 @@
+import type { ModalSize } from "@barynt/plugin-sdk";
 import type { BadgeIssue } from "./badges";
 import {
   type BlockData,
@@ -115,12 +116,17 @@ export interface FrameContext {
   modal?: { view: string; data?: unknown };
 }
 
+const MODAL_SIZES: readonly ModalSize[] = ["sm", "md", "lg", "xl", "full"];
+const isModalSize = (value: unknown): value is ModalSize =>
+  typeof value === "string" &&
+  (MODAL_SIZES as readonly string[]).includes(value);
+
 /** A window of Barynt's with a frame of the plugin in it (BARY-238). */
 export interface FrameModal {
   view: string;
   title: string;
   data?: unknown;
-  size: "sm" | "md" | "lg" | "xl";
+  size: ModalSize;
 }
 
 /** Most a file a frame saves may hold (characters of text or base64). */
@@ -171,6 +177,7 @@ export type FrameMessage =
   | { type: "closeModal" }
   /** In a window: a back arrow in Barynt's head over it, or none. */
   | { type: "modalBack"; on: boolean }
+  | { type: "modalSize"; size: ModalSize | null }
   /** A file to save — the sandbox may not download (BARY-238). */
   | {
       type: "download";
@@ -301,6 +308,10 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
   if (m.type === "menu:close") return { type: "menu:close" };
   if (m.type === "closeModal") return { type: "closeModal" };
   if (m.type === "modalBack") return { type: "modalBack", on: m.on === true };
+  if (m.type === "modalSize")
+    return m.size === null || isModalSize(m.size)
+      ? { type: "modalSize", size: m.size }
+      : null;
   if (m.type === "download") {
     // What a file's name mustn't hold — paths, wildcards, control
     // characters — becomes `_`.
@@ -346,8 +357,7 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
       view,
       title: title.slice(0, 120),
       ...(data !== undefined && { data }),
-      size:
-        m.size === "sm" || m.size === "lg" || m.size === "xl" ? m.size : "md",
+      size: isModalSize(m.size) ? m.size : "md",
     };
   }
   if (m.type === "openSettings")

@@ -90,11 +90,12 @@ function saveFile(file: {
 }
 
 /** How wide a plugin's window is, by its `size` (px). */
-const MODAL_WIDTH: Record<FrameModal["size"], number> = {
+const MODAL_WIDTH: Record<FrameModal["size"], number | string> = {
   sm: 420,
   md: 560,
   lg: 760,
   xl: 1120,
+  full: "100vw",
 };
 
 /** How tall a panel is while its frame starts — its skeleton's room (px). */
@@ -118,6 +119,7 @@ export function PluginFrame({
   onError,
   onCloseModal,
   onModalBack,
+  onModalSize,
   backRequest,
 }: {
   pluginId: string;
@@ -164,6 +166,8 @@ export function PluginFrame({
   onCloseModal?: () => void;
   /** In a window: whether it wants a back arrow in the window's head. */
   onModalBack?: (on: boolean) => void;
+  /** In a window: a width override, or null for the opening width. */
+  onModalSize?: (size: FrameModal["size"] | null) => void;
   /** That arrow was pressed — tell the frame (a new `seq` each time). */
   backRequest?: number;
 }) {
@@ -194,8 +198,8 @@ export function PluginFrame({
           title={m.title}
           sheet={isPhone}
           close={close}
-          width={MODAL_WIDTH[m.size]}
-          frame={(back) => (
+          initialSize={m.size}
+          frame={(controls) => (
             <PluginFrame
               pluginId={pluginId}
               name={name}
@@ -209,8 +213,9 @@ export function PluginFrame({
               autoHeight={{ min: 120, max: Number.POSITIVE_INFINITY }}
               onRunAction={onRunAction}
               onCloseModal={close}
-              onModalBack={back.set}
-              backRequest={back.request}
+              onModalBack={controls.setBack}
+              onModalSize={controls.setSize}
+              backRequest={controls.backRequest}
             />
           )}
         />
@@ -246,6 +251,7 @@ export function PluginFrame({
     onError,
     onCloseModal,
     onModalBack,
+    onModalSize,
   });
   callbacks.current = {
     onBlockData,
@@ -257,6 +263,7 @@ export function PluginFrame({
     onError,
     onCloseModal,
     onModalBack,
+    onModalSize,
   };
   // Sends to the frame's channel — set while one is open.
   const send = useRef<((message: HostMessage) => void) | null>(null);
@@ -434,6 +441,8 @@ export function PluginFrame({
           saveFile(message);
         } else if (message.type === "modalBack") {
           callbacks.current.onModalBack?.(message.on);
+        } else if (message.type === "modalSize") {
+          callbacks.current.onModalSize?.(message.size);
         } else if (message.type === "closeModal") {
           callbacks.current.onCloseModal?.();
         } else if (message.type === "runAction") {
@@ -626,29 +635,31 @@ function FrameWindow({
   title,
   sheet,
   close,
-  width,
+  initialSize,
   frame,
 }: {
   title: string;
   sheet: boolean;
   close: () => void;
-  width: number;
-  frame: (back: {
-    set: (on: boolean) => void;
-    request: number;
+  initialSize: FrameModal["size"];
+  frame: (controls: {
+    setBack: (on: boolean) => void;
+    setSize: (size: FrameModal["size"] | null) => void;
+    backRequest: number;
   }) => React.ReactNode;
 }) {
   const [back, setBack] = useState(false);
-  const [request, setRequest] = useState(0);
+  const [backRequest, setBackRequest] = useState(0);
+  const [size, setSize] = useState<FrameModal["size"] | null>(null);
   return (
     <PluginDialog
       title={title}
       sheet={sheet}
       close={close}
-      width={width}
-      {...(back && { onBack: () => setRequest((n) => n + 1) })}
+      width={MODAL_WIDTH[size ?? initialSize]}
+      {...(back && { onBack: () => setBackRequest((n) => n + 1) })}
     >
-      {frame({ set: setBack, request })}
+      {frame({ setBack, setSize, backRequest })}
     </PluginDialog>
   );
 }

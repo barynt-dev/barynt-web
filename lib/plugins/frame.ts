@@ -213,6 +213,7 @@ const RUNTIME = `(() => {
           backHandler = typeof handler === "function" ? handler : null;
           send({ type: "modalBack", on: backHandler !== null });
         },
+        modalSize: (size) => send({ type: "modalSize", size }),
         // A file to save: the sandbox may not download (BARY-238).
         download: (file) => {
           const f = file && typeof file === "object" ? file : {};

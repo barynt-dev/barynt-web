@@ -165,6 +165,26 @@ describe("bridge protocol", () => {
     });
   });
 
+  it("accepts a full-width plugin modal and a validated size override", () => {
+    expect(
+      parseFrameMessage({
+        type: "openModal",
+        view: "logs",
+        title: "Logs",
+        size: "full",
+      }),
+    ).toMatchObject({ type: "openModal", size: "full" });
+    expect(parseFrameMessage({ type: "modalSize", size: "full" })).toEqual({
+      type: "modalSize",
+      size: "full",
+    });
+    expect(parseFrameMessage({ type: "modalSize", size: null })).toEqual({
+      type: "modalSize",
+      size: null,
+    });
+    expect(parseFrameMessage({ type: "modalSize", size: "200vw" })).toBeNull();
+  });
+
   it("hands a file to save to Barynt — named safely, within its size (BARY-238)", () => {
     expect(
       parseFrameMessage({
