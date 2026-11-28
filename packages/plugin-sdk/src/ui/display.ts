@@ -1642,18 +1642,15 @@ export function navList(options: { items: NavListItem[] }): HTMLElement {
       el("span", "bui-nav-label", item.label),
       item.trailing,
       item.meta !== undefined && el("span", "bui-nav-meta", item.meta),
-      item.group
-        ? el(
-            "span",
-            "bui-nav-disclosure",
-            icon("plus", { size: 14 }),
-            icon("minus", { size: 14 }),
-          )
-        : icon("chevron-right", { size: 16 }),
     ];
     if (item.group) {
       const { items, open, onToggle } = item.group;
-      const summary = el("summary", "bui-nav-item", ...inner);
+      const summary = el(
+        "summary",
+        "bui-nav-item",
+        el("span", "bui-nav-disclosure", icon("chevron-down", { size: 16 })),
+        ...inner,
+      );
       if (item.tone) summary.dataset.tone = item.tone;
       const details = el(
         "details",
@@ -1667,6 +1664,7 @@ export function navList(options: { items: NavListItem[] }): HTMLElement {
       node.append(el("li", undefined, details));
       continue;
     }
+    inner.push(icon("chevron-right", { size: 16 }));
     let control: HTMLElement;
     if (href) {
       const a = el("a", "bui-nav-item", ...inner);
