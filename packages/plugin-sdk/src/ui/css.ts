@@ -537,6 +537,13 @@ button.bui-list-title:focus-visible { outline: none; }
 .bui-accordion-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bui-accordion-body { padding: 0 0.875rem 0.875rem; font-size: var(--barynt-font-size-sm); }
 
+.bui-popover {
+  position: fixed; inset: auto; z-index: 10; margin: 0; box-sizing: border-box;
+  width: min(24rem, calc(100% - 1rem)); overflow: auto; padding: var(--barynt-space-3);
+  border: 1px solid var(--barynt-color-border); border-radius: var(--barynt-radius-md);
+  background: var(--barynt-color-surface-overlay); color: var(--barynt-color-text);
+  box-shadow: var(--barynt-shadow-overlay); font-family: var(--barynt-font-family);
+}
 .bui-dialog {
   width: min(28rem, calc(100% - 2rem)); padding: 0; border: 1px solid var(--barynt-color-border); border-radius: var(--barynt-radius-lg);
   background: var(--barynt-color-surface-overlay); color: var(--barynt-color-text); box-shadow: var(--barynt-shadow-overlay);

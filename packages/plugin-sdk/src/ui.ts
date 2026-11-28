@@ -111,4 +111,4 @@ export {
   textField,
   toggle,
 } from "./ui/inputs";
-export { confirm, type Dialog, dialog } from "./ui/overlay";
+export { confirm, type Dialog, dialog, popover } from "./ui/overlay";

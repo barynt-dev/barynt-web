@@ -831,6 +831,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 
 | Function | What |
 | --- | --- |
+| `popover({ anchor, label, content, onClose? })` | opens non-modal content next to its trigger. Use `close(true)` to close it and return focus to the trigger. Escape and outside clicks also close it |
 | `dialog({ title, content?, actions?, onClose? })` | a dialog over the frame: `open()`, `close()`; Escape and ✕ close it |
 | `confirm({ title, text?, confirmLabel?, cancelLabel?, danger? })` | asks first, resolves `true` or `false` — the sandbox blocks the browser's own `confirm()` |
 

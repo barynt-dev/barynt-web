@@ -54,6 +54,90 @@ export function dialog(options: {
   };
 }
 
+/** Opens non-modal content beside its trigger, even inside a scrolling list. */
+export function popover(options: {
+  anchor: HTMLElement;
+  label: string;
+  content: Child[];
+  onClose?: () => void;
+}): { el: HTMLElement; close(restoreFocus?: boolean): void } {
+  styled();
+  const { anchor } = options;
+  const doc = anchor.ownerDocument;
+  const view = doc.defaultView;
+  const node = el("div", "bui-popover", ...options.content);
+  node.id = nextId();
+  node.setAttribute("role", "dialog");
+  node.setAttribute("aria-label", options.label);
+  anchor.after(node);
+  anchor.setAttribute("aria-controls", node.id);
+  anchor.setAttribute("aria-expanded", "true");
+
+  if (typeof node.showPopover === "function") {
+    node.setAttribute("popover", "manual");
+    node.showPopover();
+  }
+
+  function position() {
+    if (!view) return;
+    const { top, right, bottom } = anchor.getBoundingClientRect();
+    const gap = 8;
+    const width = doc.documentElement.clientWidth || view.innerWidth;
+    const height = doc.documentElement.clientHeight || view.innerHeight;
+    const below = height - bottom - 2 * gap;
+    const above = top - 2 * gap;
+    const fitsBelow = below >= node.scrollHeight || below >= above;
+    node.style.maxHeight = `${Math.max(0, fitsBelow ? below : above)}px`;
+    node.style.left = `${Math.max(gap, Math.min(right - node.offsetWidth, width - node.offsetWidth - gap))}px`;
+    node.style.top = `${fitsBelow ? bottom + gap : Math.max(gap, top - gap - node.offsetHeight)}px`;
+  }
+
+  function outside(event: Event) {
+    const path = event.composedPath();
+    if (!path.includes(node) && !path.includes(anchor)) close();
+  }
+
+  function handleEscape(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+  }
+
+  const visibility =
+    typeof IntersectionObserver === "function"
+      ? new IntersectionObserver(([entry]) => {
+          if (!entry.isIntersecting) close();
+        })
+      : undefined;
+
+  let closed = false;
+  function close(restoreFocus = false) {
+    if (closed) return;
+    closed = true;
+    doc.removeEventListener("pointerdown", outside, true);
+    doc.removeEventListener("focusin", outside);
+    doc.removeEventListener("keydown", handleEscape, true);
+    view?.removeEventListener("scroll", position, true);
+    view?.removeEventListener("resize", position);
+    visibility?.disconnect();
+    node.remove();
+    anchor.removeAttribute("aria-controls");
+    anchor.setAttribute("aria-expanded", "false");
+    options.onClose?.();
+    if (restoreFocus) anchor.focus({ preventScroll: true });
+  }
+
+  position();
+  visibility?.observe(anchor);
+  doc.addEventListener("pointerdown", outside, true);
+  doc.addEventListener("focusin", outside);
+  doc.addEventListener("keydown", handleEscape, true);
+  view?.addEventListener("scroll", position, true);
+  view?.addEventListener("resize", position);
+  return { el: node, close };
+}
+
 /** Asks before something that can't be undone. Resolves `true` on the
  *  confirming button, `false` on cancel, Escape or ✕. */
 export function confirm(options: {
