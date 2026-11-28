@@ -19,6 +19,7 @@ import {
   button,
   card,
   checkbox,
+  codeDiff,
   confirm,
   dateField,
   dialog,
@@ -34,6 +35,7 @@ import {
   list,
   multiSelect,
   notice,
+  parseUnifiedDiff,
   pickMenu,
   progressBar,
   progressRing,
@@ -358,6 +360,24 @@ export default class UiKit extends Plugin {
             state: badge({ text: "Draft", tone: "warning" }),
             changes: 7,
           },
+        ],
+      }),
+      card({
+        title: "Code diff",
+        children: [
+          codeDiff({
+            label: "Review changes in menu.ts",
+            split: true,
+            hunks: parseUnifiedDiff(
+              [
+                "@@ -8,3 +8,3 @@",
+                " function reviewMenu() {",
+                '-  return ["Overview", "Commits"];',
+                '+  return ["Overview", "Files", "Commits"];',
+                " }",
+              ].join("\n"),
+            ),
+          }),
         ],
       }),
       grid({

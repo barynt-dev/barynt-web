@@ -41,6 +41,22 @@ button.bui-card-more > .bui-icon { margin-left: auto; }
 .bui-stage[data-state="danger"] { --tone: var(--barynt-color-danger); color: var(--tone); font-weight: var(--barynt-font-weight-semibold); }
 .bui-switch[data-bare] { justify-content: flex-start; }
 .bui-label[data-hidden] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bui-code-diff { max-width: 100%; max-height: 56vh; overflow: auto; background: var(--barynt-color-surface-sunken); border: 1px solid var(--barynt-color-border); border-radius: var(--barynt-radius-md); }
+.bui-code-diff-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-family: var(--barynt-font-family-mono, ui-monospace, monospace); font-size: var(--barynt-font-size-xs); line-height: 1.6; }
+.bui-code-diff-table td { padding: 0; vertical-align: top; }
+.bui-code-diff-table td + td { border-inline-start: 1px solid var(--barynt-color-border); }
+.bui-code-diff-table .bui-code-diff-heading { padding: var(--barynt-space-1) var(--barynt-space-2); background: var(--barynt-color-surface-hovered); color: var(--barynt-color-text-subtle); overflow-wrap: anywhere; }
+.bui-code-diff-line { display: flex; align-items: flex-start; min-height: 1.6em; padding-inline-end: var(--barynt-space-2); }
+.bui-code-diff-number { flex: 0 0 4ch; padding-inline-end: var(--barynt-space-1); text-align: end; color: var(--barynt-color-text-subtle); user-select: none; }
+.bui-code-diff-marker { flex: 0 0 2ch; text-align: center; user-select: none; }
+.bui-code-diff-text { flex: 1; min-width: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.bui-code-diff-added { background: color-mix(in srgb, var(--barynt-color-success) 14%, transparent); }
+.bui-code-diff-removed { background: color-mix(in srgb, var(--barynt-color-danger) 14%, transparent); }
+.bui-code-diff-added .bui-code-diff-marker { color: var(--barynt-color-success); }
+.bui-code-diff-removed .bui-code-diff-marker { color: var(--barynt-color-danger); }
+.bui-code-diff-empty { background: var(--barynt-color-surface-hovered); }
+.bui-code-diff-note { color: var(--barynt-color-text-subtle); }
+.bui-code-diff-table .bui-code-diff-annotation { padding: var(--barynt-space-2); }
 .bui-logview { display: flex; flex-direction: column; gap: var(--barynt-space-2); min-width: 0; }
 .bui-logview-bar { display: flex; align-items: center; gap: var(--barynt-space-1); flex-wrap: wrap; }
 .bui-logview-bar > .bui-input { flex: 1 1 12rem; min-width: 0; height: 2rem; }

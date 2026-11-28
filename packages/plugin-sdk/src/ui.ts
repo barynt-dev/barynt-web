@@ -15,6 +15,12 @@ export {
   tokenVariable,
 } from "./tokens";
 export {
+  codeDiff,
+  type DiffHunk,
+  type DiffLine,
+  parseUnifiedDiff,
+} from "./ui/codeDiff";
+export {
   type Child,
   type Field,
   type FieldOptions,
