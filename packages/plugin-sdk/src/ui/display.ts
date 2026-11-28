@@ -385,6 +385,7 @@ export function userNote(options: {
   tag?: string;
   status?: { text: string; tone?: Tone };
   text?: string;
+  expandedContent?: HTMLElement;
 }): HTMLElement {
   styled();
   const name = el("span", "bui-note-name", options.name);
@@ -411,13 +412,22 @@ export function userNote(options: {
       icon("message-square", { size: 13 }),
       el("span", undefined, words),
     );
+    const expanded = options.expandedContent;
+    if (expanded) {
+      expanded.id ||= nextId();
+      expanded.hidden = true;
+      expanded.classList.add("bui-note-expanded");
+      line.setAttribute("aria-controls", expanded.id);
+    }
     line.type = "button";
     line.setAttribute("aria-expanded", "false");
     line.addEventListener("click", () => {
       const open = line.getAttribute("aria-expanded") !== "true";
       line.setAttribute("aria-expanded", String(open));
+      if (expanded) expanded.hidden = !open;
     });
     node.append(line);
+    if (expanded) node.append(expanded);
   }
   return node;
 }

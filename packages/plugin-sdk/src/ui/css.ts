@@ -349,6 +349,9 @@ button.bui-link { display: inline; padding: 0; border: 0; background: none; font
 .bui-note-text > .bui-icon { flex: none; position: relative; top: 0.125rem; }
 .bui-note-text > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bui-note-text[aria-expanded="true"] > span { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--barynt-color-text); }
+.bui-note-text[aria-controls] > span { white-space: nowrap; }
+.bui-note-expanded { padding-inline-start: var(--barynt-space-4); }
+.bui-note-expanded[hidden] { display: none; }
 .bui-note-text:focus-visible { outline: 2px solid var(--barynt-color-focus); outline-offset: 2px; border-radius: var(--barynt-radius-sm); }
 .bui-user { display: inline-flex; align-items: center; gap: var(--barynt-space-2); min-width: 0; }
 .bui-user-text { display: flex; flex-direction: column; min-width: 0; }
@@ -537,6 +540,18 @@ button.bui-list-title:focus-visible { outline: none; }
 .bui-accordion-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bui-accordion-body { padding: 0 0.875rem 0.875rem; font-size: var(--barynt-font-size-sm); }
 
+.bui-markdown { font-size: var(--barynt-font-size-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.bui-markdown > :first-child { margin-block-start: 0; }
+.bui-markdown > :last-child { margin-block-end: 0; }
+.bui-markdown a { color: var(--barynt-color-primary); }
+.bui-markdown pre { padding: var(--barynt-space-2); overflow: auto; white-space: pre; }
+.bui-markdown pre, .bui-markdown :not(pre) > code { background: var(--barynt-color-surface-sunken); border-radius: var(--barynt-radius-sm); }
+.bui-markdown blockquote { margin-inline: 0; padding-inline-start: var(--barynt-space-2); border-inline-start: 2px solid var(--barynt-color-border); }
+.bui-markdown input[type="checkbox"] { accent-color: var(--barynt-color-primary); }
+.bui-markdown table { display: block; overflow: auto; border-collapse: collapse; }
+.bui-markdown th, .bui-markdown td { padding: var(--barynt-space-1) var(--barynt-space-2); border: 1px solid var(--barynt-color-border); }
+.bui-markdown-preview { min-height: 5rem; padding: var(--barynt-space-2); }
+.bui-markdown-editor { gap: var(--barynt-space-2); }
 .bui-popover {
   position: fixed; inset: auto; z-index: 10; margin: 0; box-sizing: border-box;
   width: min(24rem, calc(100% - 1rem)); overflow: auto; padding: var(--barynt-space-3);

@@ -111,6 +111,10 @@ export function popover(options: {
         })
       : undefined;
 
+  const resize =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver(position)
+      : undefined;
   let closed = false;
   function close(restoreFocus = false) {
     if (closed) return;
@@ -121,6 +125,7 @@ export function popover(options: {
     view?.removeEventListener("scroll", position, true);
     view?.removeEventListener("resize", position);
     visibility?.disconnect();
+    resize?.disconnect();
     node.remove();
     anchor.removeAttribute("aria-controls");
     anchor.setAttribute("aria-expanded", "false");
@@ -130,6 +135,7 @@ export function popover(options: {
 
   position();
   visibility?.observe(anchor);
+  resize?.observe(node);
   doc.addEventListener("pointerdown", outside, true);
   doc.addEventListener("focusin", outside);
   doc.addEventListener("keydown", handleEscape, true);

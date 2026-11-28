@@ -31,6 +31,10 @@
     "build": "bun build src/index.ts src/testing.ts src/ui.ts --outdir dist --format esm --target browser && bun build src/service.ts --outdir dist --format esm --target node && tsc -p tsconfig.build.json"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "markdown-it": "^15.0.3"
   }
 }
