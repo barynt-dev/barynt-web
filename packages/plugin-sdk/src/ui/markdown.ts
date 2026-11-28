@@ -1,5 +1,5 @@
 import MarkdownIt from "markdown-it";
-import { el, type Field, kitText, styled } from "./core";
+import { type Child, el, type Field, kitText, styled } from "./core";
 import { tabs } from "./data";
 import { textArea } from "./inputs";
 
@@ -64,7 +64,8 @@ export function markdown(
 
 /** A Markdown field with a local preview and editable source. */
 export function markdownEditor(
-  options: MarkdownContext & Parameters<typeof textArea>[0],
+  options: MarkdownContext &
+    Parameters<typeof textArea>[0] & { actions?: Child[] },
 ): Field<string> & { select(start: number, end: number): void } {
   const field = textArea(options);
   const input = field.el.querySelector("textarea");
@@ -75,6 +76,7 @@ export function markdownEditor(
   };
   const control = tabs({
     label: options.label,
+    actions: options.actions,
     tabs: [
       { id: "write", label: kitText("markdownWrite"), content: field.el },
       { id: "preview", label: kitText("markdownPreview"), content: preview },

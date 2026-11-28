@@ -70,6 +70,8 @@ export interface Tab {
 /** Tabs. Arrow keys move between them, as screen readers expect. */
 export function tabs(options: {
   tabs: Tab[];
+  /** Controls alongside the tab list, outside its keyboard navigation. */
+  actions?: Child[];
   value?: string;
   /** What the tabs are about, for screen readers. */
   label?: string;
@@ -132,7 +134,17 @@ export function tabs(options: {
     open(next.dataset.tab ?? "", true);
     next.focus();
   });
-  root.append(listEl, ...panels.values());
+  root.append(
+    options.actions?.length
+      ? el(
+          "div",
+          "bui-tabs-header",
+          listEl,
+          el("div", "bui-tabs-actions", ...options.actions),
+        )
+      : listEl,
+    ...panels.values(),
+  );
   open(current, false);
   return Object.assign(root, {
     selectTab(id: string) {

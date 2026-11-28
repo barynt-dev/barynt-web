@@ -222,6 +222,8 @@ export function codeDiff(options: {
   revision?: "old" | "new";
   query?: string;
   lineAction?: (line: DiffLine, side: "old" | "new") => HTMLElement | undefined;
+  /** Use the entire diff width for each annotation in a split view. */
+  annotationWidth?: "full";
   annotation?: (line: DiffLine, side: "old" | "new") => HTMLElement | undefined;
 }): HTMLElement & {
   jumpChange(direction: -1 | 1): void;
@@ -323,7 +325,14 @@ export function codeDiff(options: {
         !options.split && right?.kind === "context"
           ? options.annotation?.(right, "old")
           : undefined;
-      if (leftNote || rightNote || contextNote) {
+      if (options.split && options.annotationWidth === "full") {
+        for (const note of [leftNote, rightNote]) {
+          if (!note) continue;
+          const cell = el("td", "bui-code-diff-annotation", note);
+          cell.colSpan = 2;
+          body.append(el("tr", undefined, cell));
+        }
+      } else if (leftNote || rightNote || contextNote) {
         body.append(
           el(
             "tr",

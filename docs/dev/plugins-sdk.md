@@ -812,7 +812,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 | `pathChange({ before, after, beforeLabel, afterLabel })` | Displays the common directory once, with an arrow and emphasis on changed path segments. |
 | `diffStat({ added, removed })` | "+9 −4" |
 | `splitPane({ sidebar, content })` | Places navigation or filters beside a detail pane and stacks the two on a narrow frame. |
-| `codeDiff({ label, hunks, split?, sides?, revision?, query?, lineAction?, annotation? })` | Scrollable text changes with old and new line numbers, in one column or side by side. `parseUnifiedDiff(patch)` reads a single file's unified patch. Use `alignFileDiff(hunks, before, after)` to fill unchanged lines around verified patch hunks and `codeFileLines(contents, side)` for a single revision, `sides` for the split headings with optional `oldDetail` and `newDetail` paths, and `query` for literal highlights. `jumpChange(direction)` and `jumpMatch(direction)` scroll within the viewer. `lineAction` adds controls and `annotation` adds content below a line. |
+| `codeDiff({ label, hunks, split?, sides?, revision?, query?, lineAction?, annotation?, annotationWidth? })` | Scrollable text changes with old and new line numbers, in one column or side by side. `parseUnifiedDiff(patch)` reads a single file's unified patch. Use `alignFileDiff(hunks, before, after)` to fill unchanged lines around verified patch hunks and `codeFileLines(contents, side)` for a single revision, `sides` for the split headings with optional `oldDetail` and `newDetail` paths, and `query` for literal highlights. `jumpChange(direction)` and `jumpMatch(direction)` scroll within the viewer. `lineAction` adds controls and `annotation` adds content below a line. Use `annotationWidth: "full"` to span both panes in split view. |
 
 ### Data and numbers
 
@@ -820,7 +820,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 | --- | --- |
 | `table({ columns, rows, caption?, empty? })` | rows under headings; a cell is text or an element; `align: "end"` for numbers; scrolls sideways when narrow |
 | `keyValue({ items })` | labels and values side by side |
-| `tabs({ tabs, value?, label?, onChange? })` | tabs (arrow keys); a tab's `content` can be a function, drawn when first opened  The returned element's `selectTab(id)` activates and focuses a tab from another control. |
+| `tabs({ tabs, value?, label?, actions?, onChange? })` | tabs (arrow keys); a tab's `content` can be a function, drawn when first opened. Optional actions sit beside the tab list. The returned element's `selectTab(id)` activates and focuses a tab from another control. |
 | `accordion({ items })` | sections that open and close, with optional non-interactive `trailing` content in each heading |
 | `kpi({ value, label, trend? })` | a big number; `trend: { text, good? }` |
 | `list({ items, empty?, variant? })` | rows of `{ title, note?, meta?, href?, onClick?, icon?, tone?, lead?, aside?, onRemove?, removeLabel? }` — one line each, or two with `note` under the title; `lead` puts elements (an id, a hash) before the title, `aside` (badges) on the right, `onRemove` a ✕ at the end; with `href` the whole row opens it, with `onClick` it's a button; `tone` colours the icon. `variant: "cards"` draws each row as an outlined card |
@@ -832,7 +832,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 | Function | What |
 | --- | --- |
 | `markdown({ text, baseUrl? })` | formats Markdown in the frame with embedded HTML disabled. An optional base URL resolves relative links |
-| `markdownEditor({ label, value?, rows?, baseUrl?, onInput? })` | a Markdown text area with a local preview. Use `select(start, end)` to focus and select a range in the source |
+| `markdownEditor({ label, value?, rows?, baseUrl?, actions?, onInput? })` | a Markdown text area with a local preview and optional actions beside its tabs. Use `select(start, end)` to focus and select a range in the source |
 | `popover({ anchor, label, content, onClose? })` | opens non-modal content next to its trigger. Use `close(true)` to close it and return focus to the trigger. Escape and outside clicks also close it |
 | `dialog({ title, content?, actions?, onClose? })` | a dialog over the frame: `open()`, `close()`; Escape and ✕ close it |
 | `confirm({ title, text?, confirmLabel?, cancelLabel?, danger? })` | asks first, resolves `true` or `false` — the sandbox blocks the browser's own `confirm()` |

@@ -523,6 +523,10 @@ button.bui-list-title:focus-visible { outline: none; }
 .bui-kv dd { margin: 0; min-width: 0; }
 
 .bui-tabs { display: flex; flex-direction: column; gap: var(--barynt-space-3); min-width: 0; }
+.bui-tabs-header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--barynt-space-1) var(--barynt-space-2); border-bottom: 1px solid var(--barynt-color-border); min-width: 0; }
+.bui-tabs-header > .bui-tablist { flex: 1 0 auto; max-width: 100%; border-bottom: 0; }
+.bui-tabs-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--barynt-space-1); margin-inline-start: auto; }
+.bui-tabs-actions > [hidden] { display: none; }
 .bui-tablist { display: flex; gap: var(--barynt-space-1); border-bottom: 1px solid var(--barynt-color-border); overflow-x: auto; }
 .bui-tab {
   position: relative; padding: 0.5rem 0.75rem; border: 0; background: none; color: var(--barynt-color-text-subtle);
