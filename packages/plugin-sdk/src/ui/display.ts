@@ -1642,7 +1642,14 @@ export function navList(options: { items: NavListItem[] }): HTMLElement {
       el("span", "bui-nav-label", item.label),
       item.trailing,
       item.meta !== undefined && el("span", "bui-nav-meta", item.meta),
-      icon("chevron-right", { size: 16 }),
+      item.group
+        ? el(
+            "span",
+            "bui-nav-disclosure",
+            icon("plus", { size: 14 }),
+            icon("minus", { size: 14 }),
+          )
+        : icon("chevron-right", { size: 16 }),
     ];
     if (item.group) {
       const { items, open, onToggle } = item.group;
