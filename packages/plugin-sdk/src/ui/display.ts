@@ -1125,11 +1125,14 @@ export interface PipelineStation {
  *  click and a link. Scrolls sideways when there are more than fit. */
 export function pipeline(options: {
   stations: PipelineStation[];
+  /** Use stacked full-width rows when the stops need more room. */
+  layout?: "cards" | "list";
   /** What the stops are, for screen readers. */
   label?: string;
 }): HTMLElement {
   styled();
   const node = el("ol", "bui-pipeline");
+  if (options.layout === "list") node.dataset.layout = "list";
   if (options.label) node.setAttribute("aria-label", options.label);
   for (const station of options.stations) {
     const item = el("li", "bui-station");
@@ -1164,7 +1167,13 @@ export function pipeline(options: {
       station.meta && el("span", "bui-station-meta", station.meta),
     ];
     if (station.onClick) {
-      const b = el("button", "bui-station-main", ...body);
+      const b = el(
+        "button",
+        "bui-station-main",
+        ...body,
+        options.layout === "list" &&
+          el("span", "bui-station-next", icon("chevron-right", { size: 15 })),
+      );
       b.type = "button";
       const onClick = station.onClick;
       b.addEventListener("click", () => onClick());
@@ -1175,6 +1184,7 @@ export function pipeline(options: {
       const a = el(
         "a",
         "bui-station-link",
+        options.layout === "list" && station.link.label,
         icon("external-link", { size: 13 }),
       );
       a.href = href;

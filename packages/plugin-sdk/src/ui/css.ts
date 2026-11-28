@@ -138,6 +138,23 @@ button.bui-station-main:focus-visible { outline: 2px solid var(--barynt-color-fo
 .bui-station > .bui-station-link { position: absolute; bottom: 0.3125rem; right: 0.3125rem; display: inline-flex; padding: 0.1875rem; border-radius: var(--barynt-radius-sm); color: var(--barynt-color-text-subtle); }
 .bui-station-link:hover { color: var(--barynt-color-text); background: var(--barynt-color-surface-hovered); }
 .bui-station-link:focus-visible { outline: 2px solid var(--barynt-color-focus); outline-offset: 1px; }
+.bui-pipeline[data-layout="list"] { grid-auto-flow: row; grid-auto-columns: minmax(0, 1fr); overflow: visible; }
+.bui-pipeline[data-layout="list"] .bui-station { align-items: center; background: var(--barynt-color-surface); }
+.bui-pipeline[data-layout="list"] .bui-station[data-state="pending"]:has(button) { border-style: solid; }
+.bui-pipeline[data-layout="list"] .bui-station-main {
+  align-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center;
+  column-gap: var(--barynt-space-2); padding: var(--barynt-space-2) var(--barynt-space-3); text-align: start;
+}
+.bui-pipeline[data-layout="list"] .bui-station-bar { display: none; }
+.bui-pipeline[data-layout="list"] .bui-station-label { grid-column: 1; }
+.bui-pipeline[data-layout="list"] .bui-station-status { grid-column: 1; }
+.bui-pipeline[data-layout="list"] .bui-station-meta { grid-column: 1; white-space: normal; overflow-wrap: anywhere; font-size: var(--barynt-font-size-xs); }
+.bui-pipeline[data-layout="list"] .bui-station-next { grid-column: 2; grid-row: 1 / span 3; align-self: center; display: flex; color: var(--barynt-color-text-subtle); }
+.bui-pipeline[data-layout="list"] .bui-station-link {
+  position: static; margin-inline-end: var(--barynt-space-2); flex: none; align-items: center; gap: var(--barynt-space-1);
+  padding: var(--barynt-space-2); color: var(--barynt-color-primary); font-size: var(--barynt-font-size-xs); font-weight: var(--barynt-font-weight-medium); text-decoration: none;
+}
+.bui-pipeline[data-layout="list"] .bui-station:has(.bui-station-link) :is(.bui-station-status, .bui-station-meta) { padding-right: 0; }
 .bui-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--barynt-space-3); }
 /* Its actions stay on one line beside the title; the title wraps instead. */
 .bui-card-head > .bui-row { flex: none; flex-wrap: nowrap; }
