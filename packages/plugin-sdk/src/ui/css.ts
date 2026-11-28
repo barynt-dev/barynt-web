@@ -281,6 +281,9 @@ button.bui-link { display: inline; padding: 0; border: 0; background: none; font
   cursor: pointer; transition: filter var(--barynt-duration-fast), background var(--barynt-duration-fast);
 }
 .bui-button[data-size="sm"] { min-height: var(--barynt-size-control-sm); padding: 0 0.625rem; font-size: var(--barynt-font-size-xs); }
+.bui-button.bui-menu-trigger { justify-content: space-between; min-width: 0; }
+.bui-menu-trigger-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bui-menu-trigger .bui-icon { flex: none; }
 .bui-button[data-variant="primary"] { color: var(--barynt-color-primary-text); background: var(--barynt-color-primary); }
 .bui-button[data-variant="secondary"] { color: var(--barynt-color-text); background: var(--barynt-color-surface-hovered); border-color: var(--barynt-color-border); }
 .bui-button[data-variant="ghost"] { color: var(--barynt-color-text-subtle); background: none; }

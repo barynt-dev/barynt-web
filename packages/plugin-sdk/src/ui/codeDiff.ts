@@ -7,6 +7,8 @@ export interface DiffLine {
   newLine?: number;
 }
 
+const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+
 export interface DiffHunk {
   heading: string;
   lines: DiffLine[];
@@ -19,10 +21,10 @@ export function parseUnifiedDiff(patch: string): DiffHunk[] {
   let oldLine = 0;
   let newLine = 0;
   for (const line of patch.split(/\r?\n/)) {
-    const header = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    const header = HUNK_HEADER.exec(line);
     if (header) {
       oldLine = Number(header[1]);
-      newLine = Number(header[2]);
+      newLine = Number(header[3]);
       current = { heading: line, lines: [] };
       hunks.push(current);
       continue;
@@ -80,23 +82,85 @@ function splitRows(
   return rows;
 }
 
+function sourceLines(contents: string): string[] {
+  const lines = contents.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  return lines;
+}
+
 /** Numbered text from a single revision, usable with the same viewer as a diff. */
 export function codeFileLines(
   contents: string,
   side: "old" | "new",
 ): DiffHunk[] {
-  const lines = contents.split(/\r?\n/);
-  if (lines.at(-1) === "") lines.pop();
   return [
     {
       heading: "",
-      lines: lines.map((text, index) => ({
+      lines: sourceLines(contents).map((text, index) => ({
         kind: "context",
         text,
         ...(side === "old" ? { oldLine: index + 1 } : { newLine: index + 1 }),
       })),
     },
   ];
+}
+
+/** Expands a patch with unchanged lines from its exact source revisions.
+ *  Returns null for incomplete patches or different source revisions. */
+export function alignFileDiff(
+  hunks: DiffHunk[],
+  before: string,
+  after: string,
+): DiffHunk[] | null {
+  const old = sourceLines(before);
+  const next = sourceLines(after);
+  const lines: DiffLine[] = [];
+  let left = 0;
+  let right = 0;
+  const context = (oldEnd: number, newEnd: number) => {
+    if (
+      oldEnd - left !== newEnd - right ||
+      oldEnd < left ||
+      oldEnd > old.length ||
+      newEnd > next.length
+    )
+      return false;
+    while (left < oldEnd) {
+      if (old[left] !== next[right]) return false;
+      lines.push({
+        kind: "context",
+        text: old[left],
+        oldLine: ++left,
+        newLine: ++right,
+      });
+    }
+    return true;
+  };
+  if (!hunks.length && (!old.length || !next.length)) {
+    for (const [index, text] of old.entries())
+      lines.push({ kind: "removed", text, oldLine: index + 1 });
+    for (const [index, text] of next.entries())
+      lines.push({ kind: "added", text, newLine: index + 1 });
+    return [{ heading: "", lines }];
+  }
+  for (const hunk of hunks) {
+    const range = HUNK_HEADER.exec(hunk.heading);
+    if (!range) return null;
+    const oldCount = Number(range[2] ?? 1);
+    const newCount = Number(range[4] ?? 1);
+    const oldStart = Number(range[1]) - Number(oldCount > 0);
+    const newStart = Number(range[3]) - Number(newCount > 0);
+    if (!context(oldStart, newStart)) return null;
+    for (const line of hunk.lines) {
+      if (line.oldLine !== undefined && old[left++] !== line.text) return null;
+      if (line.newLine !== undefined && next[right++] !== line.text)
+        return null;
+      lines.push(line);
+    }
+    if (left !== oldStart + oldCount || right !== newStart + newCount)
+      return null;
+  }
+  return context(old.length, next.length) ? [{ heading: "", lines }] : null;
 }
 
 function changedSpan(text: string, other: string): [number, number] {

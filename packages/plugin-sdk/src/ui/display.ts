@@ -947,21 +947,32 @@ export interface MenuItem {
  * off by a small one; elsewhere the kit draws it below the button.
  */
 export function menuButton(options: {
-  items: MenuItem[];
+  items: MenuItem[] | (() => MenuItem[]);
+  /** Visible trigger text. Omit for a compact icon button. */
+  text?: string;
   /** Its accessible name and tip — "More" by default. */
   label?: string;
   icon?: IconName;
-}): HTMLButtonElement {
+}): HTMLButtonElement & { setText(text: string): void } {
   styled();
   const label = options.label ?? kitText("more");
+  const caption = el("span", "bui-menu-trigger-text", options.text);
+  const textual = options.text !== undefined;
   const node = el(
     "button",
-    "bui-copy-button",
-    icon(options.icon ?? "ellipsis", { size: 15 }),
+    textual ? "bui-button bui-menu-trigger" : "bui-copy-button",
+    textual && caption,
+    icon(options.icon ?? (textual ? "chevron-down" : "ellipsis"), { size: 15 }),
   );
+  if (textual) {
+    node.setAttribute("aria-description", options.text ?? "");
+    node.dataset.size = "sm";
+    node.dataset.variant = "secondary";
+  }
   node.type = "button";
   node.setAttribute("aria-label", label);
   node.setAttribute("aria-haspopup", "menu");
+  node.setAttribute("aria-expanded", "false");
   node.dataset.buiTip = label;
   let open: HTMLElement | null = null;
   const close = () => {
@@ -981,11 +992,14 @@ export function menuButton(options: {
       skip = false;
       return;
     }
+    const items =
+      typeof options.items === "function" ? options.items() : options.items;
     if (uiHost.menu) {
       const r = node.getBoundingClientRect();
       shown = true;
+      node.setAttribute("aria-expanded", "true");
       const picked = await uiHost.menu(
-        options.items.map((item, i) => ({
+        items.map((item, i) => ({
           id: String(i),
           label: item.label,
           ...(item.icon && { icon: `lucide:${item.icon}` }),
@@ -994,13 +1008,14 @@ export function menuButton(options: {
         { x: r.left, y: r.top, width: r.width, height: r.height },
       );
       shown = false;
-      if (picked !== null) options.items[Number(picked)]?.onClick();
+      node.setAttribute("aria-expanded", "false");
+      if (picked !== null) items[Number(picked)]?.onClick();
       return;
     }
     if (open) return close();
     open = el("div", "bui-menu");
     open.setAttribute("role", "menu");
-    for (const item of options.items) {
+    for (const item of items) {
       const entry = el(
         "button",
         "bui-menu-item",
@@ -1018,9 +1033,17 @@ export function menuButton(options: {
     }
     node.after(open);
     node.setAttribute("aria-expanded", "true");
-    setTimeout(() => document.addEventListener("click", close, { once: true }));
+    setTimeout(() => {
+      if (open)
+        node.ownerDocument.addEventListener("click", close, { once: true });
+    });
   });
-  return node;
+  return Object.assign(node, {
+    setText(text: string) {
+      caption.textContent = text;
+      node.setAttribute("aria-description", text);
+    },
+  });
 }
 
 /** A value to copy — a branch, a hash, a command: a click on it copies it

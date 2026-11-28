@@ -15,6 +15,7 @@ export {
   tokenVariable,
 } from "./tokens";
 export {
+  alignFileDiff,
   codeDiff,
   codeFileLines,
   type DiffHunk,
