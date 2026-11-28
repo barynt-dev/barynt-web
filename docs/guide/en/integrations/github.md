@@ -38,7 +38,7 @@ The card in **Pull Requests** shows when the pull request opened and how long it
 
 ## Deployments
 
-The **Deployments** section lists environments in project stage order. Each row shows its status and last recorded update. A dashed **Not deployed yet** row represents an expected stage with no deployment for this issue. **Open app** links directly to a single successful environment. For a stage with multiple environments, open its row to see each environment’s status and app link.
+The **Deployments** section shows only stages with deployments for this issue, in project stage order. The first three appear side by side as cards. Additional stages appear in a list below. Each stage shows its status and last recorded update. **Open app** links directly to a single successful environment. For a stage with multiple environments, open its row to see each environment’s status and app link.
 
 A stage gathers what belongs to it: several previews (one stop, with their number), regions (`prod-eu`, `prod-us` — _2/3 regions_, the number ready), services (`api-staging`, `web-staging`). With two services or more, **By service** shows a table instead: services down, stages across.
 

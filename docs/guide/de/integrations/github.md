@@ -40,7 +40,7 @@ Die Karte im Bereich **Pull Requests** zeigt, wann der Pull Request eröffnet wu
 
 ## Deployments
 
-Der Abschnitt **Deployments** zeigt die Umgebungen als Liste in der Reihenfolge der Projektstufen. Jede Zeile zeigt den Status und den letzten erfassten Zeitpunkt. Eine gestrichelte Zeile mit **Noch nicht deployt** steht für eine erwartete Stufe ohne Deployment für dieses Issue. **App öffnen** führt bei einer einzelnen erfolgreichen Umgebung direkt zur laufenden Anwendung. Bei mehreren Umgebungen öffnet die Stufe eine Liste mit den jeweiligen Status und App-Links.
+Der Abschnitt **Deployments** zeigt nur Stufen mit Deployments für dieses Issue, in der Reihenfolge der Projektstufen. Die ersten drei stehen als Karten nebeneinander, weitere Stufen folgen darunter als Liste. Jede Stufe zeigt ihren Status und den letzten erfassten Zeitpunkt. **App öffnen** führt bei einer einzelnen erfolgreichen Umgebung direkt zur laufenden Anwendung. Bei mehreren Umgebungen öffnet die Stufe eine Liste mit den jeweiligen Status und App-Links.
 
 Eine Stufe fasst zusammen, was zu ihr gehört: mehrere Previews (eine Station mit ihrer Zahl), Regionen (`prod-eu`, `prod-us` — _2/3 Regionen_, die Anzahl bereiter Regionen), Dienste (`api-staging`, `web-staging`). Ab zwei Diensten zeigt **Nach Diensten anzeigen** eine Tabelle: Dienste untereinander, Stufen nebeneinander.
 
