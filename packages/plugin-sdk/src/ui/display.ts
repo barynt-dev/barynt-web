@@ -148,7 +148,7 @@ export function divider(): HTMLHRElement {
  *  — a sidebar's width. */
 export function card(options: {
   title?: string;
-  description?: string;
+  description?: string | HTMLElement;
   children?: Child[];
   actions?: Child[];
   tone?: Tone;
@@ -196,7 +196,7 @@ export function card(options: {
   if (options.tone && options.tone !== "neutral")
     node.dataset.tone = options.tone;
   if (options.compact) node.dataset.compact = "";
-  if (options.title || options.actions) {
+  if (options.title || options.description || options.actions) {
     const head = el("div", "bui-card-head");
     const titles = el("div");
     if (options.title) {
@@ -206,8 +206,14 @@ export function card(options: {
       node.setAttribute("aria-labelledby", id);
       titles.append(title);
     }
-    if (options.description)
-      titles.append(el("p", "bui-card-desc", options.description));
+    if (options.description) {
+      const description =
+        typeof options.description === "string"
+          ? el("p", undefined, options.description)
+          : options.description;
+      description.classList.add("bui-card-desc");
+      titles.append(description);
+    }
     head.append(titles);
     if (options.actions) head.append(el("div", "bui-row", ...options.actions));
     node.append(head);

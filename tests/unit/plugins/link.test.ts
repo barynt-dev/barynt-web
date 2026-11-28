@@ -186,6 +186,41 @@ describe("keeping an entry", () => {
     ).toMatchObject({ review: "changes_requested" });
   });
 
+  it("keeps pull request timing from webhooks and clears the end when reopened", () => {
+    const createdAt = "2026-11-19T10:00:00Z";
+    const endedAt = "2026-11-21T10:00:00Z";
+    const [closed] = read("pull_request", {
+      action: "closed",
+      pull_request: pr({
+        state: "closed",
+        created_at: createdAt,
+        closed_at: endedAt,
+      }),
+    });
+    expect(closed.entry).toMatchObject({ createdAt, endedAt });
+    expect(
+      mergeEntry(closed.entry, { ...prEntry(), state: "closed" }),
+    ).toMatchObject({
+      createdAt,
+      endedAt,
+    });
+    expect(mergeEntry(closed.entry, prEntry())).toMatchObject({
+      state: "open",
+      createdAt,
+    });
+    expect(mergeEntry(closed.entry, prEntry())).not.toHaveProperty("endedAt");
+    const [merged] = read("pull_request", {
+      action: "closed",
+      pull_request: pr({
+        state: "closed",
+        merged: true,
+        created_at: createdAt,
+        merged_at: endedAt,
+      }),
+    });
+    expect(merged.entry).toMatchObject({ state: "merged", createdAt, endedAt });
+  });
+
   it("gathers check runs by name, and starts over on a new commit", () => {
     const run = (
       name: string,

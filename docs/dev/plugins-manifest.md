@@ -737,7 +737,7 @@ issues showing the plugin ask it again on their own.
 
 | GitHub event | Entry (`value.kind`) | Key |
 | --- | --- | --- |
-| `pull_request`, `pull_request_review` | `pull_request`: `repo`, `number`, `title`, `state` (`draft`/`open`/`merged`/`closed`), `review` (`approved`/`changes_requested`/`null`), `url`, `branch`, `base`, `author`, `additions`, `deletions` | `pr:<owner>:<repo>:<number>` |
+| `pull_request`, `pull_request_review` | `pull_request`: `repo`, `number`, `title`, `state` (`draft`/`open`/`merged`/`closed`), `review` (`approved`/`changes_requested`/`null`), `url`, `branch`, `base`, `author`, `additions`, `deletions`, optional `createdAt` and `endedAt` | `pr:<owner>:<repo>:<number>` |
 | `create`, `delete` (branches), `push` deleting one | `branch`: `repo`, `name`, `url`, `deleted` | `branch:<owner>:<repo>:<hash>` |
 | `push` | `commit`: `repo`, `sha`, `message` (first line), `url`, `author`, `branch` — the last 20 | `commit:<owner>:<repo>:<sha12>` |
 | `check_run`, `check_suite` | `checks`: `repo`, `branch`, `sha`, `state` (`pending`/`success`/`failure`/`neutral`), `runs` (`name`, `state`, `url`) | `checks:<owner>:<repo>:<hash>` |

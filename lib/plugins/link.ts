@@ -26,6 +26,8 @@ export interface PullRequestEntry {
   /** The commit a merge made — what a deployment of the target branch
    *  is matched against. */
   mergeSha?: string | null;
+  createdAt?: string;
+  endedAt?: string;
   at: string;
 }
 
@@ -206,6 +208,13 @@ function pullRequest(
         : pr.draft === true
           ? "draft"
           : "open";
+  const createdAt = str(pr.created_at, 64);
+  const endedAt =
+    state === "merged"
+      ? str(pr.merged_at, 64)
+      : state === "closed"
+        ? str(pr.closed_at, 64)
+        : null;
   const title = str(pr.title) ?? "";
   const description = str(pr.body, 4000) ?? "";
   const trigger: LinkTrigger | undefined =
@@ -242,6 +251,8 @@ function pullRequest(
       additions: num(pr.additions),
       deletions: num(pr.deletions),
       mergeSha: state === "merged" ? str(pr.merge_commit_sha, 64) : null,
+      ...(createdAt && { createdAt }),
+      ...(endedAt && { endedAt }),
       at,
     },
     texts: [branch ?? "", title, description],
@@ -651,6 +662,13 @@ export function mergeEntry(existing: unknown, incoming: LinkEntry): LinkEntry {
       additions: incoming.additions ?? was.additions ?? null,
       deletions: incoming.deletions ?? was.deletions ?? null,
       mergeSha: incoming.mergeSha ?? was.mergeSha ?? null,
+      ...(was.createdAt && !incoming.createdAt && { createdAt: was.createdAt }),
+      ...(was.endedAt &&
+        !incoming.endedAt &&
+        incoming.state === was.state &&
+        (incoming.state === "closed" || incoming.state === "merged") && {
+          endedAt: was.endedAt,
+        }),
     };
   }
   if (incoming.kind === "checks") {
