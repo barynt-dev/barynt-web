@@ -91,6 +91,8 @@ button.bui-card-more > .bui-icon { margin-left: auto; }
 .bui-log-line[data-tone="danger"] .bui-log-text { color: var(--barynt-color-danger); }
 .bui-log-line[data-hit] { background: color-mix(in srgb, var(--barynt-color-amber) 18%, transparent); }
 .bui-log-line[data-current] { background: color-mix(in srgb, var(--barynt-color-amber) 38%, transparent); }
+.bui-log-match { color: var(--barynt-color-text); background: color-mix(in srgb, var(--barynt-color-amber) 32%, var(--barynt-color-surface-sunken)); border-radius: 2px; box-shadow: inset 0 -1px var(--barynt-color-amber); }
+.bui-log-line[data-current] .bui-log-match { background: color-mix(in srgb, var(--barynt-color-amber) 48%, var(--barynt-color-surface-sunken)); box-shadow: inset 0 0 0 1px var(--barynt-color-amber); }
 .bui-log-text [data-color="red"] { color: var(--barynt-color-red); }
 .bui-log-text [data-color="green"] { color: var(--barynt-color-green); }
 .bui-log-text [data-color="yellow"] { color: var(--barynt-color-amber); }

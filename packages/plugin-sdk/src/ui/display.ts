@@ -1300,6 +1300,36 @@ function logText(line: LogLine): HTMLElement {
   return node;
 }
 
+/** Highlights literal matches while keeping the log's styled text runs. */
+function highlightLogText(node: HTMLElement, search: RegExp) {
+  const matches = (node.textContent ?? "").matchAll(search);
+  let match = matches.next().value;
+  let offset = 0;
+  const runs = node.children.length ? Array.from(node.children) : [node];
+  for (const run of runs) {
+    const value = run.textContent ?? "";
+    const end = offset + value.length;
+    if (match && match.index < end) {
+      const children = document.createDocumentFragment();
+      let from = 0;
+      while (match && match.index < end) {
+        const start = Math.max(0, match.index - offset);
+        const matchEnd = match.index + match[0].length;
+        const to = Math.min(value.length, matchEnd - offset);
+        children.append(value.slice(from, start));
+        if (to > start)
+          children.append(el("mark", "bui-log-match", value.slice(start, to)));
+        from = to;
+        if (matchEnd > end) break;
+        match = matches.next().value;
+      }
+      children.append(value.slice(from));
+      run.replaceChildren(children);
+    }
+    offset = end;
+  }
+}
+
 /** A part of a `logView` — a job's step: its own lines under a head with
  *  its state, name and how long it took. */
 export interface LogSection {
@@ -1421,7 +1451,7 @@ export function logView(options: {
       ? requestAnimationFrame
       : (fn: () => void) => setTimeout(fn, 0);
 
-  let search = "";
+  let search: RegExp | null = null;
   let hits: HTMLElement[] = [];
   let at = -1;
   const count = el("span", "bui-logview-count", "");
@@ -1492,15 +1522,19 @@ export function logView(options: {
 
   // Searching all of it: the blocks with a hit drawn and opened.
   function mark(b: Block) {
-    for (const r of b.rows ?? []) {
+    b.rows?.forEach((row, index) => {
+      const content = row.querySelector(".bui-log-text");
+      if (!content) return;
       const hit =
-        search !== "" &&
-        (r.querySelector(".bui-log-text")?.textContent ?? "")
-          .toLowerCase()
-          .includes(search);
-      r.toggleAttribute("data-hit", hit);
-      r.removeAttribute("data-current");
-    }
+        search !== null && (content.textContent ?? "").search(search) >= 0;
+      if (hit || row.hasAttribute("data-hit")) {
+        const updated = logText(b.lines[index]);
+        if (hit && search) highlightLogText(updated, search);
+        content.replaceWith(updated);
+      }
+      row.toggleAttribute("data-hit", hit);
+      row.removeAttribute("data-current");
+    });
   }
   const scrollToHit = (box: HTMLElement, row: HTMLElement) => {
     const viewportTop = box.getBoundingClientRect().top + box.clientTop;
@@ -1533,15 +1567,21 @@ export function logView(options: {
     reveal(hits[at]);
   };
   const find = (q: string) => {
-    search = q.trim().toLowerCase();
+    const query = q.trim();
+    const pattern = query
+      ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "giu")
+      : null;
+    search = pattern;
     hits = [];
     at = -1;
     for (const b of blocks) {
-      const any =
-        search !== "" &&
-        b.lines.some((l) => l.text.toLowerCase().includes(search));
-      if (any) draw(b);
-      mark(b);
+      if (
+        !b.rows &&
+        pattern &&
+        b.lines.some((l) => l.text.search(pattern) >= 0)
+      )
+        draw(b);
+      else mark(b);
       hits.push(...(b.rows ?? []).filter((r) => r.hasAttribute("data-hit")));
     }
     count.style.minWidth = `max(2.5rem, ${String(hits.length).length * 2 + 1}ch)`;

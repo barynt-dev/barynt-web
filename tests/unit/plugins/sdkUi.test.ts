@@ -185,6 +185,41 @@ describe("the UI kit", () => {
     expect(groups[0].open).toBe(true);
   });
 
+  it("highlights literal search text across styled runs and clears it with the query", () => {
+    const node = logView({
+      tools: true,
+      lines: [
+        {
+          text: "/home/Runner.js/runner.js",
+          parts: [
+            { text: "/home/Run", color: "cyan" },
+            { text: "ner.js/runner.js", bold: true },
+          ],
+        },
+        { text: "runnerXjs" },
+      ],
+    });
+    const input = node.querySelector("input") as HTMLInputElement;
+    input.value = "runner.js";
+    input.dispatchEvent(new window.Event("input") as unknown as Event);
+    expect(node.querySelectorAll("[data-hit]")).toHaveLength(1);
+    expect(
+      [...node.querySelectorAll("mark")].map((part) => part.textContent),
+    ).toEqual(["Run", "ner.js", "runner.js"]);
+    expect(node.querySelector('[data-color="cyan"] mark')?.textContent).toBe(
+      "Run",
+    );
+    expect(
+      node.querySelector("[data-current] .bui-log-text")?.textContent,
+    ).toBe("/home/Runner.js/runner.js");
+    input.value = "";
+    input.dispatchEvent(new window.Event("input") as unknown as Event);
+    expect(node.querySelectorAll("mark, [data-hit]")).toHaveLength(0);
+    expect(node.querySelector('[data-color="cyan"]')?.textContent).toBe(
+      "/home/Run",
+    );
+  });
+
   it("draws a log by its steps — the failed one open, each from line 1 (BARY-238)", () => {
     const node = logView({
       tools: true,
