@@ -106,7 +106,7 @@ describe("rows across the card (BARY-207)", () => {
         i1: [
           row(
             [
-              { type: "icon", icon: "git-pull-request", tone: "success" },
+              { type: "icon", icon: "git-merge", tone: "purple" },
               { type: "text", text: "#410", mono: true, tone: "subtle" },
               { type: "divider" },
               {
@@ -119,7 +119,7 @@ describe("rows across the card (BARY-207)", () => {
               { type: "steps", steps: ["success", "success", "running"] },
               { type: "status", status: "success" },
             ],
-            { tone: "warning" },
+            { tone: "purple" },
           ),
         ],
       },
@@ -128,11 +128,11 @@ describe("rows across the card (BARY-207)", () => {
     );
     expect(out.i1[0]).toMatchObject({
       kind: "row",
-      tone: "warning",
+      tone: "purple",
       // No summary given: its texts.
       text: "#410 Changes requested",
       parts: [
-        { type: "icon", icon: "git-pull-request", tone: "success" },
+        { type: "icon", icon: "git-merge", tone: "purple" },
         { type: "text", text: "#410", mono: true, tone: "subtle" },
         { type: "divider" },
         {

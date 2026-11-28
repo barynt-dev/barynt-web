@@ -1,6 +1,8 @@
 /* Plugins' chips on a card or a row (BARY-151): small, in a tone, the same
    shape as a card's own badges. */
 
+$purple-tone: color-mix(in srgb, var(--purple) 70%, var(--on-surface));
+
 .chips {
   display: inline-flex;
   flex-wrap: wrap;
@@ -33,6 +35,9 @@
 
   &[data-tone="primary"] {
     --tone: var(--primary);
+  }
+  &[data-tone="purple"] {
+    --tone: #{$purple-tone};
   }
   &[data-tone="info"] {
     --tone: var(--info);
@@ -81,6 +86,9 @@
 
   &[data-tone="primary"] {
     --tone: var(--primary);
+  }
+  &[data-tone="purple"] {
+    --tone: #{$purple-tone};
   }
   &[data-tone="info"] {
     --tone: var(--info);
@@ -164,6 +172,9 @@
   &[data-tone="primary"] {
     color: var(--primary);
   }
+  &[data-tone="purple"] {
+    color: $purple-tone;
+  }
   &[data-tone="success"] {
     color: var(--green);
   }
@@ -207,6 +218,9 @@
   }
   &[data-tone="primary"] {
     color: var(--primary);
+  }
+  &[data-tone="purple"] {
+    color: $purple-tone;
   }
   &[data-tone="success"] {
     color: var(--green);
@@ -316,6 +330,9 @@
   &[data-background="primary"] {
     --tone: var(--primary);
   }
+  &[data-background="purple"] {
+    --tone: #{$purple-tone};
+  }
   &[data-background="info"] {
     --tone: var(--info);
   }
@@ -353,6 +370,9 @@
 
   &[data-tone="primary"] {
     --tone: var(--primary);
+  }
+  &[data-tone="purple"] {
+    --tone: #{$purple-tone};
   }
   &[data-tone="info"] {
     --tone: var(--info);
@@ -420,6 +440,9 @@
   flex: none;
   stroke: var(--primary);
 
+  &[data-tone="purple"] {
+    stroke: $purple-tone;
+  }
   &[data-tone="success"] {
     stroke: var(--green);
   }

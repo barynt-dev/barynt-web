@@ -126,6 +126,7 @@ export type BadgeIcon =
 export type BadgeTone =
   | "neutral"
   | "primary"
+  | "purple"
   | "info"
   | "success"
   | "warning"

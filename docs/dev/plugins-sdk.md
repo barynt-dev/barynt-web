@@ -160,7 +160,7 @@ this.registerAction({
 | `ActionResult` | |
 | --- | --- |
 | `message` | a toast, up to 120 characters; without one Barynt says the action ran |
-| `tone` | `neutral`, `primary`, `info`, `success`, `warning`, `danger` |
+| `tone` | `neutral`, `primary`, `purple`, `info`, `success`, `warning`, `danger` |
 | `refresh` | load the page's data again — you changed something |
 | `openPanel` | open this one of your `issuePanels` in the issue |
 | `copy` | text Barynt puts on the clipboard, up to 500 characters — the hidden frame can't |
@@ -280,7 +280,7 @@ this.registerBadges({
 | `badge` | which of your `issueBadges` — what "Display" hides |
 | `text` | up to 24 characters |
 | `icon` | `BadgeIcon`: `clock`, `timer`, `calendar`, `check`, `circle-check`, `circle-x`, `triangle-alert`, `info`, `flag`, `star`, `bug`, `zap`, `lock`, `eye`, `link`, `user`, `message-square`, `git-pull-request`, `git-merge`, `git-branch`, `rocket`, `package`, `pencil`, `trash` |
-| `tone` | `neutral`, `primary`, `info`, `success`, `warning`, `danger` |
+| `tone` | `neutral`, `primary`, `purple`, `info`, `success`, `warning`, `danger` |
 | `tooltip` | up to 120 characters |
 
 At most 3 chips per issue are taken; anything that isn't one of these is
@@ -779,7 +779,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 
 | Function | What |
 | --- | --- |
-| `badge({ text, tone?, icon? })` | a short state: `neutral`, `primary`, `info`, `success`, `warning`, `danger`; `icon` before the text (`lock`, `globe` …) |
+| `badge({ text, tone?, icon? })` | a short state: `neutral`, `primary`, `purple`, `info`, `success`, `warning`, `danger`; `icon` before the text (`lock`, `globe` …) |
 | `tag({ text, color?, onRemove? })` | a coloured tag, removable |
 | `labelChip({ name, color? })` | a label as Barynt shows one |
 | `avatar({ name, color?, size? })`, `user({ name, color?, meta? })` | initials; a person with a line about them |

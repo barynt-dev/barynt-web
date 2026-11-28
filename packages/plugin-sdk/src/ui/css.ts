@@ -263,6 +263,7 @@ button.bui-link { display: inline; padding: 0; border: 0; background: none; font
   color: var(--barynt-color-text); background: var(--barynt-color-surface-hovered);
 }
 .bui-badge[data-tone="primary"] { color: var(--barynt-color-primary-subtle-text); background: var(--barynt-color-primary-subtle); }
+.bui-badge[data-tone="purple"] { color: color-mix(in srgb, var(--barynt-color-purple) 70%, var(--barynt-color-text)); background: color-mix(in srgb, var(--barynt-color-purple) 16%, transparent); }
 .bui-badge[data-tone="info"] { color: var(--barynt-color-info); background: color-mix(in srgb, var(--barynt-color-info) 16%, transparent); }
 .bui-badge[data-tone="success"] { color: var(--barynt-color-success); background: color-mix(in srgb, var(--barynt-color-success) 16%, transparent); }
 .bui-badge[data-tone="warning"] { color: var(--barynt-color-warning); background: color-mix(in srgb, var(--barynt-color-warning) 16%, transparent); }

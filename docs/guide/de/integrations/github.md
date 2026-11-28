@@ -36,7 +36,7 @@ Ein Projekt kann mit mehreren Repositories arbeiten; **Branch erstellen** fragt 
 
 ### Das Fenster eines Pull Requests
 
-Die Karte eines Pull Requests im Panel bleibt kurz: seine Stufen und was als Nächstes kommt. **Details** unten öffnet ein Fenster mit Reitern: **Übersicht** (Status, Branch, Autor, Größe), **Workflows** (die Läufe auf seinem Branch, jeder mit Jobs und Logs), **Reviews** und **Commits**. Auch geschlossene und gemergte Pull Requests öffnen per Klick auf ihre Karte dieselbe Detailansicht. Ein Klick auf **Workflows** führt jederzeit zurück zur Liste der Läufe. **Ansehen** neben „Checks laufen“ oder „Checks fehlgeschlagen“ öffnet es bei den Workflows.
+Die Karte eines Pull Requests im Panel bleibt kurz: seine Stufen und was als Nächstes kommt. **Details** unten öffnet ein Fenster mit Reitern: **Übersicht** (Status, Branch, Autor, Größe), **Workflows** (die Läufe auf seinem Branch, jeder mit Jobs und Logs), **Reviews** und **Commits**. Auch geschlossene und gemergte Pull Requests öffnen per Klick auf ihre Karte dieselbe Detailansicht. Gemergte Pull Requests sind lila, ohne Merge geschlossene rot markiert. Ein Klick auf **Workflows** führt jederzeit zurück zur Liste der Läufe. **Ansehen** neben „Checks laufen“ oder „Checks fehlgeschlagen“ öffnet es bei den Workflows.
 
 ## Deployments
 

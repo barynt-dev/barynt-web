@@ -56,6 +56,7 @@ export type BadgeIcon = keyof typeof BADGE_ICONS;
 export const BADGE_TONES = [
   "neutral",
   "primary",
+  "purple",
   "info",
   "success",
   "warning",

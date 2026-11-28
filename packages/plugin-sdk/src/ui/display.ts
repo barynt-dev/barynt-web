@@ -1,3 +1,4 @@
+import type { BadgeTone } from "../types";
 import {
   append,
   type Child,
@@ -259,7 +260,7 @@ export function card(options: {
 /** A short state in colour: "New", "Failed", "3 open". */
 export function badge(options: {
   text: string;
-  tone?: Tone;
+  tone?: BadgeTone;
   /** A built-in icon before the text — `lock` for private, say. */
   icon?: IconName;
 }): HTMLElement {
