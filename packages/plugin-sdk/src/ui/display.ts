@@ -1550,7 +1550,9 @@ export function logView(options: {
       times.setAttribute("aria-pressed", String(on));
     });
     times.setAttribute("aria-pressed", "false");
-    const folds = options.sections || all.some((l) => l.heading);
+    const folds =
+      blocks.some((b) => b.details && b.lines.length) ||
+      (fold && all.some((l) => l.heading));
     const setAll = (open: boolean) => {
       for (const b of blocks) {
         if (b.details && b.lines.length) {
