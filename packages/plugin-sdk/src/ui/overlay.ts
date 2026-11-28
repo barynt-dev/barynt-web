@@ -100,7 +100,7 @@ export function popover(options: {
   }
 
   function handleEscape(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
     event.stopPropagation();
     close(true);
@@ -123,7 +123,7 @@ export function popover(options: {
     closed = true;
     doc.removeEventListener("pointerdown", outside, true);
     doc.removeEventListener("focusin", outside);
-    doc.removeEventListener("keydown", handleEscape, true);
+    doc.removeEventListener("keydown", handleEscape);
     view?.removeEventListener("scroll", position, true);
     view?.removeEventListener("resize", position);
     visibility?.disconnect();
@@ -140,7 +140,7 @@ export function popover(options: {
   resize?.observe(node);
   doc.addEventListener("pointerdown", outside, true);
   doc.addEventListener("focusin", outside);
-  doc.addEventListener("keydown", handleEscape, true);
+  doc.addEventListener("keydown", handleEscape);
   view?.addEventListener("scroll", position, true);
   view?.addEventListener("resize", position);
   return { el: node, close };

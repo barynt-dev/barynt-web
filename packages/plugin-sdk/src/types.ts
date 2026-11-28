@@ -23,6 +23,7 @@ export type EditorCommand =
 export type EditorNotice =
   | { kind: "ready" | "escape" }
   | { kind: "change"; value: string }
+  | { kind: "slash"; id: string }
   | { kind: "height"; value: number };
 
 export interface EditorConnection {
@@ -31,8 +32,19 @@ export interface EditorConnection {
   close(): void;
 }
 
+export type EditorSlashCommand = {
+  id: string;
+  label: string;
+  keywords?: string[];
+};
+
 export type MountMarkdownEditor = (
-  options: { label: string; placeholder?: string; value: string },
+  options: {
+    label: string;
+    placeholder?: string;
+    value: string;
+    slashCommands?: EditorSlashCommand[];
+  },
   callback: (notice: EditorNotice) => void,
 ) => EditorConnection;
 

@@ -2,6 +2,7 @@ import type {
   EditorBounds,
   EditorCommand,
   EditorNotice,
+  EditorSlashCommand,
   ModalHeight,
   ModalSize,
 } from "@barynt/plugin-sdk";
@@ -214,6 +215,7 @@ export type EditorFrameMessage =
       label: string;
       placeholder?: string;
       value: string;
+      slashCommands?: EditorSlashCommand[];
     }
   | { type: "editor:position"; id: number; bounds: EditorBounds | null }
   | { type: "editor:command"; id: number; command: EditorCommand }
@@ -310,6 +312,35 @@ function parseEditorMessage(
         value: m.value,
         ...(typeof m.placeholder === "string" && {
           placeholder: m.placeholder.slice(0, 240),
+        }),
+        ...(Array.isArray(m.slashCommands) && {
+          slashCommands: m.slashCommands
+            .slice(0, 12)
+            .flatMap((entry: unknown) => {
+              if (!entry || typeof entry !== "object") return [];
+              const { id, label, keywords } = entry as Record<string, unknown>;
+              if (
+                typeof id !== "string" ||
+                !/^[a-z][a-z0-9-]{0,39}$/.test(id) ||
+                typeof label !== "string" ||
+                !label.trim()
+              )
+                return [];
+              return [
+                {
+                  id,
+                  label: label.trim().slice(0, 80),
+                  ...(Array.isArray(keywords) && {
+                    keywords: keywords
+                      .slice(0, 12)
+                      .filter(
+                        (word): word is string => typeof word === "string",
+                      )
+                      .map((word) => word.slice(0, 40)),
+                  }),
+                },
+              ];
+            }),
         }),
       };
     case "editor:position": {

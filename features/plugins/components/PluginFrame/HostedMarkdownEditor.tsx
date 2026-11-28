@@ -4,6 +4,7 @@ import type {
   EditorBounds,
   EditorCommand,
   EditorNotice,
+  EditorSlashCommand,
 } from "@barynt/plugin-sdk";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +27,7 @@ export interface HostedEditorState {
   placeholder?: string;
   value: string;
   bounds: EditorBounds | null;
+  slashCommands?: EditorSlashCommand[];
 }
 
 function editorDocument(source: string) {
@@ -128,6 +130,9 @@ export function HostedMarkdownEditor({
         placeholder={model.placeholder}
         value={document}
         allowImages={false}
+        portableMarkdown
+        slashCommands={model.slashCommands}
+        onSlashCommand={(id) => notice({ kind: "slash", id })}
         onReady={() => {
           callbacks.current.register((command) => {
             switch (command.kind) {

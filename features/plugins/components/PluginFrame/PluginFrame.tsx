@@ -423,13 +423,20 @@ export function PluginFrame({
           toastRef.current?.(message.text);
         } else if (message.type === "editor:mount") {
           if (headless) return;
-          const { id, label, placeholder, value } = message;
+          const { id, label, placeholder, value, slashCommands } = message;
           setEditors((current) =>
             current[id] || Object.keys(current).length >= 4
               ? current
               : {
                   ...current,
-                  [id]: { id, label, placeholder, value, bounds: null },
+                  [id]: {
+                    id,
+                    label,
+                    placeholder,
+                    value,
+                    slashCommands,
+                    bounds: null,
+                  },
                 },
           );
         } else if (message.type === "editor:position") {

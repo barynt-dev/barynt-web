@@ -1,8 +1,15 @@
-import type { EditorCommand, EditorConnection } from "../types";
+import type {
+  EditorCommand,
+  EditorConnection,
+  EditorSlashCommand,
+} from "../types";
 import { el, type Field, fieldShell, styled, uiHost } from "./core";
 import { markdownEditor } from "./markdown";
 
-type Options = Parameters<typeof markdownEditor>[0] & { onEscape?: () => void };
+type Options = Parameters<typeof markdownEditor>[0] & {
+  onEscape?: () => void;
+  slashCommands?: (EditorSlashCommand & { run(): void })[];
+};
 type MarkdownField = Field<string> & {
   show(): void;
   focusEnd(): void;
@@ -87,7 +94,14 @@ export function richTextMarkdownEditor(options: Options): MarkdownField {
   const show = () => {
     if (connection || !slot.isConnected) return;
     connection = mount(
-      { label: options.label, placeholder: options.placeholder, value },
+      {
+        label: options.label,
+        placeholder: options.placeholder,
+        value,
+        slashCommands: options.slashCommands?.map(
+          ({ id, label, keywords }) => ({ id, label, keywords }),
+        ),
+      },
       (notice) => {
         switch (notice.kind) {
           case "ready":
@@ -102,6 +116,9 @@ export function richTextMarkdownEditor(options: Options): MarkdownField {
             break;
           case "height":
             slot.style.height = `${notice.value}px`;
+            break;
+          case "slash":
+            options.slashCommands?.find(({ id }) => id === notice.id)?.run();
             break;
           case "escape":
             options.onEscape?.();

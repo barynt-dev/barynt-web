@@ -315,3 +315,27 @@ it("validates native Markdown editor messages from a plugin frame", () => {
     }),
   ).toBeNull();
 });
+
+it("accepts only bounded text definitions for plugin slash commands", () => {
+  const message = parseFrameMessage({
+    type: "editor:mount",
+    id: 1,
+    label: "Review",
+    value: "",
+    slashCommands: [
+      {
+        id: "file-reference",
+        label: " Link file or line ",
+        keywords: ["file", 123],
+      },
+      { id: "<img>", label: "Invalid" },
+      { id: "blank", label: " " },
+    ],
+  });
+  expect(message).toMatchObject({
+    type: "editor:mount",
+    slashCommands: [
+      { id: "file-reference", label: "Link file or line", keywords: ["file"] },
+    ],
+  });
+});

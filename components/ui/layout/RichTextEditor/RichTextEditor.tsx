@@ -1,5 +1,6 @@
 "use client";
 
+import type { EditorSlashCommand } from "@barynt/plugin-sdk";
 import type { ReferenceElement } from "@floating-ui/dom";
 import { Icon } from "@iconify/react";
 import type { Editor, JSONContent } from "@tiptap/core";
@@ -119,6 +120,10 @@ export interface RichTextEditorProps {
   onReady?: () => void;
   /** External Markdown editors cannot load images into the host. */
   allowImages?: boolean;
+  /** Only offer commands whose output can be shared as standard Markdown. */
+  portableMarkdown?: boolean;
+  slashCommands?: readonly EditorSlashCommand[];
+  onSlashCommand?: (id: string) => void;
   /** Runs on ⌘/Ctrl+Enter. */
   onSubmit?: () => void;
   label: string;
@@ -192,6 +197,9 @@ export function RichTextEditor({
   onChange,
   onReady,
   allowImages = true,
+  portableMarkdown = false,
+  slashCommands,
+  onSlashCommand,
   onSubmit,
   label,
   placeholder,
@@ -216,6 +224,8 @@ export function RichTextEditor({
     null,
   );
   const editorRef = useRef<Editor | null>(null);
+  const onSlashCommandRef = useRef(onSlashCommand);
+  onSlashCommandRef.current = onSlashCommand;
   useImperativeHandle(ref, () => ({
     focus: (position) => editorRef.current?.commands.focus(position),
     replaceDocument: (doc) =>
@@ -702,16 +712,29 @@ export function RichTextEditor({
       }),
     });
 
+    const builtInCommands = slashItems(t, openLink, openAttachmentPicker);
+    const available = portableMarkdown
+      ? builtInCommands.filter(({ id }) => PORTABLE_SLASH_COMMANDS.has(id))
+      : builtInCommands;
+    const additional = (slashCommands ?? []).map(
+      (command): SlashCommandItem => ({
+        ...command,
+        id: `plugin-${command.id}`,
+        group: t("groupInsert"),
+        icon: <Icon icon="lucide:link" width={16} />,
+        run: ({ editor, range }) => {
+          editor.chain().focus().deleteRange(range).run();
+          onSlashCommandRef.current?.(command.id);
+        },
+      }),
+    );
     const slash = SlashCommand.configure({
       suggestion: createSuggestion<SlashCommandItem>({
         name: "slashCommand",
         char: "/",
         emptyLabel: () => t("noCommands"),
         items: (query) =>
-          filterSlashItems(
-            slashItems(t, openLink, openAttachmentPicker),
-            query,
-          ),
+          filterSlashItems([...available, ...additional], query),
         onSelect: ({ editor, range, item }) => item.run({ editor, range }),
       }),
     });
@@ -761,11 +784,9 @@ export function RichTextEditor({
           ? t("placeholderWithHint", { placeholder, hint: t("slashHint") })
           : t("slashHint"),
       }),
-      mention,
-      issueLink,
+      ...(!portableMarkdown ? [mention, issueLink, date] : []),
       emoji,
       LinkChip,
-      date,
       slash,
     ];
   }, [
@@ -778,6 +799,8 @@ export function RichTextEditor({
     openAttachmentPicker,
     onRemoveAttachment,
     allowImages,
+    portableMarkdown,
+    slashCommands,
   ]);
 
   const editor = useEditor({
@@ -1142,6 +1165,20 @@ export function RichTextEditor({
  *   entries go all the way to the end: otherwise they'd take up three lines
  *   in view for something rarely needed.
  */
+const PORTABLE_SLASH_COMMANDS = new Set([
+  "bulletList",
+  "taskList",
+  "orderedList",
+  "heading1",
+  "heading2",
+  "heading3",
+  "codeBlock",
+  "blockquote",
+  "table",
+  "horizontalRule",
+  "link",
+]);
+
 function slashItems(
   t: EditorTranslator,
   openLink: () => void,
