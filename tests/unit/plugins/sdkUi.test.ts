@@ -188,13 +188,18 @@ describe("the UI kit", () => {
   it("draws a log by its steps — the failed one open, each from line 1 (BARY-238)", () => {
     const node = logView({
       tools: true,
+      bulkFold: false,
       sections: [
-        { title: "Set up job", state: "success", lines: [{ text: "runner" }] },
+        {
+          title: "Set up job",
+          state: "success",
+          lines: [{ text: "runner", time: "10:00:00" }],
+        },
         {
           title: "Run tests",
           state: "danger",
           meta: "4s",
-          lines: [{ text: "start" }, { text: "boom", tone: "danger" }],
+          lines: [{ text: "start runner" }, { text: "boom", tone: "danger" }],
         },
         { title: "Deploy", state: "pending", lines: [] },
       ],
@@ -220,10 +225,20 @@ describe("the UI kit", () => {
     // A closed step isn't drawn until it's opened — or a search finds it.
     expect(steps[0].querySelectorAll(".bui-log-line")).toHaveLength(0);
     const search = node.querySelector("input") as HTMLInputElement;
+    const navigation = node.querySelector(
+      '[aria-label="Previous"]',
+    )?.parentElement;
+    expect(navigation?.hasAttribute("hidden")).toBe(true);
+    expect(node.querySelector('[aria-label="Show times"]')).not.toBeNull();
+    expect(node.querySelector('[aria-label="Unfold all"]')).toBeNull();
     search.value = "runner";
     search.dispatchEvent(new window.Event("input") as unknown as Event);
     expect(steps[0].open).toBe(true);
-    expect(node.querySelectorAll("[data-hit]")).toHaveLength(1);
+    expect(node.querySelectorAll("[data-hit]")).toHaveLength(2);
+    expect(navigation?.hasAttribute("hidden")).toBe(false);
+    search.value = "boom";
+    search.dispatchEvent(new window.Event("input") as unknown as Event);
+    expect(navigation?.hasAttribute("hidden")).toBe(true);
   });
 
   it("opens a whole card on a click — not when its own button is pressed (BARY-238)", () => {

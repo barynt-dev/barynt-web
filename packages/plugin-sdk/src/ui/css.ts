@@ -47,7 +47,8 @@ button.bui-card-more > .bui-icon { margin-left: auto; }
 .bui-logview-count { min-width: 2.5rem; font-size: var(--barynt-font-size-xs); color: var(--barynt-color-text-subtle); font-variant-numeric: tabular-nums; text-align: center; }
 .bui-logview-count:empty { display: none; }
 .bui-logview-tools { display: flex; align-items: center; gap: var(--barynt-space-1); }
-.bui-logview-tools + .bui-logview-tools { border-inline-start: 1px solid var(--barynt-color-border); padding-inline-start: var(--barynt-space-1); }
+.bui-logview-tools[hidden] { display: none; }
+.bui-logview-tools:not([hidden]) + .bui-logview-tools { border-inline-start: 1px solid var(--barynt-color-border); padding-inline-start: var(--barynt-space-1); }
 .bui-logview-tool { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: var(--barynt-radius-sm); background: none; color: var(--barynt-color-text-subtle); cursor: pointer; }
 .bui-logview-tool:hover { color: var(--barynt-color-text); background: var(--barynt-color-surface-hovered); }
 .bui-logview-tool[aria-pressed="true"] { color: var(--barynt-color-primary); background: var(--barynt-color-primary-subtle); }

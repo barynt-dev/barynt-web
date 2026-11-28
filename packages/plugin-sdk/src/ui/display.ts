@@ -1372,6 +1372,8 @@ export function logView(options: {
   label?: string;
   fold?: boolean;
   tools?: boolean;
+  /** Show the controls for folding and unfolding all sections. Defaults to true. */
+  bulkFold?: boolean;
   actions?: Child[];
 }): HTMLElement {
   styled();
@@ -1529,7 +1531,6 @@ export function logView(options: {
     input.type = "search";
     input.placeholder = kitText("searchLog");
     input.setAttribute("aria-label", kitText("searchLog"));
-    input.addEventListener("input", () => find(input.value));
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -1544,6 +1545,17 @@ export function logView(options: {
       b.addEventListener("click", onClick);
       return b;
     };
+    const navigation = el(
+      "div",
+      "bui-logview-tools",
+      tool("chevron-up", kitText("previous"), () => go(-1)),
+      tool("chevron-down", kitText("next"), () => go(1)),
+    );
+    navigation.hidden = true;
+    input.addEventListener("input", () => {
+      find(input.value);
+      navigation.hidden = hits.length < 2;
+    });
     const all = [...blocks.flatMap((b) => b.lines)];
     const times = tool("clock", kitText("logTimes"), () => {
       const on = wrap.toggleAttribute("data-times");
@@ -1568,14 +1580,10 @@ export function logView(options: {
         "bui-logview-bar",
         input,
         count,
-        el(
-          "div",
-          "bui-logview-tools",
-          tool("chevron-up", kitText("previous"), () => go(-1)),
-          tool("chevron-down", kitText("next"), () => go(1)),
-        ),
+        navigation,
         all.some((l) => l.time) && el("div", "bui-logview-tools", times),
-        folds &&
+        options.bulkFold !== false &&
+          folds &&
           el(
             "div",
             "bui-logview-tools",
