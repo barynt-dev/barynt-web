@@ -76,6 +76,7 @@ export {
   showMore,
   skeleton,
   spinner,
+  splitPane,
   stack,
   stageBar,
   status,

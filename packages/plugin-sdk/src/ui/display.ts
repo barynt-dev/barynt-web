@@ -126,6 +126,20 @@ export function row(...children: Child[]): HTMLElement {
   return el("div", "bui-row", ...children);
 }
 
+/** A navigation or filter pane beside its detail. The panes stack in narrow frames. */
+export function splitPane(options: {
+  sidebar: Child;
+  content: Child;
+}): HTMLElement {
+  styled();
+  return el(
+    "div",
+    "bui-split-pane",
+    el("div", "bui-split-sidebar", options.sidebar),
+    el("div", "bui-split-content", options.content),
+  );
+}
+
 /** Columns as many as fit, each at least `minWidth` (default `12rem`). */
 export function grid(options: {
   children: Child[];

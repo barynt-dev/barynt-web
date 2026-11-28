@@ -806,6 +806,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 | `stepList({ steps })` | steps with their state (`success`, `running`, `warning`, `danger`, `pending`) and, on the right, a note — a pipeline |
 | `navList({ items })` | rows that lead somewhere: `{ label, icon?, count?, meta?, trailing?, href? \| onClick? }` with a › at the end. An optional `group: { items, open?, onToggle? }` expands nested rows inline |
 | `diffStat({ added, removed })` | "+9 −4" |
+| `splitPane({ sidebar, content })` | Places navigation or filters beside a detail pane and stacks the two on a narrow frame. |
 | `codeDiff({ label, hunks, split?, lineAction?, annotation? })` | Scrollable text changes with old and new line numbers, in one column or side by side. `parseUnifiedDiff(patch)` reads a single file's unified patch. Use `lineAction(line, side)` for controls such as adding a comment and `annotation(line, side)` for content below the line. |
 
 ### Data and numbers

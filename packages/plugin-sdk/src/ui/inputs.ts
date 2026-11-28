@@ -341,7 +341,8 @@ export function segmentedControl(
   });
   show();
   const wrap = el("div", "bui-field");
-  wrap.append(el("span", "bui-label", options.label), bar);
+  if (!options.hideLabel) wrap.append(el("span", "bui-label", options.label));
+  wrap.append(bar);
   if (options.hint) wrap.append(el("span", "bui-hint", options.hint));
   return fieldOf(
     wrap,

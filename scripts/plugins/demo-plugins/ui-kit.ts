@@ -45,6 +45,7 @@ import {
   select,
   skeleton,
   spinner,
+  splitPane,
   stack,
   status,
   statusDot,
@@ -365,18 +366,21 @@ export default class UiKit extends Plugin {
       card({
         title: "Code diff",
         children: [
-          codeDiff({
-            label: "Review changes in menu.ts",
-            split: true,
-            hunks: parseUnifiedDiff(
-              [
-                "@@ -8,3 +8,3 @@",
-                " function reviewMenu() {",
-                '-  return ["Overview", "Commits"];',
-                '+  return ["Overview", "Files", "Commits"];',
-                " }",
-              ].join("\n"),
-            ),
+          splitPane({
+            sidebar: list({ items: [{ title: "menu.ts", icon: "file" }] }),
+            content: codeDiff({
+              label: "Review changes in menu.ts",
+              split: true,
+              hunks: parseUnifiedDiff(
+                [
+                  "@@ -8,3 +8,3 @@",
+                  " function reviewMenu() {",
+                  '-  return ["Overview", "Commits"];',
+                  '+  return ["Overview", "Files", "Commits"];',
+                  " }",
+                ].join("\n"),
+              ),
+            }),
           }),
         ],
       }),
