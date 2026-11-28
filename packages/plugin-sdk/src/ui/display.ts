@@ -1609,23 +1609,28 @@ export function stepList(options: {
   return node;
 }
 
-/** Rows that lead somewhere — "1 Commit ›" — a link out, or your own
- *  `onClick` (open a dialog, show a list). */
-export function navList(options: {
-  items: {
-    label: string;
-    icon?: IconName;
-    count?: number;
-    /** Secondary text, such as a duration. */
-    meta?: string;
-    /** Non-interactive content, such as a status badge. */
-    trailing?: Child;
-    href?: string;
-    onClick?: () => void;
-    /** Its state, in colour: the icon — and, for `danger`, the row. */
-    tone?: "success" | "danger" | "warning" | "info";
-  }[];
-}): HTMLElement {
+interface NavListItem {
+  label: string;
+  icon?: IconName;
+  count?: number;
+  /** Secondary text, such as a duration. */
+  meta?: string;
+  /** Non-interactive content, such as a status badge. */
+  trailing?: Child;
+  href?: string;
+  onClick?: () => void;
+  /** Its state, in colour: the icon — and, for `danger`, the row. */
+  tone?: "success" | "danger" | "warning" | "info";
+  /** Child rows revealed inline by a native disclosure. */
+  group?: {
+    items: NavListItem[];
+    open?: boolean;
+    onToggle?: (open: boolean) => void;
+  };
+}
+
+/** Rows that navigate or reveal nested rows. */
+export function navList(options: { items: NavListItem[] }): HTMLElement {
   styled();
   const node = el("ul", "bui-nav");
   for (const item of options.items) {
@@ -1639,6 +1644,22 @@ export function navList(options: {
       item.meta !== undefined && el("span", "bui-nav-meta", item.meta),
       icon("chevron-right", { size: 16 }),
     ];
+    if (item.group) {
+      const { items, open, onToggle } = item.group;
+      const summary = el("summary", "bui-nav-item", ...inner);
+      if (item.tone) summary.dataset.tone = item.tone;
+      const details = el(
+        "details",
+        "bui-nav-group",
+        summary,
+        navList({ items }),
+      );
+      details.open = open ?? false;
+      if (onToggle)
+        details.addEventListener("toggle", () => onToggle(details.open));
+      node.append(el("li", undefined, details));
+      continue;
+    }
     let control: HTMLElement;
     if (href) {
       const a = el("a", "bui-nav-item", ...inner);

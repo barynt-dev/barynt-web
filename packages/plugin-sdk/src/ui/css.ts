@@ -608,6 +608,10 @@ button.bui-list-title:focus-visible { outline: none; }
 .bui-nav-item:hover:not(:disabled) { background: var(--barynt-color-surface-hovered); }
 .bui-nav-item:disabled { cursor: default; }
 .bui-nav-count { min-width: 1.25rem; font-variant-numeric: tabular-nums; }
+.bui-nav-group > summary { list-style: none; }
+.bui-nav-group > summary::-webkit-details-marker { display: none; }
+.bui-nav-group[open] > summary > .bui-icon:last-child { transform: rotate(90deg); }
+.bui-nav-group > .bui-nav { margin-inline-start: var(--barynt-space-3); padding-inline-start: var(--barynt-space-3); border-inline-start: 1px solid var(--barynt-color-border); }
 .bui-nav-meta { flex: none; min-width: 4ch; color: var(--barynt-color-text-subtle); font-family: var(--barynt-font-family-mono); font-size: var(--barynt-font-size-xs); text-align: end; }
 .bui-nav-item:has(> .bui-nav-meta) { gap: var(--barynt-space-2); }
 .bui-nav-item:has(> .bui-nav-meta) > .bui-nav-label { white-space: normal; overflow-wrap: anywhere; }

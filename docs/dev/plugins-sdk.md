@@ -800,7 +800,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 | `logView({ lines \| sections, maxHeight?, start?, label?, fold?, tools?, actions? })` | a build's or a job's output: numbered lines `{ text, parts?, tone?, heading?, time? }` in a box that scrolls (`maxHeight: "none"`: as tall as it is, in a window), errors (`tone: "danger"`) and warnings marked. `sections` (`{ title, state?, meta?, lines, open? }`) splits it by a job's steps, as GitHub and GitLab do: each step a head with its state, name and duration, its own lines numbered from 1, the failed ones open, a step drawn when first opened. `parts` are styled runs (`{ text, color?, bold?, dim?, italic?, underline? }`, a terminal's eight colours); `parseAnsi(text)` makes them from ANSI escapes. `fold` folds the lines after each `heading`; `tools` adds a bar to search all of it (Enter / Shift+Enter, opening the step a hit is in), show the `time`s and fold or unfold all — `actions` at its end. Up to 50,000 lines a box |
 | `stageBar({ stages })` | the way through a few stations as a bar of segments — `{ label, state }` with `stepList`'s states — where something stands and what holds it up |
 | `stepList({ steps })` | steps with their state (`success`, `running`, `warning`, `danger`, `pending`) and, on the right, a note — a pipeline |
-| `navList({ items })` | rows that lead somewhere: `{ label, icon?, count?, meta?, trailing?, href? \| onClick? }` with a › at the end |
+| `navList({ items })` | rows that lead somewhere: `{ label, icon?, count?, meta?, trailing?, href? \| onClick? }` with a › at the end. An optional `group: { items, open?, onToggle? }` expands nested rows inline |
 | `diffStat({ added, removed })` | "+9 −4" |
 
 ### Data and numbers
