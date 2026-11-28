@@ -140,6 +140,7 @@ openSettings(level: "personal" | "project" | "workspace", focus?: string): void;
 reveal(el: HTMLElement): void; // scroll Barynt's page to a part of the frame
 openModal(options: { view: string; title: string; data?: unknown; size?: ModalSize; height?: "full" }): void;
 setModalSize(size: ModalSize | null): void;
+setModalHeight(height: ModalHeight | null): void;
 closeModal(): void; // from inside that window
 ```
 
@@ -226,7 +227,9 @@ details and history, say. `view` is a plain name (`a-z`, `0-9`, `-`),
 `data` JSON up to 8 KB; `size` is `sm` 420px, `md` 560px (default), `lg`
 760px, `xl` 1120px, or `full` for the available width. Set `height: "full"` for a viewport-height dialog. Its frame fills the body and scrolls internally. On phones it fills the screen. Use
 `this.setModalSize(size)` to resize the existing dialog and
-`this.setModalSize(null)` to restore its opening size. From inside, `this.closeModal()` closes it, and `this.setBack(onBack)`
+`this.setModalSize(null)` to restore its opening size. Use
+`this.setModalHeight("full")` for a view such as a file diff and
+`this.setModalHeight(null)` to restore the opening height. From inside, `this.closeModal()` closes it, and `this.setBack(onBack)`
 puts a back arrow in the window's head, left of its title — for a second
 view inside it (a run's jobs, say); `setBack(null)` takes it away again.
 In tests, `host.back` is what the arrow runs.

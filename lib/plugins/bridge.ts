@@ -1,4 +1,4 @@
-import type { ModalSize } from "@barynt/plugin-sdk";
+import type { ModalHeight, ModalSize } from "@barynt/plugin-sdk";
 import type { BadgeIssue } from "./badges";
 import {
   type BlockData,
@@ -127,7 +127,7 @@ export interface FrameModal {
   title: string;
   data?: unknown;
   size: ModalSize;
-  height?: "full";
+  height?: ModalHeight;
 }
 
 /** Most a file a frame saves may hold (characters of text or base64). */
@@ -179,6 +179,7 @@ export type FrameMessage =
   /** In a window: a back arrow in Barynt's head over it, or none. */
   | { type: "modalBack"; on: boolean }
   | { type: "modalSize"; size: ModalSize | null }
+  | { type: "modalHeight"; height: ModalHeight | null }
   /** A file to save — the sandbox may not download (BARY-238). */
   | {
       type: "download";
@@ -309,6 +310,10 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
   if (m.type === "menu:close") return { type: "menu:close" };
   if (m.type === "closeModal") return { type: "closeModal" };
   if (m.type === "modalBack") return { type: "modalBack", on: m.on === true };
+  if (m.type === "modalHeight")
+    return m.height === null || m.height === "full"
+      ? { type: "modalHeight", height: m.height }
+      : null;
   if (m.type === "modalSize")
     return m.size === null || isModalSize(m.size)
       ? { type: "modalSize", size: m.size }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ModalHeight } from "@barynt/plugin-sdk";
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -121,6 +122,7 @@ export function PluginFrame({
   onCloseModal,
   onModalBack,
   onModalSize,
+  onModalHeight,
   backRequest,
 }: {
   pluginId: string;
@@ -176,6 +178,7 @@ export function PluginFrame({
   onModalBack?: (on: boolean) => void;
   /** In a window: a width override, or null for the opening width. */
   onModalSize?: (size: FrameModal["size"] | null) => void;
+  onModalHeight?: (height: ModalHeight | null) => void;
   /** That arrow was pressed — tell the frame (a new `seq` each time). */
   backRequest?: number;
 }) {
@@ -203,11 +206,17 @@ export function PluginFrame({
     const fullHeight = m.height === "full";
     const sheet = isPhone && !fullHeight;
     modals.openModal(
-      ({ close }) => (
+      ({ close, setOptions }) => (
         <FrameWindow
           title={m.title}
-          sheet={sheet}
-          fullHeight={fullHeight}
+          isPhone={isPhone}
+          initialFullHeight={fullHeight}
+          onHeightChange={(full) =>
+            setOptions({
+              centered: full,
+              placement: isPhone && !full ? "bottom" : "center",
+            })
+          }
           close={close}
           initialSize={m.size}
           frame={(controls) => (
@@ -224,13 +233,14 @@ export function PluginFrame({
                   ...(m.data !== undefined && { data: m.data }),
                 },
               }}
-              {...(fullHeight
+              {...(controls.fullHeight
                 ? { fillHeight: true }
                 : { autoHeight: { min: 120, max: Number.POSITIVE_INFINITY } })}
               onRunAction={onRunAction}
               onCloseModal={close}
               onModalBack={controls.setBack}
               onModalSize={controls.setSize}
+              onModalHeight={controls.setHeight}
               backRequest={controls.backRequest}
             />
           )}
@@ -272,6 +282,7 @@ export function PluginFrame({
     onCloseModal,
     onModalBack,
     onModalSize,
+    onModalHeight,
   });
   callbacks.current = {
     onBlockData,
@@ -284,6 +295,7 @@ export function PluginFrame({
     onCloseModal,
     onModalBack,
     onModalSize,
+    onModalHeight,
   };
   // Sends to the frame's channel — set while one is open.
   const send = useRef<((message: HostMessage) => void) | null>(null);
@@ -464,6 +476,8 @@ export function PluginFrame({
           callbacks.current.onModalBack?.(message.on);
         } else if (message.type === "modalSize") {
           callbacks.current.onModalSize?.(message.size);
+        } else if (message.type === "modalHeight") {
+          callbacks.current.onModalHeight?.(message.height);
         } else if (message.type === "closeModal") {
           callbacks.current.onCloseModal?.();
         } else if (message.type === "runAction") {
@@ -654,36 +668,46 @@ export function PluginFrame({
  *  inside — and a back arrow in its head while the frame wants one. */
 function FrameWindow({
   title,
-  sheet,
+  isPhone,
   close,
   initialSize,
-  fullHeight,
+  initialFullHeight,
+  onHeightChange,
   frame,
 }: {
   title: string;
-  sheet: boolean;
+  isPhone: boolean;
   close: () => void;
   initialSize: FrameModal["size"];
-  fullHeight: boolean;
+  initialFullHeight: boolean;
+  onHeightChange: (fullHeight: boolean) => void;
   frame: (controls: {
     setBack: (on: boolean) => void;
     setSize: (size: FrameModal["size"] | null) => void;
     backRequest: number;
+    fullHeight: boolean;
+    setHeight: (height: ModalHeight | null) => void;
   }) => React.ReactNode;
 }) {
   const [back, setBack] = useState(false);
   const [backRequest, setBackRequest] = useState(0);
   const [size, setSize] = useState<FrameModal["size"] | null>(null);
+  const [fullHeight, setFullHeight] = useState(initialFullHeight);
+  const setHeight = (height: ModalHeight | null) => {
+    const full = height === null ? initialFullHeight : height === "full";
+    setFullHeight(full);
+    onHeightChange(full);
+  };
   return (
     <PluginDialog
       title={title}
-      sheet={sheet}
+      sheet={isPhone && !fullHeight}
       close={close}
       width={MODAL_WIDTH[size ?? initialSize]}
       fullHeight={fullHeight}
       {...(back && { onBack: () => setBackRequest((n) => n + 1) })}
     >
-      {frame({ setBack, setSize, backRequest })}
+      {frame({ setBack, setSize, backRequest, fullHeight, setHeight })}
     </PluginDialog>
   );
 }

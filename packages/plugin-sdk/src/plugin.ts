@@ -8,6 +8,7 @@ import type {
   DownloadFile,
   Host,
   Json,
+  ModalHeight,
   ModalOptions,
   ModalSize,
   SettingsLevel,
@@ -102,6 +103,7 @@ export abstract class Plugin {
   readonly #download: Host["download"];
   readonly #modalBack: Host["modalBack"];
   readonly #modalSize: Host["modalSize"];
+  readonly #modalHeight: Host["modalHeight"];
   readonly #reveal: Host["reveal"];
   readonly #actions = new Map<
     string,
@@ -124,6 +126,7 @@ export abstract class Plugin {
     this.#download = host.download;
     this.#modalBack = host.modalBack;
     this.#modalSize = host.modalSize;
+    this.#modalHeight = host.modalHeight;
     this.#reveal = host.reveal;
     // The UI kit's toasts and menus are Barynt's own (BARY-238) — kept
     // where the kit, bundled apart, finds them.
@@ -264,6 +267,12 @@ export abstract class Plugin {
   setModalSize(size: ModalSize | null): void {
     if (!this.context.modal) return;
     this.#modalSize?.(size);
+  }
+
+  /** Changes the current window height. Pass `null` to restore its opening height. */
+  setModalHeight(height: ModalHeight | null): void {
+    if (!this.context.modal) return;
+    this.#modalHeight?.(height);
   }
 
   /** In a window opened with `openModal`: closes it. */

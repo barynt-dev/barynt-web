@@ -197,6 +197,17 @@ describe("bridge protocol", () => {
       size: null,
     });
     expect(parseFrameMessage({ type: "modalSize", size: "200vw" })).toBeNull();
+    expect(parseFrameMessage({ type: "modalHeight", height: "full" })).toEqual({
+      type: "modalHeight",
+      height: "full",
+    });
+    expect(parseFrameMessage({ type: "modalHeight", height: null })).toEqual({
+      type: "modalHeight",
+      height: null,
+    });
+    expect(
+      parseFrameMessage({ type: "modalHeight", height: "200vh" }),
+    ).toBeNull();
   });
 
   it("hands a file to save to Barynt — named safely, within its size (BARY-238)", () => {

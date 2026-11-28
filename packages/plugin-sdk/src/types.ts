@@ -10,6 +10,9 @@ export type SettingsLevel = "personal" | "project" | "workspace";
 /** The supported widths of a plugin window. */
 export type ModalSize = "sm" | "md" | "lg" | "xl" | "full";
 
+/** The supported height override of a plugin window. */
+export type ModalHeight = "full";
+
 /** A window of Barynt's over the page, with a frame of the plugin in it
  *  (`openModal`) — as wide as `size` says, on a phone a sheet. */
 export interface ModalOptions {
@@ -23,7 +26,7 @@ export interface ModalOptions {
    *  `full` for the available width. */
   size?: ModalSize;
   /** Use the available viewport height instead of growing with the content. */
-  height?: "full";
+  height?: ModalHeight;
 }
 
 /** A file to save (`download`): its name, and what's in it — text, or
@@ -349,6 +352,7 @@ export interface Host {
   modalBack?(handler: (() => void) | null): void;
   /** Sets the window width, or restores its opening size with `null`. */
   modalSize?(size: ModalSize | null): void;
+  modalHeight?(height: ModalHeight | null): void;
   /** Saves a file through Barynt — the frame may not download itself. */
   download?(file: DownloadFile): void;
   /** What saves its settings page when Barynt's Save button is pressed. */
