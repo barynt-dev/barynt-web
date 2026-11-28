@@ -246,7 +246,7 @@ button.bui-link { display: inline; padding: 0; border: 0; background: none; font
 .bui-button[data-icon-only] { padding: 0; width: var(--barynt-size-control); }
 .bui-button[data-icon-only][data-size="sm"] { width: var(--barynt-size-control-sm); }
 
-:is(.bui-input, .bui-button, .bui-toggle, .bui-select, .bui-segment, .bui-chip-toggle, .bui-swatch, .bui-tab, .bui-link, .bui-tag-remove, .bui-list-remove, .bui-pick-option, .bui-accordion summary):focus-visible {
+:is(.bui-button, .bui-toggle, .bui-select, .bui-segment, .bui-chip-toggle, .bui-swatch, .bui-tab, .bui-link, .bui-tag-remove, .bui-list-remove, .bui-pick-option, .bui-accordion summary):focus-visible {
   outline: 2px solid var(--barynt-color-focus); outline-offset: 2px;
 }
 
