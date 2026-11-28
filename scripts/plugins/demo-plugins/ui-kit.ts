@@ -34,6 +34,7 @@ import {
   link,
   list,
   multiSelect,
+  navigationGroup,
   notice,
   parseUnifiedDiff,
   pathChange,
@@ -374,7 +375,13 @@ export default class UiKit extends Plugin {
             afterLabel: "After",
           }),
           splitPane({
-            sidebar: list({ items: [{ title: "menu.ts", icon: "file" }] }),
+            sidebar: navigationGroup({
+              label: "src",
+              count: 1,
+              icon: "folder",
+              open: true,
+              content: list({ items: [{ title: "menu.ts", icon: "file" }] }),
+            }),
             content: codeDiff({
               label: "Review changes in menu.ts",
               split: true,

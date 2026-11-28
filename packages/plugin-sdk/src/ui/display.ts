@@ -1746,6 +1746,37 @@ export function stepList(options: {
   return node;
 }
 
+/** A collapsible group in a dense navigator. The caller supplies its rows. */
+export function navigationGroup(options: {
+  label: string;
+  content: Child;
+  count?: number;
+  icon?: IconName;
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+}): HTMLDetailsElement {
+  styled();
+  const label = el("span", "bui-nav-group-label", options.label);
+  label.title = options.label;
+  const details = el(
+    "details",
+    "bui-navigation-group",
+    el(
+      "summary",
+      "bui-navigation-group-trigger",
+      icon("chevron-right", { size: 14 }),
+      options.icon && icon(options.icon, { size: 14 }),
+      label,
+      options.count !== undefined &&
+        el("span", "bui-nav-group-count", options.count),
+    ),
+    el("div", "bui-navigation-group-content", options.content),
+  );
+  details.open = options.open ?? false;
+  details.addEventListener("toggle", () => options.onToggle?.(details.open));
+  return details;
+}
+
 interface NavListItem {
   label: string;
   icon?: IconName;
