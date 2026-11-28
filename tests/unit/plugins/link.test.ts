@@ -442,6 +442,12 @@ describe("what a pull request works on (BARY-227)", () => {
       ...over,
     });
     expect(matchWorkflow(run({}), list)?.environment).toBe("beta");
+    expect(
+      matchWorkflow(
+        run({ path: ".github/workflows/beta.yml@refs/heads/main" }),
+        list,
+      )?.environment,
+    ).toBe("beta");
     // Not on its branch, or another workflow: none.
     expect(matchWorkflow(run({ head_branch: "dev" }), list)).toBeNull();
     expect(

@@ -516,7 +516,8 @@ export function matchWorkflow(
   run: Json,
   list: WorkflowDeployment[],
 ): WorkflowDeployment | null {
-  const file = (str(run.path, 300) ?? "").split("/").pop() ?? "";
+  const path = str(run.path, 300) ?? "";
+  const file = path.split("@")[0].split("/").pop() ?? "";
   const branch = str(run.head_branch, 300);
   return (
     list.find(
