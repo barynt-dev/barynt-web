@@ -216,8 +216,8 @@ export function codeDiff(options: {
   label: string;
   hunks: DiffHunk[];
   split?: boolean;
-  /** Labels above the two aligned revisions. */
-  sides?: { old: string; new: string };
+  /** Labels and optional paths above the two aligned revisions. */
+  sides?: { old: string; new: string; oldDetail?: string; newDetail?: string };
   /** Show only the line-number gutter of this revision. */
   revision?: "old" | "new";
   query?: string;
@@ -235,6 +235,13 @@ export function codeDiff(options: {
   const query = options.query?.trim() ?? "";
   const table = el("table", "bui-code-diff-table");
   if (options.split && options.sides) {
+    const header = (label: string, detail?: string) =>
+      el(
+        "th",
+        undefined,
+        label,
+        detail && el("code", "bui-code-diff-version-detail", detail),
+      );
     table.append(
       el(
         "thead",
@@ -242,8 +249,8 @@ export function codeDiff(options: {
         el(
           "tr",
           undefined,
-          el("th", undefined, options.sides.old),
-          el("th", undefined, options.sides.new),
+          header(options.sides.old, options.sides.oldDetail),
+          header(options.sides.new, options.sides.newDetail),
         ),
       ),
     );
