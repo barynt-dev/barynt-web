@@ -130,6 +130,8 @@ export type BadgeIcon =
   | "play"
   | "pencil"
   | "trash"
+  | "rows-2"
+  | "columns-2"
   | "package";
 
 export type BadgeTone =

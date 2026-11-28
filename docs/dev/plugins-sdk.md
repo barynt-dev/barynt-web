@@ -286,7 +286,7 @@ this.registerBadges({
 | --- | --- |
 | `badge` | which of your `issueBadges` — what "Display" hides |
 | `text` | up to 24 characters |
-| `icon` | `BadgeIcon`: `clock`, `timer`, `calendar`, `check`, `circle-check`, `circle-x`, `triangle-alert`, `info`, `flag`, `star`, `bug`, `zap`, `lock`, `eye`, `link`, `user`, `message-square`, `git-pull-request`, `git-merge`, `git-branch`, `rocket`, `package`, `pencil`, `trash` |
+| `icon` | `BadgeIcon`: `clock`, `timer`, `calendar`, `check`, `circle-check`, `circle-x`, `triangle-alert`, `info`, `flag`, `star`, `bug`, `zap`, `lock`, `eye`, `link`, `user`, `message-square`, `git-pull-request`, `git-merge`, `git-branch`, `rocket`, `package`, `pencil`, `trash`, `rows-2`, `columns-2` |
 | `tone` | `neutral`, `primary`, `purple`, `info`, `success`, `warning`, `danger` |
 | `tooltip` | up to 120 characters |
 
