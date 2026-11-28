@@ -116,3 +116,28 @@
 .danger {
   color: var(--error);
 }
+
+.editorOverlay {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hostedEditor {
+  position: absolute;
+  pointer-events: auto;
+
+  &[aria-disabled="true"] {
+    pointer-events: none;
+  }
+
+  &:has([data-fullscreen]) {
+    clip-path: none !important;
+  }
+}
+
+.editorOverlay:has([data-fullscreen]) {
+  overflow: visible;
+}

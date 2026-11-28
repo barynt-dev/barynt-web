@@ -268,3 +268,50 @@ describe("bridge protocol", () => {
     expect(parseFrameMessage({ type: "saveDone", seq: "3" })).toBeNull();
   });
 });
+
+it("validates native Markdown editor messages from a plugin frame", () => {
+  expect(
+    parseFrameMessage({
+      type: "editor:mount",
+      id: 1,
+      label: "Summary",
+      value: "**note**",
+    }),
+  ).toEqual({
+    type: "editor:mount",
+    id: 1,
+    label: "Summary",
+    value: "**note**",
+  });
+  const position = {
+    type: "editor:position" as const,
+    id: 1,
+    bounds: {
+      x: 10,
+      y: -25,
+      width: 420,
+      clipTop: 30,
+      clipBottom: 0,
+    },
+  };
+  expect(parseFrameMessage(position)).toEqual(position);
+  expect(
+    parseFrameMessage({
+      ...position,
+      bounds: { ...position.bounds, width: Infinity },
+    }),
+  ).toBeNull();
+  expect(
+    parseFrameMessage({
+      ...position,
+      bounds: { ...position.bounds, clipTop: -20 },
+    }),
+  ).toBeNull();
+  expect(
+    parseFrameMessage({
+      type: "editor:command",
+      id: 1,
+      command: { kind: "insert", value: [] },
+    }),
+  ).toBeNull();
+});

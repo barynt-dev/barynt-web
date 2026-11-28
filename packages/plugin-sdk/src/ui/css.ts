@@ -555,6 +555,10 @@ button.bui-list-title:focus-visible { outline: none; }
 .bui-markdown table { display: block; overflow: auto; border-collapse: collapse; }
 .bui-markdown th, .bui-markdown td { padding: var(--barynt-space-1) var(--barynt-space-2); border: 1px solid var(--barynt-color-border); }
 .bui-markdown-preview { min-height: 5rem; padding: var(--barynt-space-2); }
+.bui-rich-editor-slot { min-width: 0; height: 145px; }
+.bui-rich-editor-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--barynt-space-1); }
+.bui-rich-editor-actions > [hidden] { display: none; }
+.bui-rich-editor-actions:not(:has(> :not([hidden]))) { display: none; }
 .bui-markdown-editor { gap: var(--barynt-space-2); }
 .bui-markdown-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--barynt-space-1); margin-block-end: var(--barynt-space-2); }
 .bui-markdown-toolbar > div { display: inline-flex; gap: var(--barynt-space-1); }

@@ -136,6 +136,7 @@ export abstract class Plugin {
     const ui = store[key] as Record<string, unknown>;
     if (host.toast) ui.toast = host.toast;
     if (host.menu) ui.menu = host.menu;
+    if (host.richTextMarkdown) ui.richTextMarkdown = host.richTextMarkdown;
     this.api = createApi(host);
     this.context = host.context;
     this.root = host.root;

@@ -832,6 +832,7 @@ The sandbox doesn't submit forms, so there's no `form()`: a field's
 | Function | What |
 | --- | --- |
 | `markdown({ text, baseUrl? })` | formats Markdown in the frame with embedded HTML disabled. An optional base URL resolves relative links |
+| `richTextMarkdownEditor({ label, value?, placeholder?, actions?, onInput?, onEscape? })` | uses the same rich editor as Barynt Web inside a plugin surface. Read or write Markdown through `value`. Call `show()` when the field opens and `insert(text)` to insert Markdown at the cursor. Hosts without the rich editor use the Markdown field as a fallback. |
 | `markdownEditor({ label, value?, rows?, baseUrl?, actions?, formatting?, onInput? })` | a Markdown text area with a formatting toolbar, local preview, and optional actions beside its tabs. Use `formatting: "compact"` for smaller editors, `select(start, end)` to focus and select a source range, and `insert(text)` to replace the selection at the cursor |
 | `popover({ anchor, label, content, onClose? })` | opens non-modal content next to its trigger. Use `close(true)` to close it and return focus to the trigger. Escape and outside clicks also close it |
 | `dialog({ title, content?, actions?, size?, onClose? })` | a dialog over the frame with `open()` and `close()`. Use `size: "wide"` for more room. Escape and ✕ close it |

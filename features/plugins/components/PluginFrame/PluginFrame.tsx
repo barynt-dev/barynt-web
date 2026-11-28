@@ -1,6 +1,6 @@
 "use client";
 
-import type { ModalHeight } from "@barynt/plugin-sdk";
+import type { EditorCommand, ModalHeight } from "@barynt/plugin-sdk";
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -29,6 +29,10 @@ import { actionIcon } from "@/lib/plugins/plugin-actions";
 import { useOptionalUI } from "@/lib/ui-store";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { PluginDialog } from "../shared";
+import {
+  type HostedEditorState,
+  HostedMarkdownEditor,
+} from "./HostedMarkdownEditor";
 import styles from "./pluginFrame.module.scss";
 import { useDevReload } from "./useDevReload";
 
@@ -255,6 +259,10 @@ export function PluginFrame({
   };
   const openFrameModalRef = useRef(openFrameModal);
   openFrameModalRef.current = openFrameModal;
+  const [editors, setEditors] = useState<Record<number, HostedEditorState>>({});
+  const editorCommands = useRef(
+    new Map<number, (command: EditorCommand) => void>(),
+  );
   const [menu, setMenu] = useState<{
     id: number;
     items: FrameMenuItem[];
@@ -376,6 +384,8 @@ export function PluginFrame({
     };
 
     const start = () => {
+      setEditors({});
+      editorCommands.current.clear();
       channel?.port1.close();
       channel = new MessageChannel();
       channel.port1.onmessage = (event) => {
@@ -411,6 +421,33 @@ export function PluginFrame({
           );
         } else if (message.type === "toast") {
           toastRef.current?.(message.text);
+        } else if (message.type === "editor:mount") {
+          if (headless) return;
+          const { id, label, placeholder, value } = message;
+          setEditors((current) =>
+            current[id] || Object.keys(current).length >= 4
+              ? current
+              : {
+                  ...current,
+                  [id]: { id, label, placeholder, value, bounds: null },
+                },
+          );
+        } else if (message.type === "editor:position") {
+          const { id, bounds } = message;
+          setEditors((current) =>
+            current[id]
+              ? { ...current, [id]: { ...current[id], bounds } }
+              : current,
+          );
+        } else if (message.type === "editor:command") {
+          editorCommands.current.get(message.id)?.(message.command);
+        } else if (message.type === "editor:close") {
+          editorCommands.current.delete(message.id);
+          setEditors((current) => {
+            const next = { ...current };
+            delete next[message.id];
+            return next;
+          });
         } else if (message.type === "menu:close") {
           closeMenuRef.current(null);
         } else if (message.type === "menu") {
@@ -582,6 +619,20 @@ export function PluginFrame({
         allow="clipboard-write"
         referrerPolicy="no-referrer"
       />
+      {state.status === "ready" && Object.keys(editors).length > 0 && (
+        <div className={styles.editorOverlay}>
+          {Object.values(editors).map((model) => (
+            <HostedMarkdownEditor
+              key={model.id}
+              model={model}
+              notice={(notice) =>
+                send.current?.({ type: "editor:notice", id: model.id, notice })
+              }
+              register={(run) => editorCommands.current.set(model.id, run)}
+            />
+          ))}
+        </div>
+      )}
       {/* A panel still starting: a skeleton where it'll be. */}
       {(autoHeight || fillHeight) && state.status === "loading" && (
         <div className={styles.skeleton} aria-hidden>

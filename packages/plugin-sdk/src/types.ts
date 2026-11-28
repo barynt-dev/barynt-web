@@ -7,6 +7,35 @@
  *  frame's), or the workspace's. */
 export type SettingsLevel = "personal" | "project" | "workspace";
 
+/** The small editing surface the host places over a plugin field. */
+export type EditorBounds = {
+  x: number;
+  y: number;
+  width: number;
+  clipTop: number;
+  clipBottom: number;
+};
+export type EditorCommand =
+  | { kind: "focus" | "end" }
+  | { kind: "set" | "insert" | "code"; value: string }
+  | { kind: "disabled"; value: boolean };
+
+export type EditorNotice =
+  | { kind: "ready" | "escape" }
+  | { kind: "change"; value: string }
+  | { kind: "height"; value: number };
+
+export interface EditorConnection {
+  position(bounds: EditorBounds | null): void;
+  command(command: EditorCommand): void;
+  close(): void;
+}
+
+export type MountMarkdownEditor = (
+  options: { label: string; placeholder?: string; value: string },
+  callback: (notice: EditorNotice) => void,
+) => EditorConnection;
+
 /** The supported widths of a plugin window. */
 export type ModalSize = "sm" | "md" | "lg" | "xl" | "full";
 
@@ -344,6 +373,7 @@ export interface Host {
     }[],
     anchor: { x: number; y: number; width: number; height: number },
   ): Promise<string | null>;
+  richTextMarkdown?: MountMarkdownEditor;
   /** An issue panel starts one of its plugin's actions for its issue. */
   startAction?(actionId: string, context?: { choice?: string }): void;
   /** Opens its own settings page in Barynt, on a level — at a part of it

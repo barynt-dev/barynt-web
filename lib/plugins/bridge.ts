@@ -1,4 +1,10 @@
-import type { ModalHeight, ModalSize } from "@barynt/plugin-sdk";
+import type {
+  EditorBounds,
+  EditorCommand,
+  EditorNotice,
+  ModalHeight,
+  ModalSize,
+} from "@barynt/plugin-sdk";
 import type { BadgeIssue } from "./badges";
 import {
   type BlockData,
@@ -198,7 +204,20 @@ export type FrameMessage =
       id: number;
       items: FrameMenuItem[];
       anchor: { x: number; y: number; width: number; height: number };
-    };
+    }
+  | EditorFrameMessage;
+
+export type EditorFrameMessage =
+  | {
+      type: "editor:mount";
+      id: number;
+      label: string;
+      placeholder?: string;
+      value: string;
+    }
+  | { type: "editor:position"; id: number; bounds: EditorBounds | null }
+  | { type: "editor:command"; id: number; command: EditorCommand }
+  | { type: "editor:close"; id: number };
 
 /** An entry of a frame's menu. */
 export interface FrameMenuItem {
@@ -233,7 +252,8 @@ export type HostMessage =
   /** What was picked from its menu — `null`: closed without. */
   | { type: "menu:pick"; id: number; itemId: string | null }
   /** The back arrow in its window's head was pressed. */
-  | { type: "modal:back" };
+  | { type: "modal:back" }
+  | { type: "editor:notice"; id: number; notice: EditorNotice };
 
 /** The first message, posted to the frame's window with the channel's port. */
 export interface InitMessage {
@@ -267,9 +287,93 @@ export type BridgeError =
 export const THEME_TOKENS = HOST_TOKENS;
 
 /** A frame message as the host accepts it — anything else is dropped. */
+const EDITOR_TEXT_MAX = 65536;
+
+function parseEditorMessage(
+  m: Record<string, unknown>,
+): EditorFrameMessage | null {
+  const id = m.id;
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1)
+    return null;
+  switch (m.type) {
+    case "editor:mount":
+      if (
+        typeof m.label !== "string" ||
+        typeof m.value !== "string" ||
+        m.value.length > EDITOR_TEXT_MAX
+      )
+        return null;
+      return {
+        type: m.type,
+        id,
+        label: m.label.slice(0, 160),
+        value: m.value,
+        ...(typeof m.placeholder === "string" && {
+          placeholder: m.placeholder.slice(0, 240),
+        }),
+      };
+    case "editor:position": {
+      if (m.bounds === null) return { type: m.type, id, bounds: null };
+      if (!m.bounds || typeof m.bounds !== "object") return null;
+      const { x, y, width, clipTop, clipBottom } = m.bounds as Record<
+        string,
+        unknown
+      >;
+      if (
+        typeof x !== "number" ||
+        typeof y !== "number" ||
+        typeof width !== "number" ||
+        !Number.isFinite(x) ||
+        !Number.isFinite(y) ||
+        !Number.isFinite(width) ||
+        x < -10000 ||
+        x > 10000 ||
+        y < -10000 ||
+        y > 10000 ||
+        width < 1 ||
+        width > 10000
+      )
+        return null;
+      if (
+        typeof clipTop !== "number" ||
+        typeof clipBottom !== "number" ||
+        !Number.isFinite(clipTop) ||
+        !Number.isFinite(clipBottom) ||
+        clipTop < 0 ||
+        clipTop > 800 ||
+        clipBottom < 0 ||
+        clipBottom > 800
+      )
+        return null;
+      return { type: m.type, id, bounds: { x, y, width, clipTop, clipBottom } };
+    }
+    case "editor:command": {
+      if (!m.command || typeof m.command !== "object") return null;
+      const { kind, value } = m.command as Record<string, unknown>;
+      if (kind === "focus" || kind === "end")
+        return { type: m.type, id, command: { kind } };
+      if (kind === "disabled" && typeof value === "boolean")
+        return { type: m.type, id, command: { kind, value } };
+      if (
+        (kind === "set" || kind === "insert" || kind === "code") &&
+        typeof value === "string" &&
+        value.length <= EDITOR_TEXT_MAX
+      )
+        return { type: m.type, id, command: { kind, value } };
+      return null;
+    }
+    case "editor:close":
+      return { type: m.type, id };
+    default:
+      return null;
+  }
+}
+
 export function parseFrameMessage(data: unknown): FrameMessage | null {
   if (!data || typeof data !== "object") return null;
   const m = data as Record<string, unknown>;
+  if (typeof m.type === "string" && m.type.startsWith("editor:"))
+    return parseEditorMessage(m);
   if (m.type === "ready") return { type: "ready" };
   if (m.type === "actionDone")
     return Number.isSafeInteger(m.seq)

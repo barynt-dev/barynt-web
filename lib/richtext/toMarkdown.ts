@@ -20,6 +20,8 @@ import type { PMDoc, PMMark, PMNode } from "./types";
 export interface ToMarkdownOptions {
   /** Member id → `handle`. */
   mentionHandle?: (id: string) => string | undefined;
+  /** Use a standard Markdown link for a Barynt link chip. */
+  standardLinks?: boolean;
 }
 
 function attr(node: PMNode, key: string): string {
@@ -40,7 +42,11 @@ function fenceFor(value: string, min: number): string {
   return "`".repeat(Math.max(min, longest + 1));
 }
 
-function inlineText(node: PMNode): string {
+const escapeLinkLabel = (label: string) => label.replace(/[\\[\]`*_]/g, "\\$&");
+const escapeLinkTarget = (href: string) =>
+  href.replaceAll("(", "%28").replaceAll(")", "%29");
+
+function inlineText(node: PMNode, options: ToMarkdownOptions): string {
   const value = node.text ?? "";
   const marks = node.marks;
   if (!value) return "";
@@ -57,13 +63,16 @@ function inlineText(node: PMNode): string {
   const trail = value.slice(lead.length + core.length);
   if (!core) return value;
 
-  let out = core;
-  const link = marks?.find((m) => m.type === "link");
+  const href = marks?.find((mark) => mark.type === "link")?.attrs?.href;
+  let out =
+    options.standardLinks && typeof href === "string"
+      ? escapeLinkLabel(core)
+      : core;
   if (hasMark(marks, "bold")) out = `**${out}**`;
   if (hasMark(marks, "italic")) out = `*${out}*`;
   if (hasMark(marks, "strike")) out = `~~${out}~~`;
-  const href = link?.attrs?.href;
-  if (typeof href === "string" && href) out = `[${out}](${href})`;
+  if (typeof href === "string" && href)
+    out = `[${out}](${options.standardLinks ? escapeLinkTarget(href) : href})`;
   return `${lead}${out}${trail}`;
 }
 
@@ -75,7 +84,7 @@ function inline(
     .map((node) => {
       switch (node.type) {
         case "text":
-          return inlineText(node);
+          return inlineText(node, options);
         case "hardBreak":
           return "\n";
         case "mention": {
@@ -89,6 +98,8 @@ function inline(
         case "linkChip": {
           const label = attr(node, "label");
           const href = attr(node, "href");
+          if (options.standardLinks)
+            return `[${escapeLinkLabel(label || href)}](${escapeLinkTarget(href)})`;
           return label ? `[${label}|${href}]` : `[${href}]`;
         }
         case "emoji":

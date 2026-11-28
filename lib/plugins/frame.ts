@@ -37,6 +37,8 @@ const RUNTIME = `(() => {
     },
     true,
   );
+  let editorSeq = 0;
+  const editors = new Map();
   let saveHandler = null;
 
   const send = (message) => port && port.postMessage(message);
@@ -151,6 +153,10 @@ const RUNTIME = `(() => {
         }
         return;
       }
+      if (m.type === "editor:notice") {
+        editors.get(m.id)?.(m.notice);
+        return;
+      }
       if (m.type !== "result") return;
       const open = pending.get(m.id);
       if (!open) return;
@@ -196,6 +202,19 @@ const RUNTIME = `(() => {
             menus.set(id, resolve);
             send({ type: "menu", id, items, anchor });
           }),
+        richTextMarkdown: (options, callback) => {
+          const id = ++editorSeq;
+          editors.set(id, callback);
+          send({ type: "editor:mount", id, ...options });
+          return {
+            position: (bounds) => send({ type: "editor:position", id, bounds }),
+            command: (command) => send({ type: "editor:command", id, command }),
+            close: () => {
+              editors.delete(id);
+              send({ type: "editor:close", id });
+            },
+          };
+        },
         // Its own settings page in Barynt, on a level (BARY-238).
         openSettings: (level, focus) =>
           send({ type: "openSettings", level: String(level), ...(focus ? { focus: String(focus) } : {}) }),

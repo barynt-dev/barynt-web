@@ -1,4 +1,5 @@
 import { translator } from "../i18n";
+import type { MountMarkdownEditor } from "../types";
 import { CSS } from "./css";
 
 // What every piece of the UI kit shares (BARY-204, BARY-206): its styles
@@ -46,6 +47,7 @@ export interface HostMenuItem {
  *  own toasts, and menus drawn over the frame — a frame is too small for
  *  one. Unset in a test or outside Barynt: the kit draws its own. */
 export interface UiHost {
+  richTextMarkdown?: MountMarkdownEditor;
   toast?: (text: string) => void;
   menu?: (
     items: HostMenuItem[],
