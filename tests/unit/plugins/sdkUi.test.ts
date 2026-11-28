@@ -207,6 +207,11 @@ describe("the UI kit", () => {
       querySelectorAll(s: string): NodeListOf<Element>;
     }[];
     expect(steps.map((x) => x.open)).toEqual([false, true, false]);
+    expect(
+      node.querySelectorAll(
+        ".bui-logstep > summary > .bui-nav-disclosure:first-child",
+      ),
+    ).toHaveLength(3);
     // A step that didn't run has nothing to open.
     expect(steps[2].dataset.empty).toBe("");
     expect(

@@ -1438,6 +1438,7 @@ export function logView(options: {
       const summary = el(
         "summary",
         undefined,
+        el("span", "bui-nav-disclosure", icon("chevron-down", { size: 16 })),
         mark,
         el("span", "bui-logstep-title", section.title),
         section.meta && el("span", "bui-logstep-meta", section.meta),
@@ -1565,11 +1566,20 @@ export function logView(options: {
         "bui-logview-bar",
         input,
         count,
-        tool("chevron-up", kitText("previous"), () => go(-1)),
-        tool("chevron-down", kitText("next"), () => go(1)),
-        all.some((l) => l.time) && times,
-        folds && tool("plus", kitText("unfoldAll"), () => setAll(true)),
-        folds && tool("minus", kitText("foldAll"), () => setAll(false)),
+        el(
+          "div",
+          "bui-logview-tools",
+          tool("chevron-up", kitText("previous"), () => go(-1)),
+          tool("chevron-down", kitText("next"), () => go(1)),
+        ),
+        all.some((l) => l.time) && el("div", "bui-logview-tools", times),
+        folds &&
+          el(
+            "div",
+            "bui-logview-tools",
+            tool("plus", kitText("unfoldAll"), () => setAll(true)),
+            tool("minus", kitText("foldAll"), () => setAll(false)),
+          ),
         ...(options.actions ?? []),
       ),
     );

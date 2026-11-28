@@ -44,26 +44,27 @@ button.bui-card-more > .bui-icon { margin-left: auto; }
 .bui-logview { display: flex; flex-direction: column; gap: var(--barynt-space-2); min-width: 0; }
 .bui-logview-bar { display: flex; align-items: center; gap: var(--barynt-space-1); flex-wrap: wrap; }
 .bui-logview-bar > .bui-input { flex: 1 1 12rem; min-width: 0; height: 2rem; }
-.bui-logview-count { min-width: 2.5rem; font-size: var(--barynt-font-size-xs); color: var(--barynt-color-text-subtle); font-variant-numeric: tabular-nums; }
-.bui-logview-tool { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--barynt-color-border); border-radius: var(--barynt-radius-md); background: none; color: var(--barynt-color-text-subtle); cursor: pointer; }
+.bui-logview-count { min-width: 2.5rem; font-size: var(--barynt-font-size-xs); color: var(--barynt-color-text-subtle); font-variant-numeric: tabular-nums; text-align: center; }
+.bui-logview-count:empty { display: none; }
+.bui-logview-tools { display: flex; align-items: center; gap: var(--barynt-space-1); }
+.bui-logview-tools + .bui-logview-tools { border-inline-start: 1px solid var(--barynt-color-border); padding-inline-start: var(--barynt-space-1); }
+.bui-logview-tool { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: var(--barynt-radius-sm); background: none; color: var(--barynt-color-text-subtle); cursor: pointer; }
 .bui-logview-tool:hover { color: var(--barynt-color-text); background: var(--barynt-color-surface-hovered); }
-.bui-logview-tool[aria-pressed="true"] { color: var(--barynt-color-primary); border-color: var(--barynt-color-primary); }
+.bui-logview-tool[aria-pressed="true"] { color: var(--barynt-color-primary); background: var(--barynt-color-primary-subtle); }
 .bui-logview-tool:focus-visible { outline: 2px solid var(--barynt-color-focus); outline-offset: 1px; }
-.bui-logsteps { display: flex; flex-direction: column; border: 1px solid var(--barynt-color-border); border-radius: var(--barynt-radius-md); overflow: hidden; }
-.bui-logstep + .bui-logstep { border-top: 1px solid var(--barynt-color-border); }
-.bui-logstep > summary { display: flex; align-items: center; gap: var(--barynt-space-2); min-height: 2.5rem; padding: 0 var(--barynt-space-3); list-style: none; cursor: pointer; font-size: var(--barynt-font-size-sm); }
+.bui-logsteps { display: flex; flex-direction: column; }
+.bui-logstep > summary { display: flex; align-items: center; gap: var(--barynt-space-2); min-height: var(--barynt-size-control); padding: 0 var(--barynt-space-1); border-radius: var(--barynt-radius-sm); list-style: none; cursor: pointer; font-size: var(--barynt-font-size-base); }
 .bui-logstep > summary::-webkit-details-marker { display: none; }
-.bui-logstep > summary::before { content: ""; flex: none; width: 0.4375rem; height: 0.4375rem; margin-right: 0.125rem; border-right: 1.5px solid var(--barynt-color-text-subtle); border-bottom: 1.5px solid var(--barynt-color-text-subtle); transform: rotate(-45deg); transition: transform 0.15s; }
-.bui-logstep[open] > summary::before { transform: rotate(45deg); }
-.bui-logstep > summary:hover { background: var(--barynt-color-surface-hovered); }
+.bui-logstep:not([data-empty]) > summary:hover { background: var(--barynt-color-surface-hovered); }
 .bui-logstep > summary:focus-visible { outline: 2px solid var(--barynt-color-focus); outline-offset: -2px; }
-.bui-logstep[open] > summary { background: var(--barynt-color-surface-sunken); font-weight: var(--barynt-font-weight-semibold); }
+.bui-logstep[open] > summary { font-weight: var(--barynt-font-weight-semibold); }
 .bui-logstep[data-state="danger"] > summary .bui-logstep-title { color: var(--barynt-color-danger); }
 .bui-logstep[data-empty] > summary { cursor: default; color: var(--barynt-color-text-subtle); }
-.bui-logstep[data-empty] > summary::before { visibility: hidden; }
-.bui-logstep-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bui-logstep-meta { flex: none; font-size: var(--barynt-font-size-xs); color: var(--barynt-color-text-subtle); font-variant-numeric: tabular-nums; }
-.bui-logstep > .bui-log { border-radius: 0; border-top: 1px solid var(--barynt-color-border); }
+.bui-logstep[data-empty] > summary > .bui-nav-disclosure { visibility: hidden; }
+.bui-logstep-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bui-logstep-meta { flex: none; font-family: var(--barynt-font-family-mono); font-size: var(--barynt-font-size-xs); color: var(--barynt-color-text-subtle); }
+.bui-logstep > .bui-log { margin: 0 var(--barynt-space-1) var(--barynt-space-2) var(--barynt-space-3); }
+.bui-log { border-radius: 0; border-top: 1px solid var(--barynt-color-border); }
 @media (prefers-reduced-motion: reduce) { .bui-logstep > summary::before { transition: none; } }
 .bui-log { position: relative; overflow: auto; margin: 0; padding: var(--barynt-space-2) 0; border-radius: var(--barynt-radius-md); background: var(--barynt-color-surface-sunken); font-family: var(--barynt-font-family-mono, ui-monospace, monospace); font-size: var(--barynt-font-size-xs); line-height: 1.6; color: var(--barynt-color-text); }
 .bui-log:focus-visible { outline: 2px solid var(--barynt-color-focus); outline-offset: 1px; }
@@ -612,8 +613,8 @@ button.bui-list-title:focus-visible { outline: none; }
 .bui-nav-group > summary::-webkit-details-marker { display: none; }
 .bui-nav-group > summary::after { content: ""; flex: 0 0 16px; }
 .bui-nav-disclosure { display: flex; flex: none; color: var(--barynt-color-text-subtle); transition: rotate var(--barynt-duration-fast); }
-.bui-nav-group:not([open]) > summary > .bui-nav-disclosure { rotate: -90deg; }
-.bui-nav-group > summary:is(:hover, :focus-visible) > .bui-nav-disclosure { color: var(--barynt-color-text); }
+:is(.bui-nav-group, .bui-logstep):not([open]) > summary > .bui-nav-disclosure { rotate: -90deg; }
+:is(.bui-nav-group, .bui-logstep) > summary:is(:hover, :focus-visible) > .bui-nav-disclosure { color: var(--barynt-color-text); }
 @media (prefers-reduced-motion: reduce) {
   .bui-nav-disclosure { transition: none; }
 }
