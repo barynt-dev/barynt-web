@@ -18,7 +18,7 @@ import type { PMDoc, PMMark, PMNode } from "./types";
  * and it's still marked "early release" by Tiptap itself.
  */
 
-const FENCE = /^\s*```(\w*)\s*$/;
+const FENCE = /^\s*(`{3,})([\w+-]*)\s*$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const TASK = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
 const BULLET = /^\s*[-*+]\s+(.*)$/;
@@ -27,6 +27,7 @@ const QUOTE = /^\s*>\s?(.*)$/;
 const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
 
 /** Order matters: longer markers must come before their shorter variants. */
+const LINK = /^(!?)\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)\)$/;
 const INLINE_PATTERN = [
   "(`[^`]+`)",
   "(\\*\\*[^]+?\\*\\*)",
@@ -34,11 +35,9 @@ const INLINE_PATTERN = [
   "(~~[^]+?~~)",
   "(\\*[^*\\n]+?\\*)",
   "(_[^_\\n]+?_)",
-  "(!?\\[[^\\]]*\\]\\([^)\\s]+\\))",
+  `(${LINK.source.slice(1, -1)})`,
   "(https?://[^\\s<>()[\\]]+)",
 ].join("|");
-
-const LINK = /^(!?)\[([^\]]*)\]\(([^)\s]+)\)$/;
 
 function safeUrl(url: string): string | null {
   return /^(?:https?:\/\/|mailto:|\/|#)/i.test(url) ? url : null;
@@ -114,10 +113,11 @@ function parseToken(token: string, marks: PMMark[]): PMNode[] {
     // Unsafe URLs stay text — exactly as in the old renderer.
     if (!url) return [text(token, marks)];
     if (bang) return [{ type: "image", attrs: { src: url, alt: label } }];
-    return parseInline(label, [
-      ...marks,
-      { type: "link", attrs: { href: url } },
-    ]);
+    const linked = [...marks, { type: "link", attrs: { href: url } }];
+    const unescaped = label.replace(/\\([\\[\]`*_])/g, "$1");
+    return unescaped !== label
+      ? [text(unescaped, linked)]
+      : parseInline(label, linked);
   }
 
   if (token.startsWith("http")) {
@@ -152,11 +152,16 @@ export function fromMarkdown(source: string): PMDoc {
     const fence = FENCE.exec(line);
     if (fence) {
       const start = ++i;
-      while (i < lines.length && !FENCE.test(lines[i])) i++;
+      while (i < lines.length) {
+        const closing = FENCE.exec(lines[i]);
+        if (closing && closing[1].length >= fence[1].length && !closing[2])
+          break;
+        i++;
+      }
       const code = lines.slice(start, i).join("\n");
       content.push({
         type: "codeBlock",
-        attrs: { language: fence[1] || null },
+        attrs: { language: fence[2] || null },
         ...(code ? { content: [{ type: "text", text: code }] } : {}),
       });
       i++; // closing fence

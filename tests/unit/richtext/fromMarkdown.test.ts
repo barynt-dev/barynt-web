@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { fromMarkdown } from "@/lib/richtext/fromMarkdown";
+import { toMarkdown } from "@/lib/richtext/toMarkdown";
 import type { PMNode } from "@/lib/richtext/types";
 
 /**
@@ -166,4 +167,26 @@ describe("fromMarkdown", () => {
     const node = fromMarkdown("");
     expect(node.content?.[0]).not.toHaveProperty("content");
   });
+});
+
+test("keeps GitHub suggestion fences with literal shorter backtick runs", () => {
+  const source = [
+    "````suggestion",
+    "line containing a shorter fence",
+    "```",
+    "````",
+  ].join("\n");
+  expect(first(source)).toEqual({
+    type: "codeBlock",
+    attrs: { language: "suggestion" },
+    content: [{ type: "text", text: "line containing a shorter fence\n```" }],
+  });
+});
+
+test("round-trips a GitHub file link with punctuation in its name", () => {
+  const source = String.raw`[notes\_\[1\].md:2](https://github.com/acme/web/blob/head/notes_%5B1%5D.md?plain=1#L2)`;
+  expect(first(source).content?.[0]?.text).toBe("notes_[1].md:2");
+  expect(toMarkdown(fromMarkdown(source), { standardLinks: true })).toBe(
+    source,
+  );
 });

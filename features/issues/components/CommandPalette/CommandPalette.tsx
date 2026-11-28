@@ -249,7 +249,8 @@ export function CommandPalette({
           .filter((a) => a.where.includes("commandPalette"))
           .map((a) => ({
             id: `plugin-${a.pluginId}-${a.actionId}`,
-            label: () => `${a.title} · ${a.pluginName}`,
+            label: () =>
+              a.external !== false ? `${a.title} · ${a.pluginName}` : a.title,
             icon: a.icon,
             run: () =>
               void runAction(a, {

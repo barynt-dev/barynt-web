@@ -1,4 +1,4 @@
-import { append, type Child, el, nextId, styled } from "./core";
+import { append, type Child, el, kitText, nextId, styled } from "./core";
 import { icon } from "./display";
 
 // The UI kit's ways to show data (BARY-206): a table, label–value pairs,
@@ -23,7 +23,7 @@ export function table(options: {
 }): HTMLElement {
   styled();
   if (options.rows.length === 0)
-    return el("p", "bui-empty", options.empty ?? "Nothing here.");
+    return el("p", "bui-empty", options.empty ?? kitText("nothingHere"));
   const t = el("table", "bui-table");
   if (options.caption) t.append(el("caption", undefined, options.caption));
   const head = el("tr");
@@ -70,11 +70,14 @@ export interface Tab {
 /** Tabs. Arrow keys move between them, as screen readers expect. */
 export function tabs(options: {
   tabs: Tab[];
+  /** Controls alongside the tab list, outside its keyboard navigation. */
+  actions?: Child[];
   value?: string;
   /** What the tabs are about, for screen readers. */
   label?: string;
+  /** Fires on activation, even if the tab was already selected. */
   onChange?: (id: string) => void;
-}): HTMLElement {
+}): HTMLElement & { selectTab(id: string): void } {
   styled();
   const root = el("div", "bui-tabs");
   const listEl = el("div", "bui-tablist");
@@ -131,14 +134,31 @@ export function tabs(options: {
     open(next.dataset.tab ?? "", true);
     next.focus();
   });
-  root.append(listEl, ...panels.values());
+  root.append(
+    options.actions?.length
+      ? el(
+          "div",
+          "bui-tabs-header",
+          listEl,
+          el("div", "bui-tabs-actions", ...options.actions),
+        )
+      : listEl,
+    ...panels.values(),
+  );
   open(current, false);
-  return root;
+  return Object.assign(root, {
+    selectTab(id: string) {
+      const button = buttons.find((tab) => tab.dataset.tab === id);
+      if (!button) return;
+      open(id, true);
+      button.focus();
+    },
+  });
 }
 
 /** Sections that open and close — for details most people don't need. */
 export function accordion(options: {
-  items: { title: string; content: Child; open?: boolean }[];
+  items: { title: string; content: Child; open?: boolean; trailing?: Child }[];
 }): HTMLElement {
   styled();
   const root = el("div", "bui-accordion");
@@ -146,7 +166,15 @@ export function accordion(options: {
     const details = el(
       "details",
       undefined,
-      el("summary", undefined, icon("chevron-right", { size: 14 }), item.title),
+      el(
+        "summary",
+        undefined,
+        icon("chevron-right", { size: 14 }),
+        item.trailing == null
+          ? item.title
+          : el("span", "bui-accordion-title", item.title),
+        item.trailing,
+      ),
       el("div", "bui-accordion-body", item.content),
     );
     details.open = item.open ?? false;

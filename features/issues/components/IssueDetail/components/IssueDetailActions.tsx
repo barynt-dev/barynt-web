@@ -132,10 +132,18 @@ export function IssueActionsMenu({
           },
         ]
       : []),
-    ...pluginActions.map((a) => ({
+    ...[
+      ...pluginActions.filter((a) => a.menuGroup === "development"),
+      ...pluginActions.filter((a) => a.menuGroup !== "development"),
+    ].map((a) => ({
       value: `plugin:${a.pluginId}:${a.actionId}`,
       label: a.title,
-      hint: a.pluginName,
+      group: t(
+        a.menuGroup === "development"
+          ? "plugins.developmentActions"
+          : "plugins.actionsTitle",
+      ),
+      ...(a.external !== false && { hint: a.pluginName }),
       icon: <Icon icon={a.icon} width={15} />,
     })),
   ];

@@ -5,10 +5,135 @@
 type Shape = [string, Record<string, string>];
 
 export const ICONS = {
+  bold: [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8",
+      },
+    ],
+  ],
+  italic: [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "M19 4h-9m4 16H5M15 4L9 20",
+      },
+    ],
+  ],
+  strikethrough: [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "M16 4H9a3 3 0 0 0-2.83 4M14 12a4 4 0 0 1 0 8H6m-2-8h16",
+      },
+    ],
+  ],
+  code: [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "m16 18l6-6l-6-6M8 6l-6 6l6 6",
+      },
+    ],
+  ],
+  heading: [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "M6 12h12M6 20V4m12 16V4",
+      },
+    ],
+  ],
+  list: [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13",
+      },
+    ],
+  ],
+  "list-ordered": [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "M11 5h10m-10 7h10m-10 7h10M4 4h1v5M4 9h2m.5 11H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02",
+      },
+    ],
+  ],
+  "list-checks": [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "M13 5h8m-8 7h8m-8 7h8M3 17l2 2l4-4M3 7l2 2l4-4",
+      },
+    ],
+  ],
+  quote: [
+    [
+      "path",
+      {
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-width": "2",
+        d: "M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1a6 6 0 0 0 6-6V5a2 2 0 0 0-2-2zM5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1a6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z",
+      },
+    ],
+  ],
   check: [["path", { d: "M20 6L9 17l-5-5" }]],
   x: [["path", { d: "M18 6L6 18M6 6l12 12" }]],
   plus: [["path", { d: "M5 12h14m-7-7v14" }]],
   minus: [["path", { d: "M5 12h14" }]],
+  "rows-2": [
+    ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+    ["path", { d: "M3 12h18" }],
+  ],
+  "columns-2": [
+    ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+    ["path", { d: "M12 3v18" }],
+  ],
   "chevron-down": [["path", { d: "m6 9l6 6l6-6" }]],
   "chevron-right": [["path", { d: "m9 18l6-6l-6-6" }]],
   "chevron-left": [["path", { d: "m15 18l-6-6l6-6" }]],
@@ -193,6 +318,20 @@ export const ICONS = {
     ["rect", { width: "18", height: "11", x: "3", y: "11", rx: "2", ry: "2" }],
     ["path", { d: "M7 11V7a5 5 0 0 1 10 0v4" }],
   ],
+  globe: [
+    ["circle", { cx: "12", cy: "12", r: "10" }],
+    ["path", { d: "M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20M2 12h20" }],
+  ],
+  archive: [
+    ["rect", { width: "20", height: "5", x: "2", y: "3", rx: "1" }],
+    ["path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8m-10 4h4" }],
+  ],
+  "git-fork": [
+    ["circle", { cx: "12", cy: "18", r: "3" }],
+    ["circle", { cx: "6", cy: "6", r: "3" }],
+    ["circle", { cx: "18", cy: "6", r: "3" }],
+    ["path", { d: "M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9m6 3v3" }],
+  ],
   circle: [["circle", { cx: "12", cy: "12", r: "10" }]],
   "circle-dot": [
     ["circle", { cx: "12", cy: "12", r: "1" }],
@@ -200,6 +339,10 @@ export const ICONS = {
   ],
   "arrow-up": [["path", { d: "m5 12l7-7l7 7m-7 7V5" }]],
   "arrow-down": [["path", { d: "M12 5v14m7-7l-7 7l-7-7" }]],
+  download: [
+    ["path", { d: "M12 15V3m9 12v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" }],
+    ["path", { d: "m7 10l5 5l5-5" }],
+  ],
   "arrow-right": [["path", { d: "M5 12h14m-7-7l7 7l-7 7" }]],
   "loader-circle": [["path", { d: "M21 12a9 9 0 1 1-6.219-8.56" }]],
   sparkles: [

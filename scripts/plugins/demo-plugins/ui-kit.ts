@@ -3,7 +3,14 @@
 // screenshots show. Nothing here is styled by hand: it's all the kit and
 // `token()`.
 
-import { Plugin, TOKEN_NAMES, type TokenName, token } from "@barynt/plugin-sdk";
+import {
+  currentLocale,
+  Plugin,
+  TOKEN_NAMES,
+  type TokenName,
+  token,
+  translator,
+} from "@barynt/plugin-sdk";
 import {
   accordion,
   avatar,
@@ -12,6 +19,7 @@ import {
   button,
   card,
   checkbox,
+  codeDiff,
   confirm,
   dateField,
   dialog,
@@ -26,7 +34,11 @@ import {
   link,
   list,
   multiSelect,
+  navigationGroup,
   notice,
+  parseUnifiedDiff,
+  pathChange,
+  pickMenu,
   progressBar,
   progressRing,
   radioGroup,
@@ -35,6 +47,7 @@ import {
   select,
   skeleton,
   spinner,
+  splitPane,
   stack,
   status,
   statusDot,
@@ -91,6 +104,23 @@ export default class UiKit extends Plugin {
       hint: "Enter saves.",
       onEnter: () => line.set("Saved.", "success"),
     });
+    const search = textField({
+      label: "Search",
+      placeholder: "Filter projects",
+      type: "search",
+      leadingIcon: "search",
+      trailing: button({
+        label: "Clear search",
+        icon: "x",
+        iconOnly: true,
+        size: "sm",
+        variant: "ghost",
+        onClick: () => {
+          search.value = "";
+          search.focus();
+        },
+      }),
+    });
     return grid({
       minWidth: "18rem",
       children: [
@@ -98,6 +128,7 @@ export default class UiKit extends Plugin {
           title: "Text",
           children: [
             name.el,
+            search.el,
             textArea({ label: "Description", rows: 3 }).el,
             dateField({ label: "Due", value: "2026-11-20" }).el,
           ],
@@ -131,6 +162,8 @@ export default class UiKit extends Plugin {
             }).el,
           ],
         }),
+        pickAndList(),
+        translations(),
         card({
           title: "On and off",
           children: [
@@ -250,6 +283,12 @@ export default class UiKit extends Plugin {
               badge({ text: "3 open" }),
             ),
             row(
+              badge({ text: "private", icon: "lock" }),
+              badge({ text: "public", icon: "globe" }),
+              badge({ text: "archived", icon: "archive", tone: "warning" }),
+              badge({ text: "fork", icon: "git-fork" }),
+            ),
+            row(
               labelChip({ name: "Bug", color: "red" }),
               labelChip({ name: "Frontend", color: "blue" }),
               tag({ text: "release-1.4", color: "purple", onRemove: () => {} }),
@@ -342,6 +381,39 @@ export default class UiKit extends Plugin {
             state: badge({ text: "Draft", tone: "warning" }),
             changes: 7,
           },
+        ],
+      }),
+      card({
+        title: "Code diff",
+        children: [
+          pathChange({
+            before: "src/legacy/menu.ts",
+            after: "src/review/menu.ts",
+            beforeLabel: "Before",
+            afterLabel: "After",
+          }),
+          splitPane({
+            sidebar: navigationGroup({
+              label: "src",
+              count: 1,
+              icon: "folder",
+              open: true,
+              content: list({ items: [{ title: "menu.ts", icon: "file" }] }),
+            }),
+            content: codeDiff({
+              label: "Review changes in menu.ts",
+              split: true,
+              hunks: parseUnifiedDiff(
+                [
+                  "@@ -8,3 +8,3 @@",
+                  " function reviewMenu() {",
+                  '-  return ["Overview", "Commits"];',
+                  '+  return ["Overview", "Files", "Commits"];',
+                  " }",
+                ].join("\n"),
+              ),
+            }),
+          }),
         ],
       }),
       grid({
@@ -454,4 +526,94 @@ export default class UiKit extends Plugin {
       }),
     );
   }
+}
+
+/** `pickMenu` and `list` together: a list to add to, and rows to take off. */
+/** The plugin's own texts in the person's language: English and German,
+ *  English where German has nothing. */
+const t = translator({
+  en: {
+    greeting: "Hello, {name}!",
+    issues_one: "{count} open issue",
+    issues_other: "{count} open issues",
+    onlyEnglish: "This one is English only.",
+  },
+  de: {
+    greeting: "Hallo, {name}!",
+    issues_one: "{count} offenes Issue",
+    issues_other: "{count} offene Issues",
+  },
+});
+
+function translations() {
+  return card({
+    title: "Translations",
+    description:
+      "translator() follows the person's language — the kit's own words too.",
+    children: [
+      keyValue({
+        items: [
+          { label: "currentLocale()", value: currentLocale() },
+          { label: 't("greeting")', value: t("greeting", { name: "Ada" }) },
+          { label: 't("issues", 1)', value: t("issues", { count: 1 }) },
+          { label: 't("issues", 3)', value: t("issues", { count: 3 }) },
+          { label: 't("onlyEnglish")', value: t("onlyEnglish") },
+        ],
+      }),
+    ],
+  });
+}
+
+function pickAndList() {
+  const all = [
+    "acme/web",
+    "acme/api",
+    "acme/docs",
+    "acme/mobile",
+    "acme/infra",
+  ];
+  let chosen = ["acme/web"];
+  const holder = stack();
+  const menu = pickMenu({
+    label: "Add repository",
+    placeholder: "Search repositories",
+    options: [],
+    onPick: (value) => {
+      chosen = [...chosen, value];
+      draw();
+    },
+  });
+  const draw = () => {
+    holder.replaceChildren(
+      list({
+        empty: "Nothing chosen yet.",
+        items: chosen.map((name) => ({
+          title: name,
+          icon: "folder",
+          aside: [
+            badge({
+              text: name === "acme/web" ? "public" : "private",
+              icon: name === "acme/web" ? "globe" : "lock",
+            }),
+          ],
+          onRemove: () => {
+            chosen = chosen.filter((c) => c !== name);
+            draw();
+          },
+        })),
+      }),
+    );
+    menu.setOptions(
+      all
+        .filter((name) => !chosen.includes(name))
+        .map((name) => ({ value: name, label: name, hint: "acme on GitHub" })),
+    );
+  };
+  draw();
+  return card({
+    title: "Pick and list",
+    description:
+      "pickMenu() adds from a searchable menu; list() rows can be taken off.",
+    children: [holder, menu.el],
+  });
 }

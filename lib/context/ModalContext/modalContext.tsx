@@ -94,6 +94,11 @@ export function useModal() {
   return ctx;
 }
 
+/** `useModal`, or `null` outside a provider — a test, say. */
+export function useOptionalModal() {
+  return useContext(Ctx);
+}
+
 /**
  * Whether a modal is currently open.
  *
@@ -169,6 +174,11 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
     if (stack.length === 0) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest("[data-plugin-rich-editor]")
+      )
+        return;
       const top = stack[stack.length - 1];
       if (top.options.dismissible === false) return;
       e.stopPropagation();

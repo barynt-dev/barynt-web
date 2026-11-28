@@ -8,10 +8,20 @@ export {
   METHODS,
   type NetResponse,
 } from "./api";
+export { parseEditorReferenceRange } from "./editorReference";
+export {
+  currentLocale,
+  type Messages,
+  type TextValues,
+  type Translate,
+  type Translations,
+  translator,
+} from "./i18n";
 export {
   type Cleanup,
   Plugin,
   type ProjectView,
+  type SettingsPage,
   type WidgetBlock,
 } from "./plugin";
 export {

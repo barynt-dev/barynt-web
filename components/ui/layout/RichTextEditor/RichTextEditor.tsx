@@ -1,5 +1,6 @@
 "use client";
 
+import type { EditorSlashCommand } from "@barynt/plugin-sdk";
 import type { ReferenceElement } from "@floating-ui/dom";
 import { Icon } from "@iconify/react";
 import type { Editor, JSONContent } from "@tiptap/core";
@@ -116,6 +117,13 @@ export interface UploadedAttachment {
 export interface RichTextEditorProps {
   value: PMDoc | unknown;
   onChange: (doc: PMDoc) => void;
+  onReady?: () => void;
+  /** External Markdown editors cannot load images into the host. */
+  allowImages?: boolean;
+  /** Only offer commands whose output can be shared as standard Markdown. */
+  portableMarkdown?: boolean;
+  slashCommands?: readonly EditorSlashCommand[];
+  onSlashCommand?: (id: string) => void;
   /** Runs on ⌘/Ctrl+Enter. */
   onSubmit?: () => void;
   label: string;
@@ -172,7 +180,12 @@ export interface RichTextEditorProps {
 }
 
 export interface RichTextEditorHandle {
-  focus: () => void;
+  focus: (position?: "end") => void;
+  cursorAnchor: () => ReferenceElement | null;
+  replaceDocument: (doc: PMDoc) => void;
+  insertDocument: (doc: PMDoc) => void;
+  focusCode: (language: string) => void;
+  setDisabled: (disabled: boolean) => void;
   /**
    * Types a `/` at the cursor, which opens the command menu — for a touch
    * keyboard with no easy slash key (`CommandsButton`).
@@ -183,6 +196,11 @@ export interface RichTextEditorHandle {
 export function RichTextEditor({
   value,
   onChange,
+  onReady,
+  allowImages = true,
+  portableMarkdown = false,
+  slashCommands,
+  onSlashCommand,
   onSubmit,
   label,
   placeholder,
@@ -207,8 +225,77 @@ export function RichTextEditor({
     null,
   );
   const editorRef = useRef<Editor | null>(null);
+  const onSlashCommandRef = useRef(onSlashCommand);
+  onSlashCommandRef.current = onSlashCommand;
   useImperativeHandle(ref, () => ({
-    focus: () => editorRef.current?.commands.focus(),
+    focus: (position) => editorRef.current?.commands.focus(position),
+    cursorAnchor: () => {
+      const view = editorRef.current?.view;
+      return view ? cursorReference(view) : null;
+    },
+    replaceDocument: (doc) =>
+      editorRef.current?.commands.setContent(doc as JSONContent, {
+        emitUpdate: false,
+      }),
+    insertDocument: (doc) => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      const content = doc.content ?? [];
+      const first = content[0];
+      const nodes =
+        content.length === 1 && first?.type === "paragraph"
+          ? first.content
+          : content;
+      if (!nodes?.length) return;
+      const { selection } = editor.state;
+      if (
+        selection.empty &&
+        nodes.length === 1 &&
+        nodes[0].marks?.some((mark) => mark.type === "link")
+      ) {
+        const { parent, parentOffset } = selection.$from;
+        const left = parent.textBetween(
+          Math.max(0, parentOffset - 1),
+          parentOffset,
+        );
+        const right = parent.textBetween(
+          parentOffset,
+          Math.min(parent.content.size, parentOffset + 1),
+        );
+        const gap = { type: "text", text: " " };
+        editor
+          .chain()
+          .focus()
+          .insertContent([
+            ...(/\S/.test(left) ? [gap] : []),
+            ...nodes,
+            ...(/\S/.test(right) ? [gap] : []),
+          ] as JSONContent[])
+          .run();
+      } else {
+        editor
+          .chain()
+          .focus()
+          .insertContent(nodes as JSONContent[])
+          .run();
+      }
+    },
+    focusCode: (language) => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      let range: { from: number; to: number } | undefined;
+      editor.state.doc.descendants((node, pos) => {
+        if (
+          !range &&
+          node.type.name === "codeBlock" &&
+          node.attrs.language === language
+        ) {
+          range = { from: pos + 1, to: pos + node.nodeSize - 1 };
+        }
+      });
+      if (range) editor.chain().focus().setTextSelection(range).run();
+    },
+    setDisabled: (disabled) => editorRef.current?.setEditable(!disabled, false),
     openCommands: () => {
       const editor = editorRef.current;
       if (!editor) return;
@@ -630,16 +717,29 @@ export function RichTextEditor({
       }),
     });
 
+    const builtInCommands = slashItems(t, openLink, openAttachmentPicker);
+    const available = portableMarkdown
+      ? builtInCommands.filter(({ id }) => PORTABLE_SLASH_COMMANDS.has(id))
+      : builtInCommands;
+    const additional = (slashCommands ?? []).map(
+      (command): SlashCommandItem => ({
+        ...command,
+        id: `plugin-${command.id}`,
+        group: t("groupInsert"),
+        icon: <Icon icon="lucide:link" width={16} />,
+        run: ({ editor, range }) => {
+          editor.chain().focus().deleteRange(range).run();
+          onSlashCommandRef.current?.(command.id);
+        },
+      }),
+    );
     const slash = SlashCommand.configure({
       suggestion: createSuggestion<SlashCommandItem>({
         name: "slashCommand",
         char: "/",
         emptyLabel: () => t("noCommands"),
         items: (query) =>
-          filterSlashItems(
-            slashItems(t, openLink, openAttachmentPicker),
-            query,
-          ),
+          filterSlashItems([...available, ...additional], query),
         onSelect: ({ editor, range, item }) => item.run({ editor, range }),
       }),
     });
@@ -675,7 +775,7 @@ export function RichTextEditor({
           ];
         },
       }).configure({ openOnClick: false, autolink: true }),
-      Image,
+      ...(allowImages ? [Image] : []),
       AttachmentNode.configure({ onRemove: onRemoveAttachment ?? null }),
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -689,11 +789,9 @@ export function RichTextEditor({
           ? t("placeholderWithHint", { placeholder, hint: t("slashHint") })
           : t("slashHint"),
       }),
-      mention,
-      issueLink,
+      ...(!portableMarkdown ? [mention, issueLink, date] : []),
       emoji,
       LinkChip,
-      date,
       slash,
     ];
   }, [
@@ -705,6 +803,9 @@ export function RichTextEditor({
     openLink,
     openAttachmentPicker,
     onRemoveAttachment,
+    allowImages,
+    portableMarkdown,
+    slashCommands,
   ]);
 
   const editor = useEditor({
@@ -727,6 +828,11 @@ export function RichTextEditor({
       },
       handleKeyDown: (_view, event) => {
         const mod = event.metaKey || event.ctrlKey;
+        if (event.key === "Escape" && fullscreen && !allowImages) {
+          event.stopPropagation();
+          setFullscreen(false);
+          return true;
+        }
 
         // The picker in the attachment dialog isn't a `SuggestionMenu`
         // instance (that's attached to the suggestion plugin, this dialog
@@ -843,6 +949,7 @@ export function RichTextEditor({
     },
     // `toPlainDoc` is mandatory, not just caution: ProseMirror's attributes
     // have no prototype and don't survive the trip to a Server Function.
+    onCreate: () => onReady?.(),
     onUpdate: ({ editor }) => onChange(toPlainDoc(editor.getJSON() as PMDoc)),
   });
 
@@ -949,6 +1056,7 @@ export function RichTextEditor({
             <div
               ref={linkPosition.floatingRef}
               className={styles.floatingLayer}
+              data-plugin-rich-editor={!allowImages || undefined}
               data-editor-floating
               style={linkPosition.style}
             >
@@ -1062,6 +1170,20 @@ export function RichTextEditor({
  *   entries go all the way to the end: otherwise they'd take up three lines
  *   in view for something rarely needed.
  */
+const PORTABLE_SLASH_COMMANDS = new Set([
+  "bulletList",
+  "taskList",
+  "orderedList",
+  "heading1",
+  "heading2",
+  "heading3",
+  "codeBlock",
+  "blockquote",
+  "table",
+  "horizontalRule",
+  "link",
+]);
+
 function slashItems(
   t: EditorTranslator,
   openLink: () => void,

@@ -82,3 +82,35 @@
     transform: translateY(-0.25rem) scale(0.985);
   }
 }
+
+.referencePicker {
+  width: min(23rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+  gap: 0.25rem;
+
+  :global([role="listbox"]) {
+    max-height: min(9.5rem, 26dvh);
+  }
+}
+
+.referenceFields {
+  border-top: 1px solid var(--outline-variant);
+  padding-top: 0.25rem;
+}
+
+.referenceSide {
+  min-width: 0;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container);
+  color: var(--on-surface);
+  font-size: var(--text-xs);
+}
+
+.referenceError {
+  padding: 0.25rem;
+  color: var(--error);
+  font-size: var(--text-xs);
+}

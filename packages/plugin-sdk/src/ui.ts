@@ -15,6 +15,14 @@ export {
   tokenVariable,
 } from "./tokens";
 export {
+  alignFileDiff,
+  codeDiff,
+  codeFileLines,
+  type DiffHunk,
+  type DiffLine,
+  parseUnifiedDiff,
+} from "./ui/codeDiff";
+export {
   type Child,
   type Field,
   type FieldOptions,
@@ -44,11 +52,24 @@ export {
   icon,
   kpi,
   type ListItem,
+  LOG_LINES_MAX,
+  type LogColor,
+  type LogLine,
+  type LogPart,
+  type LogSection,
   labelChip,
   link,
   list,
+  logView,
+  type MenuItem,
+  menuButton,
+  navigationGroup,
   navList,
   notice,
+  type PipelineStation,
+  parseAnsi,
+  pathChange,
+  pipeline,
   progressBar,
   progressRing,
   row,
@@ -56,9 +77,12 @@ export {
   type StatusTone,
   type StepState,
   sectionHeader,
+  showMore,
   skeleton,
   spinner,
+  splitPane,
   stack,
+  stageBar,
   status,
   statusDot,
   stepList,
@@ -67,7 +91,12 @@ export {
   toast,
   tooltip,
   user,
+  userNote,
 } from "./ui/display";
+export {
+  type EditorReferencePicker,
+  richTextMarkdownEditor,
+} from "./ui/hostedMarkdown";
 export { ICONS, type IconName } from "./ui/icons";
 export {
   button,
@@ -75,6 +104,9 @@ export {
   dateField,
   multiSelect,
   type Option,
+  type PickMenu,
+  type PickOption,
+  pickMenu,
   radioGroup,
   segmentedControl,
   select,
@@ -83,4 +115,5 @@ export {
   textField,
   toggle,
 } from "./ui/inputs";
-export { confirm, type Dialog, dialog } from "./ui/overlay";
+export { markdown, markdownEditor } from "./ui/markdown";
+export { confirm, type Dialog, dialog, popover } from "./ui/overlay";
