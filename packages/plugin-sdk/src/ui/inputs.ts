@@ -81,6 +81,10 @@ export function textField(
     placeholder?: string;
     type?: "text" | "url" | "email" | "number" | "password" | "search";
     onInput?: (value: string) => void;
+    /** Decorative icon at the start of the input. */
+    leadingIcon?: IconName;
+    /** Actions inside the field's visible frame. */
+    trailing?: HTMLElement;
     onEnter?: () => void;
   },
 ): Field<string> {
@@ -96,7 +100,17 @@ export function textField(
       }
     });
   }
-  return textControl(input, options);
+  const field = textControl(input, options);
+  if (options.leadingIcon || options.trailing) {
+    const frame = el("div", "bui-input-frame");
+    input.replaceWith(frame);
+    frame.append(
+      ...(options.leadingIcon ? [icon(options.leadingIcon, { size: 15 })] : []),
+      input,
+      ...(options.trailing ? [options.trailing] : []),
+    );
+  }
+  return field;
 }
 
 /** A multi-line text field. */

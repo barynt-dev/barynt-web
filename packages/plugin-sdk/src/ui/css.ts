@@ -227,6 +227,11 @@ button.bui-link { display: inline; padding: 0; border: 0; background: none; font
 }
 .bui-textarea { min-height: 6rem; padding: 0.5rem 0.6875rem; resize: vertical; }
 .bui-input:focus, .bui-textarea:focus, .bui-select:focus { border-color: var(--barynt-color-focus); }
+.bui-input-frame { display: flex; align-items: center; min-width: 0; gap: var(--barynt-space-1); padding-inline: var(--barynt-space-2) var(--barynt-space-1); border: 1px solid var(--barynt-color-border); border-radius: var(--barynt-radius-sm); background: var(--barynt-color-surface-sunken); transition: border-color var(--barynt-duration-fast); }
+.bui-input-frame:focus-within { border-color: var(--barynt-color-focus); }
+.bui-input-frame > .bui-input { flex: 1; min-width: 0; min-height: calc(var(--barynt-size-control) - 2px); border: 0; padding-inline: var(--barynt-space-1); background: transparent; }
+.bui-input-frame > .bui-icon { color: var(--barynt-color-text-subtle); }
+@media (pointer: coarse) { .bui-input-frame > .bui-input { min-height: calc(var(--barynt-size-touch) - 2px); } }
 .bui-input::placeholder, .bui-textarea::placeholder { color: var(--barynt-color-text-subtle); }
 :is(.bui-input, .bui-textarea, .bui-select, .bui-button, .bui-toggle, .bui-chip-toggle, .bui-segment):disabled { opacity: var(--barynt-opacity-disabled); cursor: default; }
 

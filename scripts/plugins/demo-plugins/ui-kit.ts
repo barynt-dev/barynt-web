@@ -104,6 +104,23 @@ export default class UiKit extends Plugin {
       hint: "Enter saves.",
       onEnter: () => line.set("Saved.", "success"),
     });
+    const search = textField({
+      label: "Search",
+      placeholder: "Filter projects",
+      type: "search",
+      leadingIcon: "search",
+      trailing: button({
+        label: "Clear search",
+        icon: "x",
+        iconOnly: true,
+        size: "sm",
+        variant: "ghost",
+        onClick: () => {
+          search.value = "";
+          search.focus();
+        },
+      }),
+    });
     return grid({
       minWidth: "18rem",
       children: [
@@ -111,6 +128,7 @@ export default class UiKit extends Plugin {
           title: "Text",
           children: [
             name.el,
+            search.el,
             textArea({ label: "Description", rows: 3 }).el,
             dateField({ label: "Due", value: "2026-11-20" }).el,
           ],

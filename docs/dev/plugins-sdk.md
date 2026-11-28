@@ -750,7 +750,7 @@ Each returns a field: `el`, `value`, `disabled`, `focus()`. All take
 
 | Function | What | Options |
 | --- | --- | --- |
-| `textField()` | one line | `value`, `placeholder`, `type` (`text`, `url`, `email`, `number`, `password`, `search`), `onInput`, `onEnter` |
+| `textField()` | one line | `value`, `placeholder`, `type` (`text`, `url`, `email`, `number`, `password`, `search`), `onInput`, `onEnter`, `leadingIcon`, `trailing`. Use the last two to place an icon and actions within a single focus border. |
 | `textArea()` | several lines | `value`, `placeholder`, `rows`, `onInput` |
 | `dateField()` | a date, `YYYY-MM-DD` | `value`, `min`, `max`, `onChange` |
 | `select()` | one of many, as a dropdown | `options: { value, label }[]`, `value`, `onChange` |
