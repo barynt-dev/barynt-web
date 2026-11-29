@@ -51,6 +51,8 @@ interface LayoutDrop {
   tabBefore?: IssueLayoutTab;
 }
 
+const TAB_DROP_MARGIN = 12;
+
 function issueLayoutScrollers(target: Element) {
   const scroller = target.closest<HTMLElement>(
     `.${styles.main}, .${styles.body}, .${styles.sidebar}`,
@@ -254,18 +256,29 @@ export function CustomIssueBody({
     field: IssueLayoutField,
   ): LayoutDrop | undefined {
     if (!target || !root.current?.contains(target)) return;
-    const row = target.closest("nav");
-    if (row?.querySelector("[data-layout-sortable]")) {
-      return {
-        region: nextIssueLayoutTab(layout, field),
-        tab: true,
-        tabBefore: tabAt(row, x),
-      };
-    }
-    const area = target.closest<HTMLElement>("[data-layout-region]");
     const pane = target.closest<HTMLElement>(
       `.${styles.sidebar}, .${styles.main}, .${styles.body}`,
     );
+    const row = pane?.querySelector<HTMLElement>(`nav.${styles.commentsTabs}`);
+    if (row && pane) {
+      const rect = row.getBoundingClientRect();
+      const viewport = pane.getBoundingClientRect();
+      if (
+        rect.bottom > viewport.top &&
+        rect.top < viewport.bottom &&
+        x >= rect.left &&
+        x <= rect.right &&
+        y >= Math.max(viewport.top, rect.top - TAB_DROP_MARGIN) &&
+        y <= Math.min(viewport.bottom, rect.bottom + TAB_DROP_MARGIN)
+      ) {
+        return {
+          region: nextIssueLayoutTab(layout, field),
+          tab: true,
+          tabBefore: tabAt(row, x),
+        };
+      }
+    }
+    const area = target.closest<HTMLElement>("[data-layout-region]");
     const region =
       (isIssueLayoutRegion(area?.dataset.layoutRegion)
         ? area.dataset.layoutRegion

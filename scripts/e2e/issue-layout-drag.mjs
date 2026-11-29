@@ -384,10 +384,7 @@ try {
   await activityTarget.scrollIntoViewIfNeeded();
   const lastTab = await activityTarget.boundingBox();
   assert(lastTab);
-  await page.mouse.move(
-    lastTab.x + lastTab.width - 5,
-    lastTab.y + lastTab.height / 2,
-  );
+  await page.mouse.move(lastTab.x + lastTab.width - 5, lastTab.y - 8);
   const lastSlot = activityTarget.locator(
     "xpath=self::*[@data-layout-new-tab-slot='after']",
   );
@@ -435,7 +432,7 @@ try {
   assert(activitySlot);
   await page.mouse.move(
     activitySlot.x + 5,
-    activitySlot.y + activitySlot.height / 2,
+    activitySlot.y + activitySlot.height + 8,
   );
   await dialog
     .locator(
