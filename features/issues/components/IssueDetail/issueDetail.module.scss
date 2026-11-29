@@ -1836,12 +1836,12 @@
 }
 
 .issueLayoutField :is(.sectionHead, .labelsHead, .row:first-child) {
-  border-radius: var(--radius-sm);
   cursor: grab;
   touch-action: none;
+  user-select: none;
 
-  &:hover {
-    background: var(--surface-container-high);
+  &:active {
+    cursor: grabbing;
   }
 }
 
@@ -1875,20 +1875,15 @@
   inset-block-start: 0.25rem;
 }
 
-.issueLayoutGrip {
+.issueLayoutField > .issueLayoutGrip {
   inset-inline-end: 100%;
+  color: var(--on-surface-variant);
   cursor: grab;
   touch-action: none;
 }
 
 .issueLayoutRemove {
   inset-inline-start: 100%;
-}
-
-.issueLayoutField:has(> :is(.issueLayoutGrip, .issueLayoutRemove):is(:hover, :focus-visible)) {
-  :is(.sectionHead, .labelsHead, .row:first-child):first-child {
-    background: var(--surface-container-high);
-  }
 }
 
 .issueLayoutDropZone {

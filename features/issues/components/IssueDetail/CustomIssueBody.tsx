@@ -272,7 +272,7 @@ export function CustomIssueBody({
               variant="ghost"
               size="sm"
               disabled={controls.pending}
-              icon={<Icon icon="lucide:grip-vertical" width={15} />}
+              icon={<Icon icon="lucide:grip-vertical" width={13} />}
               title={t("issueLayout.drag", { field: label(field) })}
               aria-label={t("issueLayout.drag", { field: label(field) })}
               className={styles.issueLayoutGrip}
