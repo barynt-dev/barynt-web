@@ -2050,9 +2050,33 @@
   display: none;
 }
 
-:is([data-layout-tab-labeled="description"], [data-layout-tab-labeled="attachments"]) .sectionHead {
-  min-height: calc(var(--text-base) * var(--leading-normal));
-  margin-bottom: 0.25rem;
+.issueLayoutField:is([data-layout-tab-labeled="description"], [data-layout-tab-labeled="attachments"]) {
+  .sectionHead {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    width: 0;
+    height: var(--layout-heading-height);
+    margin: 0;
+
+    &::before {
+      display: none;
+    }
+  }
+
+  & > .issueLayoutGrip {
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  &:hover > :is(.issueLayoutGrip, .issueLayoutRemove) {
+    opacity: 1;
+  }
+
+  &:hover > .issueLayoutRemove {
+    pointer-events: auto;
+  }
 }
 
 .issueLayoutGhost[data-layout-group-ghost] {

@@ -749,6 +749,14 @@ try {
   });
   await subTasksTab.waitFor();
   assert.equal(
+    await inlineGroup
+      .getByRole("heading", { name: "Beschreibung", exact: true })
+      .locator("..")
+      .evaluate((header) => getComputedStyle(header).position),
+    "absolute",
+    "The tab label replaces the title row without taking up space",
+  );
+  assert.equal(
     await inlineGroup.evaluate((element) =>
       element.previousElementSibling?.getAttribute("data-layout-field"),
     ),

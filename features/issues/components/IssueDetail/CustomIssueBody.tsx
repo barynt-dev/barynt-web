@@ -433,7 +433,7 @@ export function CustomIssueBody({
     if (event.button !== 0 || !event.isPrimary || controls.pending) return;
     if (!(event.target instanceof Element)) return;
     const heading = event.target.closest(
-      `.${styles.sectionHead}, .${styles.labelsHead}, .${styles.row}:first-child, .${styles.issueLayoutTitleDragArea}`,
+      `.${styles.sectionHead}, .${styles.labelsHead}, .${styles.row}:first-child, .${styles.issueLayoutTitleDragArea}, .${styles.issueLayoutGrip}`,
     );
     if (
       !heading ||
