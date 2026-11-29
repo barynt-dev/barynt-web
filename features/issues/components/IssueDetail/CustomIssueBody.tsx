@@ -20,6 +20,7 @@ import {
   isProtectedIssueLayoutField,
   issueLayoutFieldMessage,
   issueLayoutTabGroups,
+  issueLayoutTabMessage,
   issueLayoutTabs,
   moveIssueLayoutField,
   moveIssueLayoutTab,
@@ -780,6 +781,15 @@ export function CustomIssueBody({
             key={field}
             className={styles.issueLayoutField}
             data-layout-field={field}
+            data-layout-tab-labeled={
+              !singleTab &&
+              field !== "comments" &&
+              field !== "activity" &&
+              isIssueLayoutTab(region) &&
+              issueLayoutTabMessage(region) === issueLayoutFieldMessage(field)
+                ? field
+                : undefined
+            }
             data-layout-groupable={
               ((region === "main" || singleTab) &&
                 canGroupIssueLayoutField(field)) ||

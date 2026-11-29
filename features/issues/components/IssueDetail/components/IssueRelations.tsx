@@ -672,6 +672,7 @@ function SectionHead({
   collapsed,
   onToggleCollapse,
   onAdd,
+  relationshipTitle,
 }: {
   icon: string;
   label: string;
@@ -679,12 +680,18 @@ function SectionHead({
   collapsed: boolean;
   onToggleCollapse: () => void;
   onAdd?: React.ReactNode;
+  relationshipTitle?: boolean;
 }) {
   const t = useTranslations();
   return (
     <header className={styles.sectionHead}>
       <Icon icon={icon} width={15} aria-hidden="true" />
-      <h3 className={styles.sectionTitle}>{label}</h3>
+      <h3
+        className={styles.sectionTitle}
+        data-layout-relationship-title={relationshipTitle}
+      >
+        {label}
+      </h3>
       <button
         type="button"
         className={styles.relationsToggle}
@@ -1020,6 +1027,7 @@ export function IssueRelations({
           <SectionHead
             icon="lucide:link-2"
             label={t("relations.title")}
+            relationshipTitle
             count={
               issue.relations.length > 0
                 ? String(issue.relations.length)

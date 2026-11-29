@@ -2010,6 +2010,11 @@
   pointer-events: none;
 }
 
+.issueLayoutField[data-layout-tab-labeled]:not([data-layout-tab-labeled="relations"]) .sectionHead > .sectionTitle,
+.issueLayoutField[data-layout-tab-labeled="relations"] [data-layout-relationship-title] {
+  @include bp.sr-only;
+}
+
 .issueLayoutGhost[data-layout-group-ghost] {
   overflow: visible;
   border-radius: 0;

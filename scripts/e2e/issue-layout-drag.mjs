@@ -751,7 +751,21 @@ try {
     "title",
   );
   await subTasksTab.click();
-  await inlineGroup.locator('[data-layout-field="subIssues"]').waitFor();
+  const groupedSubTasks = inlineGroup.locator(
+    '[data-layout-field="subIssues"]',
+  );
+  await groupedSubTasks.waitFor();
+  assert.equal(await subTasks.count(), 1);
+  assert.equal(
+    await groupedSubTasks
+      .getByRole("heading", { name: "Unteraufgaben", exact: true })
+      .evaluate((element) => element.getBoundingClientRect().width),
+    1,
+    "The open tab already labels the sub-issues section",
+  );
+  await groupedSubTasks
+    .getByRole("button", { name: "Unteraufgabe hinzufügen" })
+    .waitFor();
   await grab(subTasksTab);
   const regroupTarget = await relationships.boundingBox();
   assert(regroupTarget);
@@ -766,6 +780,11 @@ try {
   await inlineGroup.locator('[data-layout-field="description"]').waitFor();
   assert.equal(await inlineGroup.locator("nav").count(), 0);
   await main.locator(':scope > [data-layout-field="subIssues"]').waitFor();
+  assert(
+    await subTasks
+      .getByRole("heading", { name: "Unteraufgaben", exact: true })
+      .evaluate((element) => element.getBoundingClientRect().width > 1),
+  );
   await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
   const singleTarget = await description.boundingBox();
   assert(singleTarget);
