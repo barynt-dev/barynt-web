@@ -385,14 +385,25 @@ try {
     newTabBox.y + newTabBox.height / 2,
   );
   assert.equal(await newTabTarget.getAttribute("data-layout-over"), "true");
+  const attachmentsGroup = dialog.locator(
+    '[data-layout-list][data-layout-region="tab:attachments"]',
+  );
+  const tabSlot = attachmentsGroup.locator(
+    "[data-layout-tab-placeholder][data-layout-placeholder]",
+  );
+  await tabSlot.waitFor();
+  assert.deepEqual(
+    await tabSlot.evaluate((element) => {
+      const { borderTopStyle, backgroundColor } = getComputedStyle(element);
+      return { borderTopStyle, hasBlueTint: backgroundColor.includes("oklab") };
+    }),
+    { borderTopStyle: "dashed", hasBlueTint: true },
+  );
   await page.mouse.up();
   const attachmentsTab = dialog.getByRole("button", {
     name: "Anhänge",
     exact: true,
   });
-  const attachmentsGroup = dialog.locator(
-    '[data-layout-list][data-layout-region="tab:attachments"]',
-  );
   await attachmentsGroup.locator('[data-layout-field="attachments"]').waitFor();
   assert.equal(await attachmentsTab.getAttribute("aria-current"), "true");
 
@@ -404,8 +415,28 @@ try {
     actualTab.x + actualTab.width / 2,
     actualTab.y + actualTab.height / 2,
   );
+  await tabSlot.waitFor();
+  assert.equal(await tabSlot.getAttribute("data-layout-before"), null);
+  const tabFieldBox = await attachmentsGroup
+    .locator('[data-layout-field="attachments"]')
+    .boundingBox();
+  assert(tabFieldBox);
+  await page.mouse.move(
+    tabFieldBox.x + tabFieldBox.width / 2,
+    tabFieldBox.y + 5,
+  );
+  await attachmentsGroup
+    .locator('[data-layout-placeholder][data-layout-before="attachments"]')
+    .waitFor();
   await page.mouse.up();
   await attachmentsGroup.locator('[data-layout-field="relations"]').waitFor();
+  assert.equal(
+    await attachmentsGroup
+      .locator("[data-layout-field]")
+      .first()
+      .getAttribute("data-layout-field"),
+    "relations",
+  );
   assert.equal(await attachmentsTab.getAttribute("aria-current"), "true");
   await reset.click();
   await attachmentsTab.waitFor({ state: "detached" });

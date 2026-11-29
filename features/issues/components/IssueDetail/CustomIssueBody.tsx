@@ -210,6 +210,10 @@ export function CustomIssueBody({
     origin: LayoutDrop;
     over?: LayoutDrop;
   } | null>(null);
+  const previewTab =
+    drag?.over && isIssueLayoutTab(drag.over.region) ? drag.over.region : null;
+  const shownTab = previewTab ?? tab;
+  const visibleTabPanels = tabs.includes(shownTab) ? tabs : [...tabs, shownTab];
   const fields = layout.fields.filter(({ field }) =>
     isIssueLayoutFieldVisible(field, visibleFields),
   );
@@ -370,7 +374,7 @@ export function CustomIssueBody({
     region: IssueLayoutRegion,
     presentation: IssueDetailLayout,
   ) {
-    const active = !isIssueLayoutTab(region) || region === tab;
+    const active = !isIssueLayoutTab(region) || region === shownTab;
     // Preserve an unfinished comment when switching groups. Other fields
     // mount only in the active group so their shortcuts target visible UI.
     const entries = fields.filter(
@@ -378,13 +382,22 @@ export function CustomIssueBody({
         entry.region === region && (active || entry.field === "comments"),
     );
     if (!entries.length && !drag) return null;
-    const preview = drag?.over?.tab ? drag.origin : drag?.over;
-    const over = preview?.region === region ? preview : undefined;
+    // Keep the tab bar in place until the drop even if the field came from
+    // the main area above it. Only the destination gets a colored slot.
+    const spacer =
+      previewTab && !isIssueLayoutTab(region) && drag?.origin.region === region;
+    const over = spacer
+      ? drag.origin
+      : drag?.over?.region === region
+        ? drag.over
+        : undefined;
     const placeholder = drag && over && (
       <div
         key="placeholder"
         className={styles.issueLayoutPlaceholder}
-        data-layout-placeholder
+        data-layout-placeholder={!spacer || undefined}
+        data-layout-spacer={spacer || undefined}
+        data-layout-tab-placeholder={isIssueLayoutTab(region) || undefined}
         data-layout-before={over.before}
         style={{ height: drag.height }}
         aria-hidden="true"
@@ -458,7 +471,11 @@ export function CustomIssueBody({
                   }
                 />
               )}
-              {renderField(field, presentation, active)}
+              {renderField(
+                field,
+                presentation,
+                active && (!isIssueLayoutTab(region) || region === tab),
+              )}
             </div>
           ))
           .flatMap((row) =>
@@ -478,9 +495,9 @@ export function CustomIssueBody({
       <IssueTitle title={issue.title} readOnly={readOnly} onPatch={onPatch} />
       {renderRegion("main", "column")}
       {stacked && sidebar}
-      <section className={styles.comments} data-layout-region={tab}>
+      <section className={styles.comments} data-layout-region={shownTab}>
         <IssueDiscussionTabs
-          tab={tab}
+          tab={shownTab}
           tabs={tabs}
           newTabTarget={drag ? !!drag.over?.newTab : undefined}
           onSelect={(tab) => setSelection({ link: linkedComment, tab })}
@@ -492,8 +509,8 @@ export function CustomIssueBody({
               : null
           }
         />
-        {tabs.map((region) => (
-          <div key={region} hidden={region !== tab}>
+        {visibleTabPanels.map((region) => (
+          <div key={region} hidden={region !== shownTab}>
             {renderRegion(region, "column")}
           </div>
         ))}
