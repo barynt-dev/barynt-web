@@ -1,9 +1,11 @@
 import { expect, it } from "bun:test";
 import {
   DEFAULT_ISSUE_LAYOUT,
+  groupIssueLayoutFields,
   isIssueLayoutFieldVisible,
   isProtectedIssueLayoutField,
   issueLayoutSchema,
+  issueLayoutTabGroups,
   issueLayoutTabs,
   moveIssueLayoutField,
   moveIssueLayoutTab,
@@ -185,4 +187,53 @@ it("rejects duplicate fields", () => {
       ],
     }).success,
   ).toBe(false);
+});
+
+it("places a new group at the hovered field and derives tabs only from occupied regions", () => {
+  const grouped = groupIssueLayoutFields(
+    DEFAULT_ISSUE_LAYOUT,
+    "attachments",
+    "description",
+  );
+  expect(issueLayoutTabGroups(grouped)).toEqual([
+    { id: "tab:description", tabs: ["tab:description", "tab:attachments"] },
+    { id: "discussion", tabs: ["comments", "activity"] },
+  ]);
+  expect(grouped.fields.slice(0, 4)).toEqual([
+    { field: "title", region: "main" },
+    { field: "description", region: "tab:description" },
+    { field: "attachments", region: "tab:attachments" },
+    { field: "subIssues", region: "main" },
+  ]);
+  expect(issueLayoutSchema.parse(grouped)).toEqual(grouped);
+  const single = moveIssueTabFields(
+    grouped,
+    "tab:attachments",
+    "main",
+    "description",
+  );
+  expect(issueLayoutTabGroups(single)[0]?.tabs).toEqual(["tab:description"]);
+  const regrouped = groupIssueLayoutFields(single, "subIssues", "description");
+  expect(issueLayoutTabGroups(regrouped)[0]?.tabs).toEqual([
+    "tab:description",
+    "tab:subIssues",
+  ]);
+  const discussion = moveIssueLayoutField(regrouped, "activity", "main");
+  expect(issueLayoutTabGroups(discussion).at(-1)?.tabs).toEqual(["comments"]);
+  expect(groupIssueLayoutFields(grouped, "status", "description")).toBe(
+    grouped,
+  );
+  expect(sameIssueLayout(grouped, single)).toBe(false);
+  const removed = {
+    ...grouped,
+    fields: grouped.fields.filter(
+      ({ field }) => field !== "description" && field !== "attachments",
+    ),
+  };
+  const restored = restoreIssueLayoutField(
+    restoreIssueLayoutField(removed, "description", grouped),
+    "attachments",
+    grouped,
+  );
+  expect(sameIssueLayout(restored, grouped)).toBe(true);
 });

@@ -62,12 +62,43 @@ export function isIssueLayoutTab(
 }
 
 export function issueLayoutTabs(layout: IssueLayout): IssueLayoutTab[] {
-  const tabs = new Set<IssueLayoutTab>(DISCUSSION_FIELDS);
+  const tabs = new Set<IssueLayoutTab>();
   for (const { region } of layout.fields) {
     if (isIssueLayoutTab(region)) tabs.add(region);
   }
   const order = layout.tabOrder?.filter((tab) => tabs.has(tab)) ?? [];
   return [...new Set([...order, ...tabs])];
+}
+
+export function issueLayoutTabGroups(
+  layout: IssueLayout,
+  tabs = issueLayoutTabs(layout),
+): { id: IssueLayoutTab | "discussion"; tabs: IssueLayoutTab[] }[] {
+  const inline = (Object.keys(layout.tabGroups ?? {}) as IssueLayoutTab[]).map(
+    (id) => ({
+      id,
+      tabs: tabs.filter((tab) => layout.tabGroups?.[id]?.includes(tab)),
+    }),
+  );
+  return [
+    ...inline.filter((group) => group.tabs.length > 0),
+    {
+      id: "discussion",
+      tabs: tabs.filter(
+        (tab) => !inline.some((group) => group.tabs.includes(tab)),
+      ),
+    },
+  ];
+}
+
+export function canGroupIssueLayoutField(field: IssueLayoutField) {
+  return (
+    isProtectedIssueLayoutField(field) ||
+    field === "description" ||
+    field === "attachments" ||
+    field === "subIssues" ||
+    field === "relations"
+  );
 }
 
 export function issueLayoutTabMessage(tab: IssueLayoutTab) {
@@ -82,7 +113,10 @@ export function nextIssueLayoutTab(
   layout: IssueLayout,
   field: IssueLayoutField,
 ): IssueLayoutTab {
-  const taken = new Set(issueLayoutTabs(layout));
+  const taken = new Set([
+    ...issueLayoutTabs(layout),
+    ...Object.keys(layout.tabGroups ?? {}),
+  ]);
   let index = isDiscussionField(field) ? 2 : 1;
   let tab: IssueLayoutTab =
     index === 1 ? `tab:${field}` : `tab:${field}:${index}`;
@@ -107,13 +141,29 @@ export const issueLayoutSchema = z
       .array(z.custom<IssueLayoutTab>(isTabId))
       .max(ISSUE_LAYOUT_FIELDS.length + DISCUSSION_FIELDS.length)
       .optional(),
+    tabGroups: z
+      .partialRecord(
+        z.custom<IssueLayoutTab>(isTabId),
+        z
+          .array(z.custom<IssueLayoutTab>(isTabId))
+          .max(ISSUE_LAYOUT_FIELDS.length),
+      )
+      .refine((groups) => {
+        const members = Object.values(groups).flat();
+        return (
+          Object.keys(groups).length <= ISSUE_LAYOUT_FIELDS.length &&
+          new Set(members).size === members.length
+        );
+      })
+      .optional(),
   })
   .refine(
     ({ fields }) =>
       new Set(fields.map(({ field }) => field)).size === fields.length,
   )
-  .transform(({ fields, tabOrder }) => ({
+  .transform(({ fields, tabOrder, tabGroups }) => ({
     ...(tabOrder && { tabOrder: [...new Set(tabOrder)] }),
+    ...(tabGroups && { tabGroups }),
     fields: [
       ...(!fields.some(({ field }) => field === "title")
         ? [DEFAULT_TITLE_FIELD]
@@ -180,12 +230,96 @@ export function moveIssueLayoutField(
   before?: IssueLayoutField,
 ): IssueLayout {
   if (field === before) return layout;
+  if (
+    !before &&
+    isIssueLayoutTab(region) &&
+    layout.fields.findLast((entry) => entry.region === region)?.field === field
+  )
+    return layout;
   const fields = layout.fields.filter((entry) => entry.field !== field);
-  const insert = fields.findIndex(
-    (entry) => entry.field === before && entry.region === region,
+  const insert = fields.findIndex((entry) => entry.field === before);
+  const group = Object.values(layout.tabGroups ?? {}).find(
+    (tabs) => isIssueLayoutTab(region) && tabs?.includes(region),
   );
-  fields.splice(insert >= 0 ? insert : fields.length, 0, { field, region });
+  const groupEnd =
+    group &&
+    fields.findLastIndex(
+      (entry) => isIssueLayoutTab(entry.region) && group.includes(entry.region),
+    );
+  const index =
+    insert >= 0
+      ? insert
+      : groupEnd != null && groupEnd >= 0
+        ? groupEnd + 1
+        : fields.length;
+  fields.splice(index, 0, { field, region });
   return { ...layout, fields, tabOrder: issueLayoutTabs(layout) };
+}
+
+export function addIssueLayoutTab(
+  layout: IssueLayout,
+  field: IssueLayoutField,
+  tab: IssueLayoutTab,
+  before?: IssueLayoutTab,
+  groupId?: IssueLayoutTab,
+) {
+  const tabGroups = compactIssueTabGroups(layout);
+  if (groupId) tabGroups[groupId] = [...(tabGroups[groupId] ?? []), tab];
+  const withGroup =
+    groupId || layout.tabGroups ? { ...layout, tabGroups } : layout;
+  return moveIssueLayoutTab(
+    moveIssueLayoutField(withGroup, field, tab),
+    tab,
+    before,
+  );
+}
+
+function compactIssueTabGroups(layout: IssueLayout) {
+  return Object.fromEntries(
+    issueLayoutTabGroups(layout)
+      .filter(({ id }) => id !== "discussion")
+      .map(({ id, tabs }) => [id, tabs]),
+  ) as NonNullable<IssueLayout["tabGroups"]>;
+}
+
+export function groupIssueLayoutFields(
+  layout: IssueLayout,
+  field: IssueLayoutField,
+  target: IssueLayoutField,
+) {
+  const destination = layout.fields.find((entry) => entry.field === target);
+  if (
+    field === target ||
+    !destination ||
+    !canGroupIssueLayoutField(field) ||
+    !canGroupIssueLayoutField(target) ||
+    destination.region === "sidebar"
+  )
+    return layout;
+
+  const tab = nextIssueLayoutTab(layout, field);
+  if (isIssueLayoutTab(destination.region)) {
+    const targetTab = destination.region;
+    const group = issueLayoutTabGroups(layout).find(({ tabs }) =>
+      tabs.includes(targetTab),
+    );
+    return addIssueLayoutTab(
+      layout,
+      field,
+      tab,
+      undefined,
+      group?.id === "discussion" ? undefined : group?.id,
+    );
+  }
+  const targetTab = nextIssueLayoutTab(layout, target);
+  const grouped = {
+    ...layout,
+    fields: layout.fields.map((entry) =>
+      entry.field === target ? { field: target, region: targetTab } : entry,
+    ),
+    tabGroups: { ...compactIssueTabGroups(layout), [targetTab]: [targetTab] },
+  };
+  return addIssueLayoutTab(grouped, field, tab, undefined, targetTab);
 }
 
 export function moveIssueTabFields(
@@ -197,9 +331,7 @@ export function moveIssueTabFields(
   const moved = layout.fields.filter((field) => field.region === tab);
   if (!moved.length) return layout;
   const fields = layout.fields.filter((field) => field.region !== tab);
-  const insert = fields.findIndex(
-    (field) => field.region === region && field.field === before,
-  );
+  const insert = fields.findIndex((field) => field.field === before);
   fields.splice(
     insert < 0 ? fields.length : insert,
     0,
@@ -244,29 +376,74 @@ export function restoreIssueLayoutField(
     (entry) => entry.region === original.region,
   );
   const index = neighbors.indexOf(original);
-  const before = neighbors
+  let before = neighbors
     .slice(index + 1)
     .find((entry) => present.some(({ field }) => field === entry.field))?.field;
-  const restored = moveIssueLayoutField(layout, field, original.region, before);
+  const region = original.region;
   const existingTabs = issueLayoutTabs(layout);
-  if (
-    !isIssueLayoutTab(original.region) ||
-    existingTabs.includes(original.region)
-  ) {
-    return restored;
+  if (!isIssueLayoutTab(region) || existingTabs.includes(region)) {
+    return moveIssueLayoutField(layout, field, region, before);
   }
-  const tab = original.region;
-  const referenceTabs = issueLayoutTabs(reference);
+  const referenceGroups = issueLayoutTabGroups(reference);
+  const group = referenceGroups.find(({ tabs }) => tabs.includes(region));
+  let destination = layout;
+  if (group && group.id !== "discussion") {
+    const tabGroups = compactIssueTabGroups(layout);
+    if (!tabGroups[group.id]) {
+      const anchor = reference.fields.findIndex(
+        ({ region }) => isIssueLayoutTab(region) && group.tabs.includes(region),
+      );
+      const inlineTabs = Object.values(tabGroups).flat();
+      const mainFields = new Set(
+        layout.fields
+          .filter(
+            ({ region }) =>
+              region === "main" ||
+              (isIssueLayoutTab(region) && inlineTabs.includes(region)),
+          )
+          .map(({ field }) => field),
+      );
+      before ??= reference.fields
+        .slice(anchor + 1)
+        .find(({ field }) => mainFields.has(field))?.field;
+    }
+    tabGroups[group.id] = [...(tabGroups[group.id] ?? []), region];
+    destination = { ...layout, tabGroups };
+  }
+  const restored = moveIssueLayoutField(destination, field, region, before);
+  const referenceTabs = group?.tabs ?? issueLayoutTabs(reference);
   const next = referenceTabs
-    .slice(referenceTabs.indexOf(tab) + 1)
+    .slice(referenceTabs.indexOf(region) + 1)
     .find((id) => existingTabs.includes(id));
-  return moveIssueLayoutTab(restored, tab, next);
+  return moveIssueLayoutTab(restored, region, next);
 }
 
 export function sameIssueLayout(a: IssueLayout, b: IssueLayout): boolean {
   const aTabs = issueLayoutTabs(a);
-  const bTabs = issueLayoutTabs(b);
-  if (aTabs.join(",") !== bTabs.join(",")) return false;
+  const groups = (layout: IssueLayout) =>
+    issueLayoutTabGroups(layout)
+      .filter(({ tabs }) => tabs.length)
+      .map(({ id, tabs }) => [id, ...tabs].join(","))
+      .sort()
+      .join("|");
+  if (groups(a) !== groups(b)) return false;
+  const mainOrder = (layout: IssueLayout) => {
+    const inline = issueLayoutTabGroups(layout).filter(
+      ({ id }) => id !== "discussion",
+    );
+    return [
+      ...new Set(
+        layout.fields.flatMap(({ field, region }) => {
+          if (region === "main") return [field];
+          const group = inline.find(
+            ({ tabs }) => isIssueLayoutTab(region) && tabs.includes(region),
+          );
+          return group ? [group.id] : [];
+        }),
+      ),
+    ].join(",");
+  };
+  if (mainOrder(a) !== mainOrder(b)) return false;
   return (["main", "sidebar", ...aTabs] as const).every((region) => {
     const fields = (layout: IssueLayout) =>
       layout.fields

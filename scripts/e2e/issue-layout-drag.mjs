@@ -676,10 +676,88 @@ try {
     .waitFor();
   await page.mouse.up();
   await main.locator('[data-layout-field="activity"]').waitFor();
+  const discussionGroup = dialog.locator(
+    '[data-layout-tab-group="discussion"]',
+  );
+  await discussionGroup.locator('[data-layout-field="comments"]').waitFor();
+  assert.equal(await discussionGroup.locator("nav").count(), 0);
   await reset.click();
   await reset.waitFor({ state: "detached" });
+
+  await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+  const hoverTarget = await description.boundingBox();
+  assert(hoverTarget);
+  await page.mouse.move(
+    hoverTarget.x + hoverTarget.width / 2,
+    hoverTarget.y + hoverTarget.height / 2,
+  );
+  await description
+    .locator("xpath=self::*[@data-layout-grouping='waiting']")
+    .waitFor();
+  const groupingPreview = main.locator('[data-layout-grouping="ready"]');
+  await groupingPreview.waitFor();
+  assert.match(
+    await groupingPreview.textContent(),
+    /BeschreibungUnteraufgaben/,
+  );
+  await page.mouse.up();
+  const inlineGroup = main.locator('[data-layout-tab-group="tab:description"]');
+  const subTasksTab = inlineGroup.getByRole("button", {
+    name: "Unteraufgaben",
+    exact: true,
+  });
+  await subTasksTab.waitFor();
+  assert.equal(
+    await inlineGroup.evaluate((element) =>
+      element.previousElementSibling?.getAttribute("data-layout-field"),
+    ),
+    "title",
+  );
+  await subTasksTab.click();
+  await inlineGroup.locator('[data-layout-field="subIssues"]').waitFor();
+  await grab(subTasksTab);
+  const regroupTarget = await relationships.boundingBox();
+  assert(regroupTarget);
+  await page.mouse.move(
+    regroupTarget.x + regroupTarget.width / 2,
+    regroupTarget.y + 3,
+  );
+  await main
+    .locator('[data-layout-placeholder][data-layout-before="relations"]')
+    .waitFor();
+  await page.mouse.up();
+  await inlineGroup.locator('[data-layout-field="description"]').waitFor();
+  assert.equal(await inlineGroup.locator("nav").count(), 0);
+  await main.locator(':scope > [data-layout-field="subIssues"]').waitFor();
+  await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+  const singleTarget = await description.boundingBox();
+  assert(singleTarget);
+  await page.mouse.move(
+    singleTarget.x + singleTarget.width / 2,
+    singleTarget.y + singleTarget.height / 2,
+  );
+  await groupingPreview.waitFor();
+  await page.mouse.up();
+  await subTasksTab.waitFor();
+  assert.equal(
+    await dialog.locator("[data-layout-tab-group] > nav").count(),
+    2,
+  );
+  await reset.click();
+  await reset.waitFor({ state: "detached" });
+  await grab(status.getByText("Status", { exact: true }));
+  const propertyTarget = await description.boundingBox();
+  assert(propertyTarget);
+  await page.mouse.move(
+    propertyTarget.x + propertyTarget.width / 2,
+    propertyTarget.y + propertyTarget.height / 2,
+  );
+  await main.locator("[data-layout-placeholder]").waitFor();
+  assert.equal(await main.locator("[data-layout-grouping]").count(), 0);
+  await cancel(page.locator('body > [data-layout-field="status"][inert]'));
+  assert.equal(await reset.count(), 0);
   console.log(
-    "Passed: issue layout drag and drop, tab-opening feedback, automatic tab scrolling, restoring removed fields, and moving required fields.",
+    "Passed: issue layout drag and drop, tab grouping and collapse, automatic tab scrolling, restoring removed fields, and moving required fields.",
   );
 } finally {
   await browser?.close();

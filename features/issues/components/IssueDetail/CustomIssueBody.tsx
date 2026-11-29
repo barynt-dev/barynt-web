@@ -6,6 +6,9 @@ import { useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import {
+  addIssueLayoutTab,
+  canGroupIssueLayoutField,
+  groupIssueLayoutFields,
   type IssueLayout,
   type IssueLayoutField,
   type IssueLayoutRegion,
@@ -15,6 +18,7 @@ import {
   isIssueLayoutTab,
   isProtectedIssueLayoutField,
   issueLayoutFieldMessage,
+  issueLayoutTabGroups,
   issueLayoutTabs,
   moveIssueLayoutField,
   moveIssueLayoutTab,
@@ -51,16 +55,25 @@ interface LayoutDrop {
   tab?: boolean;
   tabBefore?: IssueLayoutTab;
   tabHeader?: boolean;
+  groupId?: IssueLayoutTab;
 }
 
 const TAB_DROP_MARGIN = 12;
 const TAB_HOVER_DELAY = 550;
+const GROUP_HOVER_DELAY = 700;
+type TabGroup = ReturnType<typeof issueLayoutTabGroups>[number];
 
 function issueLayoutScrollers(target: Element) {
   const scroller = target.closest<HTMLElement>(
     `.${styles.main}, .${styles.body}, .${styles.sidebar}`,
   );
   return scroller ? [scroller] : [];
+}
+
+function issueLayoutTabScroller(target: Element) {
+  return target.closest<HTMLElement>(
+    `[data-layout-tab-group] > nav.${styles.commentsTabs}`,
+  );
 }
 
 interface CustomIssueBodyProps {
@@ -96,20 +109,37 @@ export function CustomIssueBody({
   const commentRegion = layout.fields.find(
     ({ field }) => field === "comments",
   )?.region;
-  const [selection, setSelection] = useState<{
-    link: string | null;
-    tab: IssueLayoutTab;
-  }>();
-  const tabs = issueLayoutTabs(layout);
+  const [selections, setSelections] = useState<
+    Record<string, { link: string | null; tab: IssueLayoutTab }>
+  >({});
+  const fields = layout.fields.filter(({ field }) =>
+    isIssueLayoutFieldVisible(field, visibleFields),
+  );
+  const tabs = issueLayoutTabs({ ...layout, fields });
+  const groups = issueLayoutTabGroups(layout, tabs);
   const regions = ["main", "sidebar", ...tabs] as const;
-  const tab =
-    selection &&
-    selection.link === linkedComment &&
-    tabs.includes(selection.tab)
-      ? selection.tab
-      : linkedComment && commentRegion && isIssueLayoutTab(commentRegion)
-        ? commentRegion
-        : "comments";
+
+  function selectedTab(group: TabGroup) {
+    const selection = selections[group.id];
+    if (selection?.link === linkedComment && group.tabs.includes(selection.tab))
+      return selection.tab;
+    if (
+      linkedComment &&
+      commentRegion &&
+      isIssueLayoutTab(commentRegion) &&
+      group.tabs.includes(commentRegion)
+    )
+      return commentRegion;
+    if (group.tabs.includes("comments")) return "comments";
+    return group.tabs[0];
+  }
+
+  function selectTab(id: TabGroup["id"], tab: IssueLayoutTab) {
+    setSelections((current) => ({
+      ...current,
+      [id]: { link: linkedComment, tab },
+    }));
+  }
 
   function renderField(
     key: IssueLayoutField,
@@ -226,8 +256,8 @@ export function CustomIssueBody({
     over?: LayoutDrop;
     openedTab?: IssueLayoutTab;
     openingTab?: IssueLayoutTab;
+    grouping?: { field: IssueLayoutField; ready: boolean };
   } | null>(null);
-  const shownTab = drag?.openedTab ?? tab;
   const [tabDrag, setTabDrag] = useState<{
     source: IssueLayoutTab;
     width: number;
@@ -238,9 +268,6 @@ export function CustomIssueBody({
   } | null>(null);
   const displayedTabDrop = useRef(tabDrag);
   displayedTabDrop.current = tabDrag;
-  const fields = layout.fields.filter(({ field }) =>
-    isIssueLayoutFieldVisible(field, visibleFields),
-  );
   const label = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
 
   function move(
@@ -254,7 +281,6 @@ export function CustomIssueBody({
   }
 
   const root = useRef<HTMLDivElement>(null);
-  const tabScroll = useRef<HTMLElement | null>(null);
   const cleanupDrag = useRef<(() => void) | null>(null);
   const displayedDrop = useRef(drag?.over);
   displayedDrop.current = drag?.over;
@@ -264,8 +290,8 @@ export function CustomIssueBody({
     root,
     drag || tabDrag ? "card" : null,
     issueLayoutScrollers,
+    issueLayoutTabScroller,
   );
-  useDragAutoScroll(tabScroll, drag || tabDrag ? "column" : null);
 
   function tabAt(row: HTMLElement, x: number, source?: IssueLayoutTab) {
     const slot = row.querySelector<HTMLElement>("[data-layout-tab-slot]");
@@ -297,7 +323,18 @@ export function CustomIssueBody({
     const pane = target.closest<HTMLElement>(
       `.${styles.sidebar}, .${styles.main}, .${styles.body}`,
     );
-    const row = pane?.querySelector<HTMLElement>(`nav.${styles.commentsTabs}`);
+    const row =
+      pane &&
+      Array.from(
+        pane.querySelectorAll<HTMLElement>(
+          `[data-layout-tab-group] > nav.${styles.commentsTabs}`,
+        ),
+      ).find((row) => {
+        const rect = row.getBoundingClientRect();
+        return (
+          y >= rect.top - TAB_DROP_MARGIN && y <= rect.bottom + TAB_DROP_MARGIN
+        );
+      });
     if (row && pane) {
       const rect = row.getBoundingClientRect();
       const viewport = pane.getBoundingClientRect();
@@ -317,6 +354,11 @@ export function CustomIssueBody({
           region: nextIssueLayoutTab(layout, field),
           tab: true,
           tabBefore: tabAt(row, x),
+          groupId: groups.find(
+            ({ id }) =>
+              id === row.parentElement?.dataset.layoutTabGroup &&
+              id !== "discussion",
+          )?.id as IssueLayoutTab | undefined,
         };
       }
     }
@@ -357,7 +399,10 @@ export function CustomIssueBody({
     for (const child of children) {
       if (child.hasAttribute("data-layout-dragging")) continue;
       const before = fields.find(
-        ({ field }) => field === child.getAttribute("data-layout-field"),
+        ({ field }) =>
+          field ===
+          (child.getAttribute("data-layout-field") ??
+            child.getAttribute("data-layout-group-anchor")),
       )?.field;
       if (!before) continue;
       const rect = child.getBoundingClientRect();
@@ -394,8 +439,6 @@ export function CustomIssueBody({
     const source = event.currentTarget;
     const origin = fields.find((entry) => entry.field === field);
     if (!origin) return;
-    tabScroll.current =
-      root.current?.querySelector(`nav.${styles.commentsTabs}`) ?? null;
     const height = source.getBoundingClientRect().height;
     const frameHeight = expandedFrameHeight();
     const siblings = fields.filter((entry) => entry.region === origin.region);
@@ -406,6 +449,48 @@ export function CustomIssueBody({
     let hoveredTab: IssueLayoutTab | undefined;
     let openedTab: IssueLayoutTab | undefined;
     let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+    let groupTarget: IssueLayoutField | undefined;
+    let groupingReady = false;
+    let groupTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function groupingAt(target: Element | null, y: number) {
+      if (!canGroupIssueLayoutField(field) || !root.current?.contains(target))
+        return;
+      const row = target?.closest<HTMLElement>("[data-layout-groupable]");
+      const rect = row?.getBoundingClientRect();
+      if (!rect) return;
+      const edge = Math.min(10, rect.height / 5);
+      if (y < rect.top + edge || y > rect.bottom - edge) return;
+      return fields.find(
+        (entry) =>
+          entry.field !== field && entry.field === row?.dataset.layoutField,
+      )?.field;
+    }
+
+    function watchGrouping(next: IssueLayoutField | undefined) {
+      if (next === groupTarget) return;
+      clearTimeout(groupTimer);
+      groupTarget = next;
+      groupingReady = false;
+      setDrag(
+        (current) =>
+          current && {
+            ...current,
+            grouping: next && { field: next, ready: false },
+          },
+      );
+      if (!next) return;
+      groupTimer = setTimeout(() => {
+        groupingReady = true;
+        setDrag(
+          (current) =>
+            current && {
+              ...current,
+              grouping: { field: next, ready: true },
+            },
+        );
+      }, GROUP_HOVER_DELAY);
+    }
 
     function watchTab(target: Element | null, x: number) {
       const header = root.current?.contains(target)
@@ -443,6 +528,7 @@ export function CustomIssueBody({
 
     const end = () => {
       clearTimeout(hoverTimer);
+      clearTimeout(groupTimer);
       cleanupDrag.current = null;
       setDrag(null);
     };
@@ -453,6 +539,11 @@ export function CustomIssueBody({
         setDrag({ field, height, frameHeight, origin: initial, over: initial }),
       onMove: (x, y, target) => {
         watchTab(target, x);
+        const group = groupingAt(target, y);
+        watchGrouping(group);
+        // A moving insertion placeholder can push the field out from under
+        // the pointer while the user is holding over it to create tabs.
+        if (group) return;
         const over = targetAt(target, x, y, field, openedTab) ?? initial;
         setDrag((current) => {
           if (
@@ -461,17 +552,27 @@ export function CustomIssueBody({
               current.over?.before === over?.before &&
               current.over?.tab === over?.tab &&
               current.over?.tabHeader === over?.tabHeader &&
-              current.over?.tabBefore === over?.tabBefore)
+              current.over?.tabBefore === over?.tabBefore &&
+              current.over?.groupId === over?.groupId)
           )
             return current;
           return { ...current, over };
         });
       },
       onDrop: (x, y, target) => {
+        const group = groupingAt(target, y);
+        if (group && group === groupTarget && groupingReady) {
+          end();
+          controls.change((draft) =>
+            groupIssueLayoutFields(draft, field, group),
+          );
+          return;
+        }
         const hit = targetAt(target, x, y, field, openedTab);
         // Inserting the placeholder moves the surrounding rows. Commit the
         // displayed slot when the pointer is still in that region.
         const over =
+          !group &&
           hit &&
           displayedDrop.current?.region === hit.region &&
           displayedDrop.current.tab === hit.tab &&
@@ -483,17 +584,23 @@ export function CustomIssueBody({
           if (over.tab && isIssueLayoutTab(over.region)) {
             const tab = over.region;
             controls.change((draft) =>
-              moveIssueLayoutTab(
-                moveIssueLayoutField(draft, field, tab),
+              addIssueLayoutTab(
+                draft,
+                field,
                 tab,
                 over.tabBefore,
+                over.groupId,
               ),
             );
+            selectTab(over.groupId ?? "discussion", tab);
           } else {
             move(field, over.region, over.before);
+            const region = over.region;
+            const group = groups.find(
+              ({ tabs }) => isIssueLayoutTab(region) && tabs.includes(region),
+            );
+            if (group && isIssueLayoutTab(region)) selectTab(group.id, region);
           }
-          if (isIssueLayoutTab(over.region))
-            setSelection({ link: linkedComment, tab: over.region });
         }
       },
       onCancel: end,
@@ -514,7 +621,8 @@ export function CustomIssueBody({
       return;
     const row = event.currentTarget.closest("nav");
     if (!row) return;
-    tabScroll.current = row;
+    const siblings =
+      groups.find(({ tabs }) => tabs.includes(source))?.tabs ?? [];
     const first = layout.fields.find((field) => field.region === source);
     const { width, height: tabHeight } =
       event.currentTarget.getBoundingClientRect();
@@ -530,7 +638,7 @@ export function CustomIssueBody({
       height,
       frameHeight: expandedFrameHeight(),
     };
-    const initial = { before: tabs[tabs.indexOf(source) + 1] };
+    const initial = { before: siblings[siblings.indexOf(source) + 1] };
     function findSlot(x: number, target: Element | null) {
       if (!row?.contains(target)) return;
       return { before: tabAt(row, x, source) };
@@ -590,15 +698,21 @@ export function CustomIssueBody({
   function renderRegion(
     region: IssueLayoutRegion,
     presentation: IssueDetailLayout,
+    selected = true,
+    active = true,
+    singleTab = false,
   ) {
-    const active = !isIssueLayoutTab(region) || region === shownTab;
     // Preserve an unfinished comment when switching groups. Other fields
     // mount only in the active group so their shortcuts target visible UI.
     const entries = fields.filter(
       (entry) =>
         entry.region === region && (active || entry.field === "comments"),
     );
-    if (!entries.length && !drag && !tabDrag) return null;
+    const inline =
+      region === "main"
+        ? groups.filter((group) => group.id !== "discussion")
+        : [];
+    if (!entries.length && !inline.length && !drag && !tabDrag) return null;
     const keepSource =
       drag?.openedTab &&
       drag.over &&
@@ -611,109 +725,145 @@ export function CustomIssueBody({
         ? drag?.origin
         : drag?.over);
     const over = preview?.region === region ? preview : undefined;
+    const hideSlot = keepSource || drag?.grouping;
     const placeholder = over && (
       <div
         key="placeholder"
         className={styles.issueLayoutPlaceholder}
-        data-layout-placeholder={!keepSource || undefined}
-        data-layout-spacer={keepSource || undefined}
+        data-layout-placeholder={!hideSlot || undefined}
+        data-layout-spacer={!!hideSlot || undefined}
         data-layout-before={over.before}
         style={{ height: tabDrag?.height ?? drag?.height }}
         aria-hidden="true"
       />
     );
+    const rows = entries.map(({ field }, index) => {
+      const grouping = drag?.grouping?.field === field ? drag : undefined;
+      return {
+        field,
+        node: (
+          <div
+            key={field}
+            className={styles.issueLayoutField}
+            data-layout-field={field}
+            data-layout-groupable={
+              ((region === "main" || singleTab) &&
+                canGroupIssueLayoutField(field)) ||
+              undefined
+            }
+            data-layout-grouping={
+              grouping && (grouping.grouping?.ready ? "ready" : "waiting")
+            }
+            data-layout-dragging={
+              drag?.field === field ||
+              (tabDrag?.outside && region === tabDrag.source) ||
+              undefined
+            }
+            onPointerDown={(event) => startFieldDrag(event, field)}
+          >
+            {grouping && (
+              <div
+                className={styles.issueLayoutGroupPreview}
+                aria-hidden="true"
+              >
+                {grouping.grouping?.ready && (
+                  <>
+                    <span>{label(field)}</span>
+                    <span>{label(grouping.field)}</span>
+                  </>
+                )}
+              </div>
+            )}
+            <span className={styles.issueLayoutGrip} aria-hidden="true">
+              <Icon icon="lucide:grip-vertical" width={13} />
+            </span>
+            {field === "title" && (
+              <span
+                className={styles.issueLayoutTitleDragArea}
+                data-layout-title-drag
+                aria-hidden="true"
+              />
+            )}
+            {!isProtectedIssueLayoutField(field) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={controls.pending}
+                className={styles.issueLayoutRemove}
+                icon={<Icon icon="lucide:x" width={15} />}
+                title={t("issueLayout.remove", { field: label(field) })}
+                aria-label={t("issueLayout.remove", { field: label(field) })}
+                aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget || controls.pending)
+                    return;
+                  const direction = {
+                    ArrowUp: -1,
+                    ArrowDown: 1,
+                    ArrowLeft: -1,
+                    ArrowRight: 1,
+                  }[event.key];
+                  if (!direction) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    const next = regions[regions.indexOf(region) + direction];
+                    if (next) move(field, next);
+                    return;
+                  }
+                  if (entries[index + direction]) {
+                    move(
+                      field,
+                      region,
+                      entries[index + (direction < 0 ? -1 : 2)]?.field,
+                    );
+                  }
+                }}
+                onClick={() =>
+                  controls.change((draft) => ({
+                    ...draft,
+                    fields: draft.fields.filter(
+                      (entry) => entry.field !== field,
+                    ),
+                  }))
+                }
+              />
+            )}
+            {renderField(
+              field,
+              presentation,
+              active &&
+                selected &&
+                (!tabDrag?.outside || region !== tabDrag.source),
+            )}
+          </div>
+        ),
+      };
+    });
+    for (const group of inline) {
+      const anchor = fields.find(
+        ({ region }) => isIssueLayoutTab(region) && group.tabs.includes(region),
+      );
+      const node = anchor && renderTabGroup(group, anchor.field);
+      if (anchor && node)
+        rows.push({
+          field: anchor.field,
+          node,
+        });
+    }
+    if (inline.length) {
+      const order = fields.map(({ field }) => field);
+      rows.sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field));
+    }
     return (
       <div
         className={styles.issueLayoutRegion}
         data-layout-region={region}
         data-layout-list
       >
-        {entries
-          .map(({ field }, index) => (
-            <div
-              key={field}
-              className={styles.issueLayoutField}
-              data-layout-field={field}
-              data-layout-dragging={
-                drag?.field === field ||
-                (tabDrag?.outside && region === tabDrag.source) ||
-                undefined
-              }
-              onPointerDown={(event) => startFieldDrag(event, field)}
-            >
-              <span className={styles.issueLayoutGrip} aria-hidden="true">
-                <Icon icon="lucide:grip-vertical" width={13} />
-              </span>
-              {field === "title" && (
-                <span
-                  className={styles.issueLayoutTitleDragArea}
-                  data-layout-title-drag
-                  aria-hidden="true"
-                />
-              )}
-              {!isProtectedIssueLayoutField(field) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={controls.pending}
-                  className={styles.issueLayoutRemove}
-                  icon={<Icon icon="lucide:x" width={15} />}
-                  title={t("issueLayout.remove", { field: label(field) })}
-                  aria-label={t("issueLayout.remove", { field: label(field) })}
-                  aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-                  onKeyDown={(event) => {
-                    if (
-                      event.target !== event.currentTarget ||
-                      controls.pending
-                    )
-                      return;
-                    const direction = {
-                      ArrowUp: -1,
-                      ArrowDown: 1,
-                      ArrowLeft: -1,
-                      ArrowRight: 1,
-                    }[event.key];
-                    if (!direction) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    if (
-                      event.key === "ArrowLeft" ||
-                      event.key === "ArrowRight"
-                    ) {
-                      const next = regions[regions.indexOf(region) + direction];
-                      if (next) move(field, next);
-                      return;
-                    }
-                    if (entries[index + direction]) {
-                      move(
-                        field,
-                        region,
-                        entries[index + (direction < 0 ? -1 : 2)]?.field,
-                      );
-                    }
-                  }}
-                  onClick={() =>
-                    controls.change((draft) => ({
-                      ...draft,
-                      fields: draft.fields.filter(
-                        (entry) => entry.field !== field,
-                      ),
-                    }))
-                  }
-                />
-              )}
-              {renderField(
-                field,
-                presentation,
-                active &&
-                  (!isIssueLayoutTab(region) || region === tab) &&
-                  (!tabDrag?.outside || region !== tabDrag.source),
-              )}
-            </div>
-          ))
-          .flatMap((row) =>
-            row.key === over?.before ? [placeholder, row] : [row],
-          )}
+        {rows.flatMap(({ field, node }) =>
+          field === over?.before ? [placeholder, node] : [node],
+        )}
         {over && !over.before && placeholder}
         {(drag || tabDrag) && (
           <div className={styles.issueLayoutDropZone} aria-hidden="true" />
@@ -722,45 +872,79 @@ export function CustomIssueBody({
     );
   }
 
+  function renderTabGroup(group: TabGroup, anchor?: IssueLayoutField) {
+    const tab = selectedTab(group);
+    if (!tab) return null;
+    const shownTab =
+      drag?.openedTab && group.tabs.includes(drag.openedTab)
+        ? drag.openedTab
+        : tab;
+    const hasBar = group.tabs.length > 1;
+    return (
+      <section
+        key={group.id}
+        className={hasBar ? styles.comments : undefined}
+        data-layout-tab-group={group.id}
+        data-layout-group-anchor={anchor}
+        data-layout-region={shownTab}
+      >
+        {hasBar && (
+          <IssueDiscussionTabs
+            tab={shownTab}
+            tabs={group.tabs}
+            openingTab={drag?.openingTab}
+            openingDelay={TAB_HOVER_DELAY}
+            reorder={{
+              source: tabDrag?.over ? tabDrag.source : undefined,
+              slot:
+                tabDrag?.over && group.tabs.includes(tabDrag.source)
+                  ? { ...tabDrag.over, width: tabDrag.width }
+                  : undefined,
+              onPointerDown: startTabDrag,
+              onStep: (id, direction) => {
+                const index = group.tabs.indexOf(id);
+                if (group.tabs[index + direction]) {
+                  controls.change((draft) =>
+                    moveIssueLayoutTab(
+                      draft,
+                      id,
+                      group.tabs[index + (direction < 0 ? -1 : 2)],
+                    ),
+                  );
+                }
+              },
+            }}
+            insertFieldTab={
+              drag?.over?.tab &&
+              (drag.over.groupId ?? "discussion") === group.id
+                ? { before: drag.over.tabBefore }
+                : undefined
+            }
+            onSelect={(tab) => selectTab(group.id, tab)}
+          />
+        )}
+        {group.tabs.map((region) => (
+          <div key={region} hidden={region !== shownTab}>
+            {renderRegion(
+              region,
+              "column",
+              region === tab,
+              region === shownTab,
+              !hasBar,
+            )}
+          </div>
+        ))}
+      </section>
+    );
+  }
+
   const sidebar = renderRegion("sidebar", stacked ? "column" : "aside");
+  const discussion = groups.find(({ id }) => id === "discussion");
   const main = (
     <>
       {renderRegion("main", "column")}
       {stacked && sidebar}
-      <section className={styles.comments} data-layout-region={shownTab}>
-        <IssueDiscussionTabs
-          tab={shownTab}
-          tabs={tabs}
-          openingTab={drag?.openingTab}
-          openingDelay={TAB_HOVER_DELAY}
-          reorder={{
-            source: tabDrag?.over ? tabDrag.source : undefined,
-            slot: tabDrag?.over && { ...tabDrag.over, width: tabDrag.width },
-            onPointerDown: startTabDrag,
-            onStep: (id, direction) => {
-              const index = tabs.indexOf(id);
-              if (tabs[index + direction]) {
-                controls.change((draft) =>
-                  moveIssueLayoutTab(
-                    draft,
-                    id,
-                    tabs[index + (direction < 0 ? -1 : 2)],
-                  ),
-                );
-              }
-            },
-          }}
-          insertFieldTab={
-            drag?.over?.tab ? { before: drag.over.tabBefore } : undefined
-          }
-          onSelect={(tab) => setSelection({ link: linkedComment, tab })}
-        />
-        {tabs.map((region) => (
-          <div key={region} hidden={region !== shownTab}>
-            {renderRegion(region, "column")}
-          </div>
-        ))}
-      </section>
+      {discussion && renderTabGroup(discussion)}
     </>
   );
 

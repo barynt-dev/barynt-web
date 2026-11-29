@@ -42,6 +42,7 @@ export function useDragAutoScroll(
   containerRef: RefObject<HTMLElement | null>,
   mode: "card" | "column" | null,
   findVerticalScrollers?: (target: Element) => HTMLElement[],
+  findHorizontalScroller?: (target: Element) => HTMLElement | null,
 ) {
   useEffect(() => {
     const container = containerRef.current;
@@ -115,11 +116,20 @@ export function useDragAutoScroll(
       // the cards counts as "past the top".
       const picked = inside ? verticalPick(pointer.target, pointer.y) : null;
       const scroller = picked?.el;
-      const horizontal = inside ? speed(pointer.x, box.left, box.right) : 0;
+      const horizontalScroller = findHorizontalScroller
+        ? findHorizontalScroller(pointer.target)
+        : container;
+      const horizontalBox =
+        horizontalScroller === container
+          ? box
+          : horizontalScroller?.getBoundingClientRect();
+      const horizontal =
+        inside && horizontalBox
+          ? speed(pointer.x, horizontalBox.left, horizontalBox.right)
+          : 0;
       const vx =
-        (horizontal < 0 && container.scrollLeft > 0) ||
-        (horizontal > 0 &&
-          container.scrollLeft + container.clientWidth < container.scrollWidth)
+        horizontalScroller &&
+        canScrollHorizontal(horizontalScroller, horizontal)
           ? horizontal
           : 0;
       const vy = picked?.v ?? 0;
@@ -133,7 +143,7 @@ export function useDragAutoScroll(
       carry.y += vy * dt;
       const dx = Math.trunc(carry.x);
       const dy = Math.trunc(carry.y);
-      if (dx !== 0) container.scrollLeft += dx;
+      if (dx !== 0 && horizontalScroller) horizontalScroller.scrollLeft += dx;
       if (dy !== 0 && scroller) scroller.scrollTop += dy;
       carry.x -= dx;
       carry.y -= dy;
@@ -166,5 +176,13 @@ export function useDragAutoScroll(
       document.removeEventListener("dragover", onMove);
       cancelAnimationFrame(frame);
     };
-  }, [containerRef, mode, findVerticalScrollers]);
+  }, [containerRef, mode, findVerticalScrollers, findHorizontalScroller]);
+}
+
+function canScrollHorizontal(scroller: HTMLElement, speed: number) {
+  return (
+    (speed < 0 && scroller.scrollLeft > 0) ||
+    (speed > 0 &&
+      scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth)
+  );
 }
