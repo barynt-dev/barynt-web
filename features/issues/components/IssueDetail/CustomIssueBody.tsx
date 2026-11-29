@@ -2,7 +2,13 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import {
   ISSUE_LAYOUT_REGIONS,
@@ -35,6 +41,7 @@ interface LayoutDrop {
   region: IssueLayoutRegion;
   field?: IssueLayoutField;
   side?: "above" | "below";
+  tab?: boolean;
 }
 
 function issueLayoutScrollers(target: Element) {
@@ -137,6 +144,8 @@ export function CustomIssueBody({
   const t = useTranslations();
   const [drag, setDrag] = useState<{
     field: IssueLayoutField;
+    height: number;
+    origin: LayoutDrop;
     over?: LayoutDrop;
   } | null>(null);
   const fields = layout.fields.filter(
@@ -170,11 +179,38 @@ export function CustomIssueBody({
       (id) => id === area?.dataset.layoutRegion,
     );
     if (!region) return;
+    if (area?.hasAttribute("data-layout-tab")) return { region, tab: true };
+    const slot = target.closest<HTMLElement>("[data-layout-placeholder]");
+    if (slot) {
+      const field = fields.find(
+        (entry) => entry.field === slot.dataset.layoutAnchor,
+      )?.field;
+      return {
+        region,
+        field,
+        side:
+          slot.dataset.layoutSide === "above"
+            ? "above"
+            : field
+              ? "below"
+              : undefined,
+      };
+    }
     const row = target.closest<HTMLElement>("[data-layout-field]");
     const field = fields.find(
       (entry) => entry.field === row?.dataset.layoutField,
     )?.field;
-    if (!field || !row) return { region };
+    if (!field || !row) {
+      const next = Array.from(
+        area?.querySelectorAll<HTMLElement>(
+          "[data-layout-field]:not([data-layout-dragging])",
+        ) ?? [],
+      ).find((entry) => y < entry.getBoundingClientRect().top);
+      const before = fields.find(
+        (entry) => entry.field === next?.dataset.layoutField,
+      )?.field;
+      return before ? { region, field: before, side: "above" } : { region };
+    }
     const rect = row.getBoundingClientRect();
     return {
       region,
@@ -200,6 +236,10 @@ export function CustomIssueBody({
     )
       return;
     const source = event.currentTarget;
+    const origin = fields.find((entry) => entry.field === field);
+    if (!origin) return;
+    const height = source.getBoundingClientRect().height;
+    const initial: LayoutDrop = { region: origin.region, field, side: "above" };
     const end = () => {
       cleanupDrag.current = null;
       setDrag(null);
@@ -207,18 +247,19 @@ export function CustomIssueBody({
     cleanupDrag.current = startPointerDrag(event, {
       source,
       ghostClass: styles.issueLayoutGhost,
-      onStart: () => setDrag({ field }),
+      onStart: () => setDrag({ field, height, origin: initial, over: initial }),
       onMove: (_x, y, target) => {
-        const over = targetAt(target, y);
+        const over = targetAt(target, y) ?? initial;
         setDrag((current) => {
           if (
             !current ||
             (current.over?.region === over?.region &&
               current.over?.field === over?.field &&
-              current.over?.side === over?.side)
+              current.over?.side === over?.side &&
+              current.over?.tab === over?.tab)
           )
             return current;
-          return { field, over };
+          return { ...current, over };
         });
       },
       onDrop: (_x, y, target) => {
@@ -245,6 +286,18 @@ export function CustomIssueBody({
   ) {
     const entries = fields.filter((entry) => entry.region === region);
     if (!entries.length && !drag) return null;
+    const preview = drag?.over?.tab ? drag.origin : drag?.over;
+    const over = preview?.region === region ? preview : undefined;
+    const placeholder = drag && over && (
+      <div
+        className={styles.issueLayoutPlaceholder}
+        data-layout-placeholder
+        data-layout-anchor={over.field}
+        data-layout-side={over.side}
+        style={{ height: drag.height }}
+        aria-hidden="true"
+      />
+    );
     return (
       <div
         className={styles.issueLayoutRegion}
@@ -254,67 +307,68 @@ export function CustomIssueBody({
         }
       >
         {entries.map(({ field }, index) => (
-          <div
-            key={field}
-            className={styles.issueLayoutField}
-            data-layout-field={field}
-            onPointerDown={(event) => startFieldDrag(event, field)}
-            data-layout-dragging={drag?.field === field || undefined}
-            data-layout-drop={
-              drag?.field !== field && drag?.over?.field === field
-                ? drag.over.side
-                : undefined
-            }
-          >
-            <span className={styles.issueLayoutGrip} aria-hidden="true">
-              <Icon icon="lucide:grip-vertical" width={13} />
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={controls.pending}
-              className={styles.issueLayoutRemove}
-              icon={<Icon icon="lucide:x" width={15} />}
-              title={t("issueLayout.remove", { field: label(field) })}
-              aria-label={t("issueLayout.remove", { field: label(field) })}
-              aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-              onKeyDown={(event) => {
-                if (event.target !== event.currentTarget || controls.pending)
-                  return;
-                const direction = {
-                  ArrowUp: -1,
-                  ArrowDown: 1,
-                  ArrowLeft: -1,
-                  ArrowRight: 1,
-                }[event.key];
-                if (!direction) return;
-                event.preventDefault();
-                event.stopPropagation();
-                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                  const next =
-                    ISSUE_LAYOUT_REGIONS[
-                      ISSUE_LAYOUT_REGIONS.indexOf(region) + direction
-                    ];
-                  if (next) move(field, next);
-                  return;
+          <Fragment key={field}>
+            {over?.field === field && over.side === "above" && placeholder}
+            <div
+              className={styles.issueLayoutField}
+              data-layout-field={field}
+              data-layout-dragging={drag?.field === field || undefined}
+              onPointerDown={(event) => startFieldDrag(event, field)}
+            >
+              <span className={styles.issueLayoutGrip} aria-hidden="true">
+                <Icon icon="lucide:grip-vertical" width={13} />
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={controls.pending}
+                className={styles.issueLayoutRemove}
+                icon={<Icon icon="lucide:x" width={15} />}
+                title={t("issueLayout.remove", { field: label(field) })}
+                aria-label={t("issueLayout.remove", { field: label(field) })}
+                aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget || controls.pending)
+                    return;
+                  const direction = {
+                    ArrowUp: -1,
+                    ArrowDown: 1,
+                    ArrowLeft: -1,
+                    ArrowRight: 1,
+                  }[event.key];
+                  if (!direction) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    const next =
+                      ISSUE_LAYOUT_REGIONS[
+                        ISSUE_LAYOUT_REGIONS.indexOf(region) + direction
+                      ];
+                    if (next) move(field, next);
+                    return;
+                  }
+                  if (entries[index + direction]) {
+                    move(
+                      field,
+                      region,
+                      entries[index + (direction < 0 ? -1 : 2)]?.field,
+                    );
+                  }
+                }}
+                onClick={() =>
+                  controls.change((draft) => ({
+                    fields: draft.fields.filter(
+                      (entry) => entry.field !== field,
+                    ),
+                  }))
                 }
-                if (entries[index + direction]) {
-                  move(
-                    field,
-                    region,
-                    entries[index + (direction < 0 ? -1 : 2)]?.field,
-                  );
-                }
-              }}
-              onClick={() =>
-                controls.change((draft) => ({
-                  fields: draft.fields.filter((entry) => entry.field !== field),
-                }))
-              }
-            />
-            {renderField(field, presentation)}
-          </div>
+              />
+              {renderField(field, presentation)}
+            </div>
+            {over?.field === field && over.side === "below" && placeholder}
+          </Fragment>
         ))}
+        {!over?.field && placeholder}
         {drag && (
           <div className={styles.issueLayoutDropZone} aria-hidden="true" />
         )}

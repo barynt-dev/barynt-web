@@ -344,6 +344,7 @@ export function IssueComments({
             onSelect={() => setTab(id)}
             className={styles.issueLayoutTab}
             data-layout-region={layoutTabs ? id : undefined}
+            data-layout-tab={layoutTabs ? true : undefined}
             data-layout-over={layoutTabs?.[id].highlight || undefined}
           >
             {t(id === "comments" ? "comments.title" : "issueActivity.title")}
