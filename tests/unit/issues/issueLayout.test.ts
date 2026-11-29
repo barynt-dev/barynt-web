@@ -1,6 +1,8 @@
 import { expect, it } from "bun:test";
 import {
   DEFAULT_ISSUE_LAYOUT,
+  isIssueLayoutFieldVisible,
+  isProtectedIssueLayoutField,
   issueLayoutSchema,
   issueLayoutTabs,
   moveIssueLayoutField,
@@ -142,33 +144,45 @@ it("returns a removed field to its saved position, including its tab", () => {
   ).toBe(true);
 });
 
-it("restores discussion fields in existing layouts and keeps their saved placements", () => {
+it("restores required fields in existing layouts and keeps their saved placements", () => {
   expect(issueLayoutSchema.parse({ fields: [] }).fields).toEqual([
+    { field: "title", region: "main" },
     { field: "comments", region: "comments" },
     { field: "activity", region: "activity" },
   ]);
   expect(
     issueLayoutSchema.parse({
-      fields: [{ field: "comments", region: "main" }],
+      fields: [
+        { field: "description", region: "main" },
+        { field: "comments", region: "main" },
+      ],
     }).fields,
   ).toEqual([
+    { field: "title", region: "main" },
+    { field: "description", region: "main" },
     { field: "comments", region: "main" },
     { field: "activity", region: "activity" },
   ]);
+  const layout = moveIssueLayoutField(
+    DEFAULT_ISSUE_LAYOUT,
+    "title",
+    "tab:title",
+  );
+  const moved = moveIssueLayoutField(layout, "activity", "sidebar", "status");
+  expect(issueLayoutSchema.parse(moved)).toEqual(moved);
+  for (const field of ["title", "comments", "activity"] as const) {
+    expect(isProtectedIssueLayoutField(field)).toBe(true);
+    expect(isIssueLayoutFieldVisible(field, new Set())).toBe(true);
+  }
 });
 
-it("rejects duplicate fields and keeps the issue title outside the layout", () => {
+it("rejects duplicate fields", () => {
   expect(
     issueLayoutSchema.safeParse({
       fields: [
-        { field: "status", region: "main" },
-        { field: "status", region: "sidebar" },
+        { field: "title", region: "main" },
+        { field: "title", region: "sidebar" },
       ],
-    }).success,
-  ).toBe(false);
-  expect(
-    issueLayoutSchema.safeParse({
-      fields: [{ field: "title", region: "sidebar" }],
     }).success,
   ).toBe(false);
 });

@@ -1875,6 +1875,41 @@
   --layout-heading-height: 2rem;
 }
 
+.issueLayoutField[data-layout-field="title"] {
+  --layout-heading-height: calc(var(--text-2xl) * var(--leading-tight) + 0.625rem);
+}
+
+.split .issueLayoutField[data-layout-field="title"] {
+  --layout-heading-height: calc(var(--text-xl) * var(--leading-tight) + 0.625rem);
+}
+
+.page .main .issueLayoutField[data-layout-field="title"] {
+  --layout-heading-height: calc(var(--text-2xl) * var(--leading-tight) + 0.625rem);
+}
+
+.main > .issueLayoutRegion > [data-layout-field="title"] + .issueLayoutField {
+  margin-block-start: 0.75rem;
+}
+
+:is(.page .main, .body) > .issueLayoutRegion > [data-layout-field="title"] + .issueLayoutField {
+  margin-block-start: 1rem;
+}
+
+.issueLayoutTitleDragArea {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0;
+  inset-inline-end: calc(100% - 0.25rem);
+  width: calc(var(--layout-grip-width) + 0.25rem);
+  height: var(--layout-heading-height);
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
 .issueLayoutField :is(.sectionHead, .labelsHead, .row:first-child) {
   position: relative;
   cursor: grab;
@@ -1912,7 +1947,7 @@
   }
 }
 
-.issueLayoutField:has(:is(.sectionHead, .labelsHead, .row:first-child):hover),
+.issueLayoutField:has(:is(.sectionHead, .labelsHead, .row:first-child, .title, .issueLayoutTitleDragArea):hover),
 .issueLayoutField:has(> .issueLayoutRemove:is(:hover, :focus-visible)) {
   > :is(.issueLayoutGrip, .issueLayoutRemove) {
     opacity: 1;

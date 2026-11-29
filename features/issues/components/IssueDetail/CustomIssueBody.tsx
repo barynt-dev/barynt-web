@@ -10,10 +10,10 @@ import {
   type IssueLayoutField,
   type IssueLayoutRegion,
   type IssueLayoutTab,
-  isDiscussionField,
   isIssueLayoutFieldVisible,
   isIssueLayoutRegion,
   isIssueLayoutTab,
+  isProtectedIssueLayoutField,
   issueLayoutFieldMessage,
   issueLayoutTabs,
   moveIssueLayoutField,
@@ -117,6 +117,14 @@ export function CustomIssueBody({
     active: boolean,
   ) {
     switch (key) {
+      case "title":
+        return (
+          <IssueTitle
+            title={issue.title}
+            readOnly={readOnly}
+            onPatch={onPatch}
+          />
+        );
       case "comments":
         return (
           <IssueCommentField
@@ -374,7 +382,7 @@ export function CustomIssueBody({
     if (event.button !== 0 || !event.isPrimary || controls.pending) return;
     if (!(event.target instanceof Element)) return;
     const heading = event.target.closest(
-      `.${styles.sectionHead}, .${styles.labelsHead}, .${styles.row}:first-child`,
+      `.${styles.sectionHead}, .${styles.labelsHead}, .${styles.row}:first-child, .${styles.issueLayoutTitleDragArea}`,
     );
     if (
       !heading ||
@@ -636,7 +644,14 @@ export function CustomIssueBody({
               <span className={styles.issueLayoutGrip} aria-hidden="true">
                 <Icon icon="lucide:grip-vertical" width={13} />
               </span>
-              {!isDiscussionField(field) && (
+              {field === "title" && (
+                <span
+                  className={styles.issueLayoutTitleDragArea}
+                  data-layout-title-drag
+                  aria-hidden="true"
+                />
+              )}
+              {!isProtectedIssueLayoutField(field) && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -710,7 +725,6 @@ export function CustomIssueBody({
   const sidebar = renderRegion("sidebar", stacked ? "column" : "aside");
   const main = (
     <>
-      <IssueTitle title={issue.title} readOnly={readOnly} onPatch={onPatch} />
       {renderRegion("main", "column")}
       {stacked && sidebar}
       <section className={styles.comments} data-layout-region={shownTab}>

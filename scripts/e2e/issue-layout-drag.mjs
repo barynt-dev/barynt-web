@@ -579,10 +579,11 @@ try {
   await relationshipsTab.waitFor({ state: "detached" });
   assert.equal(
     await main
-      .locator("[data-layout-field]")
-      .first()
-      .getAttribute("data-layout-field"),
-    "relations",
+      .locator(
+        '[data-layout-field="relations"] + [data-layout-field="description"]',
+      )
+      .count(),
+    1,
   );
   await reset.click();
   await attachmentsTab.waitFor({ state: "detached" });
@@ -626,8 +627,59 @@ try {
     .selectOption("status");
   await status.waitFor();
   await reset.waitFor({ state: "detached" });
+
+  const title = main.locator('[data-layout-field="title"]');
+  const titleEditor = title.getByRole("textbox", { name: "Titel" });
+  await titleEditor.click();
+  assert(
+    await titleEditor.evaluate((element) => element === document.activeElement),
+  );
+  await titleEditor.press("Escape");
+  assert.equal(
+    await title.getByRole("button", { name: "Titel entfernen" }).count(),
+    0,
+  );
+  await grab(title.locator("[data-layout-title-drag]"));
+  const titleTarget = await status.boundingBox();
+  assert(titleTarget);
+  await page.mouse.move(
+    titleTarget.x + titleTarget.width / 2,
+    titleTarget.y + 5,
+  );
+  await aside
+    .locator('[data-layout-placeholder][data-layout-before="status"]')
+    .waitFor();
+  await page.mouse.up();
+  const movedTitle = aside
+    .locator('[data-layout-field="title"]')
+    .getByRole("textbox", { name: "Titel" });
+  await movedTitle.waitFor();
+  assert.equal(
+    await movedTitle.inputValue(),
+    "Audit log for permission changes",
+  );
+  await reset.click();
+  await titleEditor.waitFor();
+
+  await activity.click();
+  await activityField.getByRole("heading", { name: "Aktivität" }).waitFor();
+  await grab(activityField.getByRole("heading", { name: "Aktivität" }));
+  await heading.scrollIntoViewIfNeeded();
+  const activityDestination = await description.boundingBox();
+  assert(activityDestination);
+  await page.mouse.move(
+    activityDestination.x + activityDestination.width / 2,
+    activityDestination.y + 5,
+  );
+  await main
+    .locator('[data-layout-placeholder][data-layout-before="description"]')
+    .waitFor();
+  await page.mouse.up();
+  await main.locator('[data-layout-field="activity"]').waitFor();
+  await reset.click();
+  await reset.waitFor({ state: "detached" });
   console.log(
-    "Passed: issue layout drag and drop, tab-opening feedback, automatic tab scrolling, and restoring removed fields.",
+    "Passed: issue layout drag and drop, tab-opening feedback, automatic tab scrolling, restoring removed fields, and moving required fields.",
   );
 } finally {
   await browser?.close();

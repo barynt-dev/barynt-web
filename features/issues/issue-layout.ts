@@ -8,6 +8,7 @@ export const DISCUSSION_FIELDS = ["comments", "activity"] as const;
 export type DiscussionField = (typeof DISCUSSION_FIELDS)[number];
 
 export const ISSUE_LAYOUT_FIELDS = [
+  "title",
   ...DETAIL_FIELD_KEYS,
   "subIssues",
   "details",
@@ -38,6 +39,7 @@ export function isIssueLayoutRegion(
   return value === "main" || value === "sidebar" || isTabId(value);
 }
 
+const DEFAULT_TITLE_FIELD = { field: "title", region: "main" } as const;
 const DEFAULT_DISCUSSION_FIELDS = DISCUSSION_FIELDS.map((field) => ({
   field,
   region: field,
@@ -45,6 +47,12 @@ const DEFAULT_DISCUSSION_FIELDS = DISCUSSION_FIELDS.map((field) => ({
 
 export function isDiscussionField(field: string): field is DiscussionField {
   return field === "comments" || field === "activity";
+}
+
+export function isProtectedIssueLayoutField(
+  field: IssueLayoutField,
+): field is "title" | DiscussionField {
+  return field === "title" || isDiscussionField(field);
 }
 
 export function isIssueLayoutTab(
@@ -107,6 +115,9 @@ export const issueLayoutSchema = z
   .transform(({ fields, tabOrder }) => ({
     ...(tabOrder && { tabOrder: [...new Set(tabOrder)] }),
     fields: [
+      ...(!fields.some(({ field }) => field === "title")
+        ? [DEFAULT_TITLE_FIELD]
+        : []),
       ...fields,
       ...DEFAULT_DISCUSSION_FIELDS.filter(
         (entry) => !fields.some(({ field }) => field === entry.field),
@@ -118,6 +129,7 @@ export type IssueLayout = z.infer<typeof issueLayoutSchema>;
 
 export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
   fields: [
+    DEFAULT_TITLE_FIELD,
     ...(["description", "subIssues", "relations", "attachments"] as const).map(
       (field) => ({
         field,
@@ -147,7 +159,7 @@ export function isIssueLayoutFieldVisible(
 ): boolean {
   return (
     field === "details" ||
-    isDiscussionField(field) ||
+    isProtectedIssueLayoutField(field) ||
     visibleFields.has(field === "subIssues" ? "relations" : field)
   );
 }
