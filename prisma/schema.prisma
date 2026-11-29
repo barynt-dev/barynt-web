@@ -70,6 +70,8 @@ model Workspace {
   // Zeigt hierher, wenn dieser Workspace als globaler Default eingetragen ist
   // (SystemSettings.defaultWorkspaceId) — siehe dort.
   defaultForSystemSettings SystemSettings[]
+  issueLayoutTemplates IssueLayoutTemplate[]
+
 }
 
 /// Eine E-Mail-Domain, über die neue Konten automatisch in diesen Workspace
@@ -933,6 +935,8 @@ model Project {
 
   issueDetailPreferences IssueDetailPreference[]
 
+  issueLayoutTemplates IssueLayoutTemplate[]
+
   @@unique([workspaceId, prefix])
   @@unique([workspaceId, slug])
 }
@@ -1779,4 +1783,18 @@ model IssueDetailPreference {
 
   @@id([userId, projectId])
   @@index([projectId])
+}
+
+/// Named arrangement published for a project or an entire workspace.
+model IssueLayoutTemplate {
+  id          String @id @default(cuid())
+  workspaceId String
+  projectId   String?
+  name        String
+  layout      Json
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, projectId])
 }

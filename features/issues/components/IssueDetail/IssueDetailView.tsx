@@ -11,7 +11,7 @@ import { Resizer } from "@/components/ui/layout/Resizer/Resizer";
 import { issuePath, useIssueOpen } from "@/features/issues/issue-links";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
-import { getPathname, useRouter } from "@/i18n/navigation";
+import { getPathname } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { useHasOpenModal } from "@/lib/context";
 import type { PMDoc } from "@/lib/richtext/types";
@@ -31,7 +31,11 @@ import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
 import { ComposerSlotProvider } from "./composerSlot";
-import { IssueLayoutButton, useIssueArrangement } from "./IssueLayoutEditor";
+import {
+  IssueLayoutButton,
+  IssueLayoutToolbar,
+  useIssueArrangement,
+} from "./IssueLayoutEditor";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
 
@@ -314,7 +318,6 @@ export function IssueDetailView({
   const hasOpenModal = useHasOpenModal();
   const { toast } = useUI();
   const locale = useLocale() as Locale;
-  const router = useRouter();
   const { openFullPage } = useIssueOpen(data.workspaceId);
   useFieldNav(hasOpenModal);
 
@@ -402,7 +405,7 @@ export function IssueDetailView({
                 identifier={identifier}
               />
             )}
-            <IssueLayoutButton layout={layout} visibleFields={visibleFields} />
+            <IssueLayoutButton layout={layout} />
             <IssueActionsMenu
               onDelete={onDelete}
               canDelete={issue.access.canDelete}
@@ -438,9 +441,11 @@ export function IssueDetailView({
           The large dialog has the width for two columns — there, just like
           on the full page, it stays content on the left, attributes on the
           right. */}
+          <IssueLayoutToolbar layout={layout} visibleFields={visibleFields} />
           {layout.arrangement ? (
             <ArrangedIssueBody
               arrangement={layout.arrangement}
+              editor={layout}
               issue={issue}
               data={data}
               identifier={identifier}

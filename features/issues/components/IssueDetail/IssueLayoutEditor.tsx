@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { ModalFooter } from "@/components/ui/layout/Modal/components/ModalFooter";
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
@@ -10,26 +10,37 @@ import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import {
   DEFAULT_ISSUE_DETAIL_ARRANGEMENT,
   type IssueDetailArrangement,
+  type IssueLayoutField,
+  placeIssueField,
 } from "@/features/issues/detail-layout";
 import {
   loadIssueDetailArrangement,
   saveIssueDetailArrangement,
+  saveIssueLayoutTemplate,
 } from "@/features/issues/detail-layout-actions";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import { useModal } from "@/lib/context";
+import { useUI } from "@/lib/ui-store";
 import styles from "./issueDetail.module.scss";
 
 export function useIssueArrangement(projectId: string) {
   const [loaded, setLoaded] = useState<{
     projectId: string;
-    arrangement: IssueDetailArrangement | null;
+    data: NonNullable<Awaited<ReturnType<typeof loadIssueDetailArrangement>>>;
   }>();
+  const [edit, setEdit] = useState<{
+    projectId: string;
+    draft: IssueDetailArrangement;
+  }>();
+  const [pending, startTransition] = useTransition();
+  const t = useTranslations("issueLayout");
+  const { toast } = useUI();
 
   useEffect(() => {
     let current = true;
     loadIssueDetailArrangement(projectId)
-      .then((result) => {
-        if (current && result) setLoaded({ projectId, ...result });
+      .then((data) => {
+        if (current && data) setLoaded({ projectId, data });
       })
       .catch(() => {});
     return () => {
@@ -37,31 +48,86 @@ export function useIssueArrangement(projectId: string) {
     };
   }, [projectId]);
 
-  const ready = loaded?.projectId === projectId;
+  const data = loaded?.projectId === projectId ? loaded.data : null;
+  const saved = data?.arrangement ?? null;
+  const draft = edit?.projectId === projectId ? edit.draft : null;
+  const original = saved ?? DEFAULT_ISSUE_DETAIL_ARRANGEMENT;
   return {
-    ready,
-    arrangement: ready ? loaded.arrangement : null,
-    async save(arrangement: IssueDetailArrangement | null) {
-      if (!(await saveIssueDetailArrangement(projectId, arrangement)))
+    data,
+    draft,
+    saved,
+    arrangement: draft ?? saved,
+    dirty: draft !== null && JSON.stringify(draft) !== JSON.stringify(original),
+    pending,
+    change: (
+      update: (current: IssueDetailArrangement) => IssueDetailArrangement,
+    ) =>
+      setEdit((previous) => ({
+        projectId,
+        draft: update(
+          previous?.projectId === projectId ? previous.draft : original,
+        ),
+      })),
+    discard: () =>
+      setEdit((previous) =>
+        previous?.projectId === projectId ? undefined : previous,
+      ),
+    save: (arrangement: IssueDetailArrangement | null) =>
+      startTransition(async () => {
+        try {
+          if (await saveIssueDetailArrangement(projectId, arrangement)) {
+            setLoaded((previous) =>
+              previous?.projectId === projectId
+                ? { projectId, data: { ...previous.data, arrangement } }
+                : previous,
+            );
+            setEdit((previous) =>
+              previous?.projectId === projectId ? undefined : previous,
+            );
+            return;
+          }
+        } catch {
+          // Leave the draft available for another attempt.
+        }
+        toast(t("saveError"));
+      }),
+    async publish(
+      name: string,
+      scope: "project" | "workspace",
+      layout: IssueDetailArrangement,
+    ) {
+      if (!(await saveIssueLayoutTemplate(projectId, { name, scope, layout })))
         return false;
-      setLoaded((value) =>
-        value?.projectId === projectId ? { projectId, arrangement } : value,
-      );
+      const fresh = await loadIssueDetailArrangement(projectId);
+      if (fresh)
+        setLoaded((previous) =>
+          previous?.projectId === projectId
+            ? { projectId, data: fresh }
+            : previous,
+        );
+      toast(t("templateSaved"));
       return true;
     },
   };
 }
 
+export type IssueArrangementEditor = ReturnType<typeof useIssueArrangement>;
+
+export function useIssueLayoutFieldLabel() {
+  const t = useTranslations();
+  return (key: IssueLayoutField) =>
+    key === "attachments" || key === "relations"
+      ? t(`${key}.title`)
+      : t(`fields.${key}`);
+}
+
 export function IssueLayoutButton({
   layout,
-  visibleFields,
 }: {
-  layout: ReturnType<typeof useIssueArrangement>;
-  visibleFields: Set<DetailFieldKey>;
+  layout: IssueArrangementEditor;
 }) {
   const t = useTranslations("issueLayout");
-  const { openModal } = useModal();
-  if (!layout.ready) return null;
+  if (!layout.data || layout.draft) return null;
   return (
     <Button
       variant="ghost"
@@ -69,227 +135,245 @@ export function IssueLayoutButton({
       icon={<Icon icon="lucide:layout-template" width={15} />}
       aria-label={t("edit")}
       title={t("edit")}
-      onClick={() =>
-        openModal(({ close }) => (
-          <IssueLayoutEditor
-            initial={layout.arrangement}
-            visibleFields={visibleFields}
-            save={layout.save}
-            close={close}
-          />
-        ))
-      }
+      onClick={() => layout.change((current) => current)}
     />
   );
 }
 
-function IssueLayoutEditor({
-  initial,
+export function IssueLayoutToolbar({
+  layout,
   visibleFields,
-  save,
-  close,
 }: {
-  initial: IssueDetailArrangement | null;
+  layout: IssueArrangementEditor;
   visibleFields: Set<DetailFieldKey>;
-  save: (layout: IssueDetailArrangement | null) => Promise<boolean>;
-  close: () => void;
 }) {
   const t = useTranslations();
-  const [draft, setDraft] = useState(
-    initial ?? DEFAULT_ISSUE_DETAIL_ARRANGEMENT,
+  const fieldLabel = useIssueLayoutFieldLabel();
+  const { openModal } = useModal();
+  const { data, draft } = layout;
+  if (!draft || !data) return null;
+  const removed = draft.fields.filter(
+    ({ key, area }) =>
+      area === "hidden" && (key === "details" || visibleFields.has(key)),
   );
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
-  const areas = [
-    { id: "main", title: t("issueLayout.main") },
-    { id: "sidebar", title: t("issueLayout.sidebar") },
-    ...draft.tabs,
-  ];
-
-  function moveField(key: DetailFieldKey, area: string) {
-    setDraft(({ fields, tabs }) => ({
-      fields: [...fields.filter((field) => field.key !== key), { key, area }],
-      tabs,
-    }));
-  }
-
-  function reorderField(key: DetailFieldKey, adjacentKey: DetailFieldKey) {
-    setDraft(({ fields, tabs }) => {
-      const next = [...fields];
-      const from = next.findIndex((field) => field.key === key);
-      const to = next.findIndex((field) => field.key === adjacentKey);
-      [next[from], next[to]] = [next[to], next[from]];
-      return { fields: next, tabs };
-    });
-  }
-
-  async function submit(layout: IssueDetailArrangement | null) {
-    setPending(true);
-    setError(false);
-    try {
-      if (await save(layout)) {
-        close();
-        return;
-      }
-    } catch {
-      // Keep the draft open so the user can retry.
-    }
-    setError(true);
-    setPending(false);
-  }
-
   return (
-    <Modal>
+    <div className={styles.layoutToolbar}>
+      {layout.dirty && (
+        <span className={styles.layoutBadge} role="status">
+          {t("views.unsaved")}
+        </span>
+      )}
+      <label>
+        <span>{t("issueLayout.addField")}</span>
+        <select
+          aria-label={t("issueLayout.addField")}
+          value=""
+          disabled={layout.pending}
+          onChange={(event) => {
+            const key = removed.find(
+              (field) => field.key === event.target.value,
+            )?.key;
+            if (key)
+              layout.change((current) => placeIssueField(current, key, "main"));
+          }}
+        >
+          <option value="" disabled>
+            {t("issueLayout.chooseField")}
+          </option>
+          {removed.map(({ key }) => (
+            <option key={key} value={key}>
+              {fieldLabel(key)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={layout.pending || draft.tabs.length >= 8}
+        onClick={() =>
+          openModal(({ close }) => (
+            <IssueLayoutNameDialog
+              title={t("issueLayout.addTab")}
+              nameLabel={t("issueLayout.tabName")}
+              maxLength={40}
+              close={close}
+              onSave={async (title) => {
+                layout.change((current) => ({
+                  ...current,
+                  tabs: [
+                    ...current.tabs,
+                    { id: `tab-${crypto.randomUUID()}`, title },
+                  ],
+                }));
+                return true;
+              }}
+            />
+          ))
+        }
+      >
+        {t("issueLayout.addTab")}
+      </Button>
+      {data.templates.length > 0 && (
+        <select
+          aria-label={t("issueLayout.useTemplate")}
+          value=""
+          disabled={layout.pending}
+          onChange={(event) => {
+            const template = data.templates.find(
+              ({ id }) => id === event.target.value,
+            );
+            if (template) layout.change(() => template.layout);
+          }}
+        >
+          <option value="" disabled>
+            {t("issueLayout.useTemplate")}
+          </option>
+          {data.templates.map(({ id, name, projectId }) => (
+            <option key={id} value={id}>
+              {name} (
+              {t(projectId ? "issueLayout.project" : "issueLayout.workspace")})
+            </option>
+          ))}
+        </select>
+      )}
+      {layout.saved && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={layout.pending}
+          onClick={() => layout.save(null)}
+        >
+          {t("issueLayout.reset")}
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={layout.pending}
+        onClick={layout.discard}
+      >
+        {t(layout.dirty ? "views.discard" : "actions.close")}
+      </Button>
+      {layout.dirty && (
+        <>
+          {(data.projectAdmin || data.workspaceAdmin) && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={layout.pending}
+              onClick={() =>
+                openModal(({ close }) => (
+                  <IssueLayoutNameDialog
+                    title={t("issueLayout.saveTemplate")}
+                    nameLabel={t("issueLayout.templateName")}
+                    maxLength={80}
+                    close={close}
+                    scopes={[
+                      ...(data.projectAdmin ? ["project" as const] : []),
+                      ...(data.workspaceAdmin ? ["workspace" as const] : []),
+                    ]}
+                    onSave={(name, scope) => layout.publish(name, scope, draft)}
+                  />
+                ))
+              }
+            >
+              {t("issueLayout.saveTemplate")}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={layout.pending}
+            onClick={() => layout.save(draft)}
+          >
+            {t("issueLayout.save")}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function IssueLayoutNameDialog({
+  title,
+  nameLabel,
+  maxLength,
+  scopes,
+  close,
+  onSave,
+}: {
+  title: string;
+  nameLabel: string;
+  maxLength: number;
+  scopes?: ("project" | "workspace")[];
+  close: () => void;
+  onSave: (name: string, scope: "project" | "workspace") => Promise<boolean>;
+}) {
+  const t = useTranslations();
+  const [name, setName] = useState("");
+  const [scope, setScope] = useState(scopes?.[0] ?? "project");
+  const [error, setError] = useState(false);
+  const [pending, startTransition] = useTransition();
+  return (
+    <Modal compact>
       <ModalHeader
-        title={t("issueLayout.edit")}
+        title={title}
         onClose={close}
         closeLabel={t("actions.close")}
       />
-      <ModalBody>
-        <p>{t("issueLayout.scope")}</p>
-        <fieldset className={styles.layoutEditor} disabled={pending}>
-          {areas.map((area, areaIndex) => {
-            const fields = draft.fields.filter(
-              (field) => field.area === area.id && visibleFields.has(field.key),
-            );
-            return (
-              <section className={styles.layoutArea} key={area.id}>
-                <header className={styles.layoutRow}>
-                  {areaIndex < 2 ? (
-                    <strong>{area.title}</strong>
-                  ) : (
-                    <>
-                      <input
-                        aria-label={t("issueLayout.tabName")}
-                        value={area.title}
-                        maxLength={40}
-                        onChange={(event) =>
-                          setDraft(({ fields, tabs }) => ({
-                            fields,
-                            tabs: tabs.map((tab) =>
-                              tab.id === area.id
-                                ? { ...tab, title: event.target.value }
-                                : tab,
-                            ),
-                          }))
-                        }
-                      />
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          setDraft(({ fields, tabs }) => ({
-                            fields: fields.map((field) =>
-                              field.area === area.id
-                                ? { ...field, area: "main" }
-                                : field,
-                            ),
-                            tabs: tabs.filter((tab) => tab.id !== area.id),
-                          }))
-                        }
-                      >
-                        {t("issueLayout.removeTab")}
-                      </Button>
-                    </>
-                  )}
-                </header>
-                {fields.map(({ key }, index) => {
-                  const label =
-                    key === "attachments" || key === "relations"
-                      ? t(`${key}.title`)
-                      : t(`fields.${key}`);
-                  return (
-                    <div className={styles.layoutRow} key={key}>
-                      <span>{label}</span>
-                      <select
-                        aria-label={t("issueLayout.moveField", {
-                          field: label,
-                        })}
-                        value={area.id}
-                        onChange={(event) => moveField(key, event.target.value)}
-                      >
-                        {areas.map((destination) => (
-                          <option key={destination.id} value={destination.id}>
-                            {destination.title}
-                          </option>
-                        ))}
-                      </select>
-                      {([-1, 1] as const).map((direction) => {
-                        const adjacent = fields[index + direction];
-                        const action = t(
-                          direction === -1
-                            ? "issueLayout.moveUp"
-                            : "issueLayout.moveDown",
-                          { field: label },
-                        );
-                        return (
-                          <Button
-                            key={direction}
-                            size="sm"
-                            variant="ghost"
-                            icon={
-                              <Icon
-                                icon={
-                                  direction === -1
-                                    ? "lucide:arrow-up"
-                                    : "lucide:arrow-down"
-                                }
-                                width={15}
-                              />
-                            }
-                            title={action}
-                            aria-label={action}
-                            disabled={!adjacent}
-                            onClick={() =>
-                              adjacent && reorderField(key, adjacent.key)
-                            }
-                          />
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </section>
-            );
-          })}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={draft.tabs.length >= 8}
-            onClick={() =>
-              setDraft(({ fields, tabs }) => ({
-                fields,
-                tabs: [
-                  ...tabs,
-                  {
-                    id: `tab-${crypto.randomUUID()}`,
-                    title: t("issueLayout.newTab"),
-                  },
-                ],
-              }))
-            }
-          >
-            {t("issueLayout.addTab")}
-          </Button>
-        </fieldset>
+      <ModalBody className={styles.layoutName}>
+        <label>
+          {nameLabel}
+          <input
+            value={name}
+            maxLength={maxLength}
+            disabled={pending}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        {scopes && (
+          <label>
+            {t("issueLayout.templateScope")}
+            <select
+              value={scope}
+              disabled={pending}
+              onChange={(event) =>
+                setScope(
+                  event.target.value === "workspace" ? "workspace" : "project",
+                )
+              }
+            >
+              {scopes.map((item) => (
+                <option key={item} value={item}>
+                  {t(`issueLayout.${item}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {error && <p role="alert">{t("issueLayout.saveError")}</p>}
       </ModalBody>
       <ModalFooter>
         <Button
-          variant="ghost"
           size="sm"
-          disabled={pending || !initial}
-          onClick={() => void submit(null)}
-        >
-          {t("issueLayout.reset")}
-        </Button>
-        <Button
           variant="primary"
-          size="sm"
-          disabled={pending || draft.tabs.some((tab) => !tab.title.trim())}
-          onClick={() => void submit(draft)}
+          disabled={pending || !name.trim()}
+          onClick={() =>
+            startTransition(async () => {
+              try {
+                if (await onSave(name.trim(), scope)) {
+                  close();
+                  return;
+                }
+              } catch {
+                // Keep the form open for a retry.
+              }
+              setError(true);
+            })
+          }
         >
-          {t("issueLayout.save")}
+          {t("actions.save")}
         </Button>
       </ModalFooter>
     </Modal>

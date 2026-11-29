@@ -60,9 +60,19 @@ const RichTextEditor = dynamic(
  *  batches. */
 const COMMENTS_PAGE_SIZE = 5;
 
+interface IssueTabPlacement {
+  content: React.ReactNode;
+  dropTarget?: Pick<
+    React.HTMLAttributes<HTMLDivElement>,
+    "onDragOver" | "onDrop"
+  >;
+  dropActive?: boolean;
+}
+
 interface IssueCommentsProps {
   issueId: string;
-  extraTabs?: { id: string; title: string; content: React.ReactNode }[];
+  extraTabs?: (IssueTabPlacement & { id: string; title: string })[];
+  builtInTabs?: Record<"comments" | "activity", IssueTabPlacement>;
   /** For the copyable link to a single comment. */
   workspaceId: string;
   identifier: string;
@@ -150,6 +160,7 @@ function makeAttachmentHandlers(
 export function IssueComments({
   issueId,
   extraTabs = [],
+  builtInTabs,
   workspaceId,
   identifier,
   comments,
@@ -333,19 +344,33 @@ export function IssueComments({
         label={`${t("comments.title")} / ${t("issueActivity.title")}`}
         className={styles.commentsTabs}
       >
-        <Tab active={tab === "comments"} onSelect={() => setTab("comments")}>
-          {t("comments.title")}
-        </Tab>
-        <Tab active={tab === "activity"} onSelect={() => setTab("activity")}>
-          {t("issueActivity.title")}
-        </Tab>
-        {extraTabs.map(({ id, title }) => (
-          <Tab key={id} active={tab === id} onSelect={() => setTab(id)}>
+        {(["comments", "activity"] as const).map((id) => (
+          <Tab
+            key={id}
+            active={tab === id}
+            onSelect={() => setTab(id)}
+            data-drop={builtInTabs?.[id].dropActive || undefined}
+            className={styles.layoutTab}
+            {...builtInTabs?.[id].dropTarget}
+          >
+            {t(id === "comments" ? "comments.title" : "issueActivity.title")}
+          </Tab>
+        ))}
+        {extraTabs.map(({ id, title, dropTarget, dropActive }) => (
+          <Tab
+            key={id}
+            active={tab === id}
+            onSelect={() => setTab(id)}
+            data-drop={dropActive || undefined}
+            className={styles.layoutTab}
+            {...dropTarget}
+          >
             {title}
           </Tab>
         ))}
       </Tabs>
 
+      {(tab === "comments" || tab === "activity") && builtInTabs?.[tab].content}
       {tab === "comments" ? (
         comments.length === 0 ? (
           <p className={styles.commentsEmpty}>{t("comments.empty")}</p>

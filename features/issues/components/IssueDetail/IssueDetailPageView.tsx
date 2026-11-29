@@ -25,7 +25,11 @@ import { IssueSidebar, PAGE_SIDEBAR_W } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
 import { ComposerSlotProvider } from "./composerSlot";
 import { useFieldNav } from "./IssueDetailView";
-import { IssueLayoutButton, useIssueArrangement } from "./IssueLayoutEditor";
+import {
+  IssueLayoutButton,
+  IssueLayoutToolbar,
+  useIssueArrangement,
+} from "./IssueLayoutEditor";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
 
@@ -190,7 +194,7 @@ export function IssueDetailPageView({
             />
           </span>
           {/* No `OpenPageButton` next to it — this already is the page. */}
-          <IssueLayoutButton layout={layout} visibleFields={visibleFields} />
+          <IssueLayoutButton layout={layout} />
           <IssueActionsMenu
             onDelete={onDelete}
             canDelete={issue.access.canDelete}
@@ -208,10 +212,12 @@ export function IssueDetailPageView({
         </div>
       </header>
 
+      <IssueLayoutToolbar layout={layout} visibleFields={visibleFields} />
       {layout.arrangement ? (
         <ComposerSlotProvider enabled={isPhone}>
           <ArrangedIssueBody
             arrangement={layout.arrangement}
+            editor={layout}
             issue={issue}
             data={data}
             identifier={identifier}
