@@ -238,10 +238,10 @@ export function CustomIssueBody({
   useDragAutoScroll(root, drag ? "card" : null, issueLayoutScrollers);
 
   function tabAt(row: HTMLElement, x: number, source?: IssueLayoutTab) {
-    const slot = row.querySelector<HTMLElement>("[data-layout-new-tab-slot]");
+    const slot = row.querySelector<HTMLElement>("[data-layout-tab-slot]");
     if (slot) {
       const { left, right } = slot.getBoundingClientRect();
-      if (x >= left && x <= right) {
+      if (x >= left - 2 && x <= right + 2) {
         return tabs.find((tab) => tab === slot.dataset.layoutSlotBefore);
       }
     }
@@ -420,8 +420,11 @@ export function CustomIssueBody({
 
   const [tabDrag, setTabDrag] = useState<{
     source: IssueLayoutTab;
+    width: number;
     over?: { before?: IssueLayoutTab };
   } | null>(null);
+  const displayedTabSlot = useRef(tabDrag?.over);
+  displayedTabSlot.current = tabDrag?.over;
 
   function startTabDrag(
     event: PointerEvent<HTMLDivElement>,
@@ -437,6 +440,8 @@ export function CustomIssueBody({
       return;
     const row = event.currentTarget.closest("nav");
     if (!row) return;
+    const width = event.currentTarget.getBoundingClientRect().width;
+    const initial = { before: tabs[tabs.indexOf(source) + 1] };
     function findSlot(x: number, target: Element | null) {
       if (!row?.contains(target)) return;
       return { before: tabAt(row, x, source) };
@@ -448,11 +453,19 @@ export function CustomIssueBody({
     cleanupDrag.current = startPointerDrag(event, {
       source: event.currentTarget,
       ghostClass: styles.issueLayoutTabGhost,
-      onStart: () => setTabDrag({ source }),
-      onMove: (x, _y, target) =>
-        setTabDrag({ source, over: findSlot(x, target) }),
+      onStart: () => setTabDrag({ source, width, over: initial }),
+      onMove: (x, _y, target) => {
+        const over = findSlot(x, target) ?? initial;
+        setTabDrag((current) =>
+          current?.over?.before === over.before
+            ? current
+            : { source, width, over },
+        );
+      },
       onDrop: (x, _y, target) => {
-        const slot = findSlot(x, target);
+        const slot = row.contains(target)
+          ? (displayedTabSlot.current ?? findSlot(x, target))
+          : undefined;
         end();
         if (slot)
           controls.change((draft) =>
@@ -582,8 +595,7 @@ export function CustomIssueBody({
           tabs={tabs}
           reorder={{
             source: tabDrag?.source,
-            before: tabDrag?.over?.before,
-            end: !!tabDrag?.over && !tabDrag.over.before,
+            slot: tabDrag?.over && { ...tabDrag.over, width: tabDrag.width },
             onPointerDown: startTabDrag,
             onStep: (id, direction) => {
               const index = tabs.indexOf(id);

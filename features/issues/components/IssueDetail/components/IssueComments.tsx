@@ -523,8 +523,7 @@ export function IssueDiscussionTabs({
   insertFieldTab?: { before?: IssueLayoutTab };
   reorder?: {
     source?: IssueLayoutTab;
-    before?: IssueLayoutTab;
-    end?: boolean;
+    slot?: { before?: IssueLayoutTab; width: number };
     onPointerDown: (
       event: React.PointerEvent<HTMLDivElement>,
       tab: IssueLayoutTab,
@@ -533,12 +532,17 @@ export function IssueDiscussionTabs({
   };
 }) {
   const t = useTranslations();
-  const slot = insertFieldTab && (
+  const insertion = insertFieldTab ?? reorder?.slot;
+  const position = insertion?.before ? "before" : "after";
+  const slot = insertion && (
     <span
-      key="new-tab-slot"
-      className={styles.issueLayoutNewTabSlot}
-      data-layout-new-tab-slot={insertFieldTab.before ? "before" : "after"}
-      data-layout-slot-before={insertFieldTab.before}
+      key="tab-slot"
+      className={styles.issueLayoutTabSlot}
+      data-layout-tab-slot
+      data-layout-new-tab-slot={insertFieldTab ? position : undefined}
+      data-layout-tab-insert={reorder?.slot ? position : undefined}
+      data-layout-slot-before={insertion.before}
+      style={reorder?.slot ? { flexBasis: reorder.slot.width } : undefined}
       aria-hidden="true"
     />
   );
@@ -549,7 +553,7 @@ export function IssueDiscussionTabs({
       className={styles.commentsTabs}
     >
       {(tabs ?? DISCUSSION_FIELDS)
-        .map((id, index) => (
+        .map((id) => (
           <Tab
             key={id}
             active={tab === id}
@@ -558,13 +562,6 @@ export function IssueDiscussionTabs({
             data-layout-region={reorder ? id : undefined}
             data-layout-sortable={!!reorder || undefined}
             data-layout-tab-moving={reorder?.source === id || undefined}
-            data-layout-tab-insert={
-              reorder?.before === id
-                ? "before"
-                : reorder?.end && index === (tabs?.length ?? 0) - 1
-                  ? "after"
-                  : undefined
-            }
             onPointerDown={
               reorder ? (event) => reorder.onPointerDown(event, id) : undefined
             }
@@ -588,9 +585,9 @@ export function IssueDiscussionTabs({
           </Tab>
         ))
         .flatMap((item) =>
-          item.key === insertFieldTab?.before ? [slot, item] : [item],
+          item.key === insertion?.before ? [slot, item] : [item],
         )}
-      {!insertFieldTab?.before && slot}
+      {!insertion?.before && slot}
     </Tabs>
   );
 }

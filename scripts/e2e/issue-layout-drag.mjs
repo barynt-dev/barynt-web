@@ -420,9 +420,34 @@ try {
     commentsBox.y + commentsBox.height / 2,
     { steps: 12 },
   );
-  await dialog
-    .locator('[data-layout-tab-insert="before"][data-layout-region="comments"]')
-    .waitFor();
+  const reorderSlot = dialog.locator(
+    '[data-layout-tab-insert="before"][data-layout-slot-before="comments"]',
+  );
+  await reorderSlot.waitFor();
+  const reorderSlotBox = await reorderSlot.boundingBox();
+  assert(reorderSlotBox && reorderSlotBox.width > reorderSlotBox.height);
+  assert.equal(
+    await reorderSlot.evaluate(
+      (element) => getComputedStyle(element).borderTopStyle,
+    ),
+    "dashed",
+  );
+  const tabBarBox = await commentsTab
+    .locator("xpath=ancestor::nav")
+    .boundingBox();
+  assert(tabBarBox);
+  await page.mouse.move(
+    tabBarBox.x + tabBarBox.width - 12,
+    reorderSlotBox.y + reorderSlotBox.height / 2,
+    { steps: 8 },
+  );
+  await dialog.locator('[data-layout-tab-insert="after"]').waitFor();
+  await page.mouse.move(
+    reorderSlotBox.x + reorderSlotBox.width / 2,
+    reorderSlotBox.y + reorderSlotBox.height / 2,
+    { steps: 6 },
+  );
+  await reorderSlot.waitFor();
   await page.mouse.up();
   const sortedTabs = dialog.locator("[data-layout-sortable]");
   await sortedTabs
