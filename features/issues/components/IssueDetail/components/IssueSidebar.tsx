@@ -62,6 +62,12 @@ export function IssueSidebar({
   // in the detail views — no extra fetch needed.
   const project = data.projects.find((p) => p.id === issue.project);
   const visibleFields = visibleDetailFields(project?.hiddenDetailFields ?? []);
+  const showProperties = (
+    ["type", "status", "priority", "assignee"] as const
+  ).some((field) => visibleFields.has(field));
+  const showPlanning = (
+    ["dueDate", "storyPoints", "estimateHours"] as const
+  ).some((field) => visibleFields.has(field));
   const showLabels = visibleFields.has("labels");
 
   return (
@@ -93,7 +99,7 @@ export function IssueSidebar({
           onPatch={onPatch}
         />
 
-        <div className={styles.divider} />
+        {showProperties && <div className={styles.divider} />}
 
         <IssuePlanning
           issue={issue}
@@ -102,7 +108,7 @@ export function IssueSidebar({
           onPatch={onPatch}
         />
 
-        <div className={styles.divider} />
+        {showPlanning && <div className={styles.divider} />}
 
         {showLabels && (
           <>
