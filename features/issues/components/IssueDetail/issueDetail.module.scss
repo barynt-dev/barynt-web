@@ -1973,7 +1973,7 @@
 
 .issueLayoutTab[data-layout-new-tab-slot]::after {
   inset-block: 0.375rem;
-  width: 0.625rem;
+  width: 0.875rem;
   border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--primary) 16%, transparent);
   opacity: 1;
