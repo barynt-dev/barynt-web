@@ -1834,6 +1834,8 @@
   --layout-heading-height: calc(var(--text-base) * var(--leading-normal));
   --layout-heading-offset: 0rem;
   --layout-grip-width: 1.125rem;
+  --layout-action-size: 1.75rem;
+  --layout-remove-overhang: 0.625rem;
 
   position: relative;
   min-width: 0;
@@ -1846,6 +1848,20 @@
 .issueLayoutField:has(.labelsHead) {
   --layout-heading-height: 1.625rem;
   --layout-heading-offset: 0.25rem;
+}
+
+.issueLayoutField:has(.relationsWrap > .section:first-child > .sectionHead .iconBtn, .labelsHead .iconBtn) {
+  --layout-heading-height: var(--layout-action-size);
+}
+
+.issueLayoutField :is(.sectionHead, .labelsHead):has(.iconBtn) {
+  padding-inline-end: calc(var(--layout-remove-overhang) + 0.25rem);
+
+  .iconBtn {
+    flex: 0 0 var(--layout-action-size);
+    width: var(--layout-action-size);
+    height: var(--layout-action-size);
+  }
 }
 
 .issueLayoutField:has(.row):not(:has(.sectionHead, .labelsHead)) {
@@ -1908,9 +1924,9 @@
 }
 
 .issueLayoutField > .issueLayoutRemove {
-  inset-inline-start: calc(100% - 0.625rem);
-  width: 1.75rem;
-  height: 1.75rem;
+  inset-inline-start: calc(100% - var(--layout-remove-overhang));
+  width: var(--layout-action-size);
+  height: var(--layout-action-size);
 
   @media (hover: none) {
     pointer-events: auto;

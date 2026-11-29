@@ -554,7 +554,7 @@ function CreateIssueAction({
 
   return (
     <SelectAction
-      icon={<Icon icon="lucide:plus" width={14} />}
+      icon={<Icon icon="lucide:plus" width={15} />}
       onClick={() =>
         openModal(({ close }) => (
           <CreateIssueModal
@@ -955,7 +955,7 @@ export function IssueRelations({
                       disabled={busy}
                       data-field-nav
                     >
-                      <Icon icon="lucide:plus" width={14} />
+                      <Icon icon="lucide:plus" width={15} />
                     </button>
                   }
                 >
@@ -1044,7 +1044,7 @@ export function IssueRelations({
                       disabled={busy}
                       data-field-nav
                     >
-                      <Icon icon="lucide:plus" width={14} />
+                      <Icon icon="lucide:plus" width={15} />
                     </button>
                   }
                 >

@@ -196,7 +196,7 @@ export function IssueLabels({
                 data-field-nav
                 data-label-add
               >
-                <Icon icon="lucide:plus" width={14} />
+                <Icon icon="lucide:plus" width={15} />
               </button>,
             )}
         </div>

@@ -231,6 +231,38 @@ try {
   const relationships = dialog.locator('[data-layout-field="relations"]');
   await subTasks.getByRole("heading", { name: "Unteraufgaben" }).waitFor();
   await relationships.getByRole("heading", { name: "Beziehungen" }).waitFor();
+  for (const [field, title, addLabel] of [
+    [subTasks, "Unteraufgaben", "Unteraufgabe hinzufügen"],
+    [relationships, "Beziehungen", "Beziehung hinzufügen"],
+    [
+      aside.locator('[data-layout-field="labels"]'),
+      "Labels",
+      "Label hinzufügen",
+    ],
+  ]) {
+    await field.getByText(title, { exact: true }).hover();
+    const add = field.getByRole("button", { name: addLabel });
+    const remove = field.getByRole("button", { name: `${title} entfernen` });
+    const [addBox, removeBox] = await Promise.all([
+      add.boundingBox(),
+      remove.boundingBox(),
+    ]);
+    assert(addBox && removeBox);
+    assert.equal(addBox.width, 28);
+    assert.equal(addBox.height, 28);
+    assert.equal(removeBox.width, addBox.width);
+    assert.equal(removeBox.height, addBox.height);
+    assert(
+      Math.abs(addBox.y - removeBox.y) < 1,
+      "The two buttons share a center line",
+    );
+    assert(
+      removeBox.x - (addBox.x + addBox.width) >= 3,
+      "The buttons have separate click targets",
+    );
+    await add.click({ trial: true });
+    await remove.click({ trial: true });
+  }
   const activity = dialog.getByRole("button", {
     name: "Aktivität",
     exact: true,
