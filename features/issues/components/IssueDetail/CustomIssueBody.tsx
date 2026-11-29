@@ -184,14 +184,24 @@ export function CustomIssueBody({
   }
 
   function startFieldDrag(
-    event: PointerEvent<HTMLButtonElement>,
+    event: PointerEvent<HTMLDivElement>,
     field: IssueLayoutField,
   ) {
     if (event.button !== 0 || !event.isPrimary || controls.pending) return;
-    const source = event.currentTarget.closest<HTMLElement>(
-      "[data-layout-field]",
+    if (!(event.target instanceof Element)) return;
+    const grip = event.target.closest(`.${styles.issueLayoutGrip}`);
+    const heading = event.target.closest(
+      `.${styles.sectionHead}, .${styles.labelsHead}, .${styles.row}:first-child`,
     );
-    if (!source) return;
+    if (
+      !grip &&
+      (!heading ||
+        event.target.closest(
+          "button, a, input, select, textarea, [contenteditable]",
+        ))
+    )
+      return;
+    const source = event.currentTarget;
     const end = () => {
       cleanupDrag.current = null;
       setDrag(null);
@@ -250,6 +260,7 @@ export function CustomIssueBody({
             key={field}
             className={styles.issueLayoutField}
             data-layout-field={field}
+            onPointerDown={(event) => startFieldDrag(event, field)}
             data-layout-dragging={drag?.field === field || undefined}
             data-layout-drop={
               drag?.field !== field && drag?.over?.field === field
@@ -257,59 +268,55 @@ export function CustomIssueBody({
                 : undefined
             }
           >
-            <div className={styles.issueLayoutFieldActions}>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={controls.pending}
-                icon={<Icon icon="lucide:grip-vertical" width={15} />}
-                title={t("issueLayout.drag", { field: label(field) })}
-                aria-label={t("issueLayout.drag", { field: label(field) })}
-                className={styles.issueLayoutGrip}
-                onPointerDown={(event) => startFieldDrag(event, field)}
-                onKeyDown={(event) => {
-                  const direction = {
-                    ArrowUp: -1,
-                    ArrowDown: 1,
-                    ArrowLeft: -1,
-                    ArrowRight: 1,
-                  }[event.key];
-                  if (!direction) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                    const next =
-                      ISSUE_LAYOUT_REGIONS[
-                        ISSUE_LAYOUT_REGIONS.indexOf(region) + direction
-                      ];
-                    if (next) move(field, next);
-                    return;
-                  }
-                  if (entries[index + direction]) {
-                    move(
-                      field,
-                      region,
-                      entries[index + (direction < 0 ? -1 : 2)]?.field,
-                    );
-                  }
-                }}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={controls.pending}
-                icon={<Icon icon="lucide:x" width={15} />}
-                title={t("issueLayout.remove", { field: label(field) })}
-                aria-label={t("issueLayout.remove", { field: label(field) })}
-                onClick={() =>
-                  controls.change((draft) => ({
-                    fields: draft.fields.filter(
-                      (entry) => entry.field !== field,
-                    ),
-                  }))
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={controls.pending}
+              icon={<Icon icon="lucide:grip-vertical" width={15} />}
+              title={t("issueLayout.drag", { field: label(field) })}
+              aria-label={t("issueLayout.drag", { field: label(field) })}
+              className={styles.issueLayoutGrip}
+              onKeyDown={(event) => {
+                const direction = {
+                  ArrowUp: -1,
+                  ArrowDown: 1,
+                  ArrowLeft: -1,
+                  ArrowRight: 1,
+                }[event.key];
+                if (!direction) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                  const next =
+                    ISSUE_LAYOUT_REGIONS[
+                      ISSUE_LAYOUT_REGIONS.indexOf(region) + direction
+                    ];
+                  if (next) move(field, next);
+                  return;
                 }
-              />
-            </div>
+                if (entries[index + direction]) {
+                  move(
+                    field,
+                    region,
+                    entries[index + (direction < 0 ? -1 : 2)]?.field,
+                  );
+                }
+              }}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={controls.pending}
+              className={styles.issueLayoutRemove}
+              icon={<Icon icon="lucide:x" width={15} />}
+              title={t("issueLayout.remove", { field: label(field) })}
+              aria-label={t("issueLayout.remove", { field: label(field) })}
+              onClick={() =>
+                controls.change((draft) => ({
+                  fields: draft.fields.filter((entry) => entry.field !== field),
+                }))
+              }
+            />
             {renderField(field, presentation)}
           </div>
         ))}
