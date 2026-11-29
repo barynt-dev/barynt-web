@@ -260,6 +260,12 @@ try {
       removeBox.x - (addBox.x + addBox.width) >= 3,
       "The buttons have separate click targets",
     );
+    if (title === "Labels") {
+      assert(
+        sidebarBox.x + sidebarBox.width - (removeBox.x + removeBox.width) >= 8,
+        "The remove button has breathing room at the sidebar edge",
+      );
+    }
     await add.click({ trial: true });
     await remove.click({ trial: true });
   }

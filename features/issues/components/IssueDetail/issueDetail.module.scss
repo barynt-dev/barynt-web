@@ -1841,6 +1841,10 @@
   min-width: 0;
 }
 
+.sidebar .issueLayoutField {
+  --layout-remove-overhang: 1.125rem;
+}
+
 .issueLayoutField:has(.relationsWrap) {
   --layout-heading-height: 1.375rem;
 }
