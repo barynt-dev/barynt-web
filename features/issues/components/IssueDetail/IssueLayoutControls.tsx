@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/atoms/Button/Button";
 import {
   DEFAULT_ISSUE_LAYOUT,
   type IssueLayout,
+  isIssueLayoutFieldVisible,
+  issueLayoutFieldMessage,
   moveIssueLayoutField,
   sameIssueLayout,
 } from "@/features/issues/issue-layout";
@@ -150,7 +152,7 @@ export function IssueLayoutRestore({
   const present = new Set(controls.layout.fields.map(({ field }) => field));
   const missing = DEFAULT_ISSUE_LAYOUT.fields.filter(
     ({ field }) =>
-      !present.has(field) && (field === "details" || visibleFields.has(field)),
+      !present.has(field) && isIssueLayoutFieldVisible(field, visibleFields),
   );
   if (!missing.length) return null;
   return (
@@ -172,9 +174,7 @@ export function IssueLayoutRestore({
       </option>
       {missing.map(({ field }) => (
         <option key={field} value={field}>
-          {field === "attachments" || field === "relations"
-            ? t(`${field}.title`)
-            : t(`fields.${field}`)}
+          {t(issueLayoutFieldMessage(field))}
         </option>
       ))}
     </select>

@@ -1,7 +1,14 @@
 import { z } from "zod";
-import { DETAIL_FIELD_KEYS } from "@/features/projects/detail-fields";
+import {
+  DETAIL_FIELD_KEYS,
+  type DetailFieldKey,
+} from "@/features/projects/detail-fields";
 
-export const ISSUE_LAYOUT_FIELDS = [...DETAIL_FIELD_KEYS, "details"] as const;
+export const ISSUE_LAYOUT_FIELDS = [
+  ...DETAIL_FIELD_KEYS,
+  "subIssues",
+  "details",
+] as const;
 export const ISSUE_LAYOUT_REGIONS = [
   "main",
   "sidebar",
@@ -32,10 +39,12 @@ export type IssueLayout = z.infer<typeof issueLayoutSchema>;
 
 export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
   fields: [
-    ...(["description", "relations", "attachments"] as const).map((field) => ({
-      field,
-      region: "main" as const,
-    })),
+    ...(["description", "subIssues", "relations", "attachments"] as const).map(
+      (field) => ({
+        field,
+        region: "main" as const,
+      }),
+    ),
     ...(
       [
         "type",
@@ -51,6 +60,23 @@ export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
     ).map((field) => ({ field, region: "sidebar" as const })),
   ],
 };
+
+export function isIssueLayoutFieldVisible(
+  field: IssueLayoutField,
+  visibleFields: ReadonlySet<DetailFieldKey>,
+): boolean {
+  return (
+    field === "details" ||
+    visibleFields.has(field === "subIssues" ? "relations" : field)
+  );
+}
+
+export function issueLayoutFieldMessage(field: IssueLayoutField) {
+  if (field === "subIssues") return "relations.subIssues";
+  if (field === "relations" || field === "attachments")
+    return `${field}.title` as const;
+  return `fields.${field}` as const;
+}
 
 export function moveIssueLayoutField(
   layout: IssueLayout,

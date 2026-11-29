@@ -227,8 +227,40 @@ try {
   await issuePreview.waitFor();
   await cancel(issuePreview);
   assert.equal(await reset.count(), 0, "Cancelling does not change the layout");
+  const subTasks = dialog.locator('[data-layout-field="subIssues"]');
+  const relationships = dialog.locator('[data-layout-field="relations"]');
+  await subTasks.getByRole("heading", { name: "Unteraufgaben" }).waitFor();
+  await relationships.getByRole("heading", { name: "Beziehungen" }).waitFor();
+  const activity = dialog.getByRole("button", {
+    name: "Aktivität",
+    exact: true,
+  });
+  await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+  const activityBox = await activity.boundingBox();
+  assert(activityBox);
+  await page.mouse.move(
+    activityBox.x + activityBox.width / 2,
+    activityBox.y + activityBox.height / 2,
+  );
+  await page.mouse.up();
+  await reset.waitFor();
+  await activity.click();
+  await dialog
+    .locator(
+      '[data-layout-list][data-layout-region="activity"] [data-layout-field="subIssues"]',
+    )
+    .waitFor();
+  await main.locator('[data-layout-field="relations"]').waitFor();
+  await subTasks.getByRole("heading", { name: "Unteraufgaben" }).hover();
+  await subTasks
+    .getByRole("button", { name: "Unteraufgaben entfernen" })
+    .click();
+  await subTasks.waitFor({ state: "detached" });
+  await relationships.waitFor();
+  await reset.click();
+  await main.locator('[data-layout-field="subIssues"]').waitFor();
   console.log(
-    "Passed: board preview, modal paint order, slow drag, stable slot gaps, drop in blank sidebar, reset, and Escape.",
+    "Passed: board preview, modal paint order, slow drag, stable slot gaps, drop in blank sidebar, reset, Escape, and independent subtask and relationship fields.",
   );
 } finally {
   await browser?.close();

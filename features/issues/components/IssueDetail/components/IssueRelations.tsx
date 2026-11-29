@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Label } from "@/components/ui/atoms/Label/Label";
@@ -46,6 +46,7 @@ import styles from "../issueDetail.module.scss";
 interface IssueRelationsProps {
   issue: IssueDetail;
   data: IssueComposerData;
+  section?: "subIssues" | "relations";
   /** These mutations bypass `onPatch`/`updateIssue` — a separate refetch,
    *  same reasoning as `IssueAttachments`. */
   onRefresh: () => Promise<void>;
@@ -712,10 +713,14 @@ export function IssueRelations({
   issue,
   data,
   onRefresh,
+  section,
 }: IssueRelationsProps) {
   const t = useTranslations();
   const { toast } = useUI();
   const { canEdit } = issue.access;
+  const includesSubIssues = section !== "relations";
+  const includesRelations = section !== "subIssues";
+  const root = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<SectionKey, boolean>>({
@@ -739,7 +744,7 @@ export function IssueRelations({
       setCollapsed((cur) => ({ ...cur, subIssues: false }));
       setAddSubIssueOpen(true);
     },
-    { enabled: canEdit && !hasOpenModal },
+    { enabled: includesSubIssues && canEdit && !hasOpenModal },
   );
   useShortcut(
     "r",
@@ -747,7 +752,7 @@ export function IssueRelations({
       setCollapsed((cur) => ({ ...cur, relations: false }));
       setAddRelationOpen(true);
     },
-    { enabled: canEdit && !hasOpenModal },
+    { enabled: includesRelations && canEdit && !hasOpenModal },
   );
 
   const toggle = (key: SectionKey) =>
@@ -775,7 +780,7 @@ export function IssueRelations({
       const active = document.activeElement;
       if (!(active instanceof HTMLElement)) return;
       const table = active.closest<HTMLElement>("[data-relation-table]");
-      if (!table) return;
+      if (!table || !root.current?.contains(table)) return;
       const rows = Array.from(
         table.querySelectorAll<HTMLElement>("tr[role=row]"),
       );
@@ -819,9 +824,11 @@ export function IssueRelations({
     return <Link {...linkProps(ref)} aria-label={`${ref} ${li.title}`} />;
   };
 
-  const showParent = issue.parent !== null;
-  const showSubIssues = issue.children.length > 0 || canEdit;
-  const showRelations = issue.relations.length > 0 || canEdit;
+  const showParent = includesRelations && issue.parent !== null;
+  const showSubIssues =
+    includesSubIssues && (issue.children.length > 0 || canEdit);
+  const showRelations =
+    includesRelations && (issue.relations.length > 0 || canEdit);
   if (!showParent && !showSubIssues && !showRelations) return null;
 
   // Same project this issue is already in, provided the viewer can create
@@ -896,7 +903,7 @@ export function IssueRelations({
   });
 
   return (
-    <div className={styles.relationsWrap}>
+    <div ref={root} className={styles.relationsWrap}>
       {showParent && issue.parent && (
         <section className={styles.section}>
           <SectionHead

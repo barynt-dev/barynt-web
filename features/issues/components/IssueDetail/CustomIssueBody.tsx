@@ -9,6 +9,8 @@ import {
   type IssueLayout,
   type IssueLayoutField,
   type IssueLayoutRegion,
+  isIssueLayoutFieldVisible,
+  issueLayoutFieldMessage,
   moveIssueLayoutField,
 } from "@/features/issues/issue-layout";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
@@ -88,9 +90,15 @@ export function CustomIssueBody({
             onRefresh={onRefresh}
           />
         );
+      case "subIssues":
       case "relations":
         return (
-          <IssueRelations issue={issue} data={data} onRefresh={onRefresh} />
+          <IssueRelations
+            issue={issue}
+            data={data}
+            onRefresh={onRefresh}
+            section={key}
+          />
         );
       case "attachments":
         return (
@@ -142,13 +150,10 @@ export function CustomIssueBody({
     origin: LayoutDrop;
     over?: LayoutDrop;
   } | null>(null);
-  const fields = layout.fields.filter(
-    ({ field }) => field === "details" || visibleFields.has(field),
+  const fields = layout.fields.filter(({ field }) =>
+    isIssueLayoutFieldVisible(field, visibleFields),
   );
-  const label = (field: IssueLayoutField) =>
-    field === "attachments" || field === "relations"
-      ? t(`${field}.title`)
-      : t(`fields.${field}`);
+  const label = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
 
   function move(
     field: IssueLayoutField,
