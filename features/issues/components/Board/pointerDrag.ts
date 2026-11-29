@@ -26,7 +26,7 @@ export interface PointerDragSpec {
   source: HTMLElement;
   /** Class for the copy (lift, shadow) — its position is set here. */
   ghostClass?: string;
-  onStart: () => void;
+  onStart: (ghost: HTMLElement) => void;
   /** The element under the pointer — never the copy, which lets it through. */
   onMove: (x: number, y: number, target: Element | null) => void;
   onDrop: (x: number, y: number, target: Element | null) => void;
@@ -98,7 +98,7 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     window.getSelection()?.removeAllRanges();
     body.userSelect = "none";
     body.cursor = "grabbing";
-    spec.onStart();
+    spec.onStart(ghost);
   };
 
   const move = (ev: PointerEvent) => {

@@ -684,6 +684,43 @@ try {
   await reset.click();
   await reset.waitFor({ state: "detached" });
 
+  await grab(heading);
+  const subTasksTarget = await subTasks.boundingBox();
+  assert(subTasksTarget);
+  const groupX = subTasksTarget.x + subTasksTarget.width / 2;
+  await page.mouse.move(groupX, subTasksTarget.y + subTasksTarget.height / 2);
+  const groupingTabs = subTasks.locator('[aria-hidden="true"][inert] > nav');
+  await groupingTabs.waitFor();
+  assert.deepEqual(await groupingTabs.locator("button").allTextContents(), [
+    "Unteraufgaben",
+    "Beschreibung",
+  ]);
+  assert.equal(
+    (await subTasks.boundingBox())?.y,
+    subTasksTarget.y,
+    "The group target stays in place when the source becomes visible",
+  );
+  assert.equal(await description.evaluate((element) => element.inert), true);
+  assert.deepEqual(
+    await issuePreview.evaluate((element) => ({
+      child: getComputedStyle(element.firstElementChild).visibility,
+      label: getComputedStyle(element, "::after").content,
+      shadow: getComputedStyle(element).boxShadow,
+    })),
+    { child: "hidden", label: "none", shadow: "none" },
+  );
+  if (process.env.E2E_GROUP_SCREENSHOT)
+    await page.screenshot({ path: process.env.E2E_GROUP_SCREENSHOT });
+  await page.mouse.move(groupX, subTasksTarget.y + 2);
+  await groupingTabs.waitFor({ state: "detached" });
+  assert.equal(
+    await issuePreview.getAttribute("data-layout-group-ghost"),
+    null,
+  );
+  await cancel(issuePreview);
+  await heading.waitFor();
+  assert.equal(await reset.count(), 0);
+
   await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
   const hoverTarget = await description.boundingBox();
   assert(hoverTarget);

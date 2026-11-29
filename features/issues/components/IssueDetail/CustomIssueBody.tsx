@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
 import {
   addIssueLayoutTab,
   canGroupIssueLayoutField,
@@ -60,7 +61,7 @@ interface LayoutDrop {
 
 const TAB_DROP_MARGIN = 12;
 const TAB_HOVER_DELAY = 550;
-const GROUP_HOVER_DELAY = 700;
+const GROUP_HOVER_DELAY = 550;
 type TabGroup = ReturnType<typeof issueLayoutTabGroups>[number];
 
 function issueLayoutScrollers(target: Element) {
@@ -397,7 +398,11 @@ export function CustomIssueBody({
       }
     }
     for (const child of children) {
-      if (child.hasAttribute("data-layout-dragging")) continue;
+      if (
+        child.hasAttribute("data-layout-dragging") ||
+        child.getAttribute("data-layout-field") === field
+      )
+        continue;
       const before = fields.find(
         ({ field }) =>
           field ===
@@ -439,12 +444,17 @@ export function CustomIssueBody({
     const source = event.currentTarget;
     const origin = fields.find((entry) => entry.field === field);
     if (!origin) return;
-    const height = source.getBoundingClientRect().height;
+    const rect = source.getBoundingClientRect();
+    const grabX = event.clientX - rect.left;
+    const grabY = event.clientY - rect.top;
     const frameHeight = expandedFrameHeight();
-    const siblings = fields.filter((entry) => entry.region === origin.region);
+    const following = source.nextElementSibling;
+    const nextField =
+      following?.getAttribute("data-layout-field") ??
+      following?.getAttribute("data-layout-group-anchor");
     const initial: LayoutDrop = {
       region: origin.region,
-      before: siblings[siblings.indexOf(origin) + 1]?.field,
+      before: fields.find(({ field }) => field === nextField)?.field,
     };
     let hoveredTab: IssueLayoutTab | undefined;
     let openedTab: IssueLayoutTab | undefined;
@@ -452,6 +462,7 @@ export function CustomIssueBody({
     let groupTarget: IssueLayoutField | undefined;
     let groupingReady = false;
     let groupTimer: ReturnType<typeof setTimeout> | undefined;
+    let ghost: HTMLElement;
 
     function groupingAt(target: Element | null, y: number) {
       if (!canGroupIssueLayoutField(field) || !root.current?.contains(target))
@@ -472,6 +483,8 @@ export function CustomIssueBody({
       clearTimeout(groupTimer);
       groupTarget = next;
       groupingReady = false;
+      if (next) ghost.dataset.layoutGroupGhost = "waiting";
+      else delete ghost.dataset.layoutGroupGhost;
       setDrag(
         (current) =>
           current && {
@@ -482,6 +495,7 @@ export function CustomIssueBody({
       if (!next) return;
       groupTimer = setTimeout(() => {
         groupingReady = true;
+        ghost.dataset.layoutGroupGhost = "ready";
         setDrag(
           (current) =>
             current && {
@@ -535,8 +549,19 @@ export function CustomIssueBody({
     cleanupDrag.current = startPointerDrag(event, {
       source,
       ghostClass: styles.issueLayoutGhost,
-      onStart: () =>
-        setDrag({ field, height, frameHeight, origin: initial, over: initial }),
+      onStart: (preview) => {
+        ghost = preview;
+        ghost.dataset.layoutFieldLabel = label(field);
+        ghost.style.setProperty("--layout-grab-x", `${grabX}px`);
+        ghost.style.setProperty("--layout-grab-y", `${grabY}px`);
+        setDrag({
+          field,
+          height: rect.height,
+          frameHeight,
+          origin: initial,
+          over: initial,
+        });
+      },
       onMove: (x, y, target) => {
         watchTab(target, x);
         const group = groupingAt(target, y);
@@ -725,13 +750,21 @@ export function CustomIssueBody({
         ? drag?.origin
         : drag?.over);
     const over = preview?.region === region ? preview : undefined;
-    const hideSlot = keepSource || drag?.grouping;
-    const placeholder = over && (
+    // Reuse the original field as the spacer when the frozen slot is still
+    // at its source, keeping the neighboring drop target in place.
+    const showSource =
+      !!drag?.grouping &&
+      !!over &&
+      over.region === drag.origin.region &&
+      over.before === drag.origin.before;
+    const placeholder = over && !showSource && (
       <div
         key="placeholder"
         className={styles.issueLayoutPlaceholder}
-        data-layout-placeholder={!hideSlot || undefined}
-        data-layout-spacer={!!hideSlot || undefined}
+        data-layout-placeholder={!(keepSource || drag?.grouping) || undefined}
+        data-layout-spacer={!!keepSource || undefined}
+        data-layout-group-slot={!!drag?.grouping || undefined}
+        data-layout-placeholder-field={drag?.field}
         data-layout-before={over.before}
         style={{ height: tabDrag?.height ?? drag?.height }}
         aria-hidden="true"
@@ -739,6 +772,7 @@ export function CustomIssueBody({
     );
     const rows = entries.map(({ field }, index) => {
       const grouping = drag?.grouping?.field === field ? drag : undefined;
+      const source = showSource && drag?.field === field;
       return {
         field,
         node: (
@@ -754,6 +788,8 @@ export function CustomIssueBody({
             data-layout-grouping={
               grouping && (grouping.grouping?.ready ? "ready" : "waiting")
             }
+            data-layout-group-source={source || undefined}
+            inert={source || undefined}
             data-layout-dragging={
               drag?.field === field ||
               (tabDrag?.outside && region === tabDrag.source) ||
@@ -765,12 +801,20 @@ export function CustomIssueBody({
               <div
                 className={styles.issueLayoutGroupPreview}
                 aria-hidden="true"
+                inert
+                style={{ animationDuration: `${GROUP_HOVER_DELAY}ms` }}
               >
                 {grouping.grouping?.ready && (
-                  <>
-                    <span>{label(field)}</span>
-                    <span>{label(grouping.field)}</span>
-                  </>
+                  <Tabs
+                    indicator="top"
+                    label={label(field)}
+                    className={styles.issueLayoutGroupTabs}
+                  >
+                    <Tab active>{label(field)}</Tab>
+                    <Tab className={styles.issueLayoutGroupIncomingTab}>
+                      {label(grouping.field)}
+                    </Tab>
+                  </Tabs>
                 )}
               </div>
             )}
