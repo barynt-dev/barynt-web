@@ -1937,39 +1937,19 @@
 }
 
 .issueLayoutField[data-layout-dragging] {
-  opacity: 0.5;
+  display: none;
 }
 
-.issueLayoutRegion[data-layout-over] {
-  outline: 2px solid var(--primary);
-  outline-offset: 0.25rem;
+.issueLayoutPlaceholder,
+.issueLayoutTab[data-layout-over]::after {
+  box-sizing: border-box;
+  border: 2px dashed var(--primary);
   border-radius: var(--radius-lg);
-  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  background: color-mix(in oklab, var(--primary) 6%, transparent);
 }
 
 .issueLayoutTab[data-layout-over]::after {
-  border: 2px solid var(--primary);
-  background: color-mix(in oklab, var(--primary) 16%, transparent);
   opacity: 1;
-}
-
-.issueLayoutField[data-layout-drop]::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  inset-inline: 0;
-  height: 0.125rem;
-  border-radius: 0.125rem;
-  background: var(--primary);
-  pointer-events: none;
-}
-
-.issueLayoutField[data-layout-drop="above"]::after {
-  inset-block-start: -0.375rem;
-}
-
-.issueLayoutField[data-layout-drop="below"]::after {
-  inset-block-end: -0.375rem;
 }
 
 .issueLayoutRestore {

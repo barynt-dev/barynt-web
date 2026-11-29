@@ -96,16 +96,9 @@ try {
     exact: true,
   });
 
-  const sourceSlot = () =>
-    description.evaluate(
-      ({ offsetTop, offsetLeft, offsetWidth, offsetHeight }) => ({
-        offsetTop,
-        offsetLeft,
-        offsetWidth,
-        offsetHeight,
-      }),
-    );
-  const descriptionOrigin = await sourceSlot();
+  const sourceHeight = await description.evaluate(
+    (element) => element.getBoundingClientRect().height,
+  );
   await grab(heading);
   await issuePreview.waitFor();
   await page.waitForFunction(
@@ -138,26 +131,31 @@ try {
     }),
     boardStyle,
   );
-  assert.deepEqual(
-    await sourceSlot(),
-    descriptionOrigin,
-    "Source stays in its slot during drag",
-  );
   assert.equal(
-    await description.evaluate((element) => getComputedStyle(element).opacity),
-    "0.5",
+    await description.isVisible(),
+    false,
+    "The field is represented by its drag preview",
   );
+  await dialog.locator("[data-layout-placeholder]").waitFor();
 
   const rect = await status.boundingBox();
   assert(rect);
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 4, {
-    steps: 12,
+    steps: 1,
   });
-  await aside.locator('[data-layout-drop="above"]').waitFor();
-  assert.equal(await aside.getAttribute("data-layout-over"), "true");
+  const slot = aside.locator("[data-layout-placeholder]");
+  await slot.waitFor();
+  assert.deepEqual(
+    await slot.evaluate((element) => ({
+      border: getComputedStyle(element).borderTopStyle,
+      next: element.nextElementSibling?.getAttribute("data-layout-field"),
+    })),
+    { border: "dashed", next: "status" },
+  );
+  assert.equal((await slot.boundingBox())?.height, sourceHeight);
   assert.equal(
     await aside.evaluate((element) => getComputedStyle(element).outlineStyle),
-    "solid",
+    "none",
   );
   if (process.env.E2E_SCREENSHOT)
     await page.screenshot({ path: process.env.E2E_SCREENSHOT });
@@ -180,7 +178,7 @@ try {
   await cancel(issuePreview);
   assert.equal(await reset.count(), 0, "Cancelling does not change the layout");
   console.log(
-    "Passed: board preview reference, modal paint order, target highlight, drop, reset, and Escape.",
+    "Passed: board preview reference, modal paint order, dashed insertion slot, drop, reset, and Escape.",
   );
 } finally {
   await browser?.close();
