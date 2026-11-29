@@ -325,7 +325,7 @@ export function IssueComments({
   return (
     <section className={styles.comments}>
       <Tabs
-        indicator="bottom"
+        indicator="top"
         label={`${t("comments.title")} / ${t("issueActivity.title")}`}
         className={styles.commentsTabs}
       >
