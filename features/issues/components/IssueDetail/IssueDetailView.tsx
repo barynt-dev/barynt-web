@@ -19,6 +19,7 @@ import { dispatchShortcut, useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
+import { ArrangedIssueBody } from "./ArrangedIssueBody";
 import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
@@ -30,6 +31,7 @@ import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
 import { ComposerSlotProvider } from "./composerSlot";
+import { IssueLayoutButton, useIssueArrangement } from "./IssueLayoutEditor";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
 
@@ -305,6 +307,7 @@ export function IssueDetailView({
   const identifier = `${project?.prefix ?? "?"}-${issue.key}`;
   // Field visibility (BARY-31) is a per-project setting.
   const visibleFields = visibleDetailFields(project?.hiddenDetailFields ?? []);
+  const layout = useIssueArrangement(issue.project);
   const showRelations = visibleFields.has("relations");
   const showAttachments = visibleFields.has("attachments");
 
@@ -399,6 +402,7 @@ export function IssueDetailView({
                 identifier={identifier}
               />
             )}
+            <IssueLayoutButton layout={layout} visibleFields={visibleFields} />
             <IssueActionsMenu
               onDelete={onDelete}
               canDelete={issue.access.canDelete}
@@ -434,7 +438,19 @@ export function IssueDetailView({
           The large dialog has the width for two columns — there, just like
           on the full page, it stays content on the left, attributes on the
           right. */}
-          {isPanel ? (
+          {layout.arrangement ? (
+            <ArrangedIssueBody
+              arrangement={layout.arrangement}
+              issue={issue}
+              data={data}
+              identifier={identifier}
+              visibleFields={visibleFields}
+              stacked={isPanel}
+              onPatch={onPatch}
+              onComment={onComment}
+              onRefresh={onRefresh}
+            />
+          ) : isPanel ? (
             <IssueStackedBody
               issue={issue}
               data={data}

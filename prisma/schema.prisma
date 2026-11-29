@@ -184,6 +184,7 @@ model User {
   dashboardNotes      DashboardNote[]
   customWidgets       CustomWidget[]
   issueViewPreferences   IssueViewPreference[]
+  issueDetailPreferences IssueDetailPreference[]
   myIssuesViewPreferences MyIssuesViewPreference[]
   savedViews             SavedView[]
   savedViewStates        SavedViewUserState[]
@@ -929,6 +930,8 @@ model Project {
   userStates    ProjectUserState[]
   notifications Notification[]
   inviteLinks   InviteLink[]
+
+  issueDetailPreferences IssueDetailPreference[]
 
   @@unique([workspaceId, prefix])
   @@unique([workspaceId, slug])
@@ -1763,4 +1766,17 @@ model SystemSettings {
   updatedAt DateTime @updatedAt
 
   @@index([defaultWorkspaceId])
+}
+
+/// Personal arrangement for every issue in one project.
+model IssueDetailPreference {
+  userId    String
+  projectId String
+  layout    Json
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, projectId])
+  @@index([projectId])
 }

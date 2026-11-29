@@ -22,6 +22,7 @@ interface IssueSidebarProps {
    */
   defaultWidth?: number;
   onPatch: (patch: IssuePatch) => void;
+  children?: React.ReactNode;
 }
 
 /**
@@ -53,6 +54,7 @@ export function IssueSidebar({
   data,
   defaultWidth = DEFAULT_W,
   onPatch,
+  children,
 }: IssueSidebarProps) {
   const t = useTranslations();
   const [width, setWidth] = useState(defaultWidth);
@@ -91,39 +93,43 @@ export function IssueSidebar({
         // comes from the stylesheet file.
         style={{ "--detail-sidebar-w": `${width}px` } as React.CSSProperties}
       >
-        <IssueProperties
-          issue={issue}
-          data={data}
-          layout="aside"
-          visibleFields={visibleFields}
-          onPatch={onPatch}
-        />
-
-        {showProperties && <div className={styles.divider} />}
-
-        <IssuePlanning
-          issue={issue}
-          layout="aside"
-          visibleFields={visibleFields}
-          onPatch={onPatch}
-        />
-
-        {showPlanning && <div className={styles.divider} />}
-
-        {showLabels && (
+        {children ?? (
           <>
-            <IssueLabels
+            <IssueProperties
               issue={issue}
               data={data}
               layout="aside"
+              visibleFields={visibleFields}
               onPatch={onPatch}
             />
 
-            <div className={styles.divider} />
+            {showProperties && <div className={styles.divider} />}
+
+            <IssuePlanning
+              issue={issue}
+              layout="aside"
+              visibleFields={visibleFields}
+              onPatch={onPatch}
+            />
+
+            {showPlanning && <div className={styles.divider} />}
+
+            {showLabels && (
+              <>
+                <IssueLabels
+                  issue={issue}
+                  data={data}
+                  layout="aside"
+                  onPatch={onPatch}
+                />
+
+                <div className={styles.divider} />
+              </>
+            )}
+
+            <IssueMeta issue={issue} data={data} layout="aside" />
           </>
         )}
-
-        <IssueMeta issue={issue} data={data} layout="aside" />
       </aside>
     </>
   );

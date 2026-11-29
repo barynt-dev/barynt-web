@@ -496,6 +496,22 @@
     "loadMore": "{count, plural, one {# weiteren Kommentar laden} other {# weitere Kommentare laden}}",
     "replyingTo": "Antwort auf {name}"
   },
+  "issueLayout": {
+    "edit": "Issue-Layout bearbeiten",
+    "scope": "Dein Layout gilt für alle Issues in diesem Projekt.",
+    "main": "Hauptbereich",
+    "sidebar": "Seitenleiste",
+    "tabName": "Tab-Name",
+    "removeTab": "Tab entfernen",
+    "moveField": "Bereich für {field} ändern",
+    "moveUp": "{field} nach oben verschieben",
+    "moveDown": "{field} nach unten verschieben",
+    "newTab": "Neuer Tab",
+    "addTab": "Tab hinzufügen",
+    "saveError": "Das Issue-Layout konnte nicht gespeichert werden. Versuche es erneut.",
+    "reset": "Standard wiederherstellen",
+    "save": "Für mich speichern"
+  },
   "issueActivity": {
     "title": "Aktivität",
     "empty": "Noch keine Änderungen protokolliert."

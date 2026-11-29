@@ -1803,3 +1803,47 @@
     display: inline;
   }
 }
+
+.layoutEditor {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.layoutArea {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.625rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+}
+
+.layoutRow {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  > span, > strong {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > input, > select {
+    min-width: 0;
+    max-width: 40%;
+    padding: 0.25rem;
+    background: var(--surface);
+    color: var(--on-surface);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-sm);
+    font: inherit;
+  }
+}
+
+.arrangedFields {
+  display: grid;
+  gap: 0.75rem;
+}

@@ -62,6 +62,7 @@ const COMMENTS_PAGE_SIZE = 5;
 
 interface IssueCommentsProps {
   issueId: string;
+  extraTabs?: { id: string; title: string; content: React.ReactNode }[];
   /** For the copyable link to a single comment. */
   workspaceId: string;
   identifier: string;
@@ -148,6 +149,7 @@ function makeAttachmentHandlers(
 
 export function IssueComments({
   issueId,
+  extraTabs = [],
   workspaceId,
   identifier,
   comments,
@@ -191,7 +193,9 @@ export function IssueComments({
   // follow-up action (e.g. a reaction) would trigger another jump.
   const scrolledTo = useRef<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(COMMENTS_PAGE_SIZE);
-  const [tab, setTab] = useState<"comments" | "activity">("comments");
+  const [selectedTab, setTab] = useState("comments");
+  const extraTab = extraTabs.find(({ id }) => id === selectedTab);
+  const tab = extraTab || selectedTab === "activity" ? selectedTab : "comments";
 
   const isEmpty = isEmptyDoc(body);
   const attachmentHandlers = makeAttachmentHandlers(
@@ -335,6 +339,11 @@ export function IssueComments({
         <Tab active={tab === "activity"} onSelect={() => setTab("activity")}>
           {t("issueActivity.title")}
         </Tab>
+        {extraTabs.map(({ id, title }) => (
+          <Tab key={id} active={tab === id} onSelect={() => setTab(id)}>
+            {title}
+          </Tab>
+        ))}
       </Tabs>
 
       {tab === "comments" ? (
@@ -387,6 +396,8 @@ export function IssueComments({
             )}
           </>
         )
+      ) : extraTab ? (
+        extraTab.content
       ) : activity.length === 0 ? (
         <p className={styles.commentsEmpty}>{t("issueActivity.empty")}</p>
       ) : (

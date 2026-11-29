@@ -15,6 +15,7 @@ import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail, Project } from "@/types";
+import { ArrangedIssueBody } from "./ArrangedIssueBody";
 import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
@@ -24,6 +25,7 @@ import { IssueSidebar, PAGE_SIDEBAR_W } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
 import { ComposerSlotProvider } from "./composerSlot";
 import { useFieldNav } from "./IssueDetailView";
+import { IssueLayoutButton, useIssueArrangement } from "./IssueLayoutEditor";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
 
@@ -74,6 +76,7 @@ export function IssueDetailPageView({
   }, [identifier]);
   // Field visibility (BARY-31) is a per-project setting.
   const visibleFields = visibleDetailFields(project?.hiddenDetailFields ?? []);
+  const layout = useIssueArrangement(issue.project);
   const showRelations = visibleFields.has("relations");
   const showAttachments = visibleFields.has("attachments");
   const backLabel = origin
@@ -187,6 +190,7 @@ export function IssueDetailPageView({
             />
           </span>
           {/* No `OpenPageButton` next to it — this already is the page. */}
+          <IssueLayoutButton layout={layout} visibleFields={visibleFields} />
           <IssueActionsMenu
             onDelete={onDelete}
             canDelete={issue.access.canDelete}
@@ -204,7 +208,22 @@ export function IssueDetailPageView({
         </div>
       </header>
 
-      {isPhone ? (
+      {layout.arrangement ? (
+        <ComposerSlotProvider enabled={isPhone}>
+          <ArrangedIssueBody
+            arrangement={layout.arrangement}
+            issue={issue}
+            data={data}
+            identifier={identifier}
+            visibleFields={visibleFields}
+            stacked={isPhone}
+            sidebarWidth={PAGE_SIDEBAR_W}
+            onPatch={onPatch}
+            onComment={onComment}
+            onRefresh={onRefresh}
+          />
+        </ComposerSlotProvider>
+      ) : isPhone ? (
         <ComposerSlotProvider enabled>
           <IssueStackedBody
             issue={issue}

@@ -496,6 +496,22 @@
     "loadMore": "{count, plural, one {Load # more comment} other {Load # more comments}}",
     "replyingTo": "Replying to {name}"
   },
+  "issueLayout": {
+    "edit": "Edit issue layout",
+    "scope": "Your layout applies to every issue in this project.",
+    "main": "Main area",
+    "sidebar": "Sidebar",
+    "tabName": "Tab name",
+    "removeTab": "Remove tab",
+    "moveField": "Move {field} to an area",
+    "moveUp": "Move {field} up",
+    "moveDown": "Move {field} down",
+    "newTab": "New tab",
+    "addTab": "Add tab",
+    "saveError": "Could not save your issue layout. Try again.",
+    "reset": "Restore default",
+    "save": "Save for me"
+  },
   "issueActivity": {
     "title": "Activity",
     "empty": "No changes logged yet."
