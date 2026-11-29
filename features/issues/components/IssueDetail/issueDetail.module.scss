@@ -1836,8 +1836,6 @@
 }
 
 .issueLayoutField :is(.sectionHead, .labelsHead, .row:first-child) {
-  min-height: 2rem;
-  padding-inline: 1.875rem;
   border-radius: var(--radius-sm);
   cursor: grab;
   touch-action: none;
@@ -1847,19 +1845,17 @@
   }
 }
 
-.issueLayoutGrip,
-.issueLayoutRemove {
+.issueLayoutField > :is(.issueLayoutGrip, .issueLayoutRemove) {
   position: absolute;
   z-index: 1;
-  inset-block-start: 0.1875rem;
+  inset-block-start: 0;
+  width: 1.125rem;
+  height: 1.5rem;
+  min-width: 0;
+  min-height: 0;
   opacity: 0;
   pointer-events: none;
-
-  .issueLayoutField:has(:is(.sectionHead, .labelsHead, .row:first-child):hover) > &,
-  .issueLayoutField:has(> :is(.issueLayoutGrip, .issueLayoutRemove):is(:hover, :focus-visible)) > & {
-    opacity: 1;
-    pointer-events: auto;
-  }
+  transition: opacity 0.12s;
 
   @media (hover: none) {
     opacity: 1;
@@ -1867,14 +1863,26 @@
   }
 }
 
+.issueLayoutField:has(:is(.sectionHead, .labelsHead, .row:first-child):hover),
+.issueLayoutField:has(> :is(.issueLayoutGrip, .issueLayoutRemove):is(:hover, :focus-visible)) {
+  > :is(.issueLayoutGrip, .issueLayoutRemove) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.issueLayoutField:has(.row):not(:has(.sectionHead, .labelsHead)) > :is(.issueLayoutGrip, .issueLayoutRemove) {
+  inset-block-start: 0.25rem;
+}
+
 .issueLayoutGrip {
-  inset-inline-start: 0;
+  inset-inline-end: 100%;
   cursor: grab;
   touch-action: none;
 }
 
 .issueLayoutRemove {
-  inset-inline-end: 0;
+  inset-inline-start: 100%;
 }
 
 .issueLayoutField:has(> :is(.issueLayoutGrip, .issueLayoutRemove):is(:hover, :focus-visible)) {
