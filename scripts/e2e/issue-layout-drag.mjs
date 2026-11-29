@@ -227,6 +227,28 @@ try {
   await issuePreview.waitFor();
   await cancel(issuePreview);
   assert.equal(await reset.count(), 0, "Cancelling does not change the layout");
+  for (const [key, title] of [
+    ["type", "Typ"],
+    ["status", "Status"],
+    ["priority", "Priorität"],
+    ["assignee", "Zuständig"],
+  ]) {
+    const field = aside.locator(`[data-layout-field="${key}"]`);
+    await field.getByText(title, { exact: true }).hover();
+    const picker = field.locator("button[data-field-nav]");
+    const remove = field.getByRole("button", { name: `${title} entfernen` });
+    const [pickerBox, removeBox] = await Promise.all([
+      picker.boundingBox(),
+      remove.boundingBox(),
+    ]);
+    assert(pickerBox && removeBox);
+    assert(
+      removeBox.x - (pickerBox.x + pickerBox.width) >= 3,
+      "The value picker and remove button have separate click targets",
+    );
+    await picker.click({ trial: true });
+    await remove.click({ trial: true });
+  }
   const subTasks = dialog.locator('[data-layout-field="subIssues"]');
   const relationships = dialog.locator('[data-layout-field="relations"]');
   await subTasks.getByRole("heading", { name: "Unteraufgaben" }).waitFor();

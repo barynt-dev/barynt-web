@@ -1858,9 +1858,12 @@
   --layout-heading-height: var(--layout-action-size);
 }
 
-.issueLayoutField :is(.sectionHead, .labelsHead):has(.iconBtn) {
+.issueLayoutField :is(.sectionHead, .labelsHead):has(.iconBtn),
+.issueLayoutField:not(:has(.sectionHead, .labelsHead)) .row:first-child {
   padding-inline-end: calc(var(--layout-remove-overhang) + 0.25rem);
+}
 
+.issueLayoutField :is(.sectionHead, .labelsHead):has(.iconBtn) {
   .iconBtn {
     flex: 0 0 var(--layout-action-size);
     width: var(--layout-action-size);
