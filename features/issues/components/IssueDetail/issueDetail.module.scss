@@ -1831,8 +1831,24 @@
 }
 
 .issueLayoutField {
+  --layout-heading-height: calc(var(--text-base) * var(--leading-normal));
+  --layout-heading-offset: 0rem;
+
   position: relative;
   min-width: 0;
+}
+
+.issueLayoutField:has(.relationsWrap) {
+  --layout-heading-height: 1.375rem;
+}
+
+.issueLayoutField:has(.labelsHead) {
+  --layout-heading-height: 1.625rem;
+  --layout-heading-offset: 0.25rem;
+}
+
+.issueLayoutField:has(.row):not(:has(.sectionHead, .labelsHead)) {
+  --layout-heading-height: 2rem;
 }
 
 .issueLayoutField :is(.sectionHead, .labelsHead, .row:first-child) {
@@ -1848,7 +1864,8 @@
 .issueLayoutField > :is(.issueLayoutGrip, .issueLayoutRemove) {
   position: absolute;
   z-index: 1;
-  inset-block-start: 0;
+  inset-block-start: calc(var(--layout-heading-offset) + var(--layout-heading-height) / 2);
+  translate: 0 -50%;
   width: 1.125rem;
   height: 1.5rem;
   min-width: 0;
@@ -1869,10 +1886,6 @@
     opacity: 1;
     pointer-events: auto;
   }
-}
-
-.issueLayoutField:has(.row):not(:has(.sectionHead, .labelsHead)) > :is(.issueLayoutGrip, .issueLayoutRemove) {
-  inset-block-start: 0.25rem;
 }
 
 .issueLayoutField > .issueLayoutGrip {
