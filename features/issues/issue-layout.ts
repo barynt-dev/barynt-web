@@ -213,6 +213,44 @@ export function moveIssueLayoutTab(
   return { ...layout, tabOrder };
 }
 
+export function restoreIssueLayoutField(
+  layout: IssueLayout,
+  field: IssueLayoutField,
+  saved?: IssueLayout,
+): IssueLayout {
+  if (layout.fields.some((entry) => entry.field === field)) return layout;
+  const reference = saved?.fields.some((entry) => entry.field === field)
+    ? saved
+    : DEFAULT_ISSUE_LAYOUT;
+  const original = reference.fields.find((entry) => entry.field === field);
+  if (!original) return layout;
+
+  const neighbors = reference.fields.filter(
+    (entry) => entry.region === original.region,
+  );
+  const present = layout.fields.filter(
+    (entry) => entry.region === original.region,
+  );
+  const index = neighbors.indexOf(original);
+  const before = neighbors
+    .slice(index + 1)
+    .find((entry) => present.some(({ field }) => field === entry.field))?.field;
+  const restored = moveIssueLayoutField(layout, field, original.region, before);
+  const existingTabs = issueLayoutTabs(layout);
+  if (
+    !isIssueLayoutTab(original.region) ||
+    existingTabs.includes(original.region)
+  ) {
+    return restored;
+  }
+  const tab = original.region;
+  const referenceTabs = issueLayoutTabs(reference);
+  const next = referenceTabs
+    .slice(referenceTabs.indexOf(tab) + 1)
+    .find((id) => existingTabs.includes(id));
+  return moveIssueLayoutTab(restored, tab, next);
+}
+
 export function sameIssueLayout(a: IssueLayout, b: IssueLayout): boolean {
   const aTabs = issueLayoutTabs(a);
   const bTabs = issueLayoutTabs(b);

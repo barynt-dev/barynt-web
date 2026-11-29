@@ -8,7 +8,7 @@ import {
   type IssueLayout,
   isIssueLayoutFieldVisible,
   issueLayoutFieldMessage,
-  moveIssueLayoutField,
+  restoreIssueLayoutField,
   sameIssueLayout,
 } from "@/features/issues/issue-layout";
 import {
@@ -49,6 +49,7 @@ export function useIssueLayout(projectId: string) {
     edited?.projectId === projectId ? edited.layout : saved?.layout;
   return {
     layout,
+    savedLayout: saved?.layout,
     pending,
     permissions: saved?.permissions,
     dirty: !!(layout && saved && !sameIssueLayout(layout, saved.layout)),
@@ -165,7 +166,7 @@ export function IssueLayoutRestore({
         const entry = missing.find(({ field }) => field === event.target.value);
         if (entry)
           controls.change((layout) =>
-            moveIssueLayoutField(layout, entry.field, entry.region),
+            restoreIssueLayoutField(layout, entry.field, controls.savedLayout),
           );
       }}
     >

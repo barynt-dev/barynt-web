@@ -501,6 +501,9 @@ try {
       header.x + header.width / 2,
       header.y + header.height / 2,
     );
+    await attachmentsTab
+      .locator("xpath=parent::*[@data-layout-tab-opening]")
+      .waitFor();
     await attachmentsGroup
       .locator('[data-layout-field="attachments"]')
       .waitFor();
@@ -587,8 +590,44 @@ try {
     .first()
     .getByRole("button", { name: "Kommentare", exact: true })
     .waitFor();
+  const narrowBar = dialog.locator("nav:has(> [data-layout-sortable])");
+  await narrowBar.evaluate((element) => {
+    element.style.maxWidth = "140px";
+    element.scrollLeft = 0;
+  });
+  await grab(commentsTab);
+  const narrowBox = await narrowBar.boundingBox();
+  assert(narrowBox);
+  await page.mouse.move(
+    narrowBox.x + narrowBox.width - 4,
+    narrowBox.y + narrowBox.height / 2,
+    { steps: 6 },
+  );
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("nav")].some(
+      (element) => element.style.maxWidth === "140px" && element.scrollLeft > 8,
+    ),
+  );
+  const tabPreview = page.locator(
+    'body > [data-layout-sortable][aria-hidden="true"]',
+  );
+  await cancel(tabPreview);
+  await narrowBar.evaluate((element) => {
+    element.style.maxWidth = "";
+    element.scrollLeft = 0;
+  });
+  assert.equal(await reset.count(), 0);
+
+  await status.getByText("Status", { exact: true }).hover();
+  await status.getByRole("button", { name: "Status entfernen" }).click();
+  await status.waitFor({ state: "detached" });
+  await dialog
+    .getByRole("combobox", { name: "Feld hinzufügen" })
+    .selectOption("status");
+  await status.waitFor();
+  await reset.waitFor({ state: "detached" });
   console.log(
-    "Passed: modal drag, protected discussion fields, reordering tabs, creating tabs between other tabs and at the end, dropping into existing tab content, and moving tab fields into the main area and sidebar.",
+    "Passed: issue layout drag and drop, tab-opening feedback, automatic tab scrolling, and restoring removed fields.",
   );
 } finally {
   await browser?.close();

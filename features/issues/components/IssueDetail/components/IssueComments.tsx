@@ -514,12 +514,16 @@ export function IssueDiscussionTabs({
   tab,
   onSelect,
   tabs,
+  openingTab,
+  openingDelay,
   insertFieldTab,
   reorder,
 }: {
   tab: IssueLayoutTab;
   onSelect: (tab: IssueLayoutTab) => void;
   tabs?: readonly IssueLayoutTab[];
+  openingTab?: IssueLayoutTab;
+  openingDelay?: number;
   insertFieldTab?: { before?: IssueLayoutTab };
   reorder?: {
     source?: IssueLayoutTab;
@@ -562,6 +566,12 @@ export function IssueDiscussionTabs({
             data-layout-region={reorder ? id : undefined}
             data-layout-sortable={!!reorder || undefined}
             data-layout-tab-moving={reorder?.source === id || undefined}
+            data-layout-tab-opening={openingTab === id || undefined}
+            style={
+              openingTab === id
+                ? { animationDuration: `${openingDelay}ms` }
+                : undefined
+            }
             onPointerDown={
               reorder ? (event) => reorder.onPointerDown(event, id) : undefined
             }

@@ -6,6 +6,7 @@ import {
   moveIssueLayoutField,
   moveIssueLayoutTab,
   moveIssueTabFields,
+  restoreIssueLayoutField,
   sameIssueLayout,
 } from "@/features/issues/issue-layout";
 
@@ -109,6 +110,36 @@ it("moves a tab's fields out together in their existing order", () => {
       .map(({ field }) => field),
   ).toEqual(["type", "relations", "attachments", "status"]);
   expect(issueLayoutTabs(moved)).toEqual(["comments", "activity"]);
+});
+
+it("returns a removed field to its saved position, including its tab", () => {
+  const saved = moveIssueLayoutField(
+    DEFAULT_ISSUE_LAYOUT,
+    "attachments",
+    "tab:attachments",
+  );
+  const reordered = moveIssueLayoutTab(saved, "tab:attachments", "activity");
+  const draft = {
+    ...reordered,
+    fields: reordered.fields.filter(({ field }) => field !== "attachments"),
+  };
+  expect(
+    sameIssueLayout(
+      restoreIssueLayoutField(draft, "attachments", reordered),
+      reordered,
+    ),
+  ).toBe(true);
+  const missing = {
+    fields: DEFAULT_ISSUE_LAYOUT.fields.filter(
+      ({ field }) => field !== "status",
+    ),
+  };
+  expect(
+    sameIssueLayout(
+      restoreIssueLayoutField(missing, "status"),
+      DEFAULT_ISSUE_LAYOUT,
+    ),
+  ).toBe(true);
 });
 
 it("restores discussion fields in existing layouts and keeps their saved placements", () => {

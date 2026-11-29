@@ -115,7 +115,13 @@ export function useDragAutoScroll(
       // the cards counts as "past the top".
       const picked = inside ? verticalPick(pointer.target, pointer.y) : null;
       const scroller = picked?.el;
-      const vx = inside ? speed(pointer.x, box.left, box.right) : 0;
+      const horizontal = inside ? speed(pointer.x, box.left, box.right) : 0;
+      const vx =
+        (horizontal < 0 && container.scrollLeft > 0) ||
+        (horizontal > 0 &&
+          container.scrollLeft + container.clientWidth < container.scrollWidth)
+          ? horizontal
+          : 0;
       const vy = picked?.v ?? 0;
       if (vx === 0 && vy === 0) {
         // Out of every edge zone: rest until the pointer moves again.

@@ -123,6 +123,7 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", cancel);
+    window.removeEventListener("blur", abort);
     window.removeEventListener("keydown", key, true);
     document.removeEventListener("scroll", scrolled, true);
     ghost?.remove();
@@ -160,6 +161,11 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     if (started) spec.onCancel();
   };
 
+  const abort = () => {
+    cleanup();
+    spec.onCancel();
+  };
+
   const key = (ev: KeyboardEvent) => {
     if (ev.key !== "Escape" || !started) return;
     ev.preventDefault();
@@ -173,11 +179,9 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
   window.addEventListener("pointercancel", cancel);
+  window.addEventListener("blur", abort);
   window.addEventListener("keydown", key, true);
   document.addEventListener("scroll", scrolled, true);
 
-  return () => {
-    cleanup();
-    spec.onCancel();
-  };
+  return abort;
 }

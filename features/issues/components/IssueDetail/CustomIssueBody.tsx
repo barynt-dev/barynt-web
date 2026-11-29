@@ -217,6 +217,7 @@ export function CustomIssueBody({
     origin: LayoutDrop;
     over?: LayoutDrop;
     openedTab?: IssueLayoutTab;
+    openingTab?: IssueLayoutTab;
   } | null>(null);
   const shownTab = drag?.openedTab ?? tab;
   const [tabDrag, setTabDrag] = useState<{
@@ -245,6 +246,7 @@ export function CustomIssueBody({
   }
 
   const root = useRef<HTMLDivElement>(null);
+  const tabScroll = useRef<HTMLElement | null>(null);
   const cleanupDrag = useRef<(() => void) | null>(null);
   const displayedDrop = useRef(drag?.over);
   displayedDrop.current = drag?.over;
@@ -255,6 +257,7 @@ export function CustomIssueBody({
     drag || tabDrag ? "card" : null,
     issueLayoutScrollers,
   );
+  useDragAutoScroll(tabScroll, drag || tabDrag ? "column" : null);
 
   function tabAt(row: HTMLElement, x: number, source?: IssueLayoutTab) {
     const slot = row.querySelector<HTMLElement>("[data-layout-tab-slot]");
@@ -383,6 +386,8 @@ export function CustomIssueBody({
     const source = event.currentTarget;
     const origin = fields.find((entry) => entry.field === field);
     if (!origin) return;
+    tabScroll.current =
+      root.current?.querySelector(`nav.${styles.commentsTabs}`) ?? null;
     const height = source.getBoundingClientRect().height;
     const frameHeight = expandedFrameHeight();
     const siblings = fields.filter((entry) => entry.region === origin.region);
@@ -406,6 +411,13 @@ export function CustomIssueBody({
       if (next === hoveredTab) return;
       clearTimeout(hoverTimer);
       hoveredTab = next;
+      setDrag(
+        (current) =>
+          current && {
+            ...current,
+            openingTab: next === openedTab ? undefined : next,
+          },
+      );
       if (!next || next === openedTab) return;
       hoverTimer = setTimeout(() => {
         openedTab = next;
@@ -414,6 +426,7 @@ export function CustomIssueBody({
             current && {
               ...current,
               openedTab: next,
+              openingTab: undefined,
               over: { region: next, tabHeader: true },
             },
         );
@@ -493,6 +506,7 @@ export function CustomIssueBody({
       return;
     const row = event.currentTarget.closest("nav");
     if (!row) return;
+    tabScroll.current = row;
     const first = layout.fields.find((field) => field.region === source);
     const { width, height: tabHeight } =
       event.currentTarget.getBoundingClientRect();
@@ -703,6 +717,8 @@ export function CustomIssueBody({
         <IssueDiscussionTabs
           tab={shownTab}
           tabs={tabs}
+          openingTab={drag?.openingTab}
+          openingDelay={TAB_HOVER_DELAY}
           reorder={{
             source: tabDrag?.over ? tabDrag.source : undefined,
             slot: tabDrag?.over && { ...tabDrag.over, width: tabDrag.width },
