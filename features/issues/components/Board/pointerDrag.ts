@@ -60,7 +60,7 @@ function makeGhost(source: HTMLElement, className?: string) {
     height: `${rect.height}px`,
     margin: "0",
     pointerEvents: "none",
-    zIndex: "1000",
+    zIndex: "var(--z-drag)",
   });
   document.body.append(ghost);
   return { ghost, rect };

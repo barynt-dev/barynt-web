@@ -1,0 +1,188 @@
+// Run with Bun against a running dev server and the local Nimbus demo seed.
+// Install Playwright and its Chromium browser first. PLAYWRIGHT_MODULE can
+// point to an existing Playwright installation. E2E_SCREENSHOT is optional.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { encode } from "next-auth/jwt";
+import pg from "pg";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const base = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const projectPath = "/de/nimbus/project/platform";
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+let browser;
+
+try {
+  const {
+    rows: [owner],
+  } = await pool.query(
+    'SELECT id, email, "firstName", "lastName", color FROM "User" WHERE email = $1',
+    ["owner@nimbus.io"],
+  );
+  assert(owner, "Seed the Nimbus demo account before running this test");
+
+  browser = await chromium.launch();
+  const context = await browser.newContext({
+    viewport: { width: 1480, height: 960 },
+    reducedMotion: "reduce",
+  });
+  const token = await encode({
+    secret: process.env.AUTH_SECRET,
+    salt: "authjs.session-token",
+    token: { ...owner, sub: owner.id },
+    maxAge: 300,
+  });
+  const { version } = require("../../package.json");
+  await context.addCookies([
+    { name: "authjs.session-token", value: token, url: base },
+    { name: "barynt_seen_release", value: version, url: base },
+  ]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(12_000);
+  await page.goto(new URL(projectPath, base).href);
+
+  async function grab(locator) {
+    await locator.scrollIntoViewIfNeeded();
+    const rect = await locator.boundingBox();
+    assert(rect);
+    const x = rect.x + rect.width * 0.35;
+    const y = rect.y + rect.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 16, y + 20, { steps: 6 });
+  }
+
+  async function cancel(preview) {
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await preview.waitFor({ state: "detached" });
+  }
+
+  const boardCard = page.locator("[data-issue-id]").filter({
+    hasText: "Audit log for permission changes",
+  });
+  const boardPreview = page
+    .locator('body > [aria-hidden="true"][inert]')
+    .filter({
+      hasText: "Audit log for permission changes",
+    });
+  await grab(
+    boardCard.getByText("Audit log for permission changes", { exact: true }),
+  );
+  await boardPreview.waitFor();
+  const boardStyle = await boardPreview.evaluate((element) => {
+    const { opacity, rotate, boxShadow } = getComputedStyle(element);
+    return { opacity, rotate, boxShadow };
+  });
+  await cancel(boardPreview);
+
+  await page.goto(new URL(`${projectPath}?issue=PLT-5`, base).href);
+  const dialog = page.getByRole("dialog");
+  const expand = page.getByRole("button", { name: "Groß anzeigen" });
+  await page.getByRole("heading", { name: "Beschreibung" }).waitFor();
+  if (await expand.count()) await expand.click();
+  await dialog.getByRole("button", { name: "Als Seitenpanel" }).waitFor();
+
+  const description = dialog.locator('[data-layout-field="description"]');
+  const heading = description.getByRole("heading", { name: "Beschreibung" });
+  const aside = dialog.locator('[data-layout-region="sidebar"]');
+  const status = aside.locator('[data-layout-field="status"]');
+  const issuePreview = page.locator(
+    'body > [data-layout-field="description"][aria-hidden="true"]',
+  );
+  const reset = dialog.getByRole("button", {
+    name: "Zurücksetzen",
+    exact: true,
+  });
+
+  const sourceSlot = () =>
+    description.evaluate(
+      ({ offsetTop, offsetLeft, offsetWidth, offsetHeight }) => ({
+        offsetTop,
+        offsetLeft,
+        offsetWidth,
+        offsetHeight,
+      }),
+    );
+  const descriptionOrigin = await sourceSlot();
+  await grab(heading);
+  await issuePreview.waitFor();
+  await page.waitForFunction(
+    () => {
+      const ghost = document.querySelector(
+        'body > [data-layout-field="description"][inert]',
+      );
+      if (!ghost) return false;
+      // A fixed clone can be "visible" to Playwright while the dialog paints
+      // over it. Check actual paint order at a point inside both surfaces.
+      ghost.inert = false;
+      ghost.style.pointerEvents = "auto";
+      const box = ghost.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      ghost.style.pointerEvents = "none";
+      ghost.inert = true;
+      return ghost.contains(hit);
+    },
+    undefined,
+    { timeout: 3_000 },
+  );
+
+  assert.deepEqual(
+    await issuePreview.evaluate((element) => {
+      const { opacity, rotate, boxShadow } = getComputedStyle(element);
+      return { opacity, rotate, boxShadow };
+    }),
+    boardStyle,
+  );
+  assert.deepEqual(
+    await sourceSlot(),
+    descriptionOrigin,
+    "Source stays in its slot during drag",
+  );
+  assert.equal(
+    await description.evaluate((element) => getComputedStyle(element).opacity),
+    "0.5",
+  );
+
+  const rect = await status.boundingBox();
+  assert(rect);
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 4, {
+    steps: 12,
+  });
+  await aside.locator('[data-layout-drop="above"]').waitFor();
+  assert.equal(await aside.getAttribute("data-layout-over"), "true");
+  assert.equal(
+    await aside.evaluate((element) => getComputedStyle(element).outlineStyle),
+    "solid",
+  );
+  if (process.env.E2E_SCREENSHOT)
+    await page.screenshot({ path: process.env.E2E_SCREENSHOT });
+  await page.mouse.up();
+  await issuePreview.waitFor({ state: "detached" });
+  await reset.waitFor();
+  const order = await aside
+    .locator("[data-layout-field]")
+    .evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-layout-field")),
+    );
+  assert.equal(order.indexOf("description") + 1, order.indexOf("status"));
+  await reset.click();
+  await dialog
+    .locator('[data-layout-region="main"] [data-layout-field="description"]')
+    .waitFor();
+
+  await grab(heading);
+  await issuePreview.waitFor();
+  await cancel(issuePreview);
+  assert.equal(await reset.count(), 0, "Cancelling does not change the layout");
+  console.log(
+    "Passed: board preview reference, modal paint order, target highlight, drop, reset, and Escape.",
+  );
+} finally {
+  await browser?.close();
+  await pool.end();
+}

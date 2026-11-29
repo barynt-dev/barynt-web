@@ -46,6 +46,7 @@
   --shadow-input: 0 0 0 0.1875rem var(--shadow);
 
   /* Z-index scale */
+  --z-drag: 1800;
   --z-popover: 1700;
   --z-overlay: 1500;
   --z-toast: 4000;
