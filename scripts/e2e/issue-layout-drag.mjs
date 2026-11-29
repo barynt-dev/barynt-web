@@ -304,7 +304,7 @@ try {
   );
   await page.mouse.up();
   await reset.waitFor();
-  await activity.click();
+  assert.equal(await activity.getAttribute("aria-current"), "true");
   await dialog
     .locator(
       '[data-layout-list][data-layout-region="activity"] [data-layout-field="subIssues"]',
@@ -373,8 +373,44 @@ try {
   await dialog
     .locator('[data-layout-region="comments"] [data-layout-field="comments"]')
     .waitFor();
+
+  const attachments = main.locator('[data-layout-field="attachments"]');
+  await grab(attachments.getByRole("heading", { name: "Anhänge" }));
+  const newTabTarget = dialog.locator("[data-layout-new-tab]");
+  await newTabTarget.waitFor();
+  const newTabBox = await newTabTarget.boundingBox();
+  assert(newTabBox);
+  await page.mouse.move(
+    newTabBox.x + newTabBox.width / 2,
+    newTabBox.y + newTabBox.height / 2,
+  );
+  assert.equal(await newTabTarget.getAttribute("data-layout-over"), "true");
+  await page.mouse.up();
+  const attachmentsTab = dialog.getByRole("button", {
+    name: "Anhänge",
+    exact: true,
+  });
+  const attachmentsGroup = dialog.locator(
+    '[data-layout-list][data-layout-region="tab:attachments"]',
+  );
+  await attachmentsGroup.locator('[data-layout-field="attachments"]').waitFor();
+  assert.equal(await attachmentsTab.getAttribute("aria-current"), "true");
+
+  await commentsTab.click();
+  await grab(relationships.getByRole("heading", { name: "Beziehungen" }));
+  const actualTab = await attachmentsTab.boundingBox();
+  assert(actualTab);
+  await page.mouse.move(
+    actualTab.x + actualTab.width / 2,
+    actualTab.y + actualTab.height / 2,
+  );
+  await page.mouse.up();
+  await attachmentsGroup.locator('[data-layout-field="relations"]').waitFor();
+  assert.equal(await attachmentsTab.getAttribute("aria-current"), "true");
+  await reset.click();
+  await attachmentsTab.waitFor({ state: "detached" });
   console.log(
-    "Passed: board preview, modal drag, independent subtask and relationship fields, and protected Comments and Activity fields in tab groups.",
+    "Passed: modal drag, protected discussion fields, and adding content to existing and new tabs.",
   );
 } finally {
   await browser?.close();

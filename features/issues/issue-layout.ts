@@ -13,14 +13,15 @@ export const ISSUE_LAYOUT_FIELDS = [
   "details",
   ...DISCUSSION_FIELDS,
 ] as const;
+export type IssueLayoutField = (typeof ISSUE_LAYOUT_FIELDS)[number];
+export type IssueLayoutTab = DiscussionField | `tab:${IssueLayoutField}`;
+
 export const ISSUE_LAYOUT_REGIONS = [
   "main",
   "sidebar",
-  "comments",
-  "activity",
+  ...DISCUSSION_FIELDS,
+  ...ISSUE_LAYOUT_FIELDS.map((field) => `tab:${field}` as const),
 ] as const;
-
-export type IssueLayoutField = (typeof ISSUE_LAYOUT_FIELDS)[number];
 export type IssueLayoutRegion = (typeof ISSUE_LAYOUT_REGIONS)[number];
 
 const DEFAULT_DISCUSSION_FIELDS = DISCUSSION_FIELDS.map((field) => ({
@@ -30,6 +31,27 @@ const DEFAULT_DISCUSSION_FIELDS = DISCUSSION_FIELDS.map((field) => ({
 
 export function isDiscussionField(field: string): field is DiscussionField {
   return field === "comments" || field === "activity";
+}
+
+export function isIssueLayoutTab(
+  region: IssueLayoutRegion,
+): region is IssueLayoutTab {
+  return region !== "main" && region !== "sidebar";
+}
+
+export function issueLayoutTabs(layout: IssueLayout): IssueLayoutTab[] {
+  const tabs = new Set<IssueLayoutTab>(DISCUSSION_FIELDS);
+  for (const { region } of layout.fields) {
+    if (isIssueLayoutTab(region)) tabs.add(region);
+  }
+  return [...tabs];
+}
+
+export function issueLayoutTabMessage(tab: IssueLayoutTab) {
+  const key = ISSUE_LAYOUT_FIELDS.find((field) => `tab:${field}` === tab);
+  return issueLayoutFieldMessage(
+    key ?? (tab === "activity" ? "activity" : "comments"),
+  );
 }
 
 export const issueLayoutSchema = z
@@ -119,7 +141,10 @@ export function moveIssueLayoutField(
 }
 
 export function sameIssueLayout(a: IssueLayout, b: IssueLayout): boolean {
-  return ISSUE_LAYOUT_REGIONS.every((region) => {
+  const aTabs = issueLayoutTabs(a);
+  const bTabs = issueLayoutTabs(b);
+  if (aTabs.join(",") !== bTabs.join(",")) return false;
+  return (["main", "sidebar", ...aTabs] as const).every((region) => {
     const fields = (layout: IssueLayout) =>
       layout.fields
         .filter((entry) => entry.region === region)

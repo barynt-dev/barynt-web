@@ -6,15 +6,16 @@ import { useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import {
-  DISCUSSION_FIELDS,
-  type DiscussionField,
   ISSUE_LAYOUT_REGIONS,
   type IssueLayout,
   type IssueLayoutField,
   type IssueLayoutRegion,
+  type IssueLayoutTab,
   isDiscussionField,
   isIssueLayoutFieldVisible,
+  isIssueLayoutTab,
   issueLayoutFieldMessage,
+  issueLayoutTabs,
   moveIssueLayoutField,
 } from "@/features/issues/issue-layout";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
@@ -45,6 +46,7 @@ interface LayoutDrop {
   region: IssueLayoutRegion;
   before?: IssueLayoutField;
   tab?: boolean;
+  newTab?: boolean;
 }
 
 function issueLayoutScrollers(target: Element) {
@@ -89,12 +91,16 @@ export function CustomIssueBody({
   )?.region;
   const [selection, setSelection] = useState<{
     link: string | null;
-    tab: DiscussionField;
+    tab: IssueLayoutTab;
   }>();
+  const tabs = issueLayoutTabs(layout);
+  const regions = ["main", "sidebar", ...tabs] as const;
   const tab =
-    selection && selection.link === linkedComment
+    selection &&
+    selection.link === linkedComment &&
+    tabs.includes(selection.tab)
       ? selection.tab
-      : linkedComment && commentRegion && isDiscussionField(commentRegion)
+      : linkedComment && commentRegion && isIssueLayoutTab(commentRegion)
         ? commentRegion
         : "comments";
 
@@ -227,8 +233,15 @@ export function CustomIssueBody({
   useEffect(() => () => cleanupDrag.current?.(), [issue.id]);
   useDragAutoScroll(root, drag ? "card" : null, issueLayoutScrollers);
 
-  function targetAt(target: Element | null, y: number): LayoutDrop | undefined {
+  function targetAt(
+    target: Element | null,
+    y: number,
+    field: IssueLayoutField,
+  ): LayoutDrop | undefined {
     if (!target || !root.current?.contains(target)) return;
+    if (target.closest("[data-layout-new-tab]")) {
+      return { region: `tab:${field}`, tab: true, newTab: true };
+    }
     const area = target.closest<HTMLElement>("[data-layout-region]");
     const pane = target.closest<HTMLElement>(
       `.${styles.sidebar}, .${styles.main}, .${styles.body}`,
@@ -319,20 +332,21 @@ export function CustomIssueBody({
       onStart: () =>
         setDrag({ field, height, frameHeight, origin: initial, over: initial }),
       onMove: (_x, y, target) => {
-        const over = targetAt(target, y) ?? initial;
+        const over = targetAt(target, y, field) ?? initial;
         setDrag((current) => {
           if (
             !current ||
             (current.over?.region === over?.region &&
               current.over?.before === over?.before &&
-              current.over?.tab === over?.tab)
+              current.over?.tab === over?.tab &&
+              current.over?.newTab === over?.newTab)
           )
             return current;
           return { ...current, over };
         });
       },
       onDrop: (_x, y, target) => {
-        const hit = targetAt(target, y);
+        const hit = targetAt(target, y, field);
         // Inserting the placeholder moves the surrounding rows. Commit the
         // displayed slot when the pointer is still in that region.
         const over =
@@ -342,7 +356,11 @@ export function CustomIssueBody({
             ? displayedDrop.current
             : hit;
         end();
-        if (over) move(field, over.region, over.before);
+        if (over) {
+          move(field, over.region, over.before);
+          if (isIssueLayoutTab(over.region))
+            setSelection({ link: linkedComment, tab: over.region });
+        }
       },
       onCancel: end,
     });
@@ -352,7 +370,7 @@ export function CustomIssueBody({
     region: IssueLayoutRegion,
     presentation: IssueDetailLayout,
   ) {
-    const active = !isDiscussionField(region) || region === tab;
+    const active = !isIssueLayoutTab(region) || region === tab;
     // Preserve an unfinished comment when switching groups. Other fields
     // mount only in the active group so their shortcuts target visible UI.
     const entries = fields.filter(
@@ -419,10 +437,7 @@ export function CustomIssueBody({
                       event.key === "ArrowLeft" ||
                       event.key === "ArrowRight"
                     ) {
-                      const next =
-                        ISSUE_LAYOUT_REGIONS[
-                          ISSUE_LAYOUT_REGIONS.indexOf(region) + direction
-                        ];
+                      const next = regions[regions.indexOf(region) + direction];
                       if (next) move(field, next);
                       return;
                     }
@@ -466,14 +481,18 @@ export function CustomIssueBody({
       <section className={styles.comments} data-layout-region={tab}>
         <IssueDiscussionTabs
           tab={tab}
+          tabs={tabs}
+          newTabTarget={drag ? !!drag.over?.newTab : undefined}
           onSelect={(tab) => setSelection({ link: linkedComment, tab })}
           dropTab={
-            drag?.over?.tab && isDiscussionField(drag.over.region)
+            drag?.over?.tab &&
+            !drag.over.newTab &&
+            isIssueLayoutTab(drag.over.region)
               ? drag.over.region
               : null
           }
         />
-        {DISCUSSION_FIELDS.map((region) => (
+        {tabs.map((region) => (
           <div key={region} hidden={region !== tab}>
             {renderRegion(region, "column")}
           </div>

@@ -497,6 +497,7 @@
     "replyingTo": "Replying to {name}"
   },
   "issueLayout": {
+    "newTabDrop": "Drop a field here to create a tab",
     "remove": "Remove {field}",
     "restore": "Add field",
     "reset": "Reset",

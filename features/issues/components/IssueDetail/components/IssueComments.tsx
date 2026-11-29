@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@iconify/react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -26,7 +27,8 @@ import { useEditorSources } from "@/features/issues/components/IssueRichText/Iss
 import {
   DISCUSSION_FIELDS,
   type DiscussionField,
-  issueLayoutFieldMessage,
+  type IssueLayoutTab,
+  issueLayoutTabMessage,
 } from "@/features/issues/issue-layout";
 import { issuePath } from "@/features/issues/issue-links";
 import type { IssueEditorData } from "@/features/issues/types";
@@ -513,10 +515,14 @@ export function IssueDiscussionTabs({
   tab,
   onSelect,
   dropTab,
+  tabs,
+  newTabTarget,
 }: {
-  tab: DiscussionField;
-  onSelect: (tab: DiscussionField) => void;
-  dropTab?: DiscussionField | null;
+  tab: IssueLayoutTab;
+  onSelect: (tab: IssueLayoutTab) => void;
+  dropTab?: IssueLayoutTab | null;
+  tabs?: readonly IssueLayoutTab[];
+  newTabTarget?: boolean;
 }) {
   const t = useTranslations();
   return (
@@ -525,7 +531,7 @@ export function IssueDiscussionTabs({
       label={`${t("comments.title")} / ${t("issueActivity.title")}`}
       className={styles.commentsTabs}
     >
-      {DISCUSSION_FIELDS.map((id) => (
+      {(tabs ?? DISCUSSION_FIELDS).map((id) => (
         <Tab
           key={id}
           active={tab === id}
@@ -535,9 +541,20 @@ export function IssueDiscussionTabs({
           data-layout-tab={dropTab !== undefined || undefined}
           data-layout-over={dropTab === id || undefined}
         >
-          {t(issueLayoutFieldMessage(id))}
+          {t(issueLayoutTabMessage(id))}
         </Tab>
       ))}
+      {newTabTarget !== undefined && (
+        <span
+          className={`${styles.issueLayoutTab} ${styles.issueLayoutNewTab}`}
+          data-layout-tab
+          data-layout-new-tab
+          data-layout-over={newTabTarget || undefined}
+        >
+          <Icon icon="lucide:plus" width={15} aria-hidden="true" />
+          {t("issueLayout.newTabDrop")}
+        </span>
+      )}
     </Tabs>
   );
 }
@@ -551,7 +568,12 @@ export function IssueComments({
   const [tab, setTab] = useState<DiscussionField>("comments");
   return (
     <section className={styles.comments}>
-      <IssueDiscussionTabs tab={tab} onSelect={setTab} />
+      <IssueDiscussionTabs
+        tab={tab}
+        onSelect={(next) => {
+          if (next === "comments" || next === "activity") setTab(next);
+        }}
+      />
       <div hidden={tab !== "comments"}>
         <IssueCommentField {...comments} active={tab === "comments"} />
       </div>

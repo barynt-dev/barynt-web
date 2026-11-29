@@ -2,6 +2,7 @@ import { expect, it } from "bun:test";
 import {
   DEFAULT_ISSUE_LAYOUT,
   issueLayoutSchema,
+  issueLayoutTabs,
   moveIssueLayoutField,
   sameIssueLayout,
 } from "@/features/issues/issue-layout";
@@ -32,6 +33,29 @@ it("detects reordering inside an area and ignores interleaving between areas", (
     "main",
   );
   expect(sameIssueLayout(same, DEFAULT_ISSUE_LAYOUT)).toBe(true);
+});
+
+it("derives a new tab from its content and preserves it when the layout is loaded", () => {
+  const layout = moveIssueLayoutField(
+    DEFAULT_ISSUE_LAYOUT,
+    "attachments",
+    "tab:attachments",
+  );
+  const grouped = moveIssueLayoutField(layout, "relations", "tab:attachments");
+  expect(issueLayoutTabs(grouped)).toEqual([
+    "comments",
+    "activity",
+    "tab:attachments",
+  ]);
+  expect(issueLayoutSchema.parse(grouped)).toEqual(grouped);
+  expect(sameIssueLayout(grouped, DEFAULT_ISSUE_LAYOUT)).toBe(false);
+  expect(
+    issueLayoutTabs({
+      fields: grouped.fields.filter(
+        ({ region }) => region !== "tab:attachments",
+      ),
+    }),
+  ).toEqual(["comments", "activity"]);
 });
 
 it("restores discussion fields in existing layouts and keeps their saved placements", () => {
