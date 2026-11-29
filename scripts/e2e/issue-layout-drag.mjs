@@ -491,6 +491,10 @@ try {
     "activity",
   ]);
   assert.equal(await relationshipsTab.getAttribute("aria-current"), "true");
+  await relationships
+    .getByRole("button", { name: "Beziehung hinzufügen" })
+    .getByText("Beziehung hinzufügen")
+    .waitFor();
 
   async function openAttachmentsWhileDragging() {
     await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
@@ -763,9 +767,16 @@ try {
     1,
     "The open tab already labels the sub-issues section",
   );
-  await groupedSubTasks
-    .getByRole("button", { name: "Unteraufgabe hinzufügen" })
-    .waitFor();
+  const groupedAdd = groupedSubTasks.getByRole("button", {
+    name: "Unteraufgabe hinzufügen",
+  });
+  await groupedAdd.getByText("Unteraufgabe hinzufügen").waitFor();
+  await groupedAdd.click();
+  await page.getByPlaceholder("Issues durchsuchen…").waitFor();
+  await subTasksTab.click();
+  await page
+    .getByPlaceholder("Issues durchsuchen…")
+    .waitFor({ state: "hidden" });
   await grab(subTasksTab);
   const regroupTarget = await relationships.boundingBox();
   assert(regroupTarget);

@@ -956,13 +956,14 @@ export function IssueRelations({
                   trigger={
                     <button
                       type="button"
-                      className={styles.iconBtn}
+                      className={`${styles.iconBtn} ${styles.relationAddButton}`}
                       aria-label={t("relations.addSubIssue")}
                       title={t("relations.addSubIssue")}
                       disabled={busy}
                       data-field-nav
                     >
                       <Icon icon="lucide:plus" width={15} />
+                      <span>{t("relations.addSubIssue")}</span>
                     </button>
                   }
                 >
@@ -1046,13 +1047,14 @@ export function IssueRelations({
                   trigger={
                     <button
                       type="button"
-                      className={styles.iconBtn}
+                      className={`${styles.iconBtn} ${styles.relationAddButton}`}
                       aria-label={t("relations.addRelation")}
                       title={t("relations.addRelation")}
                       disabled={busy}
                       data-field-nav
                     >
                       <Icon icon="lucide:plus" width={15} />
+                      <span>{t("relations.addRelation")}</span>
                     </button>
                   }
                 >

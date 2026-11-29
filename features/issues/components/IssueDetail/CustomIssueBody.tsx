@@ -781,6 +781,9 @@ export function CustomIssueBody({
             key={field}
             className={styles.issueLayoutField}
             data-layout-field={field}
+            data-layout-in-tab={
+              (!singleTab && isIssueLayoutTab(region)) || undefined
+            }
             data-layout-tab-labeled={
               !singleTab &&
               field !== "comments" &&
