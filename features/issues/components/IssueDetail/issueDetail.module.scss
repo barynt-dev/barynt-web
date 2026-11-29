@@ -1185,8 +1185,12 @@
 /* The only section with a divider: this is where the issue ends and what
    others have said about it begins. */
 .comments {
-  padding-top: 1.5rem;
   border-top: 1px solid var(--outline-variant);
+}
+
+.commentsTabs {
+  min-height: 2.5rem;
+  margin-bottom: 0.625rem;
 }
 
 .commentsCount {
