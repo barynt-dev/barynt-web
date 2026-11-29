@@ -385,29 +385,38 @@ try {
     newTabBox.y + newTabBox.height / 2,
   );
   assert.equal(await newTabTarget.getAttribute("data-layout-over"), "true");
-  const attachmentsGroup = dialog.locator(
-    '[data-layout-list][data-layout-region="tab:attachments"]',
-  );
-  const tabSlot = attachmentsGroup.locator(
-    "[data-layout-tab-placeholder][data-layout-placeholder]",
-  );
-  await tabSlot.waitFor();
-  assert.deepEqual(
-    await tabSlot.evaluate((element) => {
-      const { borderTopStyle, backgroundColor } = getComputedStyle(element);
-      return { borderTopStyle, hasBlueTint: backgroundColor.includes("oklab") };
-    }),
-    { borderTopStyle: "dashed", hasBlueTint: true },
-  );
   await page.mouse.up();
   const attachmentsTab = dialog.getByRole("button", {
     name: "Anhänge",
     exact: true,
   });
+  const attachmentsGroup = dialog.locator(
+    '[data-layout-list][data-layout-region="tab:attachments"]',
+  );
   await attachmentsGroup.locator('[data-layout-field="attachments"]').waitFor();
   assert.equal(await attachmentsTab.getAttribute("aria-current"), "true");
 
+  // Clicks still select tabs, while a horizontal drag changes their order.
   await commentsTab.click();
+  await grab(attachmentsTab);
+  const commentsBox = await commentsTab.boundingBox();
+  assert(commentsBox);
+  await page.mouse.move(
+    commentsBox.x + 4,
+    commentsBox.y + commentsBox.height / 2,
+    { steps: 12 },
+  );
+  await dialog
+    .locator('[data-layout-tab-insert="before"][data-layout-region="comments"]')
+    .waitFor();
+  await page.mouse.up();
+  const sortedTabs = dialog.locator("[data-layout-sortable]");
+  await sortedTabs
+    .first()
+    .getByRole("button", { name: "Anhänge", exact: true })
+    .waitFor();
+  assert.equal(await commentsTab.getAttribute("aria-current"), "true");
+
   await grab(relationships.getByRole("heading", { name: "Beziehungen" }));
   const actualTab = await attachmentsTab.boundingBox();
   assert(actualTab);
@@ -415,33 +424,17 @@ try {
     actualTab.x + actualTab.width / 2,
     actualTab.y + actualTab.height / 2,
   );
-  await tabSlot.waitFor();
-  assert.equal(await tabSlot.getAttribute("data-layout-before"), null);
-  const tabFieldBox = await attachmentsGroup
-    .locator('[data-layout-field="attachments"]')
-    .boundingBox();
-  assert(tabFieldBox);
-  await page.mouse.move(
-    tabFieldBox.x + tabFieldBox.width / 2,
-    tabFieldBox.y + 5,
-  );
-  await attachmentsGroup
-    .locator('[data-layout-placeholder][data-layout-before="attachments"]')
-    .waitFor();
   await page.mouse.up();
   await attachmentsGroup.locator('[data-layout-field="relations"]').waitFor();
-  assert.equal(
-    await attachmentsGroup
-      .locator("[data-layout-field]")
-      .first()
-      .getAttribute("data-layout-field"),
-    "relations",
-  );
   assert.equal(await attachmentsTab.getAttribute("aria-current"), "true");
   await reset.click();
   await attachmentsTab.waitFor({ state: "detached" });
+  await sortedTabs
+    .first()
+    .getByRole("button", { name: "Kommentare", exact: true })
+    .waitFor();
   console.log(
-    "Passed: modal drag, protected discussion fields, and adding content to existing and new tabs.",
+    "Passed: modal drag, protected discussion fields, reordering tabs, and adding content to existing and new tabs.",
   );
 } finally {
   await browser?.close();

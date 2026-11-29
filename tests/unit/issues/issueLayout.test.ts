@@ -4,6 +4,7 @@ import {
   issueLayoutSchema,
   issueLayoutTabs,
   moveIssueLayoutField,
+  moveIssueLayoutTab,
   sameIssueLayout,
 } from "@/features/issues/issue-layout";
 
@@ -56,6 +57,30 @@ it("derives a new tab from its content and preserves it when the layout is loade
       ),
     }),
   ).toEqual(["comments", "activity"]);
+});
+
+it("persists tab order separately from the fields in each tab", () => {
+  const reordered = moveIssueLayoutTab(
+    DEFAULT_ISSUE_LAYOUT,
+    "activity",
+    "comments",
+  );
+  expect(issueLayoutTabs(issueLayoutSchema.parse(reordered))).toEqual([
+    "activity",
+    "comments",
+  ]);
+  expect(reordered.fields).toEqual(DEFAULT_ISSUE_LAYOUT.fields);
+  expect(sameIssueLayout(reordered, DEFAULT_ISSUE_LAYOUT)).toBe(false);
+  const moved = moveIssueLayoutField(
+    reordered,
+    "attachments",
+    "tab:attachments",
+  );
+  expect(issueLayoutTabs(moved)).toEqual([
+    "activity",
+    "comments",
+    "tab:attachments",
+  ]);
 });
 
 it("restores discussion fields in existing layouts and keeps their saved placements", () => {

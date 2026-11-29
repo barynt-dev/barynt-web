@@ -16,11 +16,14 @@ export const ISSUE_LAYOUT_FIELDS = [
 export type IssueLayoutField = (typeof ISSUE_LAYOUT_FIELDS)[number];
 export type IssueLayoutTab = DiscussionField | `tab:${IssueLayoutField}`;
 
+const ISSUE_LAYOUT_TABS = [
+  ...DISCUSSION_FIELDS,
+  ...ISSUE_LAYOUT_FIELDS.map((field) => `tab:${field}` as const),
+] as const;
 export const ISSUE_LAYOUT_REGIONS = [
   "main",
   "sidebar",
-  ...DISCUSSION_FIELDS,
-  ...ISSUE_LAYOUT_FIELDS.map((field) => `tab:${field}` as const),
+  ...ISSUE_LAYOUT_TABS,
 ] as const;
 export type IssueLayoutRegion = (typeof ISSUE_LAYOUT_REGIONS)[number];
 
@@ -44,7 +47,8 @@ export function issueLayoutTabs(layout: IssueLayout): IssueLayoutTab[] {
   for (const { region } of layout.fields) {
     if (isIssueLayoutTab(region)) tabs.add(region);
   }
-  return [...tabs];
+  const order = layout.tabOrder?.filter((tab) => tabs.has(tab)) ?? [];
+  return [...new Set([...order, ...tabs])];
 }
 
 export function issueLayoutTabMessage(tab: IssueLayoutTab) {
@@ -64,12 +68,17 @@ export const issueLayoutSchema = z
         }),
       )
       .max(ISSUE_LAYOUT_FIELDS.length),
+    tabOrder: z
+      .array(z.enum(ISSUE_LAYOUT_TABS))
+      .max(ISSUE_LAYOUT_TABS.length)
+      .optional(),
   })
   .refine(
     ({ fields }) =>
       new Set(fields.map(({ field }) => field)).size === fields.length,
   )
-  .transform(({ fields }) => ({
+  .transform(({ fields, tabOrder }) => ({
+    ...(tabOrder && { tabOrder: [...new Set(tabOrder)] }),
     fields: [
       ...fields,
       ...DEFAULT_DISCUSSION_FIELDS.filter(
@@ -137,7 +146,24 @@ export function moveIssueLayoutField(
     (entry) => entry.field === before && entry.region === region,
   );
   fields.splice(insert >= 0 ? insert : fields.length, 0, { field, region });
-  return { fields };
+  return { ...layout, fields, tabOrder: issueLayoutTabs(layout) };
+}
+
+export function moveIssueLayoutTab(
+  layout: IssueLayout,
+  tab: IssueLayoutTab,
+  before?: IssueLayoutTab,
+): IssueLayout {
+  const tabs = issueLayoutTabs(layout);
+  if (
+    tab === before ||
+    !tabs.includes(tab) ||
+    (before && !tabs.includes(before))
+  )
+    return layout;
+  const tabOrder = tabs.filter((id) => id !== tab);
+  tabOrder.splice(before ? tabOrder.indexOf(before) : tabOrder.length, 0, tab);
+  return { ...layout, tabOrder };
 }
 
 export function sameIssueLayout(a: IssueLayout, b: IssueLayout): boolean {

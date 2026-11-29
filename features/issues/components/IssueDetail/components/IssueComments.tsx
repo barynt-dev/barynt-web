@@ -517,12 +517,23 @@ export function IssueDiscussionTabs({
   dropTab,
   tabs,
   newTabTarget,
+  reorder,
 }: {
   tab: IssueLayoutTab;
   onSelect: (tab: IssueLayoutTab) => void;
   dropTab?: IssueLayoutTab | null;
   tabs?: readonly IssueLayoutTab[];
   newTabTarget?: boolean;
+  reorder?: {
+    source?: IssueLayoutTab;
+    before?: IssueLayoutTab;
+    end?: boolean;
+    onPointerDown: (
+      event: React.PointerEvent<HTMLDivElement>,
+      tab: IssueLayoutTab,
+    ) => void;
+    onStep: (tab: IssueLayoutTab, direction: -1 | 1) => void;
+  };
 }) {
   const t = useTranslations();
   return (
@@ -531,7 +542,7 @@ export function IssueDiscussionTabs({
       label={`${t("comments.title")} / ${t("issueActivity.title")}`}
       className={styles.commentsTabs}
     >
-      {(tabs ?? DISCUSSION_FIELDS).map((id) => (
+      {(tabs ?? DISCUSSION_FIELDS).map((id, index) => (
         <Tab
           key={id}
           active={tab === id}
@@ -540,6 +551,32 @@ export function IssueDiscussionTabs({
           data-layout-region={dropTab !== undefined ? id : undefined}
           data-layout-tab={dropTab !== undefined || undefined}
           data-layout-over={dropTab === id || undefined}
+          data-layout-sortable={!!reorder || undefined}
+          data-layout-tab-moving={reorder?.source === id || undefined}
+          data-layout-tab-insert={
+            reorder?.before === id
+              ? "before"
+              : reorder?.end && index === (tabs?.length ?? 0) - 1
+                ? "after"
+                : undefined
+          }
+          onPointerDown={
+            reorder ? (event) => reorder.onPointerDown(event, id) : undefined
+          }
+          onKeyDown={
+            reorder
+              ? (event) => {
+                  if (
+                    !event.altKey ||
+                    (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                  )
+                    return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  reorder.onStep(id, event.key === "ArrowLeft" ? -1 : 1);
+                }
+              : undefined
+          }
         >
           {t(issueLayoutTabMessage(id))}
         </Tab>

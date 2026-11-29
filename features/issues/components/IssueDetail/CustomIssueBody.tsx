@@ -17,6 +17,7 @@ import {
   issueLayoutFieldMessage,
   issueLayoutTabs,
   moveIssueLayoutField,
+  moveIssueLayoutTab,
 } from "@/features/issues/issue-layout";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
@@ -210,10 +211,6 @@ export function CustomIssueBody({
     origin: LayoutDrop;
     over?: LayoutDrop;
   } | null>(null);
-  const previewTab =
-    drag?.over && isIssueLayoutTab(drag.over.region) ? drag.over.region : null;
-  const shownTab = previewTab ?? tab;
-  const visibleTabPanels = tabs.includes(shownTab) ? tabs : [...tabs, shownTab];
   const fields = layout.fields.filter(({ field }) =>
     isIssueLayoutFieldVisible(field, visibleFields),
   );
@@ -370,11 +367,66 @@ export function CustomIssueBody({
     });
   }
 
+  const [tabDrag, setTabDrag] = useState<{
+    source: IssueLayoutTab;
+    over?: { before?: IssueLayoutTab };
+  } | null>(null);
+
+  function startTabDrag(
+    event: PointerEvent<HTMLDivElement>,
+    source: IssueLayoutTab,
+  ) {
+    if (
+      event.button !== 0 ||
+      !event.isPrimary ||
+      controls.pending ||
+      drag ||
+      tabDrag
+    )
+      return;
+    const row = event.currentTarget.closest("nav");
+    if (!row) return;
+    function findSlot(x: number, target: Element | null) {
+      if (!row?.contains(target)) return;
+      const before = Array.from(
+        row.querySelectorAll<HTMLElement>("[data-layout-sortable]"),
+      )
+        .filter((element) => element.dataset.layoutRegion !== source)
+        .find((element) => {
+          const rect = element.getBoundingClientRect();
+          return x < rect.left + rect.width / 2;
+        });
+      return {
+        before: tabs.find((tab) => tab === before?.dataset.layoutRegion),
+      };
+    }
+    const end = () => {
+      cleanupDrag.current = null;
+      setTabDrag(null);
+    };
+    cleanupDrag.current = startPointerDrag(event, {
+      source: event.currentTarget,
+      ghostClass: styles.issueLayoutTabGhost,
+      onStart: () => setTabDrag({ source }),
+      onMove: (x, _y, target) =>
+        setTabDrag({ source, over: findSlot(x, target) }),
+      onDrop: (x, _y, target) => {
+        const slot = findSlot(x, target);
+        end();
+        if (slot)
+          controls.change((draft) =>
+            moveIssueLayoutTab(draft, source, slot.before),
+          );
+      },
+      onCancel: end,
+    });
+  }
+
   function renderRegion(
     region: IssueLayoutRegion,
     presentation: IssueDetailLayout,
   ) {
-    const active = !isIssueLayoutTab(region) || region === shownTab;
+    const active = !isIssueLayoutTab(region) || region === tab;
     // Preserve an unfinished comment when switching groups. Other fields
     // mount only in the active group so their shortcuts target visible UI.
     const entries = fields.filter(
@@ -382,22 +434,13 @@ export function CustomIssueBody({
         entry.region === region && (active || entry.field === "comments"),
     );
     if (!entries.length && !drag) return null;
-    // Keep the tab bar in place until the drop even if the field came from
-    // the main area above it. Only the destination gets a colored slot.
-    const spacer =
-      previewTab && !isIssueLayoutTab(region) && drag?.origin.region === region;
-    const over = spacer
-      ? drag.origin
-      : drag?.over?.region === region
-        ? drag.over
-        : undefined;
+    const preview = drag?.over?.tab ? drag.origin : drag?.over;
+    const over = preview?.region === region ? preview : undefined;
     const placeholder = drag && over && (
       <div
         key="placeholder"
         className={styles.issueLayoutPlaceholder}
-        data-layout-placeholder={!spacer || undefined}
-        data-layout-spacer={spacer || undefined}
-        data-layout-tab-placeholder={isIssueLayoutTab(region) || undefined}
+        data-layout-placeholder
         data-layout-before={over.before}
         style={{ height: drag.height }}
         aria-hidden="true"
@@ -464,6 +507,7 @@ export function CustomIssueBody({
                   }}
                   onClick={() =>
                     controls.change((draft) => ({
+                      ...draft,
                       fields: draft.fields.filter(
                         (entry) => entry.field !== field,
                       ),
@@ -471,11 +515,7 @@ export function CustomIssueBody({
                   }
                 />
               )}
-              {renderField(
-                field,
-                presentation,
-                active && (!isIssueLayoutTab(region) || region === tab),
-              )}
+              {renderField(field, presentation, active)}
             </div>
           ))
           .flatMap((row) =>
@@ -495,10 +535,28 @@ export function CustomIssueBody({
       <IssueTitle title={issue.title} readOnly={readOnly} onPatch={onPatch} />
       {renderRegion("main", "column")}
       {stacked && sidebar}
-      <section className={styles.comments} data-layout-region={shownTab}>
+      <section className={styles.comments} data-layout-region={tab}>
         <IssueDiscussionTabs
-          tab={shownTab}
+          tab={tab}
           tabs={tabs}
+          reorder={{
+            source: tabDrag?.source,
+            before: tabDrag?.over?.before,
+            end: !!tabDrag?.over && !tabDrag.over.before,
+            onPointerDown: startTabDrag,
+            onStep: (id, direction) => {
+              const index = tabs.indexOf(id);
+              if (tabs[index + direction]) {
+                controls.change((draft) =>
+                  moveIssueLayoutTab(
+                    draft,
+                    id,
+                    tabs[index + (direction < 0 ? -1 : 2)],
+                  ),
+                );
+              }
+            },
+          }}
           newTabTarget={drag ? !!drag.over?.newTab : undefined}
           onSelect={(tab) => setSelection({ link: linkedComment, tab })}
           dropTab={
@@ -509,8 +567,8 @@ export function CustomIssueBody({
               : null
           }
         />
-        {visibleTabPanels.map((region) => (
-          <div key={region} hidden={region !== shownTab}>
+        {tabs.map((region) => (
+          <div key={region} hidden={region !== tab}>
             {renderRegion(region, "column")}
           </div>
         ))}
