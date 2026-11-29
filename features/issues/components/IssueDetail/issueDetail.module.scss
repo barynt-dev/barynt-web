@@ -2015,6 +2015,11 @@
   @include bp.sr-only;
 }
 
+.issueLayoutField[data-layout-tab-labeled]:not([data-layout-tab-labeled="relations"]) .sectionHead > svg[aria-hidden="true"],
+.issueLayoutField[data-layout-tab-labeled="relations"] .sectionHead:has(> [data-layout-relationship-title]) > svg[aria-hidden="true"] {
+  display: none;
+}
+
 .relationAddButton > span {
   display: none;
 }

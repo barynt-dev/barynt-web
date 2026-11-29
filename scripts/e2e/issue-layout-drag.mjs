@@ -770,6 +770,12 @@ try {
   const groupedAdd = groupedSubTasks.getByRole("button", {
     name: "Unteraufgabe hinzufügen",
   });
+  const subTasksIcon = subTasks
+    .getByRole("heading", { name: "Unteraufgaben", exact: true })
+    .locator("..")
+    .locator(':scope > svg[aria-hidden="true"]');
+  await subTasksIcon.waitFor({ state: "attached" });
+  assert.equal(await subTasksIcon.isVisible(), false);
   await groupedAdd.getByText("Unteraufgabe hinzufügen").waitFor();
   await groupedAdd.click();
   await page.getByPlaceholder("Issues durchsuchen…").waitFor();
@@ -791,6 +797,7 @@ try {
   await inlineGroup.locator('[data-layout-field="description"]').waitFor();
   assert.equal(await inlineGroup.locator("nav").count(), 0);
   await main.locator(':scope > [data-layout-field="subIssues"]').waitFor();
+  await subTasksIcon.waitFor({ state: "visible" });
   assert(
     await subTasks
       .getByRole("heading", { name: "Unteraufgaben", exact: true })
