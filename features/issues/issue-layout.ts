@@ -176,6 +176,26 @@ export function moveIssueLayoutField(
   return { ...layout, fields, tabOrder: issueLayoutTabs(layout) };
 }
 
+export function moveIssueTabFields(
+  layout: IssueLayout,
+  tab: IssueLayoutTab,
+  region: Exclude<IssueLayoutRegion, IssueLayoutTab>,
+  before?: IssueLayoutField,
+): IssueLayout {
+  const moved = layout.fields.filter((field) => field.region === tab);
+  if (!moved.length) return layout;
+  const fields = layout.fields.filter((field) => field.region !== tab);
+  const insert = fields.findIndex(
+    (field) => field.region === region && field.field === before,
+  );
+  fields.splice(
+    insert < 0 ? fields.length : insert,
+    0,
+    ...moved.map((field) => ({ ...field, region })),
+  );
+  return { ...layout, fields };
+}
+
 export function moveIssueLayoutTab(
   layout: IssueLayout,
   tab: IssueLayoutTab,

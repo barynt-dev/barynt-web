@@ -512,6 +512,52 @@ try {
     "tab:relations",
     "activity",
   ]);
+  const pulledFields = await attachmentsGroup
+    .locator("[data-layout-field]")
+    .evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-layout-field")),
+    );
+  await grab(attachmentsTab);
+  await status.scrollIntoViewIfNeeded();
+  const sidebarTarget = await status.boundingBox();
+  assert(sidebarTarget);
+  await page.mouse.move(
+    sidebarTarget.x + sidebarTarget.width / 2,
+    sidebarTarget.y + 5,
+  );
+  await aside
+    .locator('[data-layout-placeholder][data-layout-before="status"]')
+    .waitFor();
+  await page.mouse.up();
+  await attachmentsTab.waitFor({ state: "detached" });
+  const asideOrder = await aside
+    .locator("[data-layout-field]")
+    .evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-layout-field")),
+    );
+  const statusIndex = asideOrder.indexOf("status");
+  assert.deepEqual(
+    asideOrder.slice(statusIndex - pulledFields.length, statusIndex),
+    pulledFields,
+  );
+
+  await grab(relationshipsTab);
+  await heading.scrollIntoViewIfNeeded();
+  const mainTarget = await description.boundingBox();
+  assert(mainTarget);
+  await page.mouse.move(mainTarget.x + mainTarget.width / 2, mainTarget.y + 5);
+  await main
+    .locator('[data-layout-placeholder][data-layout-before="description"]')
+    .waitFor();
+  await page.mouse.up();
+  await relationshipsTab.waitFor({ state: "detached" });
+  assert.equal(
+    await main
+      .locator("[data-layout-field]")
+      .first()
+      .getAttribute("data-layout-field"),
+    "relations",
+  );
   await reset.click();
   await attachmentsTab.waitFor({ state: "detached" });
   await sortedTabs
@@ -519,7 +565,7 @@ try {
     .getByRole("button", { name: "Kommentare", exact: true })
     .waitFor();
   console.log(
-    "Passed: modal drag, protected discussion fields, reordering tabs, creating tabs between other tabs and at the end, and dropping into existing tab content.",
+    "Passed: modal drag, protected discussion fields, reordering tabs, creating tabs between other tabs and at the end, dropping into existing tab content, and moving tab fields into the main area and sidebar.",
   );
 } finally {
   await browser?.close();

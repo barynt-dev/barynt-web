@@ -5,6 +5,7 @@ import {
   issueLayoutTabs,
   moveIssueLayoutField,
   moveIssueLayoutTab,
+  moveIssueTabFields,
   sameIssueLayout,
 } from "@/features/issues/issue-layout";
 
@@ -81,6 +82,33 @@ it("persists tab order separately from the fields in each tab", () => {
     "comments",
     "tab:attachments",
   ]);
+});
+
+it("moves a tab's fields out together in their existing order", () => {
+  const layout = moveIssueLayoutField(
+    DEFAULT_ISSUE_LAYOUT,
+    "attachments",
+    "tab:attachments",
+  );
+  const grouped = moveIssueLayoutField(
+    layout,
+    "relations",
+    "tab:attachments",
+    "attachments",
+  );
+  const moved = moveIssueTabFields(
+    grouped,
+    "tab:attachments",
+    "sidebar",
+    "status",
+  );
+  expect(
+    moved.fields
+      .filter(({ region }) => region === "sidebar")
+      .slice(0, 4)
+      .map(({ field }) => field),
+  ).toEqual(["type", "relations", "attachments", "status"]);
+  expect(issueLayoutTabs(moved)).toEqual(["comments", "activity"]);
 });
 
 it("restores discussion fields in existing layouts and keeps their saved placements", () => {

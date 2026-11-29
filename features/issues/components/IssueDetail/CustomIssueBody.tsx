@@ -18,6 +18,7 @@ import {
   issueLayoutTabs,
   moveIssueLayoutField,
   moveIssueLayoutTab,
+  moveIssueTabFields,
   nextIssueLayoutTab,
 } from "@/features/issues/issue-layout";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
@@ -214,6 +215,16 @@ export function CustomIssueBody({
     origin: LayoutDrop;
     over?: LayoutDrop;
   } | null>(null);
+  const [tabDrag, setTabDrag] = useState<{
+    source: IssueLayoutTab;
+    width: number;
+    height: number;
+    frameHeight?: number;
+    over?: { before?: IssueLayoutTab };
+    outside?: LayoutDrop;
+  } | null>(null);
+  const displayedTabDrop = useRef(tabDrag);
+  displayedTabDrop.current = tabDrag;
   const fields = layout.fields.filter(({ field }) =>
     isIssueLayoutFieldVisible(field, visibleFields),
   );
@@ -235,7 +246,11 @@ export function CustomIssueBody({
   displayedDrop.current = drag?.over;
   // biome-ignore lint/correctness/useExhaustiveDependencies: Switching issues cancels the gesture even when the panel stays mounted.
   useEffect(() => () => cleanupDrag.current?.(), [issue.id]);
-  useDragAutoScroll(root, drag ? "card" : null, issueLayoutScrollers);
+  useDragAutoScroll(
+    root,
+    drag || tabDrag ? "card" : null,
+    issueLayoutScrollers,
+  );
 
   function tabAt(row: HTMLElement, x: number, source?: IssueLayoutTab) {
     const slot = row.querySelector<HTMLElement>("[data-layout-tab-slot]");
@@ -333,6 +348,13 @@ export function CustomIssueBody({
     return { region };
   }
 
+  function expandedFrameHeight() {
+    // Keep the centered dialog stable when a block leaves its original area.
+    return root.current?.closest(`.${styles.expanded}`)
+      ? root.current.getBoundingClientRect().height
+      : undefined;
+  }
+
   function startFieldDrag(
     event: PointerEvent<HTMLDivElement>,
     field: IssueLayoutField,
@@ -353,11 +375,7 @@ export function CustomIssueBody({
     const origin = fields.find((entry) => entry.field === field);
     if (!origin) return;
     const height = source.getBoundingClientRect().height;
-    // A centered dialog would otherwise shrink and move when a tall field
-    // crosses into the sidebar, taking the drop targets with it.
-    const frameHeight = root.current?.closest(`.${styles.expanded}`)
-      ? root.current.getBoundingClientRect().height
-      : undefined;
+    const frameHeight = expandedFrameHeight();
     const siblings = fields.filter((entry) => entry.region === origin.region);
     const initial: LayoutDrop = {
       region: origin.region,
@@ -418,14 +436,6 @@ export function CustomIssueBody({
     });
   }
 
-  const [tabDrag, setTabDrag] = useState<{
-    source: IssueLayoutTab;
-    width: number;
-    over?: { before?: IssueLayoutTab };
-  } | null>(null);
-  const displayedTabSlot = useRef(tabDrag?.over);
-  displayedTabSlot.current = tabDrag?.over;
-
   function startTabDrag(
     event: PointerEvent<HTMLDivElement>,
     source: IssueLayoutTab,
@@ -440,11 +450,32 @@ export function CustomIssueBody({
       return;
     const row = event.currentTarget.closest("nav");
     if (!row) return;
-    const width = event.currentTarget.getBoundingClientRect().width;
+    const first = layout.fields.find((field) => field.region === source);
+    const { width, height: tabHeight } =
+      event.currentTarget.getBoundingClientRect();
+    const height =
+      root.current
+        ?.querySelector<HTMLElement>(
+          `[data-layout-list][data-layout-region="${source}"]`,
+        )
+        ?.getBoundingClientRect().height || tabHeight;
+    const dimensions = {
+      source,
+      width,
+      height,
+      frameHeight: expandedFrameHeight(),
+    };
     const initial = { before: tabs[tabs.indexOf(source) + 1] };
     function findSlot(x: number, target: Element | null) {
       if (!row?.contains(target)) return;
       return { before: tabAt(row, x, source) };
+    }
+    function findOutside(x: number, y: number, target: Element | null) {
+      if (!first) return;
+      const hit = targetAt(target, x, y, first.field);
+      return hit && (hit.region === "main" || hit.region === "sidebar")
+        ? hit
+        : undefined;
     }
     const end = () => {
       cleanupDrag.current = null;
@@ -453,24 +484,39 @@ export function CustomIssueBody({
     cleanupDrag.current = startPointerDrag(event, {
       source: event.currentTarget,
       ghostClass: styles.issueLayoutTabGhost,
-      onStart: () => setTabDrag({ source, width, over: initial }),
-      onMove: (x, _y, target) => {
-        const over = findSlot(x, target) ?? initial;
+      onStart: () => setTabDrag({ ...dimensions, over: initial }),
+      onMove: (x, y, target) => {
+        const outside = findOutside(x, y, target);
+        const over = outside ? undefined : (findSlot(x, target) ?? initial);
         setTabDrag((current) =>
-          current?.over?.before === over.before
+          current?.over?.before === over?.before &&
+          current?.outside?.region === outside?.region &&
+          current?.outside?.before === outside?.before
             ? current
-            : { source, width, over },
+            : { ...dimensions, over, outside },
         );
       },
-      onDrop: (x, _y, target) => {
+      onDrop: (x, y, target) => {
+        const displayed = displayedTabDrop.current;
         const slot = row.contains(target)
-          ? (displayedTabSlot.current ?? findSlot(x, target))
+          ? (displayed?.over ?? findSlot(x, target))
           : undefined;
+        const hit = findOutside(x, y, target);
+        const outside =
+          hit && displayed?.outside?.region === hit.region
+            ? displayed.outside
+            : hit;
         end();
-        if (slot)
+        if (outside?.region === "main" || outside?.region === "sidebar") {
+          const { region, before } = outside;
+          controls.change((draft) =>
+            moveIssueTabFields(draft, source, region, before),
+          );
+        } else if (slot) {
           controls.change((draft) =>
             moveIssueLayoutTab(draft, source, slot.before),
           );
+        }
       },
       onCancel: end,
     });
@@ -487,16 +533,17 @@ export function CustomIssueBody({
       (entry) =>
         entry.region === region && (active || entry.field === "comments"),
     );
-    if (!entries.length && !drag) return null;
-    const preview = drag?.over?.tab ? drag.origin : drag?.over;
+    if (!entries.length && !drag && !tabDrag) return null;
+    const preview =
+      tabDrag?.outside ?? (drag?.over?.tab ? drag.origin : drag?.over);
     const over = preview?.region === region ? preview : undefined;
-    const placeholder = drag && over && (
+    const placeholder = over && (
       <div
         key="placeholder"
         className={styles.issueLayoutPlaceholder}
         data-layout-placeholder
         data-layout-before={over.before}
-        style={{ height: drag.height }}
+        style={{ height: tabDrag?.height ?? drag?.height }}
         aria-hidden="true"
       />
     );
@@ -512,7 +559,11 @@ export function CustomIssueBody({
               key={field}
               className={styles.issueLayoutField}
               data-layout-field={field}
-              data-layout-dragging={drag?.field === field || undefined}
+              data-layout-dragging={
+                drag?.field === field ||
+                (tabDrag?.outside && region === tabDrag.source) ||
+                undefined
+              }
               onPointerDown={(event) => startFieldDrag(event, field)}
             >
               <span className={styles.issueLayoutGrip} aria-hidden="true">
@@ -569,14 +620,18 @@ export function CustomIssueBody({
                   }
                 />
               )}
-              {renderField(field, presentation, active)}
+              {renderField(
+                field,
+                presentation,
+                active && (!tabDrag?.outside || region !== tabDrag.source),
+              )}
             </div>
           ))
           .flatMap((row) =>
             row.key === over?.before ? [placeholder, row] : [row],
           )}
         {over && !over.before && placeholder}
-        {drag && (
+        {(drag || tabDrag) && (
           <div className={styles.issueLayoutDropZone} aria-hidden="true" />
         )}
       </div>
@@ -594,7 +649,7 @@ export function CustomIssueBody({
           tab={tab}
           tabs={tabs}
           reorder={{
-            source: tabDrag?.source,
+            source: tabDrag?.over ? tabDrag.source : undefined,
             slot: tabDrag?.over && { ...tabDrag.over, width: tabDrag.width },
             onPointerDown: startTabDrag,
             onStep: (id, direction) => {
@@ -632,7 +687,7 @@ export function CustomIssueBody({
     <div
       ref={root}
       className={styles.split}
-      style={{ height: drag?.frameHeight }}
+      style={{ height: tabDrag?.frameHeight ?? drag?.frameHeight }}
     >
       <div className={styles.main}>{main}</div>
       {sidebar && (
