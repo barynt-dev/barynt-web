@@ -1896,8 +1896,9 @@
 }
 
 .issueLayoutField > .issueLayoutRemove {
-  inset-inline-start: 100%;
-  height: 1.125rem;
+  inset-inline-start: calc(100% - 0.625rem);
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 .issueLayoutDropZone {
