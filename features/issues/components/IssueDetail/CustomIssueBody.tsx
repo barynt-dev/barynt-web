@@ -6,18 +6,19 @@ import { useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import {
-  ISSUE_LAYOUT_REGIONS,
   type IssueLayout,
   type IssueLayoutField,
   type IssueLayoutRegion,
   type IssueLayoutTab,
   isDiscussionField,
   isIssueLayoutFieldVisible,
+  isIssueLayoutRegion,
   isIssueLayoutTab,
   issueLayoutFieldMessage,
   issueLayoutTabs,
   moveIssueLayoutField,
   moveIssueLayoutTab,
+  nextIssueLayoutTab,
 } from "@/features/issues/issue-layout";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
@@ -47,7 +48,7 @@ interface LayoutDrop {
   region: IssueLayoutRegion;
   before?: IssueLayoutField;
   tab?: boolean;
-  newTab?: boolean;
+  tabBefore?: IssueLayoutTab;
 }
 
 function issueLayoutScrollers(target: Element) {
@@ -234,28 +235,47 @@ export function CustomIssueBody({
   useEffect(() => () => cleanupDrag.current?.(), [issue.id]);
   useDragAutoScroll(root, drag ? "card" : null, issueLayoutScrollers);
 
+  function tabAt(row: HTMLElement, x: number, source?: IssueLayoutTab) {
+    const before = Array.from(
+      row.querySelectorAll<HTMLElement>("[data-layout-sortable]"),
+    )
+      .filter((element) => element.dataset.layoutRegion !== source)
+      .find((element) => {
+        const rect = element.getBoundingClientRect();
+        return x < rect.left + rect.width / 2;
+      });
+    return tabs.find((tab) => tab === before?.dataset.layoutRegion);
+  }
+
   function targetAt(
     target: Element | null,
+    x: number,
     y: number,
     field: IssueLayoutField,
   ): LayoutDrop | undefined {
     if (!target || !root.current?.contains(target)) return;
-    if (target.closest("[data-layout-new-tab]")) {
-      return { region: `tab:${field}`, tab: true, newTab: true };
+    const row = target.closest("nav");
+    if (row?.querySelector("[data-layout-sortable]")) {
+      return {
+        region: nextIssueLayoutTab(layout, field),
+        tab: true,
+        tabBefore: tabAt(row, x),
+      };
     }
     const area = target.closest<HTMLElement>("[data-layout-region]");
     const pane = target.closest<HTMLElement>(
       `.${styles.sidebar}, .${styles.main}, .${styles.body}`,
     );
     const region =
-      ISSUE_LAYOUT_REGIONS.find((id) => id === area?.dataset.layoutRegion) ??
+      (isIssueLayoutRegion(area?.dataset.layoutRegion)
+        ? area.dataset.layoutRegion
+        : undefined) ??
       (pane?.classList.contains(styles.sidebar)
         ? "sidebar"
         : pane
           ? "main"
           : undefined);
     if (!region) return;
-    if (area?.hasAttribute("data-layout-tab")) return { region, tab: true };
 
     const list = root.current.querySelector<HTMLElement>(
       `[data-layout-list][data-layout-region="${region}"]`,
@@ -332,22 +352,22 @@ export function CustomIssueBody({
       ghostClass: styles.issueLayoutGhost,
       onStart: () =>
         setDrag({ field, height, frameHeight, origin: initial, over: initial }),
-      onMove: (_x, y, target) => {
-        const over = targetAt(target, y, field) ?? initial;
+      onMove: (x, y, target) => {
+        const over = targetAt(target, x, y, field) ?? initial;
         setDrag((current) => {
           if (
             !current ||
             (current.over?.region === over?.region &&
               current.over?.before === over?.before &&
               current.over?.tab === over?.tab &&
-              current.over?.newTab === over?.newTab)
+              current.over?.tabBefore === over?.tabBefore)
           )
             return current;
           return { ...current, over };
         });
       },
-      onDrop: (_x, y, target) => {
-        const hit = targetAt(target, y, field);
+      onDrop: (x, y, target) => {
+        const hit = targetAt(target, x, y, field);
         // Inserting the placeholder moves the surrounding rows. Commit the
         // displayed slot when the pointer is still in that region.
         const over =
@@ -358,7 +378,18 @@ export function CustomIssueBody({
             : hit;
         end();
         if (over) {
-          move(field, over.region, over.before);
+          if (over.tab && isIssueLayoutTab(over.region)) {
+            const tab = over.region;
+            controls.change((draft) =>
+              moveIssueLayoutTab(
+                moveIssueLayoutField(draft, field, tab),
+                tab,
+                over.tabBefore,
+              ),
+            );
+          } else {
+            move(field, over.region, over.before);
+          }
           if (isIssueLayoutTab(over.region))
             setSelection({ link: linkedComment, tab: over.region });
         }
@@ -388,17 +419,7 @@ export function CustomIssueBody({
     if (!row) return;
     function findSlot(x: number, target: Element | null) {
       if (!row?.contains(target)) return;
-      const before = Array.from(
-        row.querySelectorAll<HTMLElement>("[data-layout-sortable]"),
-      )
-        .filter((element) => element.dataset.layoutRegion !== source)
-        .find((element) => {
-          const rect = element.getBoundingClientRect();
-          return x < rect.left + rect.width / 2;
-        });
-      return {
-        before: tabs.find((tab) => tab === before?.dataset.layoutRegion),
-      };
+      return { before: tabAt(row, x, source) };
     }
     const end = () => {
       cleanupDrag.current = null;
@@ -557,15 +578,10 @@ export function CustomIssueBody({
               }
             },
           }}
-          newTabTarget={drag ? !!drag.over?.newTab : undefined}
-          onSelect={(tab) => setSelection({ link: linkedComment, tab })}
-          dropTab={
-            drag?.over?.tab &&
-            !drag.over.newTab &&
-            isIssueLayoutTab(drag.over.region)
-              ? drag.over.region
-              : null
+          insertFieldTab={
+            drag?.over?.tab ? { before: drag.over.tabBefore } : undefined
           }
+          onSelect={(tab) => setSelection({ link: linkedComment, tab })}
         />
         {tabs.map((region) => (
           <div key={region} hidden={region !== tab}>

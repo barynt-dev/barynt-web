@@ -295,12 +295,17 @@ try {
     name: "Aktivität",
     exact: true,
   });
+  await activity.click();
+  const activeContent = dialog.locator(
+    '[data-layout-list][data-layout-region="activity"]',
+  );
   await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
-  const activityBox = await activity.boundingBox();
+  await activeContent.scrollIntoViewIfNeeded();
+  const activityBox = await activeContent.boundingBox();
   assert(activityBox);
   await page.mouse.move(
     activityBox.x + activityBox.width / 2,
-    activityBox.y + activityBox.height / 2,
+    activityBox.y + 5,
   );
   await page.mouse.up();
   await reset.waitFor();
@@ -326,9 +331,6 @@ try {
   });
   const commentField = dialog.locator('[data-layout-field="comments"]');
   const activityField = dialog.locator('[data-layout-field="activity"]');
-  const activityGroup = dialog.locator(
-    '[data-layout-list][data-layout-region="activity"]',
-  );
   await commentsTab.click();
   const composer = commentField.locator('[contenteditable="true"]');
   await composer.fill("E2E comment draft");
@@ -349,19 +351,22 @@ try {
     0,
   );
   await grab(commentField.getByRole("heading", { name: "Kommentare" }));
-  const activityTarget = await activity.boundingBox();
-  assert(activityTarget);
+  const activityTarget = dialog.locator(
+    '[data-layout-sortable][data-layout-region="activity"]',
+  );
+  const activityTargetBox = await activityTarget.boundingBox();
+  assert(activityTargetBox);
   await page.mouse.move(
-    activityTarget.x + activityTarget.width / 2,
-    activityTarget.y + activityTarget.height / 2,
+    activityTargetBox.x + activityTargetBox.width - 5,
+    activityTargetBox.y + activityTargetBox.height / 2,
   );
   await page.mouse.up();
   await reset.waitFor();
-  await activity.click();
-  await activityGroup
-    .locator('[data-layout-field="comments"] [contenteditable="true"]')
+  await dialog
+    .locator(
+      '[data-layout-list][data-layout-region="tab:comments:2"] [data-layout-field="comments"] [contenteditable="true"]',
+    )
     .waitFor();
-  await activityGroup.locator('[data-layout-field="activity"]').waitFor();
   assert.equal(
     await activityField
       .getByRole("button", { name: "Aktivität entfernen" })
@@ -376,15 +381,23 @@ try {
 
   const attachments = main.locator('[data-layout-field="attachments"]');
   await grab(attachments.getByRole("heading", { name: "Anhänge" }));
-  const newTabTarget = dialog.locator("[data-layout-new-tab]");
-  await newTabTarget.waitFor();
-  const newTabBox = await newTabTarget.boundingBox();
-  assert(newTabBox);
+  await activityTarget.scrollIntoViewIfNeeded();
+  const lastTab = await activityTarget.boundingBox();
+  assert(lastTab);
   await page.mouse.move(
-    newTabBox.x + newTabBox.width / 2,
-    newTabBox.y + newTabBox.height / 2,
+    lastTab.x + lastTab.width - 5,
+    lastTab.y + lastTab.height / 2,
   );
-  assert.equal(await newTabTarget.getAttribute("data-layout-over"), "true");
+  const lastSlot = activityTarget.locator(
+    "xpath=self::*[@data-layout-new-tab-slot='after']",
+  );
+  await lastSlot.waitFor();
+  assert.equal(
+    await lastSlot.evaluate(
+      (element) => getComputedStyle(element, "::after").borderTopStyle,
+    ),
+    "dashed",
+  );
   await page.mouse.up();
   const attachmentsTab = dialog.getByRole("button", {
     name: "Anhänge",
@@ -418,15 +431,55 @@ try {
   assert.equal(await commentsTab.getAttribute("aria-current"), "true");
 
   await grab(relationships.getByRole("heading", { name: "Beziehungen" }));
-  const actualTab = await attachmentsTab.boundingBox();
-  assert(actualTab);
+  const activitySlot = await activityTarget.boundingBox();
+  assert(activitySlot);
   await page.mouse.move(
-    actualTab.x + actualTab.width / 2,
-    actualTab.y + actualTab.height / 2,
+    activitySlot.x + 5,
+    activitySlot.y + activitySlot.height / 2,
+  );
+  await dialog
+    .locator(
+      '[data-layout-region="activity"][data-layout-new-tab-slot="before"]',
+    )
+    .waitFor();
+  await page.mouse.up();
+  const tabIds = async () =>
+    sortedTabs.evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("data-layout-region")),
+    );
+  const relationshipsTab = dialog.getByRole("button", {
+    name: "Beziehungen",
+    exact: true,
+  });
+  await relationshipsTab.waitFor();
+  assert.deepEqual(await tabIds(), [
+    "tab:attachments",
+    "comments",
+    "tab:relations",
+    "activity",
+  ]);
+  assert.equal(await relationshipsTab.getAttribute("aria-current"), "true");
+
+  await attachmentsTab.click();
+  await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+  const attachmentsBody = attachmentsGroup.locator(
+    '[data-layout-field="attachments"]',
+  );
+  await attachmentsBody.scrollIntoViewIfNeeded();
+  const attachmentsBodyBox = await attachmentsBody.boundingBox();
+  assert(attachmentsBodyBox);
+  await page.mouse.move(
+    attachmentsBodyBox.x + attachmentsBodyBox.width / 2,
+    attachmentsBodyBox.y + 5,
   );
   await page.mouse.up();
-  await attachmentsGroup.locator('[data-layout-field="relations"]').waitFor();
-  assert.equal(await attachmentsTab.getAttribute("aria-current"), "true");
+  await attachmentsGroup.locator('[data-layout-field="subIssues"]').waitFor();
+  assert.deepEqual(await tabIds(), [
+    "tab:attachments",
+    "comments",
+    "tab:relations",
+    "activity",
+  ]);
   await reset.click();
   await attachmentsTab.waitFor({ state: "detached" });
   await sortedTabs
@@ -434,7 +487,7 @@ try {
     .getByRole("button", { name: "Kommentare", exact: true })
     .waitFor();
   console.log(
-    "Passed: modal drag, protected discussion fields, reordering tabs, and adding content to existing and new tabs.",
+    "Passed: modal drag, protected discussion fields, reordering tabs, creating tabs between other tabs and at the end, and dropping into existing tab content.",
   );
 } finally {
   await browser?.close();

@@ -14,18 +14,29 @@ export const ISSUE_LAYOUT_FIELDS = [
   ...DISCUSSION_FIELDS,
 ] as const;
 export type IssueLayoutField = (typeof ISSUE_LAYOUT_FIELDS)[number];
-export type IssueLayoutTab = DiscussionField | `tab:${IssueLayoutField}`;
+export type IssueLayoutTab =
+  | DiscussionField
+  | `tab:${IssueLayoutField}`
+  | `tab:${IssueLayoutField}:${number}`;
+export type IssueLayoutRegion = "main" | "sidebar" | IssueLayoutTab;
 
-const ISSUE_LAYOUT_TABS = [
-  ...DISCUSSION_FIELDS,
-  ...ISSUE_LAYOUT_FIELDS.map((field) => `tab:${field}` as const),
-] as const;
-export const ISSUE_LAYOUT_REGIONS = [
-  "main",
-  "sidebar",
-  ...ISSUE_LAYOUT_TABS,
-] as const;
-export type IssueLayoutRegion = (typeof ISSUE_LAYOUT_REGIONS)[number];
+function isTabId(value: unknown): value is IssueLayoutTab {
+  if (typeof value !== "string") return false;
+  if (isDiscussionField(value)) return true;
+  const [prefix, field, suffix, ...rest] = value.split(":");
+  return (
+    prefix === "tab" &&
+    rest.length === 0 &&
+    ISSUE_LAYOUT_FIELDS.some((key) => key === field) &&
+    (suffix === undefined || /^[1-9]\d?$/.test(suffix))
+  );
+}
+
+export function isIssueLayoutRegion(
+  value: unknown,
+): value is IssueLayoutRegion {
+  return value === "main" || value === "sidebar" || isTabId(value);
+}
 
 const DEFAULT_DISCUSSION_FIELDS = DISCUSSION_FIELDS.map((field) => ({
   field,
@@ -52,10 +63,26 @@ export function issueLayoutTabs(layout: IssueLayout): IssueLayoutTab[] {
 }
 
 export function issueLayoutTabMessage(tab: IssueLayoutTab) {
-  const key = ISSUE_LAYOUT_FIELDS.find((field) => `tab:${field}` === tab);
+  const [, field] = tab.split(":");
+  const key = ISSUE_LAYOUT_FIELDS.find((key) => key === field);
   return issueLayoutFieldMessage(
     key ?? (tab === "activity" ? "activity" : "comments"),
   );
+}
+
+export function nextIssueLayoutTab(
+  layout: IssueLayout,
+  field: IssueLayoutField,
+): IssueLayoutTab {
+  const taken = new Set(issueLayoutTabs(layout));
+  let index = isDiscussionField(field) ? 2 : 1;
+  let tab: IssueLayoutTab =
+    index === 1 ? `tab:${field}` : `tab:${field}:${index}`;
+  while (taken.has(tab)) {
+    index += 1;
+    tab = `tab:${field}:${index}`;
+  }
+  return tab;
 }
 
 export const issueLayoutSchema = z
@@ -64,13 +91,13 @@ export const issueLayoutSchema = z
       .array(
         z.object({
           field: z.enum(ISSUE_LAYOUT_FIELDS),
-          region: z.enum(ISSUE_LAYOUT_REGIONS),
+          region: z.custom<IssueLayoutRegion>(isIssueLayoutRegion),
         }),
       )
       .max(ISSUE_LAYOUT_FIELDS.length),
     tabOrder: z
-      .array(z.enum(ISSUE_LAYOUT_TABS))
-      .max(ISSUE_LAYOUT_TABS.length)
+      .array(z.custom<IssueLayoutTab>(isTabId))
+      .max(ISSUE_LAYOUT_FIELDS.length + DISCUSSION_FIELDS.length)
       .optional(),
   })
   .refine(

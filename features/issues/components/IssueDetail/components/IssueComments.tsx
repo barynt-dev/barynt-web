@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon } from "@iconify/react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -514,16 +513,14 @@ export function IssueActivityField({
 export function IssueDiscussionTabs({
   tab,
   onSelect,
-  dropTab,
   tabs,
-  newTabTarget,
+  insertFieldTab,
   reorder,
 }: {
   tab: IssueLayoutTab;
   onSelect: (tab: IssueLayoutTab) => void;
-  dropTab?: IssueLayoutTab | null;
   tabs?: readonly IssueLayoutTab[];
-  newTabTarget?: boolean;
+  insertFieldTab?: { before?: IssueLayoutTab };
   reorder?: {
     source?: IssueLayoutTab;
     before?: IssueLayoutTab;
@@ -548,9 +545,16 @@ export function IssueDiscussionTabs({
           active={tab === id}
           onSelect={() => onSelect(id)}
           className={styles.issueLayoutTab}
-          data-layout-region={dropTab !== undefined ? id : undefined}
-          data-layout-tab={dropTab !== undefined || undefined}
-          data-layout-over={dropTab === id || undefined}
+          data-layout-region={reorder ? id : undefined}
+          data-layout-new-tab-slot={
+            insertFieldTab?.before === id
+              ? "before"
+              : insertFieldTab &&
+                  !insertFieldTab.before &&
+                  index === (tabs?.length ?? 0) - 1
+                ? "after"
+                : undefined
+          }
           data-layout-sortable={!!reorder || undefined}
           data-layout-tab-moving={reorder?.source === id || undefined}
           data-layout-tab-insert={
@@ -579,19 +583,9 @@ export function IssueDiscussionTabs({
           }
         >
           {t(issueLayoutTabMessage(id))}
+          {id.split(":")[2] && ` (${id.split(":")[2]})`}
         </Tab>
       ))}
-      {newTabTarget !== undefined && (
-        <span
-          className={`${styles.issueLayoutTab} ${styles.issueLayoutNewTab}`}
-          data-layout-tab
-          data-layout-new-tab
-          data-layout-over={newTabTarget || undefined}
-        >
-          <Icon icon="lucide:plus" width={15} aria-hidden="true" />
-          {t("issueLayout.newTabDrop")}
-        </span>
-      )}
     </Tabs>
   );
 }
