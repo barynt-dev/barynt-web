@@ -50,9 +50,11 @@ interface LayoutDrop {
   before?: IssueLayoutField;
   tab?: boolean;
   tabBefore?: IssueLayoutTab;
+  tabHeader?: boolean;
 }
 
 const TAB_DROP_MARGIN = 12;
+const TAB_HOVER_DELAY = 550;
 
 function issueLayoutScrollers(target: Element) {
   const scroller = target.closest<HTMLElement>(
@@ -214,7 +216,9 @@ export function CustomIssueBody({
     frameHeight?: number;
     origin: LayoutDrop;
     over?: LayoutDrop;
+    openedTab?: IssueLayoutTab;
   } | null>(null);
+  const shownTab = drag?.openedTab ?? tab;
   const [tabDrag, setTabDrag] = useState<{
     source: IssueLayoutTab;
     width: number;
@@ -276,6 +280,7 @@ export function CustomIssueBody({
     x: number,
     y: number,
     field: IssueLayoutField,
+    openedTab?: IssueLayoutTab,
   ): LayoutDrop | undefined {
     if (!target || !root.current?.contains(target)) return;
     const pane = target.closest<HTMLElement>(
@@ -293,6 +298,10 @@ export function CustomIssueBody({
         y >= Math.max(viewport.top, rect.top - TAB_DROP_MARGIN) &&
         y <= Math.min(viewport.bottom, rect.bottom + TAB_DROP_MARGIN)
       ) {
+        const header = target.closest<HTMLElement>("[data-layout-sortable]");
+        if (header && openedTab && header.dataset.layoutRegion === openedTab) {
+          return { region: openedTab, tabHeader: true };
+        }
         return {
           region: nextIssueLayoutTab(layout, field),
           tab: true,
@@ -381,7 +390,38 @@ export function CustomIssueBody({
       region: origin.region,
       before: siblings[siblings.indexOf(origin) + 1]?.field,
     };
+    let hoveredTab: IssueLayoutTab | undefined;
+    let openedTab: IssueLayoutTab | undefined;
+    let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function watchTab(target: Element | null, x: number) {
+      const header = root.current?.contains(target)
+        ? target?.closest<HTMLElement>("[data-layout-sortable]")
+        : undefined;
+      const rect = header?.getBoundingClientRect();
+      const next =
+        rect && x > rect.left + 8 && x < rect.right - 8
+          ? tabs.find((id) => id === header?.dataset.layoutRegion)
+          : undefined;
+      if (next === hoveredTab) return;
+      clearTimeout(hoverTimer);
+      hoveredTab = next;
+      if (!next || next === openedTab) return;
+      hoverTimer = setTimeout(() => {
+        openedTab = next;
+        setDrag(
+          (current) =>
+            current && {
+              ...current,
+              openedTab: next,
+              over: { region: next, tabHeader: true },
+            },
+        );
+      }, TAB_HOVER_DELAY);
+    }
+
     const end = () => {
+      clearTimeout(hoverTimer);
       cleanupDrag.current = null;
       setDrag(null);
     };
@@ -391,13 +431,15 @@ export function CustomIssueBody({
       onStart: () =>
         setDrag({ field, height, frameHeight, origin: initial, over: initial }),
       onMove: (x, y, target) => {
-        const over = targetAt(target, x, y, field) ?? initial;
+        watchTab(target, x);
+        const over = targetAt(target, x, y, field, openedTab) ?? initial;
         setDrag((current) => {
           if (
             !current ||
             (current.over?.region === over?.region &&
               current.over?.before === over?.before &&
               current.over?.tab === over?.tab &&
+              current.over?.tabHeader === over?.tabHeader &&
               current.over?.tabBefore === over?.tabBefore)
           )
             return current;
@@ -405,13 +447,14 @@ export function CustomIssueBody({
         });
       },
       onDrop: (x, y, target) => {
-        const hit = targetAt(target, x, y, field);
+        const hit = targetAt(target, x, y, field, openedTab);
         // Inserting the placeholder moves the surrounding rows. Commit the
         // displayed slot when the pointer is still in that region.
         const over =
           hit &&
           displayedDrop.current?.region === hit.region &&
-          displayedDrop.current.tab === hit.tab
+          displayedDrop.current.tab === hit.tab &&
+          displayedDrop.current.tabHeader === hit.tabHeader
             ? displayedDrop.current
             : hit;
         end();
@@ -526,7 +569,7 @@ export function CustomIssueBody({
     region: IssueLayoutRegion,
     presentation: IssueDetailLayout,
   ) {
-    const active = !isIssueLayoutTab(region) || region === tab;
+    const active = !isIssueLayoutTab(region) || region === shownTab;
     // Preserve an unfinished comment when switching groups. Other fields
     // mount only in the active group so their shortcuts target visible UI.
     const entries = fields.filter(
@@ -534,14 +577,24 @@ export function CustomIssueBody({
         entry.region === region && (active || entry.field === "comments"),
     );
     if (!entries.length && !drag && !tabDrag) return null;
+    const keepSource =
+      drag?.openedTab &&
+      drag.over &&
+      isIssueLayoutTab(drag.over.region) &&
+      !isIssueLayoutTab(drag.origin.region) &&
+      drag.origin.region === region;
     const preview =
-      tabDrag?.outside ?? (drag?.over?.tab ? drag.origin : drag?.over);
+      tabDrag?.outside ??
+      (drag?.over?.tab || drag?.over?.tabHeader || keepSource
+        ? drag?.origin
+        : drag?.over);
     const over = preview?.region === region ? preview : undefined;
     const placeholder = over && (
       <div
         key="placeholder"
         className={styles.issueLayoutPlaceholder}
-        data-layout-placeholder
+        data-layout-placeholder={!keepSource || undefined}
+        data-layout-spacer={keepSource || undefined}
         data-layout-before={over.before}
         style={{ height: tabDrag?.height ?? drag?.height }}
         aria-hidden="true"
@@ -623,7 +676,9 @@ export function CustomIssueBody({
               {renderField(
                 field,
                 presentation,
-                active && (!tabDrag?.outside || region !== tabDrag.source),
+                active &&
+                  (!isIssueLayoutTab(region) || region === tab) &&
+                  (!tabDrag?.outside || region !== tabDrag.source),
               )}
             </div>
           ))
@@ -644,9 +699,9 @@ export function CustomIssueBody({
       <IssueTitle title={issue.title} readOnly={readOnly} onPatch={onPatch} />
       {renderRegion("main", "column")}
       {stacked && sidebar}
-      <section className={styles.comments} data-layout-region={tab}>
+      <section className={styles.comments} data-layout-region={shownTab}>
         <IssueDiscussionTabs
-          tab={tab}
+          tab={shownTab}
           tabs={tabs}
           reorder={{
             source: tabDrag?.over ? tabDrag.source : undefined,
@@ -671,7 +726,7 @@ export function CustomIssueBody({
           onSelect={(tab) => setSelection({ link: linkedComment, tab })}
         />
         {tabs.map((region) => (
-          <div key={region} hidden={region !== tab}>
+          <div key={region} hidden={region !== shownTab}>
             {renderRegion(region, "column")}
           </div>
         ))}

@@ -1971,6 +1971,10 @@
   background: color-mix(in oklab, var(--primary) 6%, transparent);
 }
 
+.issueLayoutPlaceholder[data-layout-spacer] {
+  visibility: hidden;
+}
+
 .issueLayoutTabSlot {
   flex: 0 0 6.5rem;
   margin-block: 0.375rem;

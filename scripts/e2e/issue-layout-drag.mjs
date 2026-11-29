@@ -492,8 +492,31 @@ try {
   ]);
   assert.equal(await relationshipsTab.getAttribute("aria-current"), "true");
 
-  await attachmentsTab.click();
-  await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+  async function openAttachmentsWhileDragging() {
+    await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+    await attachmentsTab.scrollIntoViewIfNeeded();
+    const header = await attachmentsTab.boundingBox();
+    assert(header);
+    await page.mouse.move(
+      header.x + header.width / 2,
+      header.y + header.height / 2,
+    );
+    await attachmentsGroup
+      .locator('[data-layout-field="attachments"]')
+      .waitFor();
+    assert.equal(await attachmentsTab.getAttribute("aria-current"), "true");
+  }
+  await openAttachmentsWhileDragging();
+  const subTaskPreview = page.locator(
+    'body > [data-layout-field="subIssues"][aria-hidden="true"]',
+  );
+  await cancel(subTaskPreview);
+  assert.equal(
+    await relationshipsTab.getAttribute("aria-current"),
+    "true",
+    "Escape restores the previously selected tab",
+  );
+  await openAttachmentsWhileDragging();
   const attachmentsBody = attachmentsGroup.locator(
     '[data-layout-field="attachments"]',
   );
