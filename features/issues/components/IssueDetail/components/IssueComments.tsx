@@ -6,13 +6,13 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { ModalShortcut } from "@/components/ui/layout/Modal/components/ModalFooter";
 import { CommandsButton } from "@/components/ui/layout/RichTextEditor/components/CommandsButton";
 import type {
   RichTextEditorHandle,
   UploadedAttachment,
 } from "@/components/ui/layout/RichTextEditor/RichTextEditor";
+import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
 import { ActivityFeed } from "@/features/audit/components/ActivityFeed/ActivityFeed";
 import {
   addComment,
@@ -324,17 +324,18 @@ export function IssueComments({
 
   return (
     <section className={styles.comments}>
-      <header className={styles.sectionHead}>
-        <SegmentedControl
-          items={[
-            { value: "comments", label: t("comments.title") },
-            { value: "activity", label: t("issueActivity.title") },
-          ]}
-          value={tab}
-          onChange={(value) => setTab(value as "comments" | "activity")}
-          variant="surface"
-        />
-      </header>
+      <Tabs
+        indicator="top"
+        label={`${t("comments.title")} / ${t("issueActivity.title")}`}
+        className={styles.commentsTabs}
+      >
+        <Tab active={tab === "comments"} onSelect={() => setTab("comments")}>
+          {t("comments.title")}
+        </Tab>
+        <Tab active={tab === "activity"} onSelect={() => setTab("activity")}>
+          {t("issueActivity.title")}
+        </Tab>
+      </Tabs>
 
       {tab === "comments" ? (
         comments.length === 0 ? (
