@@ -1895,8 +1895,9 @@
   touch-action: none;
 }
 
-.issueLayoutRemove {
+.issueLayoutField > .issueLayoutRemove {
   inset-inline-start: 100%;
+  height: 1.125rem;
 }
 
 .issueLayoutDropZone {
