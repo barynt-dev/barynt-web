@@ -331,7 +331,10 @@ export function IssueComments({
   };
 
   return (
-    <section className={styles.comments}>
+    <section
+      className={styles.comments}
+      data-layout-region={layoutTabs ? tab : undefined}
+    >
       <Tabs
         indicator="top"
         label={`${t("comments.title")} / ${t("issueActivity.title")}`}

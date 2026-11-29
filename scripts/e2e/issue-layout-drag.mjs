@@ -140,11 +140,27 @@ try {
 
   const rect = await status.boundingBox();
   assert(rect);
+  const dialogTop = (await dialog.boundingBox())?.y;
+  const main = dialog.locator('[data-layout-list][data-layout-region="main"]');
+  const mainRect = await main.boundingBox();
+  assert(mainRect);
+  await page.mouse.move(
+    mainRect.x + mainRect.width / 2,
+    rect.y + rect.height / 4,
+    {
+      steps: 8,
+    },
+  );
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 4, {
-    steps: 1,
+    steps: 12,
   });
   const slot = aside.locator("[data-layout-placeholder]");
   await slot.waitFor();
+  assert.equal(
+    (await dialog.boundingBox())?.y,
+    dialogTop,
+    "The dialog stays in place while the field crosses columns",
+  );
   assert.deepEqual(
     await slot.evaluate((element) => ({
       border: getComputedStyle(element).borderTopStyle,
@@ -156,6 +172,16 @@ try {
   assert.equal(
     await aside.evaluate((element) => getComputedStyle(element).outlineStyle),
     "none",
+  );
+  const slotBox = await slot.boundingBox();
+  assert(slotBox);
+  await page.mouse.move(slotBox.x + slotBox.width / 2, slotBox.y - 2, {
+    steps: 4,
+  });
+  assert.equal(
+    await slot.getAttribute("data-layout-before"),
+    "status",
+    "The gap above the slot retains the same destination",
   );
   if (process.env.E2E_SCREENSHOT)
     await page.screenshot({ path: process.env.E2E_SCREENSHOT });
@@ -175,10 +201,34 @@ try {
 
   await grab(heading);
   await issuePreview.waitFor();
+  const sidebar = aside.locator("xpath=ancestor::aside");
+  const sidebarBox = await sidebar.boundingBox();
+  assert(sidebarBox);
+  await page.mouse.move(
+    sidebarBox.x + sidebarBox.width / 2,
+    sidebarBox.y + sidebarBox.height - 65,
+    { steps: 12 },
+  );
+  await aside
+    .locator("[data-layout-placeholder]:not([data-layout-before])")
+    .waitFor();
+  await page.mouse.up();
+  await reset.waitFor();
+  assert.equal(
+    await aside
+      .locator("[data-layout-field]")
+      .last()
+      .getAttribute("data-layout-field"),
+    "description",
+  );
+  await reset.click();
+
+  await grab(heading);
+  await issuePreview.waitFor();
   await cancel(issuePreview);
   assert.equal(await reset.count(), 0, "Cancelling does not change the layout");
   console.log(
-    "Passed: board preview reference, modal paint order, dashed insertion slot, drop, reset, and Escape.",
+    "Passed: board preview, modal paint order, slow drag, stable slot gaps, drop in blank sidebar, reset, and Escape.",
   );
 } finally {
   await browser?.close();

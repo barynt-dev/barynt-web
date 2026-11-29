@@ -2,13 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import {
-  Fragment,
-  type PointerEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import {
   ISSUE_LAYOUT_REGIONS,
@@ -39,8 +33,7 @@ import type { IssueDetailLayout } from "./types";
 
 interface LayoutDrop {
   region: IssueLayoutRegion;
-  field?: IssueLayoutField;
-  side?: "above" | "below";
+  before?: IssueLayoutField;
   tab?: boolean;
 }
 
@@ -145,6 +138,7 @@ export function CustomIssueBody({
   const [drag, setDrag] = useState<{
     field: IssueLayoutField;
     height: number;
+    frameHeight?: number;
     origin: LayoutDrop;
     over?: LayoutDrop;
   } | null>(null);
@@ -177,48 +171,53 @@ export function CustomIssueBody({
   function targetAt(target: Element | null, y: number): LayoutDrop | undefined {
     if (!target || !root.current?.contains(target)) return;
     const area = target.closest<HTMLElement>("[data-layout-region]");
-    const region = ISSUE_LAYOUT_REGIONS.find(
-      (id) => id === area?.dataset.layoutRegion,
+    const pane = target.closest<HTMLElement>(
+      `.${styles.sidebar}, .${styles.main}, .${styles.body}`,
     );
+    const region =
+      ISSUE_LAYOUT_REGIONS.find((id) => id === area?.dataset.layoutRegion) ??
+      (pane?.classList.contains(styles.sidebar)
+        ? "sidebar"
+        : pane
+          ? "main"
+          : undefined);
     if (!region) return;
     if (area?.hasAttribute("data-layout-tab")) return { region, tab: true };
-    const slot = target.closest<HTMLElement>("[data-layout-placeholder]");
+
+    const list = root.current.querySelector<HTMLElement>(
+      `[data-layout-list][data-layout-region="${region}"]`,
+    );
+    if (!list) return { region };
+
+    // Read the insertion slot from the region as a whole. The placeholder and
+    // its surrounding gaps belong to one slot, even when the cursor moves
+    // between DOM children or the preview shifts the neighboring fields.
+    const children = Array.from(list.children);
+    const slot = children.find((child) =>
+      child.hasAttribute("data-layout-placeholder"),
+    );
     if (slot) {
-      const field = fields.find(
-        (entry) => entry.field === slot.dataset.layoutAnchor,
-      )?.field;
-      return {
-        region,
-        field,
-        side:
-          slot.dataset.layoutSide === "above"
-            ? "above"
-            : field
-              ? "below"
-              : undefined,
-      };
+      const { top, bottom } = slot.getBoundingClientRect();
+      const gap = Number.parseFloat(getComputedStyle(list).rowGap) || 0;
+      if (y >= top - gap / 2 && y <= bottom + gap / 2) {
+        const before = fields.find(
+          ({ field }) => field === slot.getAttribute("data-layout-before"),
+        )?.field;
+        return { region, before };
+      }
     }
-    const row = target.closest<HTMLElement>("[data-layout-field]");
-    const field = fields.find(
-      (entry) => entry.field === row?.dataset.layoutField,
-    )?.field;
-    if (!field || !row) {
-      const next = Array.from(
-        area?.querySelectorAll<HTMLElement>(
-          "[data-layout-field]:not([data-layout-dragging])",
-        ) ?? [],
-      ).find((entry) => y < entry.getBoundingClientRect().top);
+    for (const child of children) {
+      if (child.hasAttribute("data-layout-dragging")) continue;
       const before = fields.find(
-        (entry) => entry.field === next?.dataset.layoutField,
+        ({ field }) => field === child.getAttribute("data-layout-field"),
       )?.field;
-      return before ? { region, field: before, side: "above" } : { region };
+      if (!before) continue;
+      const rect = child.getBoundingClientRect();
+      if (rect.height > 0 && y < rect.top + rect.height / 2) {
+        return { region, before };
+      }
     }
-    const rect = row.getBoundingClientRect();
-    return {
-      region,
-      field,
-      side: y < rect.top + rect.height / 2 ? "above" : "below",
-    };
+    return { region };
   }
 
   function startFieldDrag(
@@ -241,7 +240,16 @@ export function CustomIssueBody({
     const origin = fields.find((entry) => entry.field === field);
     if (!origin) return;
     const height = source.getBoundingClientRect().height;
-    const initial: LayoutDrop = { region: origin.region, field, side: "above" };
+    // A centered dialog would otherwise shrink and move when a tall field
+    // crosses into the sidebar, taking the drop targets with it.
+    const frameHeight = root.current?.closest(`.${styles.expanded}`)
+      ? root.current.getBoundingClientRect().height
+      : undefined;
+    const siblings = fields.filter((entry) => entry.region === origin.region);
+    const initial: LayoutDrop = {
+      region: origin.region,
+      before: siblings[siblings.indexOf(origin) + 1]?.field,
+    };
     const end = () => {
       cleanupDrag.current = null;
       setDrag(null);
@@ -249,15 +257,15 @@ export function CustomIssueBody({
     cleanupDrag.current = startPointerDrag(event, {
       source,
       ghostClass: styles.issueLayoutGhost,
-      onStart: () => setDrag({ field, height, origin: initial, over: initial }),
+      onStart: () =>
+        setDrag({ field, height, frameHeight, origin: initial, over: initial }),
       onMove: (_x, y, target) => {
         const over = targetAt(target, y) ?? initial;
         setDrag((current) => {
           if (
             !current ||
             (current.over?.region === over?.region &&
-              current.over?.field === over?.field &&
-              current.over?.side === over?.side &&
+              current.over?.before === over?.before &&
               current.over?.tab === over?.tab)
           )
             return current;
@@ -269,20 +277,13 @@ export function CustomIssueBody({
         // Inserting the placeholder moves the surrounding rows. Commit the
         // displayed slot when the pointer is still in that region.
         const over =
-          hit && displayedDrop.current?.region === hit.region
+          hit &&
+          displayedDrop.current?.region === hit.region &&
+          displayedDrop.current.tab === hit.tab
             ? displayedDrop.current
             : hit;
         end();
-        if (!over || over.field === field) return;
-        const entries = fields.filter(
-          (entry) => entry.region === over.region && entry.field !== field,
-        );
-        const index = entries.findIndex((entry) => entry.field === over.field);
-        const before =
-          index < 0
-            ? undefined
-            : entries[index + Number(over.side === "below")]?.field;
-        move(field, over.region, before);
+        if (over) move(field, over.region, over.before);
       },
       onCancel: end,
     });
@@ -298,10 +299,10 @@ export function CustomIssueBody({
     const over = preview?.region === region ? preview : undefined;
     const placeholder = drag && over && (
       <div
+        key="placeholder"
         className={styles.issueLayoutPlaceholder}
         data-layout-placeholder
-        data-layout-anchor={over.field}
-        data-layout-side={over.side}
+        data-layout-before={over.before}
         style={{ height: drag.height }}
         aria-hidden="true"
       />
@@ -310,14 +311,12 @@ export function CustomIssueBody({
       <div
         className={styles.issueLayoutRegion}
         data-layout-region={region}
-        data-layout-over={
-          (drag?.over?.region === region && !drag.over.field) || undefined
-        }
+        data-layout-list
       >
-        {entries.map(({ field }, index) => (
-          <Fragment key={field}>
-            {over?.field === field && over.side === "above" && placeholder}
+        {entries
+          .map(({ field }, index) => (
             <div
+              key={field}
               className={styles.issueLayoutField}
               data-layout-field={field}
               data-layout-dragging={drag?.field === field || undefined}
@@ -373,10 +372,11 @@ export function CustomIssueBody({
               />
               {renderField(field, presentation)}
             </div>
-            {over?.field === field && over.side === "below" && placeholder}
-          </Fragment>
-        ))}
-        {!over?.field && placeholder}
+          ))
+          .flatMap((row) =>
+            row.key === over?.before ? [placeholder, row] : [row],
+          )}
+        {over && !over.before && placeholder}
         {drag && (
           <div className={styles.issueLayoutDropZone} aria-hidden="true" />
         )}
@@ -406,11 +406,11 @@ export function CustomIssueBody({
         layoutTabs={{
           comments: {
             content: renderRegion("comments", "column"),
-            highlight: drag?.over?.region === "comments" && !drag.over.field,
+            highlight: drag?.over?.region === "comments" && !!drag.over.tab,
           },
           activity: {
             content: renderRegion("activity", "column"),
-            highlight: drag?.over?.region === "activity" && !drag.over.field,
+            highlight: drag?.over?.region === "activity" && !!drag.over.tab,
           },
         }}
       />
@@ -422,7 +422,11 @@ export function CustomIssueBody({
       <div className={styles.body}>{main}</div>
     </div>
   ) : (
-    <div ref={root} className={styles.split}>
+    <div
+      ref={root}
+      className={styles.split}
+      style={{ height: drag?.frameHeight }}
+    >
       <div className={styles.main}>{main}</div>
       {sidebar && (
         <IssueSidebar
