@@ -4,10 +4,14 @@ import {
   type DetailFieldKey,
 } from "@/features/projects/detail-fields";
 
+export const DISCUSSION_FIELDS = ["comments", "activity"] as const;
+export type DiscussionField = (typeof DISCUSSION_FIELDS)[number];
+
 export const ISSUE_LAYOUT_FIELDS = [
   ...DETAIL_FIELD_KEYS,
   "subIssues",
   "details",
+  ...DISCUSSION_FIELDS,
 ] as const;
 export const ISSUE_LAYOUT_REGIONS = [
   "main",
@@ -18,6 +22,15 @@ export const ISSUE_LAYOUT_REGIONS = [
 
 export type IssueLayoutField = (typeof ISSUE_LAYOUT_FIELDS)[number];
 export type IssueLayoutRegion = (typeof ISSUE_LAYOUT_REGIONS)[number];
+
+const DEFAULT_DISCUSSION_FIELDS = DISCUSSION_FIELDS.map((field) => ({
+  field,
+  region: field,
+}));
+
+export function isDiscussionField(field: string): field is DiscussionField {
+  return field === "comments" || field === "activity";
+}
 
 export const issueLayoutSchema = z
   .object({
@@ -33,7 +46,15 @@ export const issueLayoutSchema = z
   .refine(
     ({ fields }) =>
       new Set(fields.map(({ field }) => field)).size === fields.length,
-  );
+  )
+  .transform(({ fields }) => ({
+    fields: [
+      ...fields,
+      ...DEFAULT_DISCUSSION_FIELDS.filter(
+        (entry) => !fields.some(({ field }) => field === entry.field),
+      ),
+    ],
+  }));
 
 export type IssueLayout = z.infer<typeof issueLayoutSchema>;
 
@@ -58,6 +79,7 @@ export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
         "details",
       ] as const
     ).map((field) => ({ field, region: "sidebar" as const })),
+    ...DEFAULT_DISCUSSION_FIELDS,
   ],
 };
 
@@ -67,11 +89,14 @@ export function isIssueLayoutFieldVisible(
 ): boolean {
   return (
     field === "details" ||
+    isDiscussionField(field) ||
     visibleFields.has(field === "subIssues" ? "relations" : field)
   );
 }
 
 export function issueLayoutFieldMessage(field: IssueLayoutField) {
+  if (field === "comments") return "comments.title";
+  if (field === "activity") return "issueActivity.title";
   if (field === "subIssues") return "relations.subIssues";
   if (field === "relations" || field === "attachments")
     return `${field}.title` as const;

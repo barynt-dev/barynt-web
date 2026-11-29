@@ -1,14 +1,18 @@
 "use client";
 
 import { Icon } from "@iconify/react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import {
+  DISCUSSION_FIELDS,
+  type DiscussionField,
   ISSUE_LAYOUT_REGIONS,
   type IssueLayout,
   type IssueLayoutField,
   type IssueLayoutRegion,
+  isDiscussionField,
   isIssueLayoutFieldVisible,
   issueLayoutFieldMessage,
   moveIssueLayoutField,
@@ -20,7 +24,11 @@ import type { IssueDetail } from "@/types";
 import { startPointerDrag } from "../Board/pointerDrag";
 import { useDragAutoScroll } from "../Board/useDragAutoScroll";
 import { IssueAttachments } from "./components/IssueAttachments";
-import { IssueComments } from "./components/IssueComments";
+import {
+  IssueActivityField,
+  IssueCommentField,
+  IssueDiscussionTabs,
+} from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
 import { IssueLabels } from "./components/IssueLabels";
 import { IssueMeta } from "./components/IssueMeta";
@@ -75,8 +83,54 @@ export function CustomIssueBody({
 }: CustomIssueBodyProps) {
   const readOnly = !issue.access.canEdit;
 
-  function renderField(key: IssueLayoutField, layout: IssueDetailLayout) {
+  const linkedComment = useSearchParams().get("comment");
+  const commentRegion = layout.fields.find(
+    ({ field }) => field === "comments",
+  )?.region;
+  const [selection, setSelection] = useState<{
+    link: string | null;
+    tab: DiscussionField;
+  }>();
+  const tab =
+    selection && selection.link === linkedComment
+      ? selection.tab
+      : linkedComment && commentRegion && isDiscussionField(commentRegion)
+        ? commentRegion
+        : "comments";
+
+  function renderField(
+    key: IssueLayoutField,
+    layout: IssueDetailLayout,
+    active: boolean,
+  ) {
     switch (key) {
+      case "comments":
+        return (
+          <IssueCommentField
+            issueId={issue.id}
+            workspaceId={data.workspaceId}
+            identifier={identifier}
+            comments={issue.comments}
+            members={data.members}
+            me={data.me}
+            data={data}
+            canUpdateAnyComment={issue.access.canUpdateAnyComment}
+            canDeleteAnyComment={issue.access.canDeleteAnyComment}
+            onSubmit={onComment}
+            onRefresh={onRefresh}
+            active={active}
+            showHeading
+          />
+        );
+      case "activity":
+        return (
+          <IssueActivityField
+            activity={issue.activity}
+            workspaceId={data.workspaceId}
+            showHeading
+          />
+        );
+
       case "details":
         return <IssueMeta issue={issue} data={data} layout={layout} />;
       case "description":
@@ -298,7 +352,13 @@ export function CustomIssueBody({
     region: IssueLayoutRegion,
     presentation: IssueDetailLayout,
   ) {
-    const entries = fields.filter((entry) => entry.region === region);
+    const active = !isDiscussionField(region) || region === tab;
+    // Preserve an unfinished comment when switching groups. Other fields
+    // mount only in the active group so their shortcuts target visible UI.
+    const entries = fields.filter(
+      (entry) =>
+        entry.region === region && (active || entry.field === "comments"),
+    );
     if (!entries.length && !drag) return null;
     const preview = drag?.over?.tab ? drag.origin : drag?.over;
     const over = preview?.region === region ? preview : undefined;
@@ -330,52 +390,60 @@ export function CustomIssueBody({
               <span className={styles.issueLayoutGrip} aria-hidden="true">
                 <Icon icon="lucide:grip-vertical" width={13} />
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={controls.pending}
-                className={styles.issueLayoutRemove}
-                icon={<Icon icon="lucide:x" width={15} />}
-                title={t("issueLayout.remove", { field: label(field) })}
-                aria-label={t("issueLayout.remove", { field: label(field) })}
-                aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget || controls.pending)
-                    return;
-                  const direction = {
-                    ArrowUp: -1,
-                    ArrowDown: 1,
-                    ArrowLeft: -1,
-                    ArrowRight: 1,
-                  }[event.key];
-                  if (!direction) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                    const next =
-                      ISSUE_LAYOUT_REGIONS[
-                        ISSUE_LAYOUT_REGIONS.indexOf(region) + direction
-                      ];
-                    if (next) move(field, next);
-                    return;
+              {!isDiscussionField(field) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={controls.pending}
+                  className={styles.issueLayoutRemove}
+                  icon={<Icon icon="lucide:x" width={15} />}
+                  title={t("issueLayout.remove", { field: label(field) })}
+                  aria-label={t("issueLayout.remove", { field: label(field) })}
+                  aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                  onKeyDown={(event) => {
+                    if (
+                      event.target !== event.currentTarget ||
+                      controls.pending
+                    )
+                      return;
+                    const direction = {
+                      ArrowUp: -1,
+                      ArrowDown: 1,
+                      ArrowLeft: -1,
+                      ArrowRight: 1,
+                    }[event.key];
+                    if (!direction) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (
+                      event.key === "ArrowLeft" ||
+                      event.key === "ArrowRight"
+                    ) {
+                      const next =
+                        ISSUE_LAYOUT_REGIONS[
+                          ISSUE_LAYOUT_REGIONS.indexOf(region) + direction
+                        ];
+                      if (next) move(field, next);
+                      return;
+                    }
+                    if (entries[index + direction]) {
+                      move(
+                        field,
+                        region,
+                        entries[index + (direction < 0 ? -1 : 2)]?.field,
+                      );
+                    }
+                  }}
+                  onClick={() =>
+                    controls.change((draft) => ({
+                      fields: draft.fields.filter(
+                        (entry) => entry.field !== field,
+                      ),
+                    }))
                   }
-                  if (entries[index + direction]) {
-                    move(
-                      field,
-                      region,
-                      entries[index + (direction < 0 ? -1 : 2)]?.field,
-                    );
-                  }
-                }}
-                onClick={() =>
-                  controls.change((draft) => ({
-                    fields: draft.fields.filter(
-                      (entry) => entry.field !== field,
-                    ),
-                  }))
-                }
-              />
-              {renderField(field, presentation)}
+                />
+              )}
+              {renderField(field, presentation, active)}
             </div>
           ))
           .flatMap((row) =>
@@ -395,30 +463,22 @@ export function CustomIssueBody({
       <IssueTitle title={issue.title} readOnly={readOnly} onPatch={onPatch} />
       {renderRegion("main", "column")}
       {stacked && sidebar}
-      <IssueComments
-        issueId={issue.id}
-        workspaceId={data.workspaceId}
-        identifier={identifier}
-        comments={issue.comments}
-        activity={issue.activity}
-        members={data.members}
-        me={data.me}
-        data={data}
-        canUpdateAnyComment={issue.access.canUpdateAnyComment}
-        canDeleteAnyComment={issue.access.canDeleteAnyComment}
-        onSubmit={onComment}
-        onRefresh={onRefresh}
-        layoutTabs={{
-          comments: {
-            content: renderRegion("comments", "column"),
-            highlight: drag?.over?.region === "comments" && !!drag.over.tab,
-          },
-          activity: {
-            content: renderRegion("activity", "column"),
-            highlight: drag?.over?.region === "activity" && !!drag.over.tab,
-          },
-        }}
-      />
+      <section className={styles.comments} data-layout-region={tab}>
+        <IssueDiscussionTabs
+          tab={tab}
+          onSelect={(tab) => setSelection({ link: linkedComment, tab })}
+          dropTab={
+            drag?.over?.tab && isDiscussionField(drag.over.region)
+              ? drag.over.region
+              : null
+          }
+        />
+        {DISCUSSION_FIELDS.map((region) => (
+          <div key={region} hidden={region !== tab}>
+            {renderRegion(region, "column")}
+          </div>
+        ))}
+      </section>
     </>
   );
 

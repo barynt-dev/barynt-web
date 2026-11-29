@@ -23,6 +23,11 @@ import {
   updateComment,
 } from "@/features/issues/actions";
 import { useEditorSources } from "@/features/issues/components/IssueRichText/IssueRichText";
+import {
+  DISCUSSION_FIELDS,
+  type DiscussionField,
+  issueLayoutFieldMessage,
+} from "@/features/issues/issue-layout";
 import { issuePath } from "@/features/issues/issue-links";
 import type { IssueEditorData } from "@/features/issues/types";
 import { uploadIssueAttachment } from "@/features/issues/uploadAttachment";
@@ -60,21 +65,14 @@ const RichTextEditor = dynamic(
  *  batches. */
 const COMMENTS_PAGE_SIZE = 5;
 
-interface IssueCommentsProps {
+interface IssueCommentFieldProps {
   issueId: string;
-  layoutTabs?: Record<
-    "comments" | "activity",
-    {
-      content: React.ReactNode;
-      highlight: boolean;
-    }
-  >;
+  active: boolean;
+  showHeading?: boolean;
   /** For the copyable link to a single comment. */
   workspaceId: string;
   identifier: string;
   comments: Comment[];
-  /** Field-change history for this issue — the "Aktivität" tab. */
-  activity: AuditEntry[];
   members: User[];
   me: User;
   /** For the suggestions behind `@` and `#`. */
@@ -153,13 +151,13 @@ function makeAttachmentHandlers(
   };
 }
 
-export function IssueComments({
+export function IssueCommentField({
   issueId,
-  layoutTabs,
+  active,
+  showHeading = false,
   workspaceId,
   identifier,
   comments,
-  activity,
   members,
   me,
   data,
@@ -167,7 +165,7 @@ export function IssueComments({
   canDeleteAnyComment,
   onSubmit,
   onRefresh,
-}: IssueCommentsProps) {
+}: IssueCommentFieldProps) {
   const t = useTranslations();
   const sources = useEditorSources(data);
   const searchParams = useSearchParams();
@@ -191,7 +189,7 @@ export function IssueComments({
   useShortcut(
     "m",
     () => (isCompact ? setIsWriting(true) : editorHandle.current?.focus()),
-    { enabled: !hasOpenModal },
+    { enabled: active && !hasOpenModal },
   );
   const [flashId, setFlashId] = useState<string | null>(null);
   // Tracks which comment has already been scrolled to — `comments` changes
@@ -199,7 +197,6 @@ export function IssueComments({
   // follow-up action (e.g. a reaction) would trigger another jump.
   const scrolledTo = useRef<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(COMMENTS_PAGE_SIZE);
-  const [tab, setTab] = useState<"comments" | "activity">("comments");
 
   const isEmpty = isEmptyDoc(body);
   const attachmentHandlers = makeAttachmentHandlers(
@@ -268,7 +265,7 @@ export function IssueComments({
     // effect above has revealed it.
     void comments;
     void visibleCount;
-    if (!highlightId || scrolledTo.current === highlightId) return;
+    if (!active || !highlightId || scrolledTo.current === highlightId) return;
     const el = document.getElementById(`comment-${highlightId}`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -276,7 +273,7 @@ export function IssueComments({
     setFlashId(highlightId);
     const timeout = setTimeout(() => setFlashId(null), 2000);
     return () => clearTimeout(timeout);
-  }, [highlightId, comments, visibleCount]);
+  }, [active, highlightId, comments, visibleCount]);
 
   const submit = async () => {
     if (isEmpty || isSending) return;
@@ -331,100 +328,63 @@ export function IssueComments({
   };
 
   return (
-    <section
-      className={styles.comments}
-      data-layout-region={layoutTabs ? tab : undefined}
-    >
-      <Tabs
-        indicator="top"
-        label={`${t("comments.title")} / ${t("issueActivity.title")}`}
-        className={styles.commentsTabs}
-      >
-        {(["comments", "activity"] as const).map((id) => (
-          <Tab
-            key={id}
-            active={tab === id}
-            onSelect={() => setTab(id)}
-            className={styles.issueLayoutTab}
-            data-layout-region={layoutTabs ? id : undefined}
-            data-layout-tab={layoutTabs ? true : undefined}
-            data-layout-over={layoutTabs?.[id].highlight || undefined}
-          >
-            {t(id === "comments" ? "comments.title" : "issueActivity.title")}
-          </Tab>
-        ))}
-      </Tabs>
-
-      {layoutTabs?.[tab].content}
-      {tab === "comments" ? (
-        comments.length === 0 ? (
-          <p className={styles.commentsEmpty}>{t("comments.empty")}</p>
-        ) : (
-          <>
-            <ol className={styles.commentList}>
-              {visibleTopLevel.map((comment) => (
-                <CommentThread
-                  key={comment.id}
-                  comment={comment}
-                  depth={0}
-                  childrenByParent={childrenByParent}
-                  commentsById={commentsById}
-                  highlightAncestorIds={highlightAncestorIds}
-                  members={members}
-                  me={me}
-                  data={data}
-                  canUpdateAnyComment={canUpdateAnyComment}
-                  canDeleteAnyComment={canDeleteAnyComment}
-                  flashId={flashId}
-                  attachmentHandlers={attachmentHandlers}
-                  onEdit={editComment}
-                  onDelete={removeComment}
-                  onReply={replyToComment}
-                  onToggleReaction={toggleReaction}
-                  onCopyLink={copyLink}
-                />
-              ))}
-            </ol>
-
-            {remainingCount > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                full
-                className={styles.loadMoreComments}
-                onClick={() =>
-                  setVisibleCount((v) =>
-                    Math.min(v + COMMENTS_PAGE_SIZE, topLevel.length),
-                  )
-                }
-              >
-                {t("comments.loadMore", {
-                  count: Math.min(COMMENTS_PAGE_SIZE, remainingCount),
-                })}
-              </Button>
-            )}
-          </>
-        )
-      ) : activity.length === 0 ? (
-        <p className={styles.commentsEmpty}>{t("issueActivity.empty")}</p>
+    <>
+      {showHeading && (
+        <header className={styles.sectionHead}>
+          <h3 className={styles.sectionTitle}>{t("comments.title")}</h3>
+        </header>
+      )}
+      {comments.length === 0 ? (
+        <p className={styles.commentsEmpty}>{t("comments.empty")}</p>
       ) : (
-        <div className={styles.activityCard}>
-          <div className={styles.activityScroll}>
-            <ActivityFeed
-              entries={activity}
-              workspaceSlug={workspaceId}
-              hideRef
-            />
-          </div>
-        </div>
+        <>
+          <ol className={styles.commentList}>
+            {visibleTopLevel.map((comment) => (
+              <CommentThread
+                key={comment.id}
+                comment={comment}
+                depth={0}
+                childrenByParent={childrenByParent}
+                commentsById={commentsById}
+                highlightAncestorIds={highlightAncestorIds}
+                members={members}
+                me={me}
+                data={data}
+                canUpdateAnyComment={canUpdateAnyComment}
+                canDeleteAnyComment={canDeleteAnyComment}
+                flashId={flashId}
+                attachmentHandlers={attachmentHandlers}
+                onEdit={editComment}
+                onDelete={removeComment}
+                onReply={replyToComment}
+                onToggleReaction={toggleReaction}
+                onCopyLink={copyLink}
+              />
+            ))}
+          </ol>
+
+          {remainingCount > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              full
+              className={styles.loadMoreComments}
+              onClick={() =>
+                setVisibleCount((v) =>
+                  Math.min(v + COMMENTS_PAGE_SIZE, topLevel.length),
+                )
+              }
+            >
+              {t("comments.loadMore", {
+                count: Math.min(COMMENTS_PAGE_SIZE, remainingCount),
+              })}
+            </Button>
+          )}
+        </>
       )}
 
-      {/* No more `<form action=…>`: the editor isn't a form field, and
-          submission happens via the button or Cmd/Ctrl + Enter. Only on the
-          comments tab — the activity tab is a read-only log, nothing to
-          compose there. */}
-      {tab === "comments" && (
+      {active && (
         <InComposerSlot>
           <div className={styles.composer}>
             <Avatar avatar={me} size={28} />
@@ -510,6 +470,96 @@ export function IssueComments({
             )}
           </div>
         </InComposerSlot>
+      )}
+    </>
+  );
+}
+
+export function IssueActivityField({
+  activity,
+  workspaceId,
+  showHeading = false,
+}: {
+  activity: AuditEntry[];
+  workspaceId: string;
+  showHeading?: boolean;
+}) {
+  const t = useTranslations();
+  return (
+    <>
+      {showHeading && (
+        <header className={styles.sectionHead}>
+          <h3 className={styles.sectionTitle}>{t("issueActivity.title")}</h3>
+        </header>
+      )}
+      {activity.length === 0 ? (
+        <p className={styles.commentsEmpty}>{t("issueActivity.empty")}</p>
+      ) : (
+        <div className={styles.activityCard}>
+          <div className={styles.activityScroll}>
+            <ActivityFeed
+              entries={activity}
+              workspaceSlug={workspaceId}
+              hideRef
+            />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function IssueDiscussionTabs({
+  tab,
+  onSelect,
+  dropTab,
+}: {
+  tab: DiscussionField;
+  onSelect: (tab: DiscussionField) => void;
+  dropTab?: DiscussionField | null;
+}) {
+  const t = useTranslations();
+  return (
+    <Tabs
+      indicator="top"
+      label={`${t("comments.title")} / ${t("issueActivity.title")}`}
+      className={styles.commentsTabs}
+    >
+      {DISCUSSION_FIELDS.map((id) => (
+        <Tab
+          key={id}
+          active={tab === id}
+          onSelect={() => onSelect(id)}
+          className={styles.issueLayoutTab}
+          data-layout-region={dropTab !== undefined ? id : undefined}
+          data-layout-tab={dropTab !== undefined || undefined}
+          data-layout-over={dropTab === id || undefined}
+        >
+          {t(issueLayoutFieldMessage(id))}
+        </Tab>
+      ))}
+    </Tabs>
+  );
+}
+
+export function IssueComments({
+  activity,
+  ...comments
+}: Omit<IssueCommentFieldProps, "active" | "showHeading"> & {
+  activity: AuditEntry[];
+}) {
+  const [tab, setTab] = useState<DiscussionField>("comments");
+  return (
+    <section className={styles.comments}>
+      <IssueDiscussionTabs tab={tab} onSelect={setTab} />
+      <div hidden={tab !== "comments"}>
+        <IssueCommentField {...comments} active={tab === "comments"} />
+      </div>
+      {tab === "activity" && (
+        <IssueActivityField
+          activity={activity}
+          workspaceId={comments.workspaceId}
+        />
       )}
     </section>
   );

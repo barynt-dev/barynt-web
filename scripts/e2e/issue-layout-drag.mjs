@@ -319,8 +319,62 @@ try {
   await relationships.waitFor();
   await reset.click();
   await main.locator('[data-layout-field="subIssues"]').waitFor();
+
+  const commentsTab = dialog.getByRole("button", {
+    name: "Kommentare",
+    exact: true,
+  });
+  const commentField = dialog.locator('[data-layout-field="comments"]');
+  const activityField = dialog.locator('[data-layout-field="activity"]');
+  const activityGroup = dialog.locator(
+    '[data-layout-list][data-layout-region="activity"]',
+  );
+  await commentsTab.click();
+  const composer = commentField.locator('[contenteditable="true"]');
+  await composer.fill("E2E comment draft");
+  await activity.click();
+  await activityField.waitFor();
+  assert.equal(
+    await composer.count(),
+    0,
+    "Inactive groups do not show the composer",
+  );
+  await commentsTab.click();
+  assert.equal(await composer.textContent(), "E2E comment draft");
+
+  assert.equal(
+    await commentField
+      .getByRole("button", { name: "Kommentare entfernen" })
+      .count(),
+    0,
+  );
+  await grab(commentField.getByRole("heading", { name: "Kommentare" }));
+  const activityTarget = await activity.boundingBox();
+  assert(activityTarget);
+  await page.mouse.move(
+    activityTarget.x + activityTarget.width / 2,
+    activityTarget.y + activityTarget.height / 2,
+  );
+  await page.mouse.up();
+  await reset.waitFor();
+  await activity.click();
+  await activityGroup
+    .locator('[data-layout-field="comments"] [contenteditable="true"]')
+    .waitFor();
+  await activityGroup.locator('[data-layout-field="activity"]').waitFor();
+  assert.equal(
+    await activityField
+      .getByRole("button", { name: "Aktivität entfernen" })
+      .count(),
+    0,
+  );
+  await reset.click();
+  await commentsTab.click();
+  await dialog
+    .locator('[data-layout-region="comments"] [data-layout-field="comments"]')
+    .waitFor();
   console.log(
-    "Passed: board preview, modal paint order, slow drag, stable slot gaps, drop in blank sidebar, reset, Escape, and independent subtask and relationship fields.",
+    "Passed: board preview, modal drag, independent subtask and relationship fields, and protected Comments and Activity fields in tab groups.",
   );
 } finally {
   await browser?.close();

@@ -34,8 +34,22 @@ it("detects reordering inside an area and ignores interleaving between areas", (
   expect(sameIssueLayout(same, DEFAULT_ISSUE_LAYOUT)).toBe(true);
 });
 
-it("validates empty layouts and rejects duplicate or protected fields", () => {
-  expect(issueLayoutSchema.safeParse({ fields: [] }).success).toBe(true);
+it("restores discussion fields in existing layouts and keeps their saved placements", () => {
+  expect(issueLayoutSchema.parse({ fields: [] }).fields).toEqual([
+    { field: "comments", region: "comments" },
+    { field: "activity", region: "activity" },
+  ]);
+  expect(
+    issueLayoutSchema.parse({
+      fields: [{ field: "comments", region: "main" }],
+    }).fields,
+  ).toEqual([
+    { field: "comments", region: "main" },
+    { field: "activity", region: "activity" },
+  ]);
+});
+
+it("rejects duplicate fields and keeps the issue title outside the layout", () => {
   expect(
     issueLayoutSchema.safeParse({
       fields: [
@@ -44,10 +58,9 @@ it("validates empty layouts and rejects duplicate or protected fields", () => {
       ],
     }).success,
   ).toBe(false);
-  for (const field of ["title", "activity", "comments"]) {
-    expect(
-      issueLayoutSchema.safeParse({ fields: [{ field, region: "sidebar" }] })
-        .success,
-    ).toBe(false);
-  }
+  expect(
+    issueLayoutSchema.safeParse({
+      fields: [{ field: "title", region: "sidebar" }],
+    }).success,
+  ).toBe(false);
 });
