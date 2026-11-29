@@ -1964,29 +1964,20 @@
 }
 
 .issueLayoutPlaceholder,
-.issueLayoutTab[data-layout-new-tab-slot]::after {
+.issueLayoutNewTabSlot {
   box-sizing: border-box;
   border: 2px dashed var(--primary);
   border-radius: var(--radius-lg);
   background: color-mix(in oklab, var(--primary) 6%, transparent);
 }
 
-.issueLayoutTab[data-layout-new-tab-slot]::after {
-  inset-block: 0.375rem;
-  width: 0.875rem;
+.issueLayoutNewTabSlot {
+  flex: 0 0 3rem;
+  margin-block: 0.375rem;
+  margin-inline: 0.125rem;
   border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--primary) 16%, transparent);
-  opacity: 1;
 }
-
-.issueLayoutTab[data-layout-new-tab-slot="before"]::after {
-  inset-inline: 0 auto;
-}
-
-.issueLayoutTab[data-layout-new-tab-slot="after"]::after {
-  inset-inline: 100% auto;
-}
-
 
 .issueLayoutRestore {
   max-width: 8rem;

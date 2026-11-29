@@ -533,59 +533,64 @@ export function IssueDiscussionTabs({
   };
 }) {
   const t = useTranslations();
+  const slot = insertFieldTab && (
+    <span
+      key="new-tab-slot"
+      className={styles.issueLayoutNewTabSlot}
+      data-layout-new-tab-slot={insertFieldTab.before ? "before" : "after"}
+      data-layout-slot-before={insertFieldTab.before}
+      aria-hidden="true"
+    />
+  );
   return (
     <Tabs
       indicator="top"
       label={`${t("comments.title")} / ${t("issueActivity.title")}`}
       className={styles.commentsTabs}
     >
-      {(tabs ?? DISCUSSION_FIELDS).map((id, index) => (
-        <Tab
-          key={id}
-          active={tab === id}
-          onSelect={() => onSelect(id)}
-          className={styles.issueLayoutTab}
-          data-layout-region={reorder ? id : undefined}
-          data-layout-new-tab-slot={
-            insertFieldTab?.before === id
-              ? "before"
-              : insertFieldTab &&
-                  !insertFieldTab.before &&
-                  index === (tabs?.length ?? 0) - 1
-                ? "after"
+      {(tabs ?? DISCUSSION_FIELDS)
+        .map((id, index) => (
+          <Tab
+            key={id}
+            active={tab === id}
+            onSelect={() => onSelect(id)}
+            className={styles.issueLayoutTab}
+            data-layout-region={reorder ? id : undefined}
+            data-layout-sortable={!!reorder || undefined}
+            data-layout-tab-moving={reorder?.source === id || undefined}
+            data-layout-tab-insert={
+              reorder?.before === id
+                ? "before"
+                : reorder?.end && index === (tabs?.length ?? 0) - 1
+                  ? "after"
+                  : undefined
+            }
+            onPointerDown={
+              reorder ? (event) => reorder.onPointerDown(event, id) : undefined
+            }
+            onKeyDown={
+              reorder
+                ? (event) => {
+                    if (
+                      !event.altKey ||
+                      (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                    )
+                      return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    reorder.onStep(id, event.key === "ArrowLeft" ? -1 : 1);
+                  }
                 : undefined
-          }
-          data-layout-sortable={!!reorder || undefined}
-          data-layout-tab-moving={reorder?.source === id || undefined}
-          data-layout-tab-insert={
-            reorder?.before === id
-              ? "before"
-              : reorder?.end && index === (tabs?.length ?? 0) - 1
-                ? "after"
-                : undefined
-          }
-          onPointerDown={
-            reorder ? (event) => reorder.onPointerDown(event, id) : undefined
-          }
-          onKeyDown={
-            reorder
-              ? (event) => {
-                  if (
-                    !event.altKey ||
-                    (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
-                  )
-                    return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  reorder.onStep(id, event.key === "ArrowLeft" ? -1 : 1);
-                }
-              : undefined
-          }
-        >
-          {t(issueLayoutTabMessage(id))}
-          {id.split(":")[2] && ` (${id.split(":")[2]})`}
-        </Tab>
-      ))}
+            }
+          >
+            {t(issueLayoutTabMessage(id))}
+            {id.split(":")[2] && ` (${id.split(":")[2]})`}
+          </Tab>
+        ))
+        .flatMap((item) =>
+          item.key === insertFieldTab?.before ? [slot, item] : [item],
+        )}
+      {!insertFieldTab?.before && slot}
     </Tabs>
   );
 }

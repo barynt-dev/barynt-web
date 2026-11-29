@@ -238,6 +238,13 @@ export function CustomIssueBody({
   useDragAutoScroll(root, drag ? "card" : null, issueLayoutScrollers);
 
   function tabAt(row: HTMLElement, x: number, source?: IssueLayoutTab) {
+    const slot = row.querySelector<HTMLElement>("[data-layout-new-tab-slot]");
+    if (slot) {
+      const { left, right } = slot.getBoundingClientRect();
+      if (x >= left && x <= right) {
+        return tabs.find((tab) => tab === slot.dataset.layoutSlotBefore);
+      }
+    }
     const before = Array.from(
       row.querySelectorAll<HTMLElement>("[data-layout-sortable]"),
     )

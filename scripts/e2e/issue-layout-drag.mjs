@@ -385,15 +385,19 @@ try {
   const lastTab = await activityTarget.boundingBox();
   assert(lastTab);
   await page.mouse.move(lastTab.x + lastTab.width - 5, lastTab.y - 8);
-  const lastSlot = activityTarget.locator(
-    "xpath=self::*[@data-layout-new-tab-slot='after']",
-  );
+  const lastSlot = dialog.locator('[data-layout-new-tab-slot="after"]');
   await lastSlot.waitFor();
   assert.equal(
     await lastSlot.evaluate(
-      (element) => getComputedStyle(element, "::after").borderTopStyle,
+      (element) => getComputedStyle(element).borderTopStyle,
     ),
     "dashed",
+  );
+  const lastSlotBox = await lastSlot.boundingBox();
+  assert(
+    lastSlotBox &&
+      lastSlotBox.width >= 48 &&
+      lastSlotBox.width > lastSlotBox.height,
   );
   await page.mouse.up();
   const attachmentsTab = dialog.getByRole("button", {
@@ -434,11 +438,17 @@ try {
     activitySlot.x + 5,
     activitySlot.y + activitySlot.height + 8,
   );
-  await dialog
-    .locator(
-      '[data-layout-region="activity"][data-layout-new-tab-slot="before"]',
-    )
-    .waitFor();
+  const middleSlot = dialog.locator(
+    '[data-layout-new-tab-slot="before"][data-layout-slot-before="activity"]',
+  );
+  await middleSlot.waitFor();
+  const middleSlotBox = await middleSlot.boundingBox();
+  assert(middleSlotBox && middleSlotBox.width >= 48);
+  await page.mouse.move(
+    middleSlotBox.x + middleSlotBox.width / 2,
+    middleSlotBox.y + middleSlotBox.height / 2,
+  );
+  await middleSlot.waitFor();
   await page.mouse.up();
   const tabIds = async () =>
     sortedTabs.evaluateAll((nodes) =>
