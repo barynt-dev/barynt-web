@@ -396,7 +396,7 @@ try {
   const lastSlotBox = await lastSlot.boundingBox();
   assert(
     lastSlotBox &&
-      lastSlotBox.width >= 72 &&
+      lastSlotBox.width >= 104 &&
       lastSlotBox.width > lastSlotBox.height,
   );
   await page.mouse.up();
@@ -443,7 +443,7 @@ try {
   );
   await middleSlot.waitFor();
   const middleSlotBox = await middleSlot.boundingBox();
-  assert(middleSlotBox && middleSlotBox.width >= 72);
+  assert(middleSlotBox && middleSlotBox.width >= 104);
   await page.mouse.move(
     middleSlotBox.x + middleSlotBox.width / 2,
     middleSlotBox.y + middleSlotBox.height / 2,
