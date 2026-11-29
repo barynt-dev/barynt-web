@@ -496,6 +496,17 @@
     "loadMore": "{count, plural, one {Load # more comment} other {Load # more comments}}",
     "replyingTo": "Replying to {name}"
   },
+  "issueLayout": {
+    "drag": "Move {field}",
+    "remove": "Remove {field}",
+    "restore": "Add field",
+    "reset": "Reset",
+    "saveProject": "Save as project default",
+    "saveWorkspace": "Save as workspace default",
+    "saved": "Issue layout saved.",
+    "defaultSaved": "Default issue layout saved.",
+    "saveError": "Could not save the issue layout."
+  },
   "issueActivity": {
     "title": "Activity",
     "empty": "No changes logged yet."

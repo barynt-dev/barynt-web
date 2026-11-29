@@ -496,6 +496,17 @@
     "loadMore": "{count, plural, one {# weiteren Kommentar laden} other {# weitere Kommentare laden}}",
     "replyingTo": "Antwort auf {name}"
   },
+  "issueLayout": {
+    "drag": "{field} verschieben",
+    "remove": "{field} entfernen",
+    "restore": "Feld hinzufügen",
+    "reset": "Zurücksetzen",
+    "saveProject": "Als Projektvorlage speichern",
+    "saveWorkspace": "Als Workspace-Vorlage speichern",
+    "saved": "Issue-Layout gespeichert.",
+    "defaultSaved": "Standardlayout gespeichert.",
+    "saveError": "Das Issue-Layout konnte nicht gespeichert werden."
+  },
   "issueActivity": {
     "title": "Aktivität",
     "empty": "Noch keine Änderungen protokolliert."

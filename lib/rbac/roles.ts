@@ -153,6 +153,7 @@ const WORKSPACE_ROLES: SystemRole[] = [
       (p) =>
         p !== "workspace.delete" &&
         p !== "role.manage" &&
+        p !== "issue.layout.manage" &&
         p !== "project.view.all" &&
         p !== "project.admin.all",
     ),

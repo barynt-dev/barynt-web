@@ -70,6 +70,7 @@ model Workspace {
   // Zeigt hierher, wenn dieser Workspace als globaler Default eingetragen ist
   // (SystemSettings.defaultWorkspaceId) — siehe dort.
   defaultForSystemSettings SystemSettings[]
+  issueLayouts             IssueLayoutSetting[]
 }
 
 /// Eine E-Mail-Domain, über die neue Konten automatisch in diesen Workspace
@@ -195,6 +196,7 @@ model User {
   oauthAuthorizationCodes OAuthAuthorizationCode[]
   oauthAccessTokens       OAuthAccessToken[]
   oauthRefreshTokens      OAuthRefreshToken[]
+  issueLayouts            IssueLayoutSetting[]
 }
 
 /// Ein persönlicher API-Key ("bry_…"-Token) für die öffentliche REST-API
@@ -929,6 +931,8 @@ model Project {
   userStates    ProjectUserState[]
   notifications Notification[]
   inviteLinks   InviteLink[]
+
+  issueLayouts IssueLayoutSetting[]
 
   @@unique([workspaceId, prefix])
   @@unique([workspaceId, slug])
@@ -1763,4 +1767,21 @@ model SystemSettings {
   updatedAt DateTime @updatedAt
 
   @@index([defaultWorkspaceId])
+}
+
+/// Personal project layouts and shared project or workspace defaults.
+model IssueLayoutSetting {
+  key         String  @id
+  workspaceId String
+  projectId   String?
+  userId      String?
+  layout      Json
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([userId])
 }

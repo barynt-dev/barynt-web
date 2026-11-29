@@ -62,6 +62,18 @@ const COMMENTS_PAGE_SIZE = 5;
 
 interface IssueCommentsProps {
   issueId: string;
+  layoutTabs?: Record<
+    "comments" | "activity",
+    {
+      content: React.ReactNode;
+      drop: Pick<
+        React.HTMLAttributes<HTMLDivElement>,
+        "onDragOver" | "onDrop"
+      > & {
+        "data-layout-over"?: boolean;
+      };
+    }
+  >;
   /** For the copyable link to a single comment. */
   workspaceId: string;
   identifier: string;
@@ -148,6 +160,7 @@ function makeAttachmentHandlers(
 
 export function IssueComments({
   issueId,
+  layoutTabs,
   workspaceId,
   identifier,
   comments,
@@ -329,14 +342,20 @@ export function IssueComments({
         label={`${t("comments.title")} / ${t("issueActivity.title")}`}
         className={styles.commentsTabs}
       >
-        <Tab active={tab === "comments"} onSelect={() => setTab("comments")}>
-          {t("comments.title")}
-        </Tab>
-        <Tab active={tab === "activity"} onSelect={() => setTab("activity")}>
-          {t("issueActivity.title")}
-        </Tab>
+        {(["comments", "activity"] as const).map((id) => (
+          <Tab
+            key={id}
+            active={tab === id}
+            onSelect={() => setTab(id)}
+            className={styles.issueLayoutTab}
+            {...layoutTabs?.[id].drop}
+          >
+            {t(id === "comments" ? "comments.title" : "issueActivity.title")}
+          </Tab>
+        ))}
       </Tabs>
 
+      {layoutTabs?.[tab].content}
       {tab === "comments" ? (
         comments.length === 0 ? (
           <p className={styles.commentsEmpty}>{t("comments.empty")}</p>
