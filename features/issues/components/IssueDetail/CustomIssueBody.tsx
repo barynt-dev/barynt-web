@@ -189,16 +189,14 @@ export function CustomIssueBody({
   ) {
     if (event.button !== 0 || !event.isPrimary || controls.pending) return;
     if (!(event.target instanceof Element)) return;
-    const grip = event.target.closest(`.${styles.issueLayoutGrip}`);
     const heading = event.target.closest(
       `.${styles.sectionHead}, .${styles.labelsHead}, .${styles.row}:first-child`,
     );
     if (
-      !grip &&
-      (!heading ||
-        event.target.closest(
-          "button, a, input, select, textarea, [contenteditable]",
-        ))
+      !heading ||
+      event.target.closest(
+        "button, a, input, select, textarea, [contenteditable]",
+      )
     )
       return;
     const source = event.currentTarget;
@@ -268,15 +266,21 @@ export function CustomIssueBody({
                 : undefined
             }
           >
+            <span className={styles.issueLayoutGrip} aria-hidden="true">
+              <Icon icon="lucide:grip-vertical" width={13} />
+            </span>
             <Button
               variant="ghost"
               size="sm"
               disabled={controls.pending}
-              icon={<Icon icon="lucide:grip-vertical" width={13} />}
-              title={t("issueLayout.drag", { field: label(field) })}
-              aria-label={t("issueLayout.drag", { field: label(field) })}
-              className={styles.issueLayoutGrip}
+              className={styles.issueLayoutRemove}
+              icon={<Icon icon="lucide:x" width={15} />}
+              title={t("issueLayout.remove", { field: label(field) })}
+              aria-label={t("issueLayout.remove", { field: label(field) })}
+              aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
               onKeyDown={(event) => {
+                if (event.target !== event.currentTarget || controls.pending)
+                  return;
                 const direction = {
                   ArrowUp: -1,
                   ArrowDown: 1,
@@ -302,15 +306,6 @@ export function CustomIssueBody({
                   );
                 }
               }}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={controls.pending}
-              className={styles.issueLayoutRemove}
-              icon={<Icon icon="lucide:x" width={15} />}
-              title={t("issueLayout.remove", { field: label(field) })}
-              aria-label={t("issueLayout.remove", { field: label(field) })}
               onClick={() =>
                 controls.change((draft) => ({
                   fields: draft.fields.filter((entry) => entry.field !== field),

@@ -497,7 +497,6 @@
     "replyingTo": "Replying to {name}"
   },
   "issueLayout": {
-    "drag": "Move {field}",
     "remove": "Remove {field}",
     "restore": "Add field",
     "reset": "Reset",
