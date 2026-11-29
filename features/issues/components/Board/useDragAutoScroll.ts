@@ -41,6 +41,7 @@ function speed(pos: number, start: number, end: number) {
 export function useDragAutoScroll(
   containerRef: RefObject<HTMLElement | null>,
   mode: "card" | "column" | null,
+  findVerticalScrollers?: (target: Element) => HTMLElement[],
 ) {
   useEffect(() => {
     const container = containerRef.current;
@@ -65,6 +66,11 @@ export function useDragAutoScroll(
      */
     const verticalScrollers = (target: Element): HTMLElement[] => {
       if (mode !== "card") return [];
+      if (findVerticalScrollers) {
+        return findVerticalScrollers(target).filter(
+          (el) => el.scrollHeight > el.clientHeight,
+        );
+      }
       const list = target
         .closest("[data-group-id]")
         ?.querySelector<HTMLElement>("[data-autoscroll]");
@@ -154,5 +160,5 @@ export function useDragAutoScroll(
       document.removeEventListener("dragover", onMove);
       cancelAnimationFrame(frame);
     };
-  }, [containerRef, mode]);
+  }, [containerRef, mode, findVerticalScrollers]);
 }

@@ -1845,10 +1845,6 @@
   opacity: 0;
   pointer-events: none;
 
-  [draggable="true"] {
-    cursor: grab;
-  }
-
   .issueLayoutField:hover > &,
   .issueLayoutField:focus-within > & {
     opacity: 1;
@@ -1871,10 +1867,44 @@
   min-height: 0.75rem;
 }
 
-.issueLayoutField[data-layout-over],
+.issueLayoutGrip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.issueLayoutGhost {
+  max-height: 12rem;
+  overflow: hidden;
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.25);
+}
+
+.issueLayoutField[data-layout-dragging] {
+  opacity: 0.35;
+}
+
+.issueLayoutField[data-layout-drop]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--primary);
+}
+
+.issueLayoutField[data-layout-drop="above"]::after {
+  top: -0.3125rem;
+}
+
+.issueLayoutField[data-layout-drop="below"]::after {
+  bottom: -0.3125rem;
+}
+
 .issueLayoutRegion[data-layout-over],
 .issueLayoutTab[data-layout-over] {
-  box-shadow: inset 0 2px var(--primary);
+  box-shadow: inset 0 -2px var(--primary);
 }
 
 .issueLayoutRestore {

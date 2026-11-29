@@ -50,6 +50,7 @@ function makeGhost(source: HTMLElement, className?: string) {
       el.removeAttribute(name);
   }
   ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
   if (className) ghost.classList.add(className);
   Object.assign(ghost.style, {
     position: "fixed",
@@ -174,4 +175,9 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
   window.addEventListener("pointercancel", cancel);
   window.addEventListener("keydown", key, true);
   document.addEventListener("scroll", scrolled, true);
+
+  return () => {
+    cleanup();
+    spec.onCancel();
+  };
 }

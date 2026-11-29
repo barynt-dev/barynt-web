@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { type DragEvent, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import {
   ISSUE_LAYOUT_REGIONS,
@@ -15,6 +15,8 @@ import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import type { PMDoc } from "@/lib/richtext/types";
 import type { IssueDetail } from "@/types";
+import { startPointerDrag } from "../Board/pointerDrag";
+import { useDragAutoScroll } from "../Board/useDragAutoScroll";
 import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
@@ -28,6 +30,19 @@ import { IssueTitle } from "./components/IssueTitle";
 import type { IssueLayoutControls } from "./IssueLayoutControls";
 import styles from "./issueDetail.module.scss";
 import type { IssueDetailLayout } from "./types";
+
+interface LayoutDrop {
+  region: IssueLayoutRegion;
+  field?: IssueLayoutField;
+  side?: "above" | "below";
+}
+
+function issueLayoutScrollers(target: Element) {
+  const scroller = target.closest<HTMLElement>(
+    `.${styles.main}, .${styles.body}, .${styles.sidebar}`,
+  );
+  return scroller ? [scroller] : [];
+}
 
 interface CustomIssueBodyProps {
   layout: IssueLayout;
@@ -122,7 +137,7 @@ export function CustomIssueBody({
   const t = useTranslations();
   const [drag, setDrag] = useState<{
     field: IssueLayoutField;
-    over?: string;
+    over?: LayoutDrop;
   } | null>(null);
   const fields = layout.fields.filter(
     ({ field }) => field === "details" || visibleFields.has(field),
@@ -142,29 +157,78 @@ export function CustomIssueBody({
     );
   }
 
-  function dropProps(region: IssueLayoutRegion, before?: IssueLayoutField) {
-    const target = before ?? region;
+  const root = useRef<HTMLDivElement>(null);
+  const cleanupDrag = useRef<(() => void) | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Switching issues cancels the gesture even when the panel stays mounted.
+  useEffect(() => () => cleanupDrag.current?.(), [issue.id]);
+  useDragAutoScroll(root, drag ? "card" : null, issueLayoutScrollers);
+
+  function targetAt(target: Element | null, y: number): LayoutDrop | undefined {
+    if (!target || !root.current?.contains(target)) return;
+    const area = target.closest<HTMLElement>("[data-layout-region]");
+    const region = ISSUE_LAYOUT_REGIONS.find(
+      (id) => id === area?.dataset.layoutRegion,
+    );
+    if (!region) return;
+    const row = target.closest<HTMLElement>("[data-layout-field]");
+    const field = fields.find(
+      (entry) => entry.field === row?.dataset.layoutField,
+    )?.field;
+    if (!field || !row) return { region };
+    const rect = row.getBoundingClientRect();
     return {
-      "data-layout-over": drag?.over === target || undefined,
-      onDragOver(event: DragEvent<HTMLElement>) {
-        if (!drag || controls.pending) return;
-        event.preventDefault();
-        event.stopPropagation();
-        event.dataTransfer.dropEffect = "move";
-        setDrag((current) =>
-          current && current.over !== target
-            ? { ...current, over: target }
-            : current,
-        );
-      },
-      onDrop(event: DragEvent<HTMLElement>) {
-        if (!drag || controls.pending) return;
-        event.preventDefault();
-        event.stopPropagation();
-        move(drag.field, region, before);
-        setDrag(null);
-      },
+      region,
+      field,
+      side: y < rect.top + rect.height / 2 ? "above" : "below",
     };
+  }
+
+  function startFieldDrag(
+    event: PointerEvent<HTMLButtonElement>,
+    field: IssueLayoutField,
+  ) {
+    if (event.button !== 0 || !event.isPrimary || controls.pending) return;
+    const source = event.currentTarget.closest<HTMLElement>(
+      "[data-layout-field]",
+    );
+    if (!source) return;
+    const end = () => {
+      cleanupDrag.current = null;
+      setDrag(null);
+    };
+    cleanupDrag.current = startPointerDrag(event, {
+      source,
+      ghostClass: styles.issueLayoutGhost,
+      onStart: () => setDrag({ field }),
+      onMove: (_x, y, target) => {
+        const over = targetAt(target, y);
+        setDrag((current) => {
+          if (
+            !current ||
+            (current.over?.region === over?.region &&
+              current.over?.field === over?.field &&
+              current.over?.side === over?.side)
+          )
+            return current;
+          return { field, over };
+        });
+      },
+      onDrop: (_x, y, target) => {
+        const over = targetAt(target, y);
+        end();
+        if (!over || over.field === field) return;
+        const entries = fields.filter(
+          (entry) => entry.region === over.region && entry.field !== field,
+        );
+        const index = entries.findIndex((entry) => entry.field === over.field);
+        const before =
+          index < 0
+            ? undefined
+            : entries[index + Number(over.side === "below")]?.field;
+        move(field, over.region, before);
+      },
+      onCancel: end,
+    });
   }
 
   function renderRegion(
@@ -174,28 +238,35 @@ export function CustomIssueBody({
     const entries = fields.filter((entry) => entry.region === region);
     if (!entries.length && !drag) return null;
     return (
-      <div className={styles.issueLayoutRegion} {...dropProps(region)}>
+      <div
+        className={styles.issueLayoutRegion}
+        data-layout-region={region}
+        data-layout-over={
+          (drag?.over?.region === region && !drag.over.field) || undefined
+        }
+      >
         {entries.map(({ field }, index) => (
           <div
             key={field}
             className={styles.issueLayoutField}
-            {...dropProps(region, field)}
+            data-layout-field={field}
+            data-layout-dragging={drag?.field === field || undefined}
+            data-layout-drop={
+              drag?.field !== field && drag?.over?.field === field
+                ? drag.over.side
+                : undefined
+            }
           >
             <div className={styles.issueLayoutFieldActions}>
               <Button
                 variant="ghost"
                 size="sm"
-                draggable={!controls.pending}
                 disabled={controls.pending}
                 icon={<Icon icon="lucide:grip-vertical" width={15} />}
                 title={t("issueLayout.drag", { field: label(field) })}
                 aria-label={t("issueLayout.drag", { field: label(field) })}
-                onDragStart={(event) => {
-                  event.dataTransfer.setData("text/plain", field);
-                  event.dataTransfer.effectAllowed = "move";
-                  setDrag({ field });
-                }}
-                onDragEnd={() => setDrag(null)}
+                className={styles.issueLayoutGrip}
+                onPointerDown={(event) => startFieldDrag(event, field)}
                 onKeyDown={(event) => {
                   const direction = {
                     ArrowUp: -1,
@@ -271,11 +342,11 @@ export function CustomIssueBody({
         layoutTabs={{
           comments: {
             content: renderRegion("comments", "column"),
-            drop: dropProps("comments"),
+            highlight: drag?.over?.region === "comments" && !drag.over.field,
           },
           activity: {
             content: renderRegion("activity", "column"),
-            drop: dropProps("activity"),
+            highlight: drag?.over?.region === "activity" && !drag.over.field,
           },
         }}
       />
@@ -283,11 +354,11 @@ export function CustomIssueBody({
   );
 
   return stacked ? (
-    <div className={styles.stack}>
+    <div ref={root} className={styles.stack}>
       <div className={styles.body}>{main}</div>
     </div>
   ) : (
-    <div className={styles.split}>
+    <div ref={root} className={styles.split}>
       <div className={styles.main}>{main}</div>
       {sidebar && (
         <IssueSidebar

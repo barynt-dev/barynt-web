@@ -66,12 +66,7 @@ interface IssueCommentsProps {
     "comments" | "activity",
     {
       content: React.ReactNode;
-      drop: Pick<
-        React.HTMLAttributes<HTMLDivElement>,
-        "onDragOver" | "onDrop"
-      > & {
-        "data-layout-over"?: boolean;
-      };
+      highlight: boolean;
     }
   >;
   /** For the copyable link to a single comment. */
@@ -348,7 +343,8 @@ export function IssueComments({
             active={tab === id}
             onSelect={() => setTab(id)}
             className={styles.issueLayoutTab}
-            {...layoutTabs?.[id].drop}
+            data-layout-region={layoutTabs ? id : undefined}
+            data-layout-over={layoutTabs?.[id].highlight || undefined}
           >
             {t(id === "comments" ? "comments.title" : "issueActivity.title")}
           </Tab>
