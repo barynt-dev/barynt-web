@@ -57,6 +57,20 @@ Drei optionale Felder helfen beim Planen. Sie sind standardmäßig aus und lasse
 
 Du kannst eines, beide oder keines nutzen. Zwischen ihnen wird nicht umgerechnet.
 
+### Die Seite anordnen
+
+Es gibt zwei Arten von Feldern: **Eigenschaften** (Typ, Status, Priorität, Zuständig, Labels, die Planungsfelder und die Details) sind kurze Zeilen und stehen rechts; **Inhalte** (Titel, Beschreibung, Unteraufgaben, Beziehungen, Anhänge, Kommentare, Aktivität) sind ganze Abschnitte und stehen links. Beides kannst du umstellen:
+
+- **Wo ein Feld steht, bestimmt sein Aussehen.** In der Hauptspalte reihen sich Eigenschaften nebeneinander zu einer Leiste (Beschriftung über dem Wert), Inhalte sind ganze Abschnitte. In einem Tab bilden Eigenschaften ein Datenblatt mit einer Zeile pro Wert, und ein Feld allein in einem gleichnamigen Tab verzichtet auf die Überschrift, die der Tab schon zeigt. In der Seitenleiste sind Eigenschaften kompakte Zeilen und Inhalte bekommen eine kleine Überschrift. Im Seitenpanel und auf dem Handy gibt es keine Seitenleiste: Ihre Felder stehen als Leiste direkt unter dem Titel.
+- **Feld verschieben:** Fahre mit der Maus darüber und ziehe es an seiner Überschrift oder am Griff links daneben in die andere Spalte oder an eine andere Stelle derselben. Ein gestrichelter Platzhalter zeigt, wo es landet.
+- **Felder in Tabs legen:** Halte einen Inhaltsabschnitt kurz über einen anderen, bis die Tab-Vorschau erscheint, und lass los. Beide teilen sich dann eine Tab-Leiste. Lässt du ein beliebiges Feld auf einer Tab-Leiste fallen, bekommt es dort einen eigenen Tab; auf einem geöffneten Tab kommt es zu dessen Inhalt dazu. Beim Ziehen öffnet sich ein Tab, wenn du kurz über ihm verweilst.
+- **Tabs ordnen:** Ziehe einen Tab seitlich, um ihn umzusortieren, oder aus der Tab-Leiste in eine Spalte, damit seine Felder wieder normale Abschnitte werden. Mit der Tastatur: Tab fokussieren und `Alt` + `←`/`→` drücken.
+- **Eigenschaften gruppieren:** Halte eine Eigenschaft kurz über eine andere, bis die Vorschau erscheint, und lass los. Beide teilen sich dann eine Karte; weitere Eigenschaften ziehst du einfach hinein. Fahre über die Karte für ihre Werkzeugleiste: Am Griff verschiebst du die ganze Gruppe, du wechselst zwischen **nebeneinander** (Beschriftung über dem Wert, in Spalten) und **untereinander**, gibst ihr einen Titel (oder doppelklickst ihn) oder hebst die Gruppierung auf. Eine neue Gruppe steht nebeneinander, in der Seitenleiste untereinander.
+- **Tab benennen:** Doppelklicke ihn oder fokussiere ihn und drücke `F2`. `Enter` übernimmt den Namen, `Esc` bricht ab, ein leerer Name stellt den automatischen wieder her.
+- **Ausblenden und zurückholen:** Das `×` neben einem Feld blendet es aus; **Feld hinzufügen** im Kopf der Aufgabe holt es zurück, sortiert nach Eigenschaften und Inhalten.
+
+Änderungen zeigt eine Leiste mit **Ungespeichert** an. **Speichern** merkt sich das Layout für dich in diesem Projekt. Projekt-Admins können es zusätzlich als Vorlage für das Projekt speichern, Workspace-Inhaber und -Admins als Vorlage für den Workspace. Dein eigenes Layout geht vor dem des Projekts, das des Projekts vor dem des Workspaces. Felder, die im Projekt abgeschaltet sind (_Projekteinstellungen → Felder_), bleiben unabhängig vom Layout verborgen.
+
 ## Eine Aufgabe voranbringen
 
 Ändere den Status in den Eigenschaften, mit `S` oder indem du die Karte im [Board](boards.md) ziehst. Wird eine Aufgabe **Erledigt** oder **Abgebrochen**, merkt sich Barynt den Zeitpunkt. Daran misst das Dashboard, wie viel dein Team schafft und wie lange Dinge dauern. Kommt sie zurück in Arbeit, wird dieser Zeitpunkt wieder gelöscht.

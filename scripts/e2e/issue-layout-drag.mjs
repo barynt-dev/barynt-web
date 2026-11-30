@@ -350,7 +350,9 @@ try {
       .count(),
     0,
   );
-  await grab(commentField.getByRole("heading", { name: "Kommentare" }));
+  // A field alone in a tab of its own name shows no heading (the tab already
+  // names it); its grip is the handle instead.
+  await grab(commentField.locator(':scope > [class*="issueLayoutGrip"]'));
   const activityTarget = dialog.locator(
     '[data-layout-sortable][data-layout-region="activity"]',
   );
@@ -667,7 +669,7 @@ try {
 
   await activity.click();
   await activityField.getByRole("heading", { name: "Aktivität" }).waitFor();
-  await grab(activityField.getByRole("heading", { name: "Aktivität" }));
+  await grab(activityField.locator(':scope > [class*="issueLayoutGrip"]'));
   await heading.scrollIntoViewIfNeeded();
   const activityDestination = await description.boundingBox();
   assert(activityDestination);
@@ -838,8 +840,171 @@ try {
   assert.equal(await main.locator("[data-layout-grouping]").count(), 0);
   await cancel(page.locator('body > [data-layout-field="status"][inert]'));
   assert.equal(await reset.count(), 0);
+
+  // Properties dropped in the main area become cells of one bar, and the
+  // horizontal position decides on which side of a cell the next one lands.
+  const titleField = main.locator('[data-layout-field="title"]');
+  async function dropAfterTitle(field) {
+    await grab(
+      aside
+        .locator(`[data-layout-field="${field}"]`)
+        .locator('[class*="rowLabel"]')
+        .first(),
+    );
+    const target = await titleField.boundingBox();
+    assert(target);
+    await page.mouse.move(
+      target.x + target.width / 2,
+      target.y + target.height - 2,
+      { steps: 6 },
+    );
+    await main.locator("[data-layout-placeholder]").waitFor();
+    await page.mouse.up();
+  }
+  await dropAfterTitle("status");
+  const statusCell = main.locator('[data-layout-field="status"]');
+  await statusCell.waitFor();
+  assert.equal(await statusCell.getAttribute("data-layout-placement"), "main");
+  assert.equal(await statusCell.getAttribute("data-layout-kind"), "property");
+
+  await grab(
+    aside
+      .locator('[data-layout-field="priority"]')
+      .locator('[class*="rowLabel"]')
+      .first(),
+  );
+  const statusRect = await statusCell.boundingBox();
+  assert(statusRect);
+  await page.mouse.move(
+    statusRect.x + 6,
+    statusRect.y + statusRect.height / 2,
+    { steps: 8 },
+  );
+  const barSlot = main.locator(
+    '[data-layout-placeholder][data-layout-before="status"]',
+  );
+  await barSlot.waitFor();
+  const barSlotBox = await barSlot.boundingBox();
+  const statusCellBox = await statusCell.boundingBox();
+  assert(barSlotBox && statusCellBox);
+  assert(
+    Math.abs(barSlotBox.y - statusCellBox.y) < 4,
+    "The slot opens beside the cell, on the same line",
+  );
+  await page.mouse.up();
+  const barOrder = await main
+    .locator(":scope > [data-layout-field]")
+    .evaluateAll((items) => items.map((item) => item.dataset.layoutField));
+  assert.deepEqual(barOrder.slice(0, 3), ["title", "priority", "status"]);
+  const [priorityBox, statusAfter] = await Promise.all([
+    main.locator('[data-layout-field="priority"]').boundingBox(),
+    statusCell.boundingBox(),
+  ]);
+  assert(priorityBox && statusAfter);
+  assert(
+    Math.abs(priorityBox.y - statusAfter.y) < 2 &&
+      priorityBox.x < statusAfter.x,
+    "Neighboring properties share one line",
+  );
+  await reset.click();
+  await reset.waitFor({ state: "detached" });
+
+  // Property groups: hold one property over another to bundle them, then
+  // switch the layout, name the group, add a member and move it as a whole.
+  const rowLabel = (field) =>
+    dialog
+      .locator(`[data-layout-field="${field}"]`)
+      .locator('[class*="rowLabel"]')
+      .first();
+  const typeRow = aside.locator('[data-layout-field="type"]');
+  await grab(rowLabel("priority"));
+  const typeBox = await typeRow.boundingBox();
+  assert(typeBox);
+  await page.mouse.move(
+    typeBox.x + typeBox.width / 2,
+    typeBox.y + typeBox.height / 2,
+    { steps: 6 },
+  );
+  await typeRow.and(page.locator('[data-layout-grouping="ready"]')).waitFor();
+  await page.mouse.up();
+  const card = aside.locator("[data-layout-property-group]");
+  await card.waitFor();
+  const members = () =>
+    card
+      .locator("[data-layout-property-group-list] > [data-layout-field]")
+      .evaluateAll((items) => items.map((item) => item.dataset.layoutField));
+  assert.deepEqual(await members(), ["type", "priority"]);
+  assert.equal(await card.getAttribute("data-orientation"), "vertical");
+
+  await card.hover();
+  await card.getByRole("button", { name: "Nebeneinander anzeigen" }).click();
+  assert.equal(await card.getAttribute("data-orientation"), "horizontal");
+  await card.getByRole("button", { name: "Gruppentitel bearbeiten" }).click();
+  await card
+    .getByRole("textbox", { name: "Gruppentitel bearbeiten" })
+    .fill("Triage");
+  await page.keyboard.press("Enter");
+  await card.getByRole("heading", { name: "Triage" }).waitFor();
+
+  // A property dropped into the card joins the group at the end.
+  await grab(rowLabel("status"));
+  const priorityCell = await card
+    .locator('[data-layout-field="priority"]')
+    .boundingBox();
+  assert(priorityCell);
+  await page.mouse.move(
+    priorityCell.x + priorityCell.width - 4,
+    priorityCell.y + priorityCell.height / 2,
+    { steps: 8 },
+  );
+  await card.locator("[data-layout-placeholder]").waitFor();
+  await page.mouse.up();
+  await card.locator('[data-layout-field="status"]').waitFor();
+  assert.deepEqual(await members(), ["type", "priority", "status"]);
+
+  // The whole group moves by its grip, members and settings included.
+  await card.hover();
+  await grab(card.locator('[class*="issuePropertyGroupGrip"]'));
+  const descriptionBox = await description.boundingBox();
+  assert(descriptionBox);
+  await page.mouse.move(
+    descriptionBox.x + descriptionBox.width / 2,
+    descriptionBox.y + 4,
+    { steps: 8 },
+  );
+  await main
+    .locator('[data-layout-placeholder][data-layout-before="description"]')
+    .waitFor();
+  await page.mouse.up();
+  const movedCard = main.locator("[data-layout-property-group]");
+  await movedCard.waitFor();
+  assert.equal(await aside.locator("[data-layout-property-group]").count(), 0);
+  assert.equal(await movedCard.getAttribute("data-orientation"), "horizontal");
+  await movedCard.getByRole("heading", { name: "Triage" }).waitFor();
+  const movedOrder = await main
+    .locator(":scope > :is([data-layout-field], [data-layout-property-group])")
+    .evaluateAll((items) =>
+      items.map(
+        (item) =>
+          item.dataset.layoutField ??
+          `group:${item.dataset.layoutPropertyGroupAnchor}`,
+      ),
+    );
+  assert.deepEqual(movedOrder.slice(0, 3), [
+    "title",
+    "group:type",
+    "description",
+  ]);
+
+  await movedCard.hover();
+  await movedCard.getByRole("button", { name: "Gruppierung aufheben" }).click();
+  await main.locator('[data-layout-field="status"]').waitFor();
+  assert.equal(await dialog.locator("[data-layout-property-group]").count(), 0);
+  await reset.click();
+  await reset.waitFor({ state: "detached" });
+
   console.log(
-    "Passed: issue layout drag and drop, tab grouping and collapse, automatic tab scrolling, restoring removed fields, and moving required fields.",
+    "Passed: issue layout drag and drop, tab grouping and collapse, automatic tab scrolling, restoring removed fields, moving required fields, the property bar, and property groups.",
   );
 } finally {
   await browser?.close();

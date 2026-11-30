@@ -1854,7 +1854,10 @@
   --layout-heading-offset: 0.25rem;
 }
 
-.issueLayoutField:has(.relationsWrap > .section:first-child > .sectionHead .iconBtn, .labelsHead .iconBtn) {
+.issueLayoutField:has(
+  .relationsWrap > .section:first-child > .sectionHead .iconBtn,
+  .labelsHead .iconBtn
+) {
   --layout-heading-height: var(--layout-action-size);
 }
 
@@ -1876,15 +1879,21 @@
 }
 
 .issueLayoutField[data-layout-field="title"] {
-  --layout-heading-height: calc(var(--text-2xl) * var(--leading-tight) + 0.625rem);
+  --layout-heading-height: calc(
+    var(--text-2xl) * var(--leading-tight) + 0.625rem
+  );
 }
 
 .split .issueLayoutField[data-layout-field="title"] {
-  --layout-heading-height: calc(var(--text-xl) * var(--leading-tight) + 0.625rem);
+  --layout-heading-height: calc(
+    var(--text-xl) * var(--leading-tight) + 0.625rem
+  );
 }
 
 .page .main .issueLayoutField[data-layout-field="title"] {
-  --layout-heading-height: calc(var(--text-2xl) * var(--leading-tight) + 0.625rem);
+  --layout-heading-height: calc(
+    var(--text-2xl) * var(--leading-tight) + 0.625rem
+  );
 }
 
 .main > .issueLayoutRegion {
@@ -1895,8 +1904,18 @@
   --issue-layout-title-spacing: 1rem;
 }
 
-:is(.main, .body) > .issueLayoutRegion > :is([data-layout-field="title"], [data-layout-placeholder-field="title"]) {
-  &:has(~ :is(.issueLayoutField:not([data-layout-dragging]:not([data-layout-group-source])), .issueLayoutPlaceholder, [data-layout-group-anchor])) {
+:is(.main, .body)
+  > .issueLayoutRegion
+  > :is([data-layout-field="title"], [data-layout-placeholder-field="title"]) {
+  &:has(
+      ~ :is(
+          .issueLayoutField:not(
+            [data-layout-dragging]:not([data-layout-group-source])
+          ),
+          .issueLayoutPlaceholder,
+          [data-layout-group-anchor]
+        )
+    ) {
     margin-block-end: var(--issue-layout-title-spacing);
   }
 }
@@ -1938,7 +1957,9 @@
 .issueLayoutField > :is(.issueLayoutGrip, .issueLayoutRemove) {
   position: absolute;
   z-index: 1;
-  inset-block-start: calc(var(--layout-heading-offset) + var(--layout-heading-height) / 2);
+  inset-block-start: calc(
+    var(--layout-heading-offset) + var(--layout-heading-height) / 2
+  );
   translate: 0 -50%;
   width: var(--layout-grip-width);
   height: 1.5rem;
@@ -1953,7 +1974,15 @@
   }
 }
 
-.issueLayoutField:has(:is(.sectionHead, .labelsHead, .row:first-child, .title, .issueLayoutTitleDragArea):hover),
+.issueLayoutField:has(
+  :is(
+      .sectionHead,
+      .labelsHead,
+      .row:first-child,
+      .title,
+      .issueLayoutTitleDragArea
+    ):hover
+),
 .issueLayoutField:has(> .issueLayoutRemove:is(:hover, :focus-visible)) {
   > :is(.issueLayoutGrip, .issueLayoutRemove) {
     opacity: 1;
@@ -2010,13 +2039,24 @@
   pointer-events: none;
 }
 
-.issueLayoutField[data-layout-tab-labeled]:not([data-layout-tab-labeled="relations"]) .sectionHead > .sectionTitle,
-.issueLayoutField[data-layout-tab-labeled="relations"] [data-layout-relationship-title] {
+.issueLayoutField[data-layout-tab-labeled]:not(
+    [data-layout-tab-labeled="relations"]
+  )
+  .sectionHead
+  > .sectionTitle,
+.issueLayoutField[data-layout-tab-labeled="relations"]
+  [data-layout-relationship-title] {
   @include bp.sr-only;
 }
 
-.issueLayoutField[data-layout-tab-labeled]:not([data-layout-tab-labeled="relations"]) .sectionHead > svg[aria-hidden="true"],
-.issueLayoutField[data-layout-tab-labeled="relations"] .sectionHead:has(> [data-layout-relationship-title]) > svg[aria-hidden="true"] {
+.issueLayoutField[data-layout-tab-labeled]:not(
+    [data-layout-tab-labeled="relations"]
+  )
+  .sectionHead
+  > svg[aria-hidden="true"],
+.issueLayoutField[data-layout-tab-labeled="relations"]
+  .sectionHead:has(> [data-layout-relationship-title])
+  > svg[aria-hidden="true"] {
   display: none;
 }
 
@@ -2046,11 +2086,18 @@
   }
 }
 
-.issueLayoutField[data-layout-in-tab] .sectionHead:has(> .relationAddButton):not(:has(> .commentsCount)) > .relationsToggle {
+.issueLayoutField[data-layout-in-tab]
+  .sectionHead:has(> .relationAddButton):not(:has(> .commentsCount))
+  > .relationsToggle {
   display: none;
 }
 
-.issueLayoutField:is([data-layout-tab-labeled="description"], [data-layout-tab-labeled="attachments"]) {
+.issueLayoutField:is(
+  [data-layout-tab-labeled="description"],
+  [data-layout-tab-labeled="attachments"],
+  [data-layout-tab-labeled="comments"],
+  [data-layout-tab-labeled="activity"]
+) {
   .sectionHead {
     position: absolute;
     inset-block-start: 0;
@@ -2093,7 +2140,8 @@
   &[data-layout-group-ghost="waiting"]::after {
     content: attr(data-layout-field-label);
     position: absolute;
-    inset: calc(var(--layout-grab-y) + 0.625rem) auto auto calc(var(--layout-grab-x) + 0.75rem);
+    inset: calc(var(--layout-grab-y) + 0.625rem) auto auto
+      calc(var(--layout-grab-x) + 0.75rem);
     padding: 0.25rem 0.625rem;
     border: 1px solid var(--outline-variant);
     border-radius: var(--radius-pill);
@@ -2114,12 +2162,14 @@
   pointer-events: none;
 }
 
-.issueLayoutField[data-layout-grouping] > :is(.issueLayoutGrip, .issueLayoutRemove) {
+.issueLayoutField[data-layout-grouping]
+  > :is(.issueLayoutGrip, .issueLayoutRemove) {
   visibility: hidden;
 }
 
 [data-layout-grouping="waiting"] > .issueLayoutGroupPreview {
-  background: linear-gradient(var(--primary), var(--primary)) no-repeat left bottom;
+  background: linear-gradient(var(--primary), var(--primary)) no-repeat left
+    bottom;
   animation-name: issueLayoutTabOpening;
   animation-timing-function: linear;
   animation-fill-mode: both;
@@ -2206,6 +2256,24 @@
   }
 }
 
+.issueLayoutTabRename {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 0.25rem;
+
+  input {
+    min-width: 6ch;
+    padding: 0.25rem 0.375rem;
+    border: 1px solid var(--primary);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--on-surface);
+    font: inherit;
+    font-size: var(--text-sm);
+    outline: none;
+  }
+}
+
 .issueLayoutTabGhost {
   &::before {
     display: none;
@@ -2232,6 +2300,432 @@
 }
 
 @keyframes issueLayoutTabOpening {
-  from { background-size: 0 2px; }
-  to { background-size: 100% 2px; }
+  from {
+    background-size: 0 2px;
+  }
+  to {
+    background-size: 100% 2px;
+  }
+}
+
+/* ── Field placements (`data-layout-placement`) ────────────────────────────
+   One field looks different depending on where it sits. Properties are the
+   short key/value fields (status, assignee, …), content the full sections
+   (description, comments, …). The components always render properties as
+   rows; the rules below turn those rows into the bar, sheet or sidebar look. */
+
+/* main: a normal area. Content stays one full-width section per line; runs
+   of properties line up side by side as the cells of one bar. */
+.issueLayoutRegion[data-layout-placement="main"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem 0.5rem;
+
+  > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  > :is(
+      [data-layout-kind="property"],
+      [data-layout-placeholder-kind="property"]
+    ) {
+    flex: 0 1 auto;
+  }
+
+  /* Air between the property bar and the sections below it. */
+  > [data-layout-kind="property"] + :not([data-layout-kind="property"]) {
+    margin-block-start: 0.5rem;
+  }
+
+  /* A cell's slot: as wide as the cell it previews (a row dragged in from
+     the sidebar is much wider, so it's capped), as high as its line. */
+  > .issueLayoutPlaceholder[data-layout-placeholder-kind="property"] {
+    width: min(var(--layout-placeholder-w, 9rem), 12rem);
+    min-height: 3.375rem;
+  }
+}
+
+.issueLayoutField[data-layout-placement="main"][data-layout-kind="property"] {
+  --layout-grip-width: 0.875rem;
+  --layout-heading-offset: 0.3125rem;
+  --layout-heading-height: 1.125rem;
+  --layout-action-size: 1.375rem;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  min-width: 7.5rem;
+  max-width: 100%;
+  padding: 0.3125rem 0.625rem 0.3125rem 0.875rem;
+  /* Filled, not outlined: a row of outlined boxes reads heavier than the
+     content below it. The border only appears on hover. */
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  /* Tinted from the text color, so it shows on the page and the panel alike. */
+  background: color-mix(in oklab, var(--on-surface) 4%, transparent);
+  transition: border-color 0.12s;
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--outline-variant);
+  }
+
+  .labelsHead > .iconBtn {
+    margin-left: 0;
+  }
+
+  /* The shared rules hide the dragged field and dim a grouping source;
+     `display: flex` above would otherwise win over both. */
+  &[data-layout-dragging] {
+    display: none;
+  }
+
+  &[data-layout-group-source] {
+    display: flex;
+  }
+
+  /* Label above value: the bar stays one line high. */
+  .row {
+    grid-template-columns: minmax(0, auto);
+    gap: 0.125rem;
+    min-height: 0;
+  }
+
+  .rowLabel {
+    font-size: var(--text-xs);
+    line-height: var(--layout-heading-height);
+  }
+
+  .valueBtn {
+    width: auto;
+    min-height: 1.5rem;
+    margin-inline-start: -0.375rem;
+  }
+
+  .labels {
+    padding: 0;
+  }
+
+  .labelsHead {
+    min-height: var(--layout-heading-height);
+  }
+
+  /* Controls sit inside the cell: outside it they'd cover the neighbors. */
+  > .issueLayoutGrip {
+    inset-inline: 0.0625rem auto;
+  }
+
+  > .issueLayoutRemove {
+    inset-inline: auto -0.5rem;
+    inset-block-start: 0;
+    translate: 0 -40%;
+    border: 1px solid var(--outline-variant);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+
+  .row:first-child::before,
+  .labelsHead::before {
+    display: none;
+  }
+}
+
+/* tab: the content of a tab. Properties form a key/value sheet with one
+   row per value and a hairline between them. */
+.issueLayoutField[data-layout-placement="tab"][data-layout-kind="property"] {
+  .row,
+  .labels {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    min-height: 2.25rem;
+  }
+
+  .labels {
+    display: grid;
+    align-items: start;
+    column-gap: 0.5rem;
+    padding: 0.25rem 0;
+
+    > :not(.labelsHead) {
+      grid-column: 2;
+    }
+  }
+
+  .labelsHead {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    justify-content: flex-start;
+    gap: 0.25rem;
+
+    > .rowLabel {
+      flex: none;
+    }
+
+    > .iconBtn {
+      margin-left: 0;
+    }
+  }
+
+  & + & {
+    &::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: calc(-0.625rem / 2);
+      height: 1px;
+      background: var(--outline-variant);
+      pointer-events: none;
+    }
+  }
+}
+
+/* sidebar: the narrow column. Properties keep their compact rows; content
+   gets a small heading so it doesn't outweigh them. A hairline marks where
+   one kind gives way to the other. */
+.issueLayoutField[data-layout-placement="sidebar"][data-layout-kind="content"] {
+  --layout-heading-height: calc(var(--text-sm) * var(--leading-normal));
+
+  .sectionHead {
+    gap: 0.375rem;
+    margin-bottom: 0.375rem;
+  }
+
+  .sectionTitle {
+    font-size: var(--text-sm);
+    color: var(--on-surface-variant);
+  }
+}
+
+.issueLayoutField[data-layout-placement="sidebar"]:is(
+  [data-layout-kind="property"] + [data-layout-kind="content"],
+  [data-layout-kind="content"] + [data-layout-kind="property"]
+)::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: calc(-0.625rem / 2);
+  height: 1px;
+  background: var(--outline-variant);
+  pointer-events: none;
+}
+
+/* ── Property groups (`data-layout-property-group`) ────────────────────────
+   Properties bundled into one card, side by side (`horizontal`, labels above
+   values) or as rows (`vertical`). A toolbar on hover moves the group,
+   switches its orientation, edits its title and dissolves it. */
+
+.issuePropertyGroup {
+  position: relative;
+  min-width: 0;
+  padding: 0.875rem 1.25rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--on-surface) 3%, transparent);
+
+  &[data-layout-dragging] {
+    display: none;
+  }
+}
+
+.issuePropertyGroupHead {
+  margin-block-end: 0.625rem;
+}
+
+.issuePropertyGroupTitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.issuePropertyGroupTitleInput input {
+  width: 100%;
+  max-width: 20rem;
+  padding: 0.25rem 0.375rem;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  outline: none;
+}
+
+.issuePropertyGroupList {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+
+  > .issueLayoutPlaceholder {
+    min-height: 2rem;
+  }
+}
+
+/* Horizontal: equal columns that wrap when the card gets narrow. */
+.issuePropertyGroup[data-orientation="horizontal"] {
+  > .issuePropertyGroupList {
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: 0.875rem 1.25rem;
+
+    > .issueLayoutPlaceholder {
+      min-height: 3.25rem;
+    }
+  }
+
+  .issueLayoutField[data-layout-placement="group"] {
+    --layout-heading-height: 1.125rem;
+    --layout-heading-offset: 0rem;
+    --layout-action-size: 1.375rem;
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+
+    .row {
+      grid-template-columns: minmax(0, auto);
+      gap: 0.375rem;
+      min-height: 0;
+    }
+
+    .rowLabel,
+    .labelsHead > .rowLabel {
+      flex: none;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      line-height: var(--layout-heading-height);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .valueBtn {
+      width: auto;
+      margin-inline-start: -0.375rem;
+    }
+
+    .labels {
+      padding: 0;
+    }
+
+    .labelsHead {
+      min-height: var(--layout-heading-height);
+
+      > .iconBtn {
+        margin-left: 0;
+      }
+    }
+
+    /* The remove button sits on the cell's corner, not over its neighbor. */
+    > .issueLayoutRemove {
+      inset-inline: auto -0.5rem;
+      inset-block-start: 0;
+      translate: 0 -40%;
+      border: 1px solid var(--outline-variant);
+      border-radius: 50%;
+      background: var(--surface);
+    }
+  }
+}
+
+/* Vertical: label beside value, like the sidebar but inside the card.
+   Labels line up as one of those rows too, their chips in the value column. */
+.issuePropertyGroup[data-orientation="vertical"]
+  .issueLayoutField[data-layout-placement="group"] {
+  .row,
+  .labels {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+
+  .labels {
+    display: grid;
+    align-items: start;
+    column-gap: 0.5rem;
+    padding: 0.25rem 0;
+
+    > :not(.labelsHead) {
+      grid-column: 2;
+    }
+  }
+
+  .labelsHead {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    justify-content: flex-start;
+    gap: 0.25rem;
+
+    > .rowLabel {
+      flex: none;
+    }
+
+    > .iconBtn {
+      margin-left: 0;
+    }
+  }
+}
+
+.issuePropertyGroupTools {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0;
+  inset-inline-end: 0.75rem;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+
+  @media (hover: none) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.issuePropertyGroup:is(:hover, :focus-within) > .issuePropertyGroupTools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.issuePropertyGroupGrip {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-sm);
+  color: var(--on-surface-variant);
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+/* While a property is held over another: the card the two would form. */
+.issuePropertyGroupPreview {
+  position: absolute;
+  inset-block-end: calc(100% - 1px);
+  inset-inline-start: -1px;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--primary);
+  border-block-end: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-container);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+
+  > span {
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+  }
 }

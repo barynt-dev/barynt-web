@@ -1,17 +1,29 @@
 import { expect, it } from "bun:test";
 import {
+  addIssueLayoutTab,
+  canGroupIssueLayoutField,
   DEFAULT_ISSUE_LAYOUT,
   groupIssueLayoutFields,
+  groupIssueLayoutProperties,
+  ISSUE_LAYOUT_FIELDS,
+  ISSUE_LAYOUT_TAB_NAME_MAX,
+  type IssueLayout,
   isIssueLayoutFieldVisible,
   isProtectedIssueLayoutField,
+  issueLayoutFieldKind,
   issueLayoutSchema,
   issueLayoutTabGroups,
   issueLayoutTabs,
   moveIssueLayoutField,
   moveIssueLayoutTab,
+  moveIssuePropertyGroup,
   moveIssueTabFields,
+  nextIssueLayoutTab,
+  renameIssueLayoutTab,
   restoreIssueLayoutField,
   sameIssueLayout,
+  ungroupIssueProperties,
+  updateIssuePropertyGroup,
 } from "@/features/issues/issue-layout";
 
 it("moves a field into a tab without duplicating it", () => {
@@ -236,4 +248,206 @@ it("places a new group at the hovered field and derives tabs only from occupied 
     grouped,
   );
   expect(sameIssueLayout(restored, grouped)).toBe(true);
+});
+
+it("splits fields into properties and content, and only groups content", () => {
+  const properties = ISSUE_LAYOUT_FIELDS.filter(
+    (field) => issueLayoutFieldKind(field) === "property",
+  );
+  expect(properties).toEqual([
+    "type",
+    "status",
+    "priority",
+    "assignee",
+    "labels",
+    "dueDate",
+    "storyPoints",
+    "estimateHours",
+    "details",
+  ]);
+  // The default layout keeps every property in the sidebar.
+  for (const { field, region } of DEFAULT_ISSUE_LAYOUT.fields) {
+    if (issueLayoutFieldKind(field) === "property")
+      expect(region).toBe("sidebar");
+  }
+  expect(properties.some(canGroupIssueLayoutField)).toBe(false);
+  expect(canGroupIssueLayoutField("description")).toBe(true);
+  expect(
+    groupIssueLayoutFields(DEFAULT_ISSUE_LAYOUT, "status", "description"),
+  ).toBe(DEFAULT_ISSUE_LAYOUT);
+});
+
+it("renames a tab, keeps the name through a save and drops it with the tab", () => {
+  const tab = nextIssueLayoutTab(DEFAULT_ISSUE_LAYOUT, "dueDate");
+  const withTab = addIssueLayoutTab(DEFAULT_ISSUE_LAYOUT, "dueDate", tab);
+  const named = renameIssueLayoutTab(withTab, tab, "  Planning  ");
+  expect(named.tabNames).toEqual({ [tab]: "Planning" });
+  expect(sameIssueLayout(named, withTab)).toBe(false);
+  expect(issueLayoutSchema.parse(named).tabNames).toEqual({
+    [tab]: "Planning",
+  });
+
+  // The same name again is a no-op, an empty one restores the derived label.
+  expect(renameIssueLayoutTab(named, tab, "Planning")).toBe(named);
+  const cleared = renameIssueLayoutTab(named, tab, " ");
+  expect(cleared.tabNames).toBeUndefined();
+  expect(sameIssueLayout(cleared, withTab)).toBe(true);
+
+  // Long names are cut instead of rejected.
+  expect(
+    renameIssueLayoutTab(withTab, tab, "x".repeat(100)).tabNames?.[tab],
+  ).toHaveLength(ISSUE_LAYOUT_TAB_NAME_MAX);
+
+  // A name whose tab is gone is dropped on load, and an emptied named tab
+  // isn't reused, so a new tab never inherits an old name in the meantime.
+  const emptied = moveIssueLayoutField(named, "dueDate", "sidebar");
+  expect(issueLayoutSchema.parse(emptied).tabNames).toBeUndefined();
+  expect(nextIssueLayoutTab(emptied, "dueDate")).not.toBe(tab);
+});
+
+it("ignores blank or orphaned tab names instead of rejecting the layout", () => {
+  const parsed = issueLayoutSchema.safeParse({
+    fields: DEFAULT_ISSUE_LAYOUT.fields,
+    tabNames: { comments: "   ", activity: "History", "tab:labels": "Gone" },
+  });
+  expect(parsed.success).toBe(true);
+  expect(parsed.data?.tabNames).toEqual({ activity: "History" });
+});
+
+const regionOf = (layout: IssueLayout, region: string) =>
+  layout.fields
+    .filter((entry) => entry.region === region)
+    .map(({ field, group }) => (group ? `${field}@${group}` : field));
+
+it("groups properties at the target, side by side in the main area and as rows in the sidebar", () => {
+  const sidebar = groupIssueLayoutProperties(
+    DEFAULT_ISSUE_LAYOUT,
+    "priority",
+    "type",
+  );
+  expect(sidebar.propertyGroups).toEqual({ g1: { orientation: "vertical" } });
+  expect(regionOf(sidebar, "sidebar").slice(0, 4)).toEqual([
+    "type@g1",
+    "priority@g1",
+    "status",
+    "assignee",
+  ]);
+
+  const inMain = groupIssueLayoutProperties(
+    moveIssueLayoutField(DEFAULT_ISSUE_LAYOUT, "status", "main", "description"),
+    "assignee",
+    "status",
+  );
+  expect(inMain.propertyGroups?.g1.orientation).toBe("horizontal");
+  expect(regionOf(inMain, "main").slice(0, 3)).toEqual([
+    "title",
+    "status@g1",
+    "assignee@g1",
+  ]);
+
+  // A third property joins the existing group after the hovered member.
+  const three = groupIssueLayoutProperties(sidebar, "labels", "type");
+  expect(Object.keys(three.propertyGroups ?? {})).toEqual(["g1"]);
+  expect(regionOf(three, "sidebar").slice(0, 3)).toEqual([
+    "type@g1",
+    "labels@g1",
+    "priority@g1",
+  ]);
+
+  // Content never joins a property group.
+  expect(
+    groupIssueLayoutProperties(DEFAULT_ISSUE_LAYOUT, "description", "type"),
+  ).toBe(DEFAULT_ISSUE_LAYOUT);
+});
+
+it("keeps a group together and drops it once its last member leaves", () => {
+  const grouped = groupIssueLayoutProperties(
+    DEFAULT_ISSUE_LAYOUT,
+    "priority",
+    "type",
+  );
+  // A keyboard step next to another member stays in the group.
+  const stepped = moveIssueLayoutField(grouped, "priority", "sidebar", "type");
+  expect(regionOf(stepped, "sidebar").slice(0, 2)).toEqual([
+    "priority@g1",
+    "type@g1",
+  ]);
+  // Leaving the group explicitly, then the last member, removes it.
+  const one = moveIssueLayoutField(
+    grouped,
+    "priority",
+    "main",
+    undefined,
+    null,
+  );
+  expect(one.propertyGroups?.g1).toBeDefined();
+  expect(one.fields.find(({ field }) => field === "priority")?.group).toBe(
+    undefined,
+  );
+  const none = moveIssueLayoutField(one, "type", "main", undefined, null);
+  expect(none.propertyGroups).toBeUndefined();
+});
+
+it("moves, configures and dissolves a whole group", () => {
+  const grouped = groupIssueLayoutProperties(
+    DEFAULT_ISSUE_LAYOUT,
+    "priority",
+    "type",
+  );
+  const moved = moveIssuePropertyGroup(grouped, "g1", "main", "description");
+  expect(regionOf(moved, "main").slice(0, 4)).toEqual([
+    "title",
+    "type@g1",
+    "priority@g1",
+    "description",
+  ]);
+
+  const titled = updateIssuePropertyGroup(moved, "g1", {
+    orientation: "horizontal",
+    title: "  Overview ",
+  });
+  expect(titled.propertyGroups?.g1).toEqual({
+    orientation: "horizontal",
+    title: "Overview",
+  });
+  expect(sameIssueLayout(titled, moved)).toBe(false);
+  expect(
+    updateIssuePropertyGroup(titled, "g1", { title: "" }).propertyGroups?.g1,
+  ).toEqual({ orientation: "horizontal" });
+
+  const dissolved = ungroupIssueProperties(titled, "g1");
+  expect(dissolved.propertyGroups).toBeUndefined();
+  expect(regionOf(dissolved, "main").slice(0, 3)).toEqual([
+    "title",
+    "type",
+    "priority",
+  ]);
+});
+
+it("repairs stored groups instead of rejecting the layout", () => {
+  const parsed = issueLayoutSchema.parse({
+    fields: [
+      { field: "status", region: "sidebar", group: "g1" },
+      { field: "type", region: "sidebar" },
+      // Split from its group and in another region: joins the first member.
+      { field: "priority", region: "main", group: "g1" },
+      // Content and unknown groups lose their membership.
+      { field: "description", region: "main", group: "g1" },
+      { field: "assignee", region: "sidebar", group: "g9" },
+    ],
+    propertyGroups: {
+      g1: { orientation: "vertical", title: "  Triage  " },
+      g2: { orientation: "horizontal" },
+    },
+  });
+  expect(parsed.propertyGroups).toEqual({
+    g1: { orientation: "vertical", title: "Triage" },
+  });
+  expect(regionOf(parsed, "sidebar")).toEqual([
+    "status@g1",
+    "priority@g1",
+    "type",
+    "assignee",
+  ]);
+  expect(regionOf(parsed, "main")).toEqual(["title", "description"]);
 });

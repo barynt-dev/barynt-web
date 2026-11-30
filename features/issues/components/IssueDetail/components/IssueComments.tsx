@@ -44,6 +44,7 @@ import type { Comment, User } from "@/types";
 import { InComposerSlot, useComposerWriting } from "../composerSlot";
 import styles from "../issueDetail.module.scss";
 import { CommentThread } from "./CommentThread";
+import { LayoutNameInput } from "./LayoutNameInput";
 
 /**
  * The comment history along with the input field.
@@ -518,6 +519,9 @@ export function IssueDiscussionTabs({
   openingDelay,
   insertFieldTab,
   reorder,
+  label,
+  names,
+  onRename,
 }: {
   tab: IssueLayoutTab;
   onSelect: (tab: IssueLayoutTab) => void;
@@ -534,8 +538,18 @@ export function IssueDiscussionTabs({
     ) => void;
     onStep: (tab: IssueLayoutTab, direction: -1 | 1) => void;
   };
+  /** Names the tab bar for assistive tech; defaults to its tab names. */
+  label?: string;
+  /** Custom tab names; a tab without one shows its derived label. */
+  names?: Partial<Record<IssueLayoutTab, string>>;
+  /** Present while the layout can be edited: double-click or F2 renames. */
+  onRename?: (tab: IssueLayoutTab, name: string) => void;
 }) {
   const t = useTranslations();
+  const [renaming, setRenaming] = useState<IssueLayoutTab>();
+  const derived = (id: IssueLayoutTab) =>
+    `${t(issueLayoutTabMessage(id))}${id.split(":")[2] ? ` (${id.split(":")[2]})` : ""}`;
+  const title = (id: IssueLayoutTab) => names?.[id] ?? derived(id);
   const insertion = insertFieldTab ?? reorder?.slot;
   const position = insertion?.before ? "before" : "after";
   const slot = insertion && (
@@ -553,47 +567,71 @@ export function IssueDiscussionTabs({
   return (
     <Tabs
       indicator="top"
-      label={`${t("comments.title")} / ${t("issueActivity.title")}`}
+      label={label ?? (tabs ?? DISCUSSION_FIELDS).map(title).join(" / ")}
       className={styles.commentsTabs}
     >
       {(tabs ?? DISCUSSION_FIELDS)
-        .map((id) => (
-          <Tab
-            key={id}
-            active={tab === id}
-            onSelect={() => onSelect(id)}
-            className={styles.issueLayoutTab}
-            data-layout-region={reorder ? id : undefined}
-            data-layout-sortable={!!reorder || undefined}
-            data-layout-tab-moving={reorder?.source === id || undefined}
-            data-layout-tab-opening={openingTab === id || undefined}
-            style={
-              openingTab === id
-                ? { animationDuration: `${openingDelay}ms` }
-                : undefined
-            }
-            onPointerDown={
-              reorder ? (event) => reorder.onPointerDown(event, id) : undefined
-            }
-            onKeyDown={
-              reorder
-                ? (event) => {
-                    if (
-                      !event.altKey ||
-                      (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
-                    )
-                      return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    reorder.onStep(id, event.key === "ArrowLeft" ? -1 : 1);
-                  }
-                : undefined
-            }
-          >
-            {t(issueLayoutTabMessage(id))}
-            {id.split(":")[2] && ` (${id.split(":")[2]})`}
-          </Tab>
-        ))
+        .map((id) =>
+          renaming === id && onRename ? (
+            <LayoutNameInput
+              key={id}
+              className={styles.issueLayoutTabRename}
+              initial={names?.[id] ?? ""}
+              placeholder={derived(id)}
+              label={t("issueLayout.renameTab", { tab: title(id) })}
+              onDone={(name) => {
+                setRenaming(undefined);
+                if (name !== undefined) onRename(id, name);
+              }}
+            />
+          ) : (
+            <Tab
+              key={id}
+              active={tab === id}
+              onSelect={() => onSelect(id)}
+              className={styles.issueLayoutTab}
+              data-layout-region={reorder ? id : undefined}
+              data-layout-sortable={!!reorder || undefined}
+              data-layout-tab-moving={reorder?.source === id || undefined}
+              data-layout-tab-opening={openingTab === id || undefined}
+              style={
+                openingTab === id
+                  ? { animationDuration: `${openingDelay}ms` }
+                  : undefined
+              }
+              onPointerDown={
+                reorder
+                  ? (event) => reorder.onPointerDown(event, id)
+                  : undefined
+              }
+              title={onRename ? t("issueLayout.renameTabHint") : undefined}
+              onDoubleClick={onRename ? () => setRenaming(id) : undefined}
+              onKeyDown={
+                reorder || onRename
+                  ? (event) => {
+                      if (event.key === "F2" && onRename) {
+                        event.preventDefault();
+                        setRenaming(id);
+                        return;
+                      }
+                      if (
+                        !reorder ||
+                        !event.altKey ||
+                        (event.key !== "ArrowLeft" &&
+                          event.key !== "ArrowRight")
+                      )
+                        return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      reorder.onStep(id, event.key === "ArrowLeft" ? -1 : 1);
+                    }
+                  : undefined
+              }
+            >
+              {title(id)}
+            </Tab>
+          ),
+        )
         .flatMap((item) =>
           item.key === insertion?.before ? [slot, item] : [item],
         )}

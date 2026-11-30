@@ -504,7 +504,19 @@
     "saveWorkspace": "Save as workspace default",
     "saved": "Issue layout saved.",
     "defaultSaved": "Default issue layout saved.",
-    "saveError": "Could not save the issue layout."
+    "saveError": "Could not save the issue layout.",
+    "renameTab": "Rename tab {tab}",
+    "renameTabHint": "Double-click or F2 to rename",
+    "groupProperties": "Properties",
+    "groupContent": "Content",
+    "propertyGroup": "Property group",
+    "groupTools": "Group {title}",
+    "groupMove": "Drag to move the group",
+    "groupHorizontal": "Show side by side",
+    "groupVertical": "Show as rows",
+    "groupRename": "Edit group title",
+    "groupTitlePlaceholder": "Group title",
+    "ungroup": "Ungroup"
   },
   "issueActivity": {
     "title": "Activity",

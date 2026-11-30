@@ -57,6 +57,20 @@ Three optional fields help with planning. They are off by default and can be swi
 
 You can use one, both or neither. There is no conversion between them.
 
+### Arranging the page
+
+The fields come in two kinds: **properties** (type, status, priority, assignee, labels, the planning fields and the details) are short rows that live on the right; **content** (title, description, sub-issues, relationships, attachments, comments, activity) are full sections on the left. You can rearrange both:
+
+- **Where it sits changes how it looks.** In the main column, properties line up side by side as one bar (label above value) and content is a full section. In a tab, properties form a sheet with one row each, and a field alone in a tab of its own name drops the heading the tab already shows. In the sidebar, properties are compact rows and content gets a small heading. In the side panel and on a phone there is no sidebar: its fields sit as a bar right below the title.
+- **Move a field:** hover it and drag it by its heading or the grip on its left, into the other column or to a new place in the same one. A dashed slot shows where it lands.
+- **Put fields in tabs:** hold one content section over another for a moment until the tab preview appears, then let go. Both now share one tab bar. Drop any field on a tab bar to give it a tab of its own there, or onto an open tab to add it to that tab. Hovering over a tab while dragging opens it.
+- **Arrange tabs:** drag a tab sideways to reorder it, or out of the tab bar into a column to turn its fields back into ordinary sections. With the keyboard, focus a tab and press `Alt` + `←`/`→`.
+- **Group properties:** hold one property over another for a moment until the preview appears, then let go. Both now share a card; drop more properties into it to add them. Hover the card for its toolbar: drag the grip to move the whole group, switch between **side by side** (labels above values, in columns) and **rows**, give it a title (or double-click the title), or ungroup it. A new group starts side by side, in the sidebar as rows.
+- **Name a tab:** double-click it, or focus it and press `F2`. `Enter` keeps the name, `Esc` cancels, and an empty name returns to the automatic one.
+- **Hide and restore:** the `×` next to a field hides it; **Add field** in the issue header brings it back, sorted into properties and content.
+
+Changes show an **Unsaved** bar. **Save** keeps the layout for you in this project. Project admins can also save it as the default for the project, and workspace owners and admins as the default for the workspace. Your own layout wins over the project's, and the project's over the workspace's. Fields switched off for the project (_Project settings → Fields_) stay hidden whatever the layout says.
+
 ## Moving an issue along
 
 Change the status in the properties, with `S`, or by dragging the card on the [board](boards.md). When an issue becomes **Done** or **Canceled**, Barynt remembers when. That is what the dashboard uses to measure how much your team finishes and how long things take. Moving it back into work clears that moment again.

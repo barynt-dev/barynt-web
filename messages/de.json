@@ -504,7 +504,19 @@
     "saveWorkspace": "Als Workspace-Vorlage speichern",
     "saved": "Issue-Layout gespeichert.",
     "defaultSaved": "Standardlayout gespeichert.",
-    "saveError": "Das Issue-Layout konnte nicht gespeichert werden."
+    "saveError": "Das Issue-Layout konnte nicht gespeichert werden.",
+    "renameTab": "Tab {tab} umbenennen",
+    "renameTabHint": "Doppelklick oder F2 zum Umbenennen",
+    "groupProperties": "Eigenschaften",
+    "groupContent": "Inhalte",
+    "propertyGroup": "Eigenschaftsgruppe",
+    "groupTools": "Gruppe {title}",
+    "groupMove": "Ziehen, um die Gruppe zu verschieben",
+    "groupHorizontal": "Nebeneinander anzeigen",
+    "groupVertical": "Untereinander anzeigen",
+    "groupRename": "Gruppentitel bearbeiten",
+    "groupTitlePlaceholder": "Gruppentitel",
+    "ungroup": "Gruppierung aufheben"
   },
   "issueActivity": {
     "title": "Aktivität",

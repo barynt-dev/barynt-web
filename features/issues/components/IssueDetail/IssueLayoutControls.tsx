@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/atoms/Button/Button";
 import {
   DEFAULT_ISSUE_LAYOUT,
   type IssueLayout,
+  type IssueLayoutFieldKind,
   isIssueLayoutFieldVisible,
+  issueLayoutFieldKind,
   issueLayoutFieldMessage,
+  normalizeIssuePropertyGroups,
   restoreIssueLayoutField,
   sameIssueLayout,
 } from "@/features/issues/issue-layout";
@@ -57,8 +60,10 @@ export function useIssueLayout(projectId: string) {
       if (!saved || pending) return;
       setEdited((entry) => ({
         projectId,
-        layout: update(
-          entry?.projectId === projectId ? entry.layout : saved.layout,
+        // Every change passes through here, so removing the last member of
+        // a property group (or any other edit) can't leave a broken group.
+        layout: normalizeIssuePropertyGroups(
+          update(entry?.projectId === projectId ? entry.layout : saved.layout),
         ),
       }));
     },
@@ -173,11 +178,31 @@ export function IssueLayoutRestore({
       <option value="" disabled>
         {t("issueLayout.restore")}
       </option>
-      {missing.map(({ field }) => (
-        <option key={field} value={field}>
-          {t(issueLayoutFieldMessage(field))}
-        </option>
-      ))}
+      {(["property", "content"] as const satisfies IssueLayoutFieldKind[]).map(
+        (kind) => {
+          const options = missing.filter(
+            ({ field }) => issueLayoutFieldKind(field) === kind,
+          );
+          return (
+            options.length > 0 && (
+              <optgroup
+                key={kind}
+                label={t(
+                  kind === "property"
+                    ? "issueLayout.groupProperties"
+                    : "issueLayout.groupContent",
+                )}
+              >
+                {options.map(({ field }) => (
+                  <option key={field} value={field}>
+                    {t(issueLayoutFieldMessage(field))}
+                  </option>
+                ))}
+              </optgroup>
+            )
+          );
+        },
+      )}
     </select>
   );
 }
