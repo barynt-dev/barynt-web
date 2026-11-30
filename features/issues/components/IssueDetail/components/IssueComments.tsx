@@ -1,11 +1,14 @@
 "use client";
 
+import { Icon } from "@iconify/react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { ModalShortcut } from "@/components/ui/layout/Modal/components/ModalFooter";
 import { CommandsButton } from "@/components/ui/layout/RichTextEditor/components/CommandsButton";
 import type {
@@ -23,10 +26,12 @@ import {
   updateComment,
 } from "@/features/issues/actions";
 import { useEditorSources } from "@/features/issues/components/IssueRichText/IssueRichText";
+import { FIELD_ICONS } from "@/features/issues/field-icons";
 import {
   DISCUSSION_FIELDS,
   type DiscussionField,
   type IssueLayoutTab,
+  issueLayoutTabField,
   issueLayoutTabMessage,
 } from "@/features/issues/issue-layout";
 import { issuePath } from "@/features/issues/issue-links";
@@ -333,6 +338,7 @@ export function IssueCommentField({
     <>
       {showHeading && (
         <header className={styles.sectionHead}>
+          <Icon icon={FIELD_ICONS.comments} width={15} aria-hidden="true" />
           <h3 className={styles.sectionTitle}>{t("comments.title")}</h3>
         </header>
       )}
@@ -491,6 +497,7 @@ export function IssueActivityField({
     <>
       {showHeading && (
         <header className={styles.sectionHead}>
+          <Icon icon={FIELD_ICONS.activity} width={15} aria-hidden="true" />
           <h3 className={styles.sectionTitle}>{t("issueActivity.title")}</h3>
         </header>
       )}
@@ -522,6 +529,9 @@ export function IssueDiscussionTabs({
   label,
   names,
   onRename,
+  icons = true,
+  segmented = false,
+  counts,
 }: {
   tab: IssueLayoutTab;
   onSelect: (tab: IssueLayoutTab) => void;
@@ -533,7 +543,7 @@ export function IssueDiscussionTabs({
     source?: IssueLayoutTab;
     slot?: { before?: IssueLayoutTab; width: number };
     onPointerDown: (
-      event: React.PointerEvent<HTMLDivElement>,
+      event: React.PointerEvent<HTMLElement>,
       tab: IssueLayoutTab,
     ) => void;
     onStep: (tab: IssueLayoutTab, direction: -1 | 1) => void;
@@ -544,11 +554,24 @@ export function IssueDiscussionTabs({
   names?: Partial<Record<IssueLayoutTab, string>>;
   /** Present while the layout can be edited: double-click or F2 renames. */
   onRename?: (tab: IssueLayoutTab, name: string) => void;
+  /** Each tab's field icon in front of its name. */
+  icons?: boolean;
+  /** The app's segmented control instead of a tab row. */
+  segmented?: boolean;
+  /** Behind a tab's name: how much it holds. */
+  counts?: Partial<Record<IssueLayoutTab, string>>;
 }) {
   const t = useTranslations();
   const [renaming, setRenaming] = useState<IssueLayoutTab>();
-  const derived = (id: IssueLayoutTab) =>
-    `${t(issueLayoutTabMessage(id))}${id.split(":")[2] ? ` (${id.split(":")[2]})` : ""}`;
+  // The number only tells two tabs of the same name apart.
+  const derived = (id: IssueLayoutTab) => {
+    const name = t(issueLayoutTabMessage(id));
+    const number = id.split(":")[2];
+    const twice = (tabs ?? DISCUSSION_FIELDS).some(
+      (other) => other !== id && t(issueLayoutTabMessage(other)) === name,
+    );
+    return number && twice ? `${name} (${number})` : name;
+  };
   const title = (id: IssueLayoutTab) => names?.[id] ?? derived(id);
   const insertion = insertFieldTab ?? reorder?.slot;
   const position = insertion?.before ? "before" : "after";
@@ -564,73 +587,117 @@ export function IssueDiscussionTabs({
       aria-hidden="true"
     />
   );
+  const icon = (id: IssueLayoutTab) =>
+    icons ? (
+      <Icon
+        icon={FIELD_ICONS[issueLayoutTabField(id)]}
+        width={15}
+        aria-hidden="true"
+      />
+    ) : undefined;
+  const renameField = (id: IssueLayoutTab) =>
+    renaming === id && onRename ? (
+      <LayoutNameInput
+        key={id}
+        className={styles.issueLayoutTabRename}
+        initial={names?.[id] ?? ""}
+        placeholder={derived(id)}
+        label={t("issueLayout.renameTab", { tab: title(id) })}
+        onDone={(name) => {
+          setRenaming(undefined);
+          if (name !== undefined) onRename(id, name);
+        }}
+      />
+    ) : undefined;
+  /** What a tab and a segment share: dragging, reordering, renaming. */
+  const interaction = (id: IssueLayoutTab) => ({
+    className: styles.issueLayoutTab,
+    "data-layout-region": reorder ? id : undefined,
+    "data-layout-sortable": !!reorder || undefined,
+    "data-layout-tab-moving": reorder?.source === id || undefined,
+    "data-layout-tab-opening": openingTab === id || undefined,
+    style:
+      openingTab === id
+        ? { animationDuration: `${openingDelay}ms` }
+        : undefined,
+    onPointerDown: reorder
+      ? (event: React.PointerEvent<HTMLElement>) =>
+          reorder.onPointerDown(event, id)
+      : undefined,
+    title: onRename ? t("issueLayout.renameTabHint") : undefined,
+    onDoubleClick: onRename ? () => setRenaming(id) : undefined,
+    onKeyDown:
+      reorder || onRename
+        ? (event: React.KeyboardEvent) => {
+            if (event.key === "F2" && onRename) {
+              event.preventDefault();
+              setRenaming(id);
+              return;
+            }
+            if (
+              !reorder ||
+              !event.altKey ||
+              (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+            )
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            reorder.onStep(id, event.key === "ArrowLeft" ? -1 : 1);
+          }
+        : undefined,
+  });
+  const count = (id: IssueLayoutTab) =>
+    counts?.[id] && (
+      <Badge size="sm" className={styles.issueTabCount}>
+        {counts[id]}
+      </Badge>
+    );
+  const list = tabs ?? DISCUSSION_FIELDS;
+  const name = label ?? list.map(title).join(" / ");
+
+  if (segmented)
+    return (
+      <nav className={styles.commentsTabs} aria-label={name} data-segmented>
+        <SegmentedControl
+          value={tab}
+          onChange={(next) => {
+            const picked = list.find((id) => id === next);
+            if (picked) onSelect(picked);
+          }}
+          items={list.map((id) => ({
+            value: id,
+            label: title(id),
+            icon: icon(id),
+            trailing: count(id),
+            before: insertion?.before === id ? slot : undefined,
+            replacement: renameField(id),
+            buttonProps: {
+              ...interaction(id),
+              "data-active": tab === id || undefined,
+            },
+          }))}
+          after={insertion && !insertion.before ? slot : undefined}
+        />
+      </nav>
+    );
+
   return (
-    <Tabs
-      indicator="top"
-      label={label ?? (tabs ?? DISCUSSION_FIELDS).map(title).join(" / ")}
-      className={styles.commentsTabs}
-    >
-      {(tabs ?? DISCUSSION_FIELDS)
-        .map((id) =>
-          renaming === id && onRename ? (
-            <LayoutNameInput
-              key={id}
-              className={styles.issueLayoutTabRename}
-              initial={names?.[id] ?? ""}
-              placeholder={derived(id)}
-              label={t("issueLayout.renameTab", { tab: title(id) })}
-              onDone={(name) => {
-                setRenaming(undefined);
-                if (name !== undefined) onRename(id, name);
-              }}
-            />
-          ) : (
-            <Tab
-              key={id}
-              active={tab === id}
-              onSelect={() => onSelect(id)}
-              className={styles.issueLayoutTab}
-              data-layout-region={reorder ? id : undefined}
-              data-layout-sortable={!!reorder || undefined}
-              data-layout-tab-moving={reorder?.source === id || undefined}
-              data-layout-tab-opening={openingTab === id || undefined}
-              style={
-                openingTab === id
-                  ? { animationDuration: `${openingDelay}ms` }
-                  : undefined
-              }
-              onPointerDown={
-                reorder
-                  ? (event) => reorder.onPointerDown(event, id)
-                  : undefined
-              }
-              title={onRename ? t("issueLayout.renameTabHint") : undefined}
-              onDoubleClick={onRename ? () => setRenaming(id) : undefined}
-              onKeyDown={
-                reorder || onRename
-                  ? (event) => {
-                      if (event.key === "F2" && onRename) {
-                        event.preventDefault();
-                        setRenaming(id);
-                        return;
-                      }
-                      if (
-                        !reorder ||
-                        !event.altKey ||
-                        (event.key !== "ArrowLeft" &&
-                          event.key !== "ArrowRight")
-                      )
-                        return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      reorder.onStep(id, event.key === "ArrowLeft" ? -1 : 1);
-                    }
-                  : undefined
-              }
-            >
-              {title(id)}
-            </Tab>
-          ),
+    <Tabs indicator="top" label={name} className={styles.commentsTabs}>
+      {list
+        .map(
+          (id) =>
+            renameField(id) ?? (
+              <Tab
+                key={id}
+                active={tab === id}
+                icon={icon(id)}
+                onSelect={() => onSelect(id)}
+                {...interaction(id)}
+              >
+                {title(id)}
+                {count(id)}
+              </Tab>
+            ),
         )
         .flatMap((item) =>
           item.key === insertion?.before ? [slot, item] : [item],
@@ -651,6 +718,11 @@ export function IssueComments({
     <section className={styles.comments}>
       <IssueDiscussionTabs
         tab={tab}
+        counts={
+          comments.comments.length
+            ? { comments: String(comments.comments.length) }
+            : undefined
+        }
         onSelect={(next) => {
           if (next === "comments" || next === "activity") setTab(next);
         }}

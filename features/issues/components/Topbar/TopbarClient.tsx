@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
+import { ScrollFade } from "@/components/ui/atoms/ScrollFade/ScrollFade";
 import type { ViewGroupsPatch } from "@/features/issues/actions";
 import { setViewUserState } from "@/features/views/actions";
 import { NewViewButton } from "@/features/views/components/NewViewButton/NewViewButton";
@@ -291,7 +292,7 @@ export function TopbarClient({
         // A project or the workspace (V8): Board · List · Dashboard | views
         // | New view … search (BARY-177). The tabs replace the title and the
         // board/list switch.
-        <div className={styles.tabRow}>
+        <ScrollFade className={styles.tabRow}>
           <h1 className={styles.srOnly}>{title}</h1>
           <AreaTabs
             workspaceId={workspaceId}
@@ -344,7 +345,7 @@ export function TopbarClient({
               </div>
             </div>
           )}
-        </div>
+        </ScrollFade>
       ) : (
         <div className={styles.titleRow}>
           <h1 className={styles.title}>{title}</h1>

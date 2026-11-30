@@ -66,7 +66,7 @@ export function IssueRowLink({
       ),
       { placement: "bottom", label: t("issues.quickActions") },
     );
-  const longPress = useLongPress(openQuickActions);
+  const { isPressing: _, ...longPress } = useLongPress(openQuickActions);
 
   return (
     <Link

@@ -91,15 +91,33 @@ try {
   const issuePreview = page.locator(
     'body > [data-layout-field="description"][aria-hidden="true"]',
   );
-  const reset = dialog.getByRole("button", {
-    name: "Zurücksetzen",
-    exact: true,
-  });
+  const dirty = dialog.locator('[class*="issueLayoutBadge"]');
+  const customize = () =>
+    dialog.getByRole("button", { name: "Ansicht anpassen" }).click();
+  const leaveEdit = () =>
+    dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
+  async function resetLayout() {
+    await leaveEdit();
+    await customize();
+  }
+
+  // Outside edit mode the fields are just fields: nothing to drag or remove.
+  await description.waitFor();
+  assert.equal(await dialog.locator("[data-layout-cover]").count(), 0);
+  assert.equal(
+    await dialog.getByRole("button", { name: "Status entfernen" }).count(),
+    0,
+  );
+  await status.locator("button[data-field-nav]").click({ trial: true });
+  await grab(description);
+  assert.equal(await issuePreview.count(), 0);
+  await page.mouse.up();
+  await customize();
 
   const sourceHeight = await description.evaluate(
     (element) => element.getBoundingClientRect().height,
   );
-  await grab(heading);
+  await grab(description);
   await issuePreview.waitFor();
   await page.waitForFunction(
     () => {
@@ -166,7 +184,7 @@ try {
       border: getComputedStyle(element).borderTopStyle,
       next: element.nextElementSibling?.getAttribute("data-layout-field"),
     })),
-    { border: "dashed", next: "status" },
+    { border: "dashed", next: "type" },
   );
   assert.equal((await slot.boundingBox())?.height, sourceHeight);
   assert.equal(
@@ -180,26 +198,26 @@ try {
   });
   assert.equal(
     await slot.getAttribute("data-layout-before"),
-    "status",
+    "type",
     "The gap above the slot retains the same destination",
   );
   if (process.env.E2E_SCREENSHOT)
     await page.screenshot({ path: process.env.E2E_SCREENSHOT });
   await page.mouse.up();
   await issuePreview.waitFor({ state: "detached" });
-  await reset.waitFor();
+  await dirty.waitFor();
   const order = await aside
     .locator("[data-layout-field]")
     .evaluateAll((rows) =>
       rows.map((row) => row.getAttribute("data-layout-field")),
     );
-  assert.equal(order.indexOf("description") + 1, order.indexOf("status"));
-  await reset.click();
+  assert.equal(order.indexOf("description") + 1, order.indexOf("type"));
+  await resetLayout();
   await dialog
     .locator('[data-layout-region="main"] [data-layout-field="description"]')
     .waitFor();
 
-  await grab(heading);
+  await grab(description);
   await issuePreview.waitFor();
   const sidebar = aside.locator("xpath=ancestor::aside");
   const sidebarBox = await sidebar.boundingBox();
@@ -213,7 +231,7 @@ try {
     .locator("[data-layout-placeholder]:not([data-layout-before])")
     .waitFor();
   await page.mouse.up();
-  await reset.waitFor();
+  await dirty.waitFor();
   assert.equal(
     await aside
       .locator("[data-layout-field]")
@@ -221,76 +239,96 @@ try {
       .getAttribute("data-layout-field"),
     "description",
   );
-  await reset.click();
+  await resetLayout();
 
-  await grab(heading);
+  await grab(description);
   await issuePreview.waitFor();
   await cancel(issuePreview);
-  assert.equal(await reset.count(), 0, "Cancelling does not change the layout");
-  for (const [key, title] of [
-    ["type", "Typ"],
-    ["status", "Status"],
-    ["priority", "Priorität"],
-    ["assignee", "Zuständig"],
-  ]) {
-    const field = aside.locator(`[data-layout-field="${key}"]`);
-    await field.getByText(title, { exact: true }).hover();
-    const picker = field.locator("button[data-field-nav]");
-    const remove = field.getByRole("button", { name: `${title} entfernen` });
-    const [pickerBox, removeBox] = await Promise.all([
-      picker.boundingBox(),
-      remove.boundingBox(),
-    ]);
-    assert(pickerBox && removeBox);
-    assert(
-      removeBox.x - (pickerBox.x + pickerBox.width) >= 3,
-      "The value picker and remove button have separate click targets",
-    );
-    await picker.click({ trial: true });
-    await remove.click({ trial: true });
-  }
+  assert.equal(await dirty.count(), 0, "Cancelling does not change the layout");
   const subTasks = dialog.locator('[data-layout-field="subIssues"]');
   const relationships = dialog.locator('[data-layout-field="relations"]');
   await subTasks.getByRole("heading", { name: "Unteraufgaben" }).waitFor();
   await relationships.getByRole("heading", { name: "Beziehungen" }).waitFor();
-  for (const [field, title, addLabel] of [
-    [subTasks, "Unteraufgaben", "Unteraufgabe hinzufügen"],
-    [relationships, "Beziehungen", "Beziehung hinzufügen"],
-    [
-      aside.locator('[data-layout-field="labels"]'),
-      "Labels",
-      "Label hinzufügen",
-    ],
-  ]) {
-    await field.getByText(title, { exact: true }).hover();
-    const add = field.getByRole("button", { name: addLabel });
-    const remove = field.getByRole("button", { name: `${title} entfernen` });
-    const [addBox, removeBox] = await Promise.all([
-      add.boundingBox(),
-      remove.boundingBox(),
-    ]);
-    assert(addBox && removeBox);
-    assert.equal(addBox.width, 28);
-    assert.equal(addBox.height, 28);
-    assert.equal(removeBox.width, addBox.width);
-    assert.equal(removeBox.height, addBox.height);
-    assert(
-      Math.abs(addBox.y - removeBox.y) < 1,
-      "The two buttons share a center line",
-    );
-    assert(
-      removeBox.x - (addBox.x + addBox.width) >= 3,
-      "The buttons have separate click targets",
-    );
-    if (title === "Labels") {
-      assert(
-        sidebarBox.x + sidebarBox.width - (removeBox.x + removeBox.width) >= 8,
-        "The remove button has breathing room at the sidebar edge",
-      );
-    }
-    await add.click({ trial: true });
-    await remove.click({ trial: true });
-  }
+
+  // Widgets take fixed sizes from the switch under them.
+  assert.equal(await status.getAttribute("data-size"), "S");
+  const narrow = (await status.boundingBox())?.width ?? 0;
+  await status.getByRole("radio", { name: "M", exact: true }).click();
+  await dirty.waitFor();
+  assert.equal(await status.getAttribute("data-size"), "M");
+  assert(((await status.boundingBox())?.width ?? 0) > narrow * 1.8);
+  await status.getByRole("radio", { name: "S", exact: true }).click();
+  await dirty.waitFor({ state: "detached" });
+
+  // A click on a widget opens its settings.
+  await status
+    .getByRole("button", { name: "Einstellungen für Status" })
+    .click();
+  const settings = page.getByRole("dialog").last();
+  await settings.getByRole("textbox", { name: "Titel" }).fill("Stand");
+  await settings.getByRole("button", { name: "Getönt" }).click();
+  await settings.locator('button[data-accent="teal"]:not([data-bg])').click();
+  await settings.getByRole("button", { name: "Fertig" }).last().click();
+  await page
+    .getByRole("button", { name: "Fertig" })
+    .first()
+    .waitFor({ state: "detached" });
+  await status.locator("header").getByText("Stand", { exact: true }).waitFor();
+  assert.equal(await status.getAttribute("data-accent"), "teal");
+  assert.equal(await status.getAttribute("data-bg"), "tint");
+  await resetLayout();
+  await status.locator("header").getByText("Status", { exact: true }).waitFor();
+
+  // The arrow keys move a focused widget.
+  const asideFields = () =>
+    aside
+      .locator("[data-layout-field]")
+      .evaluateAll((rows) => rows.map((row) => row.dataset.layoutField));
+  await status
+    .getByRole("button", { name: "Einstellungen für Status" })
+    .press("ArrowUp");
+  assert.deepEqual((await asideFields()).slice(0, 2), ["status", "type"]);
+  await resetLayout();
+
+  // XS is a bare tile; its settings are the way back.
+  await status.getByRole("radio", { name: "XS", exact: true }).click();
+  assert.equal(await status.getAttribute("data-compact"), "true");
+  assert.equal(await status.getByRole("radio").count(), 0);
+  await resetLayout();
+
+  // Bare unless a widget brings a background of its own.
+  assert.equal(
+    await status.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    ),
+    "rgba(0, 0, 0, 0)",
+  );
+
+  // Shortcuts stay silent while arranging.
+  for (const key of ["s", "p", "a", "l"]) await page.keyboard.press(key);
+  assert.equal(await page.locator("[data-popover-content]").count(), 0);
+
+  // A keyboard move into another area takes the focus along.
+  const cover = dialog.getByRole("button", {
+    name: "Einstellungen für Status",
+  });
+  await cover.press("ArrowLeft");
+  await main.locator('[data-layout-field="status"]').waitFor();
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.getAttribute("aria-label") ===
+      "Einstellungen für Status",
+  );
+
+  // Esc asks before it throws changes away, and never closes the panel.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Weiter bearbeiten" }).click();
+  await dirty.waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Verwerfen" }).click();
+  await dialog.getByRole("button", { name: "Ansicht anpassen" }).waitFor();
+  await aside.locator('[data-layout-field="status"]').waitFor();
+  await customize();
   const activity = dialog.getByRole("button", {
     name: "Aktivität",
     exact: true,
@@ -299,7 +337,7 @@ try {
   const activeContent = dialog.locator(
     '[data-layout-list][data-layout-region="activity"]',
   );
-  await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+  await grab(subTasks);
   await activeContent.scrollIntoViewIfNeeded();
   const activityBox = await activeContent.boundingBox();
   assert(activityBox);
@@ -308,7 +346,7 @@ try {
     activityBox.y + 5,
   );
   await page.mouse.up();
-  await reset.waitFor();
+  await dirty.waitFor();
   assert.equal(await activity.getAttribute("aria-current"), "true");
   await dialog
     .locator(
@@ -316,13 +354,12 @@ try {
     )
     .waitFor();
   await main.locator('[data-layout-field="relations"]').waitFor();
-  await subTasks.getByRole("heading", { name: "Unteraufgaben" }).hover();
   await subTasks
     .getByRole("button", { name: "Unteraufgaben entfernen" })
     .click();
   await subTasks.waitFor({ state: "detached" });
   await relationships.waitFor();
-  await reset.click();
+  await resetLayout();
   await main.locator('[data-layout-field="subIssues"]').waitFor();
 
   const commentsTab = dialog.getByRole("button", {
@@ -331,9 +368,11 @@ try {
   });
   const commentField = dialog.locator('[data-layout-field="comments"]');
   const activityField = dialog.locator('[data-layout-field="activity"]');
+  await leaveEdit();
   await commentsTab.click();
   const composer = commentField.locator('[contenteditable="true"]');
   await composer.fill("E2E comment draft");
+  await customize();
   await activity.click();
   await activityField.waitFor();
   assert.equal(
@@ -350,9 +389,7 @@ try {
       .count(),
     0,
   );
-  // A field alone in a tab of its own name shows no heading (the tab already
-  // names it); its grip is the handle instead.
-  await grab(commentField.locator(':scope > [class*="issueLayoutGrip"]'));
+  await grab(commentField);
   const activityTarget = dialog.locator(
     '[data-layout-sortable][data-layout-region="activity"]',
   );
@@ -363,7 +400,7 @@ try {
     activityTargetBox.y + activityTargetBox.height / 2,
   );
   await page.mouse.up();
-  await reset.waitFor();
+  await dirty.waitFor();
   await dialog
     .locator(
       '[data-layout-list][data-layout-region="tab:comments:2"] [data-layout-field="comments"] [contenteditable="true"]',
@@ -375,14 +412,14 @@ try {
       .count(),
     0,
   );
-  await reset.click();
+  await resetLayout();
   await commentsTab.click();
   await dialog
     .locator('[data-layout-region="comments"] [data-layout-field="comments"]')
     .waitFor();
 
   const attachments = main.locator('[data-layout-field="attachments"]');
-  await grab(attachments.getByRole("heading", { name: "Anhänge" }));
+  await grab(attachments);
   await activityTarget.scrollIntoViewIfNeeded();
   const lastTab = await activityTarget.boundingBox();
   assert(lastTab);
@@ -458,7 +495,7 @@ try {
     .waitFor();
   assert.equal(await commentsTab.getAttribute("aria-current"), "true");
 
-  await grab(relationships.getByRole("heading", { name: "Beziehungen" }));
+  await grab(relationships);
   const activitySlot = await activityTarget.boundingBox();
   assert(activitySlot);
   await page.mouse.move(
@@ -499,7 +536,7 @@ try {
     .waitFor();
 
   async function openAttachmentsWhileDragging() {
-    await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+    await grab(subTasks);
     await attachmentsTab.scrollIntoViewIfNeeded();
     const header = await attachmentsTab.boundingBox();
     assert(header);
@@ -554,7 +591,7 @@ try {
   const sidebarTarget = await status.boundingBox();
   assert(sidebarTarget);
   await page.mouse.move(
-    sidebarTarget.x + sidebarTarget.width / 2,
+    sidebarTarget.x + sidebarTarget.width / 4,
     sidebarTarget.y + 5,
   );
   await aside
@@ -591,7 +628,7 @@ try {
       .count(),
     1,
   );
-  await reset.click();
+  await resetLayout();
   await attachmentsTab.waitFor({ state: "detached" });
   await sortedTabs
     .first()
@@ -623,33 +660,34 @@ try {
     element.style.maxWidth = "";
     element.scrollLeft = 0;
   });
-  assert.equal(await reset.count(), 0);
+  assert.equal(await dirty.count(), 0);
 
-  await status.getByText("Status", { exact: true }).hover();
   await status.getByRole("button", { name: "Status entfernen" }).click();
   await status.waitFor({ state: "detached" });
   await dialog
-    .getByRole("combobox", { name: "Feld hinzufügen" })
+    .getByRole("combobox", { name: "Widget hinzufügen" })
     .selectOption("status");
   await status.waitFor();
-  await reset.waitFor({ state: "detached" });
+  await dirty.waitFor({ state: "detached" });
 
   const title = main.locator('[data-layout-field="title"]');
   const titleEditor = title.getByRole("textbox", { name: "Titel" });
+  await leaveEdit();
   await titleEditor.click();
   assert(
     await titleEditor.evaluate((element) => element === document.activeElement),
   );
   await titleEditor.press("Escape");
+  await customize();
   assert.equal(
     await title.getByRole("button", { name: "Titel entfernen" }).count(),
     0,
   );
-  await grab(title.locator("[data-layout-title-drag]"));
+  await grab(title);
   const titleTarget = await status.boundingBox();
   assert(titleTarget);
   await page.mouse.move(
-    titleTarget.x + titleTarget.width / 2,
+    titleTarget.x + titleTarget.width / 4,
     titleTarget.y + 5,
   );
   await aside
@@ -664,12 +702,12 @@ try {
     await movedTitle.inputValue(),
     "Audit log for permission changes",
   );
-  await reset.click();
-  await titleEditor.waitFor();
+  await resetLayout();
+  await titleEditor.waitFor({ state: "attached" });
 
   await activity.click();
-  await activityField.getByRole("heading", { name: "Aktivität" }).waitFor();
-  await grab(activityField.locator(':scope > [class*="issueLayoutGrip"]'));
+  await activityField.waitFor();
+  await grab(activityField);
   await heading.scrollIntoViewIfNeeded();
   const activityDestination = await description.boundingBox();
   assert(activityDestination);
@@ -687,10 +725,10 @@ try {
   );
   await discussionGroup.locator('[data-layout-field="comments"]').waitFor();
   assert.equal(await discussionGroup.locator("nav").count(), 0);
-  await reset.click();
-  await reset.waitFor({ state: "detached" });
+  await resetLayout();
+  await dirty.waitFor({ state: "detached" });
 
-  await grab(heading);
+  await grab(description);
   const subTasksTarget = await subTasks.boundingBox();
   assert(subTasksTarget);
   const groupX = subTasksTarget.x + subTasksTarget.width / 2;
@@ -724,10 +762,10 @@ try {
     null,
   );
   await cancel(issuePreview);
-  await heading.waitFor();
-  assert.equal(await reset.count(), 0);
+  await description.waitFor();
+  assert.equal(await dirty.count(), 0);
 
-  await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+  await grab(subTasks);
   const hoverTarget = await description.boundingBox();
   assert(hoverTarget);
   await page.mouse.move(
@@ -787,12 +825,6 @@ try {
   await subTasksIcon.waitFor({ state: "attached" });
   assert.equal(await subTasksIcon.isVisible(), false);
   await groupedAdd.getByText("Unteraufgabe hinzufügen").waitFor();
-  await groupedAdd.click();
-  await page.getByPlaceholder("Issues durchsuchen…").waitFor();
-  await subTasksTab.click();
-  await page
-    .getByPlaceholder("Issues durchsuchen…")
-    .waitFor({ state: "hidden" });
   await grab(subTasksTab);
   const regroupTarget = await relationships.boundingBox();
   assert(regroupTarget);
@@ -804,16 +836,16 @@ try {
     .locator('[data-layout-placeholder][data-layout-before="relations"]')
     .waitFor();
   await page.mouse.up();
-  await inlineGroup.locator('[data-layout-field="description"]').waitFor();
-  assert.equal(await inlineGroup.locator("nav").count(), 0);
+  // One tab is no tab bar: both are ordinary widgets again.
+  await main.locator(':scope > [data-layout-field="description"]').waitFor();
+  assert.equal(await inlineGroup.count(), 0);
   await main.locator(':scope > [data-layout-field="subIssues"]').waitFor();
-  await subTasksIcon.waitFor({ state: "visible" });
-  assert(
-    await subTasks
-      .getByRole("heading", { name: "Unteraufgaben", exact: true })
-      .evaluate((element) => element.getBoundingClientRect().width > 1),
-  );
-  await grab(subTasks.getByRole("heading", { name: "Unteraufgaben" }));
+  await subTasks
+    .locator("header")
+    .filter({ hasText: "Unteraufgaben" })
+    .first()
+    .waitFor();
+  await grab(subTasks);
   const singleTarget = await description.boundingBox();
   assert(singleTarget);
   await page.mouse.move(
@@ -827,9 +859,25 @@ try {
     await dialog.locator("[data-layout-tab-group] > nav").count(),
     2,
   );
-  await reset.click();
-  await reset.waitFor({ state: "detached" });
-  await grab(status.getByText("Status", { exact: true }));
+  // The widget inside a tab drags out just like its tab — also the first one,
+  // whose place the group stands at.
+  await inlineGroup
+    .getByRole("button", { name: "Beschreibung", exact: true })
+    .click();
+  await grab(inlineGroup.locator('[data-layout-field="description"]'));
+  const outTarget = await relationships.boundingBox();
+  assert(outTarget);
+  await page.mouse.move(outTarget.x + outTarget.width / 2, outTarget.y + 3);
+  await main
+    .locator('[data-layout-placeholder][data-layout-before="relations"]')
+    .waitFor();
+  await page.mouse.up();
+  await main.locator(':scope > [data-layout-field="description"]').waitFor();
+  await main.locator(':scope > [data-layout-field="subIssues"]').waitFor();
+  assert.equal(await inlineGroup.count(), 0);
+  await resetLayout();
+  await dirty.waitFor({ state: "detached" });
+  await grab(status);
   const propertyTarget = await description.boundingBox();
   assert(propertyTarget);
   await page.mouse.move(
@@ -839,18 +887,13 @@ try {
   await main.locator("[data-layout-placeholder]").waitFor();
   assert.equal(await main.locator("[data-layout-grouping]").count(), 0);
   await cancel(page.locator('body > [data-layout-field="status"][inert]'));
-  assert.equal(await reset.count(), 0);
+  assert.equal(await dirty.count(), 0);
 
   // Properties dropped in the main area become cells of one bar, and the
   // horizontal position decides on which side of a cell the next one lands.
   const titleField = main.locator('[data-layout-field="title"]');
   async function dropAfterTitle(field) {
-    await grab(
-      aside
-        .locator(`[data-layout-field="${field}"]`)
-        .locator('[class*="rowLabel"]')
-        .first(),
-    );
+    await grab(aside.locator(`[data-layout-field="${field}"]`));
     const target = await titleField.boundingBox();
     assert(target);
     await page.mouse.move(
@@ -867,12 +910,7 @@ try {
   assert.equal(await statusCell.getAttribute("data-layout-placement"), "main");
   assert.equal(await statusCell.getAttribute("data-layout-kind"), "property");
 
-  await grab(
-    aside
-      .locator('[data-layout-field="priority"]')
-      .locator('[class*="rowLabel"]')
-      .first(),
-  );
+  await grab(aside.locator('[data-layout-field="priority"]'));
   const statusRect = await statusCell.boundingBox();
   assert(statusRect);
   await page.mouse.move(
@@ -906,18 +944,14 @@ try {
       priorityBox.x < statusAfter.x,
     "Neighboring properties share one line",
   );
-  await reset.click();
-  await reset.waitFor({ state: "detached" });
+  await resetLayout();
+  await dirty.waitFor({ state: "detached" });
 
   // Property groups: hold one property over another to bundle them, then
   // switch the layout, name the group, add a member and move it as a whole.
-  const rowLabel = (field) =>
-    dialog
-      .locator(`[data-layout-field="${field}"]`)
-      .locator('[class*="rowLabel"]')
-      .first();
+  const widget = (field) => dialog.locator(`[data-layout-field="${field}"]`);
   const typeRow = aside.locator('[data-layout-field="type"]');
-  await grab(rowLabel("priority"));
+  await grab(widget("priority"));
   const typeBox = await typeRow.boundingBox();
   assert(typeBox);
   await page.mouse.move(
@@ -936,18 +970,52 @@ try {
   assert.deepEqual(await members(), ["type", "priority"]);
   assert.equal(await card.getAttribute("data-orientation"), "vertical");
 
-  await card.hover();
-  await card.getByRole("button", { name: "Nebeneinander anzeigen" }).click();
+  await card.getByRole("button", { name: "Gruppe bearbeiten" }).click();
+  await settings.getByRole("radio", { name: "Nebeneinander" }).click();
+  await settings.getByRole("textbox", { name: "Titel" }).fill("Triage");
+  await settings.getByRole("button", { name: "Fertig" }).last().click();
+  await page
+    .getByRole("button", { name: "Fertig" })
+    .first()
+    .waitFor({ state: "detached" });
   assert.equal(await card.getAttribute("data-orientation"), "horizontal");
-  await card.getByRole("button", { name: "Gruppentitel bearbeiten" }).click();
-  await card
-    .getByRole("textbox", { name: "Gruppentitel bearbeiten" })
-    .fill("Triage");
-  await page.keyboard.press("Enter");
-  await card.getByRole("heading", { name: "Triage" }).waitFor();
+  await card.getByText("Triage", { exact: true }).waitFor();
+
+  // The group's panel also lays it out.
+  await card.getByRole("button", { name: "Gruppe bearbeiten" }).click();
+  await settings.getByRole("radio", { name: "An", exact: true }).click();
+  await settings.getByRole("radio", { name: "Ausblenden" }).click();
+  await settings.getByRole("button", { name: "Fertig" }).last().click();
+  await page
+    .getByRole("button", { name: "Fertig" })
+    .first()
+    .waitFor({ state: "detached" });
+  assert.equal(await card.getAttribute("data-dividers"), "true");
+  assert.equal(await card.getAttribute("data-labels"), "hidden");
+
+  // A tab group has settings of its own.
+  const discussion = dialog.locator('[data-layout-tab-group="discussion"]');
+  await discussion
+    .getByRole("button", { name: "Tab-Gruppe bearbeiten" })
+    .click();
+  await settings.getByRole("radio", { name: "Pillen" }).click();
+  await settings.getByRole("radio", { name: "Volle Breite" }).click();
+  await settings
+    .getByRole("textbox", { name: "Tab Aktivität umbenennen" })
+    .fill("Verlauf");
+  await settings.getByRole("button", { name: "Fertig" }).last().click();
+  await page
+    .getByRole("button", { name: "Fertig" })
+    .first()
+    .waitFor({ state: "detached" });
+  assert.equal(await discussion.getAttribute("data-tab-style"), "pills");
+  assert.equal(await discussion.getAttribute("data-tab-stretch"), "true");
+  await discussion
+    .getByRole("button", { name: "Verlauf", exact: true })
+    .waitFor();
 
   // A property dropped into the card joins the group at the end.
-  await grab(rowLabel("status"));
+  await grab(widget("status"));
   const priorityCell = await card
     .locator('[data-layout-field="priority"]')
     .boundingBox();
@@ -963,7 +1031,6 @@ try {
   assert.deepEqual(await members(), ["type", "priority", "status"]);
 
   // The whole group moves by its grip, members and settings included.
-  await card.hover();
   await grab(card.locator('[class*="issuePropertyGroupGrip"]'));
   const descriptionBox = await description.boundingBox();
   assert(descriptionBox);
@@ -980,7 +1047,7 @@ try {
   await movedCard.waitFor();
   assert.equal(await aside.locator("[data-layout-property-group]").count(), 0);
   assert.equal(await movedCard.getAttribute("data-orientation"), "horizontal");
-  await movedCard.getByRole("heading", { name: "Triage" }).waitFor();
+  await movedCard.getByText("Triage", { exact: true }).waitFor();
   const movedOrder = await main
     .locator(":scope > :is([data-layout-field], [data-layout-property-group])")
     .evaluateAll((items) =>
@@ -1000,11 +1067,11 @@ try {
   await movedCard.getByRole("button", { name: "Gruppierung aufheben" }).click();
   await main.locator('[data-layout-field="status"]').waitFor();
   assert.equal(await dialog.locator("[data-layout-property-group]").count(), 0);
-  await reset.click();
-  await reset.waitFor({ state: "detached" });
+  await resetLayout();
+  await dirty.waitFor({ state: "detached" });
 
   console.log(
-    "Passed: issue layout drag and drop, tab grouping and collapse, automatic tab scrolling, restoring removed fields, moving required fields, the property bar, and property groups.",
+    "Passed: issue layout drag and drop, tab grouping and collapse, automatic tab scrolling, restoring removed fields, moving required fields, widget sizes and settings, edit mode keys, the property bar, property groups with their layout, and tab group settings.",
   );
 } finally {
   await browser?.close();

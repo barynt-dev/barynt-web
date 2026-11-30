@@ -31,6 +31,7 @@ import type { RangeKey } from "@/lib/buckets";
 import { useHasOpenModal, useModal } from "@/lib/context";
 import { setFabAction } from "@/lib/fab-action";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
+import { useHoldToEdit } from "@/lib/utils/useHoldToEdit";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { NoteContext } from "../NoteContext/NoteContext";
 import { useWidgetTitle, Widget } from "../Widget/Widget";
@@ -173,6 +174,14 @@ export function Dashboard({
     setEditing(false);
     setDraft(saved);
   };
+
+  const startEditing = () => {
+    setDraft(saved);
+    setEditing(true);
+  };
+  const hold = useHoldToEdit("li[data-widget-id]", startEditing, {
+    enabled: !editing && !pending,
+  });
 
   // Esc leaves edit mode like "Cancel" — asking first when there's
   // something to lose. Not while a window is open: Esc closes that one.
@@ -525,10 +534,7 @@ export function Dashboard({
                 variant="elevated"
                 size="sm"
                 icon={<Icon icon="lucide:layout-dashboard" width={15} />}
-                onClick={() => {
-                  setDraft(saved);
-                  setEditing(true);
-                }}
+                onClick={startEditing}
               >
                 {t("edit")}
               </Button>
@@ -540,10 +546,7 @@ export function Dashboard({
                 icon={<Icon icon="lucide:pencil" width={16} />}
                 aria-label={t("edit")}
                 title={t("edit")}
-                onClick={() => {
-                  setDraft(saved);
-                  setEditing(true);
-                }}
+                onClick={startEditing}
               />
             </span>
           </>
@@ -552,7 +555,7 @@ export function Dashboard({
 
       <NoteContext.Provider value={noteContext}>
         <div className={styles.frame}>
-          <ul className={styles.grid}>
+          <ul className={styles.grid} {...hold}>
             {widgets.map((widget, index) => (
               <li
                 key={widget.id}
@@ -662,13 +665,7 @@ export function Dashboard({
           {widgets.length === 0 && !editing && (
             <div className={styles.emptyPage}>
               <p>{t("emptyDashboard")}</p>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setDraft(saved);
-                  setEditing(true);
-                }}
-              >
+              <Button variant="primary" onClick={startEditing}>
                 {t("edit")}
               </Button>
             </div>

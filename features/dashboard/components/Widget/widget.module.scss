@@ -1,3 +1,5 @@
+@use "part-colors" as parts;
+
 /* One dashboard widget, iOS/macOS style: large radius, no border, a soft
    shadow, the content first. Every size draws the same markup; the widget
    measures itself (`container: w / size`) and shows more or less of it. */
@@ -2439,4 +2441,36 @@
     outline: 2px solid var(--tertiary);
     outline-offset: 1px;
   }
+}
+
+/* ── Colours of single parts, see `styles/part-colors` ────────────────── */
+.widget {
+  @include parts.part-colors;
+}
+
+.head > .title {
+  color: var(--part-title, inherit);
+}
+
+.head > svg {
+  color: var(--part-icon, inherit);
+}
+
+/* Everything below the header, quiet parts included: they follow in a
+   lighter shade of the same colour. */
+.widget[data-text-color] > :not(.head) {
+  --muted: color-mix(in srgb, var(--part-text) 70%, transparent);
+  --on-surface: var(--part-text);
+  --on-surface-variant: var(--muted);
+
+  color: var(--part-text);
+}
+
+/* A grey tint stays as dark as the coloured ones. */
+.widget[data-bg="tint"][data-accent="gray"] {
+  background: color-mix(
+    in srgb,
+    var(--accent) 6%,
+    var(--surface-container-low)
+  );
 }

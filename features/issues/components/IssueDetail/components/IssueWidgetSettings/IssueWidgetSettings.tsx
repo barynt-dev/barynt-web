@@ -1,0 +1,390 @@
+"use client";
+
+import { Icon } from "@iconify/react";
+import { useTranslations } from "next-intl";
+import { useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
+import { ModalFooter } from "@/components/ui/layout/Modal/components/ModalFooter";
+import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
+import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
+import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
+import { ColorParts } from "@/features/dashboard/components/ColorParts/ColorParts";
+import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
+import dashboard from "@/features/dashboard/components/WidgetSettings/widgetSettings.module.scss";
+import { ISSUE_GROUP_ICONS } from "@/features/issues/field-icons";
+import {
+  ISSUE_LAYOUT_TAB_NAME_MAX,
+  ISSUE_PROPERTY_GROUP_COLUMNS,
+  ISSUE_TAB_STYLES,
+  ISSUE_WIDGET_BACKGROUNDS,
+  type IssuePropertyGroupLayout,
+  type IssuePropertyGroupOrientation,
+  type IssueTabGroupLook,
+  type IssueWidgetColorPart,
+  type IssueWidgetLook,
+  type IssueWidgetSize,
+} from "@/features/issues/issue-layout";
+import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
+import styles from "./issueWidgetSettings.module.scss";
+
+export type IssueWidgetSettingsValue = IssueWidgetLook &
+  IssuePropertyGroupLayout &
+  Pick<IssueTabGroupLook, "style" | "stretch" | "icons"> & {
+    size: IssueWidgetSize;
+    orientation?: IssuePropertyGroupOrientation;
+  };
+
+interface Props {
+  /** The widget's own name — the header, and the title field's placeholder. */
+  name: string;
+  /** `false` for the issue's title, which has no header to rename. */
+  nameable?: boolean;
+  value: IssueWidgetSettingsValue;
+  sizes: IssueWidgetSize[];
+  /** The parts that take a colour of their own, besides the accent. */
+  colorParts: readonly IssueWidgetColorPart[];
+  /** The issue's title: its text is what a person calls "the title". */
+  textIsTitle?: boolean;
+  sheet: boolean;
+  /** Every change applies at once — the issue behind redraws live. */
+  onChange: (patch: Partial<IssueWidgetSettingsValue>) => void;
+  onMove?: (by: -1 | 1) => void;
+  /** A tab group: its bar's style and the names of its tabs. */
+  tabs?: {
+    names: { id: string; placeholder: string; value: string }[];
+    onRename: (id: string, name: string) => void;
+  };
+  /** For a member of a property group: the way to the group's settings. */
+  openGroup?: () => void;
+  /** Absent for widgets that can't leave the page. */
+  remove?: { label: string; run: () => void };
+  close: () => void;
+}
+
+/**
+ * One widget's settings, the dashboard's side panel (a sheet on a phone):
+ * title, size, background and accent — and for a property group how its
+ * properties line up.
+ */
+export function IssueWidgetSettings({
+  name,
+  nameable = true,
+  value: initial,
+  sizes,
+  colorParts,
+  textIsTitle = false,
+  sheet,
+  onChange,
+  onMove,
+  tabs,
+  openGroup,
+  remove,
+  close,
+}: Props) {
+  const t = useTranslations("issueLayout");
+  const tw = useTranslations("widgets");
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const swipe = useSwipeToClose(close, bodyRef);
+  // The modal is rendered outside the issue, so it keeps its own copy.
+  const [value, setValue] = useState(initial);
+
+  const set = (patch: Partial<IssueWidgetSettingsValue>) => {
+    setValue((current) => ({ ...current, ...patch }));
+    onChange(patch);
+  };
+  const background = value.background ?? "none";
+  const [tabNames, setTabNames] = useState(tabs?.names ?? []);
+
+  /** A labelled row of choices. */
+  const choice = (
+    label: string,
+    current: string,
+    options: [string, string][],
+    onPick: (value: string) => void,
+  ) => (
+    <fieldset className={styles.group}>
+      <legend className={styles.label}>{label}</legend>
+      <SegmentedControl
+        variant="surface"
+        value={current}
+        onChange={onPick}
+        items={options.map(([value, label]) => ({ value, label }))}
+      />
+    </fieldset>
+  );
+
+  return (
+    <Modal
+      variant={sheet ? "sheet" : "panel"}
+      width={380}
+      style={sheet ? swipe.style : undefined}
+      {...(sheet ? swipe.handlers : {})}
+    >
+      {sheet ? (
+        <SheetHeader title={name} onClose={close} closeLabel={t("done")} />
+      ) : (
+        <ModalHeader title={name} onClose={close} closeLabel={t("done")} />
+      )}
+
+      <ModalBody ref={bodyRef} className={styles.body}>
+        {nameable && (
+          <label className={styles.group}>
+            <span className={styles.label}>{t("title")}</span>
+            <input
+              className={styles.input}
+              value={value.title ?? ""}
+              placeholder={name}
+              maxLength={ISSUE_LAYOUT_TAB_NAME_MAX}
+              onChange={(event) => set({ title: event.target.value })}
+            />
+          </label>
+        )}
+
+        {sizes.length > 1 && (
+          <fieldset className={styles.group}>
+            <legend className={styles.label}>{t("size")}</legend>
+            <SegmentedControl
+              variant="surface"
+              value={value.size}
+              onChange={(size) => set({ size: size as IssueWidgetSize })}
+              items={sizes.map((size) => ({
+                value: size,
+                label: t(`size_${size}`),
+              }))}
+            />
+          </fieldset>
+        )}
+
+        {value.orientation && (
+          <>
+            <fieldset className={styles.group}>
+              <legend className={styles.label}>{t("groupIcon")}</legend>
+              <div className={styles.icons}>
+                <button
+                  type="button"
+                  className={styles.iconChoice}
+                  aria-pressed={!value.icon}
+                  aria-label={t("iconNone")}
+                  title={t("iconNone")}
+                  onClick={() => set({ icon: undefined })}
+                >
+                  <Icon icon="lucide:ban" width={16} />
+                </button>
+                {ISSUE_GROUP_ICONS.map((icon) => (
+                  <button
+                    key={icon}
+                    type="button"
+                    className={styles.iconChoice}
+                    aria-pressed={value.icon === icon}
+                    aria-label={t("pickIcon", {
+                      icon: icon.replace("lucide:", ""),
+                    })}
+                    onClick={() => set({ icon })}
+                  >
+                    <Icon icon={icon} width={16} />
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {choice(
+              t("orientation"),
+              value.orientation,
+              [
+                ["horizontal", t("orientationHorizontal")],
+                ["vertical", t("orientationVertical")],
+              ],
+              (orientation) =>
+                set({
+                  orientation: orientation as IssuePropertyGroupOrientation,
+                }),
+            )}
+            {value.orientation === "horizontal" &&
+              choice(
+                t("columns"),
+                String(value.columns ?? "auto"),
+                [
+                  ["auto", t("columnsAuto")],
+                  ...ISSUE_PROPERTY_GROUP_COLUMNS.map((n): [string, string] => [
+                    String(n),
+                    String(n),
+                  ]),
+                ],
+                (next) =>
+                  set({
+                    columns: ISSUE_PROPERTY_GROUP_COLUMNS.find(
+                      (n) => String(n) === next,
+                    ),
+                  }),
+              )}
+            {choice(
+              t("labelsSetting"),
+              value.labels ?? "shown",
+              [
+                ["shown", t("labelsShown")],
+                ["hidden", t("labelsHidden")],
+              ],
+              (next) =>
+                set({ labels: next === "hidden" ? "hidden" : undefined }),
+            )}
+            {choice(
+              t("dividers"),
+              value.dividers ? "on" : "off",
+              [
+                ["off", t("off")],
+                ["on", t("on")],
+              ],
+              (next) => set({ dividers: next === "on" ? true : undefined }),
+            )}
+          </>
+        )}
+
+        {tabs && (
+          <>
+            {choice(
+              t("tabStyle"),
+              value.style ?? "underline",
+              ISSUE_TAB_STYLES.map((style) => [style, t(`tabStyle_${style}`)]),
+              (next) =>
+                set({
+                  style:
+                    next === "pills" || next === "segmented" ? next : undefined,
+                }),
+            )}
+            {choice(
+              t("tabWidth"),
+              value.stretch ? "stretch" : "fit",
+              [
+                ["fit", t("tabWidthFit")],
+                ["stretch", t("tabWidthStretch")],
+              ],
+              (next) => set({ stretch: next === "stretch" ? true : undefined }),
+            )}
+            {choice(
+              t("tabIcons"),
+              value.icons ?? "hidden",
+              [
+                ["hidden", t("off")],
+                ["shown", t("on")],
+              ],
+              (next) => set({ icons: next === "shown" ? "shown" : "hidden" }),
+            )}
+            <fieldset className={styles.group}>
+              <legend className={styles.label}>{t("tabNames")}</legend>
+              {tabNames.map((tab) => (
+                <input
+                  key={tab.id}
+                  className={styles.input}
+                  value={tab.value}
+                  placeholder={tab.placeholder}
+                  aria-label={t("renameTab", { tab: tab.placeholder })}
+                  maxLength={ISSUE_LAYOUT_TAB_NAME_MAX}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setTabNames((names) =>
+                      names.map((entry) =>
+                        entry.id === tab.id ? { ...entry, value: next } : entry,
+                      ),
+                    );
+                    tabs.onRename(tab.id, next);
+                  }}
+                />
+              ))}
+            </fieldset>
+          </>
+        )}
+
+        {openGroup && (
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<Icon icon="lucide:settings-2" width={14} />}
+            onClick={() => {
+              close();
+              openGroup();
+            }}
+          >
+            {t("groupSettings")}
+          </Button>
+        )}
+
+        <fieldset className={styles.group}>
+          <legend className={styles.label}>{t("background")}</legend>
+          <div className={dashboard.backgrounds}>
+            {ISSUE_WIDGET_BACKGROUNDS.map((bg) => (
+              <button
+                key={bg}
+                type="button"
+                className={`${dashboard.bgChoice} ${widgetStyles.accent}`}
+                data-bg={bg}
+                data-accent={value.accent ?? "gray"}
+                aria-pressed={background === bg}
+                // "None" is the default, so it isn't stored.
+                onClick={() =>
+                  set({
+                    background: bg === "none" ? undefined : bg,
+                  })
+                }
+              >
+                {t(`bg_${bg}`)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <ColorParts
+          // The issue's title is what a person calls "the title".
+          parts={
+            textIsTitle ? ["textColor", "accent"] : ["accent", ...colorParts]
+          }
+          labels={
+            textIsTitle ? { textColor: tw("color_titleColor") } : undefined
+          }
+          value={value}
+          accentFallback="gray"
+          onChange={(part, color) => set({ [part]: color })}
+        />
+      </ModalBody>
+
+      <ModalFooter>
+        {onMove && (
+          <span className={styles.moves}>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon icon="lucide:arrow-left" width={15} />}
+              aria-label={t("moveEarlier")}
+              title={t("moveEarlier")}
+              onClick={() => onMove(-1)}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon icon="lucide:arrow-right" width={15} />}
+              aria-label={t("moveLater")}
+              title={t("moveLater")}
+              onClick={() => onMove(1)}
+            />
+          </span>
+        )}
+        {remove && (
+          <Button
+            variant="text"
+            size="sm"
+            className={styles.danger}
+            icon={<Icon icon="lucide:trash-2" width={14} />}
+            onClick={() => {
+              remove.run();
+              close();
+            }}
+          >
+            {remove.label}
+          </Button>
+        )}
+        <Button variant="primary" size="sm" onClick={close}>
+          {t("done")}
+        </Button>
+      </ModalFooter>
+    </Modal>
+  );
+}

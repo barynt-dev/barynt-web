@@ -51,10 +51,11 @@ Most widgets can have their **own filter** on top of the dashboard's, so one til
 
 ## Making it yours
 
-Click **Edit** at the top right. You can now:
+Click **Edit** at the top right, or press and hold a widget for about a second. You can now:
 
 - **Drag** a widget to a new place.
 - Change its **size** with the small buttons beneath it: **S**, **M**, **L**, **T** (tall), **XL** or **W** (full width).
+- Click a widget and, under **Colours**, pick the **Accent** for the whole widget, or colour its **Title**, **Icon** and **Text** one by one. A second click on a part's colour takes it back.
 - **Remove** it with the **×** in its corner.
 - **Add** more with _Add widget_.
 

@@ -2,19 +2,26 @@
 
 import { Icon } from "@iconify/react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
+import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
+import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
+import { FIELD_ICONS } from "@/features/issues/field-icons";
 import {
   addIssueLayoutTab,
   canGroupIssueLayoutField,
   groupIssueLayoutFields,
   groupIssueLayoutProperties,
+  ISSUE_PROPERTY_GROUP_SIZES,
+  ISSUE_TAB_GROUP_SIZES,
   type IssueLayout,
   type IssueLayoutField,
   type IssueLayoutRegion,
   type IssueLayoutTab,
+  type IssueWidgetSize,
   isIssueLayoutFieldVisible,
   isIssueLayoutRegion,
   isIssueLayoutTab,
@@ -24,18 +31,32 @@ import {
   issueLayoutTabGroups,
   issueLayoutTabMessage,
   issueLayoutTabs,
+  issueTabGroupDefaultIcons,
+  issueTabGroupShowsIcons,
+  issueWidgetColorParts,
+  issueWidgetSize,
+  issueWidgetSizes,
   moveIssueLayoutField,
   moveIssueLayoutTab,
   moveIssuePropertyGroup,
   moveIssueTabFields,
+  moveIssueTabToGroup,
   nextIssueLayoutTab,
   renameIssueLayoutTab,
+  stepIssueLayoutField,
   ungroupIssueProperties,
   updateIssuePropertyGroup,
+  updateIssueTabGroup,
+  updateIssueWidget,
 } from "@/features/issues/issue-layout";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
+import { useHasOpenModal, useModal } from "@/lib/context";
 import type { PMDoc } from "@/lib/richtext/types";
+import { ShortcutsPausedContext } from "@/lib/shortcuts/useShortcut";
+import { isClosedCategory } from "@/lib/status-category";
+import { useHoldToEdit } from "@/lib/utils/useHoldToEdit";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
 import { startPointerDrag } from "../Board/pointerDrag";
 import { useDragAutoScroll } from "../Board/useDragAutoScroll";
@@ -53,7 +74,7 @@ import { IssueProperties } from "./components/IssueProperties";
 import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
-import { LayoutNameInput } from "./components/LayoutNameInput";
+import { IssueWidgetSettings } from "./components/IssueWidgetSettings/IssueWidgetSettings";
 import type { IssueLayoutControls } from "./IssueLayoutControls";
 import styles from "./issueDetail.module.scss";
 
@@ -69,15 +90,10 @@ interface LayoutDrop {
 }
 
 /**
- * Where a field sits, which decides how it looks (`data-layout-placement`):
- * - `main`: a normal field. Content is a full section; properties line up as
- *   cells of a horizontal bar (label above value).
- * - `tab`: the content of a tab. Content drops the heading the tab already
- *   shows; properties become a key/value sheet with one row each.
- * - `sidebar`: the narrow column. Properties are compact rows; content gets
- *   a small heading.
- * The stacked view has no sidebar column, so its sidebar fields count as
- * `main` and sit right below the title.
+ * Where a field sits (`data-layout-placement`). Every area is a grid of
+ * widgets: four columns in `main` and in tabs, two in the `sidebar`. The
+ * stacked view has no sidebar column, so its sidebar fields count as `main`
+ * and sit right below the title.
  */
 type IssueLayoutPlacement = "main" | "tab" | "sidebar";
 
@@ -157,9 +173,6 @@ export function CustomIssueBody({
     return group.tabs[0];
   }
 
-  /** The property group whose title is being edited. */
-  const [editingGroup, setEditingGroup] = useState<string | null>(null);
-
   function selectTab(id: TabGroup["id"], tab: IssueLayoutTab) {
     setSelections((current) => ({
       ...current,
@@ -167,7 +180,13 @@ export function CustomIssueBody({
     }));
   }
 
-  function renderField(key: IssueLayoutField, active: boolean) {
+  function renderField(
+    key: IssueLayoutField,
+    active: boolean,
+    /** The widget's name, where the field brings the header itself. */
+    heading?: string,
+    inTab?: boolean,
+  ) {
     switch (key) {
       case "title":
         return (
@@ -226,6 +245,8 @@ export function CustomIssueBody({
             data={data}
             onRefresh={onRefresh}
             section={key}
+            name={heading}
+            inTab={inTab}
           />
         );
       case "attachments":
@@ -271,6 +292,38 @@ export function CustomIssueBody({
   }
 
   const t = useTranslations();
+  const format = useFormatter();
+  const closed = (status: string) =>
+    isClosedCategory(data.statuses.find((s) => s.id === status)?.category);
+
+  /** The due date seen from today: how far off, and whether it has passed. */
+  function dueState() {
+    if (issue.dueDate === null) return;
+    const due = new Date(issue.dueDate);
+    const now = new Date();
+    // Due dates are stored as midnight UTC of their day.
+    const today = new Date(
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
+    );
+    return {
+      hint: format.relativeTime(due, { now: today, unit: "day" }),
+      overdue: due < today && !closed(issue.status),
+    };
+  }
+
+  /** What a widget says beyond its value, where its size has room. */
+  function renderExtra(field: IssueLayoutField) {
+    if (field === "dueDate") {
+      const due = dueState();
+      return (
+        due && (
+          <span className={styles.issueWidgetHint} suppressHydrationWarning>
+            {due.hint}
+          </span>
+        )
+      );
+    }
+  }
   const [drag, setDrag] = useState<{
     field: IssueLayoutField;
     /** Set while a whole property group moves; `field` is its first one. */
@@ -291,7 +344,13 @@ export function CustomIssueBody({
     frameHeight?: number;
     over?: { before?: IssueLayoutTab };
     outside?: LayoutDrop;
+    /** The slot in another tab bar the pointer is on. */
+    other?: { groupId: TabGroup["id"]; before?: IssueLayoutTab };
   } | null>(null);
+  // With a second tab bar to aim at, a tab drag must not move anything: a
+  // preview that takes room pushes that bar out from under the pointer.
+  const steady =
+    !!tabDrag && groups.filter((group) => group.tabs.length > 1).length > 1;
   const displayedTabDrop = useRef(tabDrag);
   displayedTabDrop.current = tabDrag;
   const label = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
@@ -307,8 +366,210 @@ export function CustomIssueBody({
     );
   }
 
+  const { openModal } = useModal();
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const editing = controls.editing;
+  const sizeItems = (sizes: IssueWidgetSize[]) =>
+    sizes.map((size) => ({
+      value: size,
+      label: t(`issueLayout.size_${size}`),
+    }));
+  const step = (field: IssueLayoutField, by: -1 | 1) =>
+    controls.change((draft) =>
+      stepIssueLayoutField(draft, field, by, (other) =>
+        isIssueLayoutFieldVisible(other, visibleFields),
+      ),
+    );
+  const removeField = (field: IssueLayoutField) =>
+    controls.change((draft) => ({
+      ...draft,
+      fields: draft.fields.filter((entry) => entry.field !== field),
+    }));
+
+  function openFieldSettings(field: IssueLayoutField) {
+    const entry = fields.find((entry) => entry.field === field);
+    if (!entry) return;
+    openModal(
+      ({ close }) => (
+        <IssueWidgetSettings
+          name={label(field)}
+          nameable={field !== "title"}
+          value={{ ...entry, size: issueWidgetSize(entry) }}
+          sizes={entry.group ? [] : issueWidgetSizes(field)}
+          colorParts={issueWidgetColorParts(field)}
+          textIsTitle={field === "title"}
+          openGroup={
+            entry.group
+              ? () => openGroupSettings(entry.group as string)
+              : undefined
+          }
+          sheet={isPhone}
+          onChange={(patch) =>
+            controls.change((draft) => updateIssueWidget(draft, field, patch))
+          }
+          onMove={(by) => step(field, by)}
+          remove={
+            isProtectedIssueLayoutField(field)
+              ? undefined
+              : {
+                  label: t("issueLayout.removeWidget"),
+                  run: () => removeField(field),
+                }
+          }
+          close={close}
+        />
+      ),
+      isPhone ? { placement: "bottom" } : { placement: "right" },
+    );
+  }
+
+  function openGroupSettings(id: string) {
+    const config = layout.propertyGroups?.[id];
+    if (!config) return;
+    openModal(
+      ({ close }) => (
+        <IssueWidgetSettings
+          name={t("issueLayout.propertyGroup")}
+          value={{ ...config, size: config.size ?? "W" }}
+          sizes={ISSUE_PROPERTY_GROUP_SIZES}
+          colorParts={["titleColor", "iconColor", "textColor"]}
+          sheet={isPhone}
+          onChange={(patch) =>
+            controls.change((draft) =>
+              updateIssuePropertyGroup(draft, id, patch),
+            )
+          }
+          remove={{
+            label: t("issueLayout.ungroup"),
+            run: () =>
+              controls.change((draft) => ungroupIssueProperties(draft, id)),
+          }}
+          close={close}
+        />
+      ),
+      isPhone ? { placement: "bottom" } : { placement: "right" },
+    );
+  }
+
+  function openTabSettings(group: TabGroup) {
+    const look = layout.tabLooks?.[group.id];
+    openModal(
+      ({ close }) => (
+        <IssueWidgetSettings
+          name={t("issueLayout.tabGroup")}
+          nameable={false}
+          value={{
+            ...look,
+            size: look?.size ?? "W",
+            icons: issueTabGroupShowsIcons(look, group.tabs)
+              ? "shown"
+              : "hidden",
+          }}
+          // The discussion sits below the grid, always full width.
+          sizes={group.id === "discussion" ? [] : ISSUE_TAB_GROUP_SIZES}
+          colorParts={["titleColor"]}
+          sheet={isPhone}
+          onChange={(patch) => {
+            // Picking what the bar does anyway goes back to following it.
+            const standard = issueTabGroupDefaultIcons(group.tabs)
+              ? "shown"
+              : "hidden";
+            controls.change((draft) =>
+              updateIssueTabGroup(
+                draft,
+                group.id,
+                patch.icons === standard
+                  ? { ...patch, icons: undefined }
+                  : patch,
+              ),
+            );
+          }}
+          tabs={{
+            names: group.tabs.map((tab) => ({
+              id: tab,
+              placeholder: t(issueLayoutTabMessage(tab)),
+              value: layout.tabNames?.[tab] ?? "",
+            })),
+            onRename: (id, name) => {
+              const tab = group.tabs.find((tab) => tab === id);
+              if (tab)
+                controls.change((draft) =>
+                  renameIssueLayoutTab(draft, tab, name),
+                );
+            },
+          }}
+          close={close}
+        />
+      ),
+      isPhone ? { placement: "bottom" } : { placement: "right" },
+    );
+  }
+
   const root = useRef<HTMLDivElement>(null);
+  // Holding a widget, a group or a tab bar down opens edit mode — a tab too,
+  // which stands for its bar. Fields one can write in, the title among them,
+  // keep their press.
+  const hold = useHoldToEdit(
+    "[data-layout-field], [data-layout-property-group], [data-layout-tab-group] > nav",
+    controls.start,
+    {
+      enabled: !editing && !controls.pending,
+      through: "[data-layout-tab-group] > nav",
+    },
+  );
   const cleanupDrag = useRef<(() => void) | null>(null);
+  // A keyboard move remounts the widget elsewhere; focus goes with it.
+  const refocus = useRef<IssueLayoutField>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the arrangement changed.
+  useEffect(() => {
+    if (!refocus.current) return;
+    root.current
+      ?.querySelector<HTMLElement>(
+        `[data-layout-field="${refocus.current}"] > [data-layout-cover]`,
+      )
+      ?.focus();
+    refocus.current = null;
+  }, [layout]);
+
+  // Esc leaves edit mode like "Cancel", asking first when there is something
+  // to lose — instead of closing the panel around it. At `window` level so it
+  // runs before the panel's own handler.
+  const confirm = useConfirm();
+  const hasOpenModal = useHasOpenModal();
+  const onEscape = useRef<(event: KeyboardEvent) => void>(null);
+  onEscape.current = async (event) => {
+    if (
+      event.key !== "Escape" ||
+      hasOpenModal ||
+      // A running drag, an open menu and a text field each own the key.
+      drag ||
+      tabDrag ||
+      document.querySelector("[data-popover-content]") ||
+      (event.target as Element).closest?.("input, textarea, select")
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (
+      controls.dirty &&
+      !(await confirm({
+        title: t("widgets.discardTitle"),
+        description: t("issueLayout.discardBody"),
+        confirmLabel: t("widgets.discard"),
+        cancelLabel: t("widgets.keepEditing"),
+        danger: true,
+      }))
+    )
+      return;
+    controls.cancel();
+  };
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (event: KeyboardEvent) => onEscape.current?.(event);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [editing]);
+
   const displayedDrop = useRef(drag?.over);
   displayedDrop.current = drag?.over;
   // biome-ignore lint/correctness/useExhaustiveDependencies: Switching issues cancels the gesture even when the panel stays mounted.
@@ -424,6 +685,8 @@ export function CustomIssueBody({
     y: number,
     field: IssueLayoutField,
     openedTab?: IssueLayoutTab,
+    /** Everything that moves along with `field`. */
+    moving: readonly IssueLayoutField[] = [field],
   ): LayoutDrop | undefined {
     if (!target || !root.current?.contains(target)) return;
     const inGroup = groupSlotAt(target, x, y, field);
@@ -492,14 +755,17 @@ export function CustomIssueBody({
     // Read the insertion slot from the region as a whole. The placeholder and
     // its surrounding gaps belong to one slot, even when the cursor moves
     // between DOM children or the preview shifts the neighboring fields.
-    const children = Array.from(list.children);
-    // Properties in a normal area line up side by side as one bar, so their
-    // slots depend on the horizontal position too.
-    const bar = list.dataset.layoutPlacement === "main";
+    // The grid fills gaps with later widgets, so read it as it looks: row
+    // by row, left to right. A widget narrower than its area has neighbors
+    // beside it, so its slot depends on the horizontal position too.
+    const children = Array.from(list.children).sort((a, b) => {
+      const first = a.getBoundingClientRect();
+      const second = b.getBoundingClientRect();
+      return first.top - second.top || first.left - second.left;
+    });
+    const wide = list.clientWidth - 8;
     const inline = (child: Element) =>
-      bar &&
-      (child.getAttribute("data-layout-kind") ??
-        child.getAttribute("data-layout-placeholder-kind")) === "property";
+      child.getBoundingClientRect().width < wide;
     const slot = children.find((child) =>
       child.hasAttribute("data-layout-placeholder"),
     );
@@ -526,13 +792,24 @@ export function CustomIssueBody({
         child.getAttribute("data-layout-field") === field
       )
         continue;
-      const before = fields.find(
-        ({ field }) =>
-          field ===
-          (child.getAttribute("data-layout-field") ??
-            child.getAttribute("data-layout-group-anchor") ??
-            child.getAttribute("data-layout-property-group-anchor")),
-      )?.field;
+      // A tab group is addressed by its first field that stays: "before the
+      // dragged field itself" would mean not moving at all.
+      const tabGroup = groups.find(
+        ({ id }) => id === child.getAttribute("data-layout-tab-group"),
+      );
+      const before = tabGroup
+        ? fields.find(
+            (entry) =>
+              !moving.includes(entry.field) &&
+              isIssueLayoutTab(entry.region) &&
+              tabGroup.tabs.includes(entry.region),
+          )?.field
+        : fields.find(
+            ({ field }) =>
+              field ===
+              (child.getAttribute("data-layout-field") ??
+                child.getAttribute("data-layout-property-group-anchor")),
+          )?.field;
       if (!before) continue;
       const rect = child.getBoundingClientRect();
       if (rect.height <= 0) continue;
@@ -560,20 +837,14 @@ export function CustomIssueBody({
     field: IssueLayoutField,
     groupId?: string,
   ) {
-    if (event.button !== 0 || !event.isPrimary || controls.pending) return;
-    if (!(event.target instanceof Element)) return;
-    const heading = event.target.closest(
-      groupId
-        ? `.${styles.issuePropertyGroupGrip}`
-        : `.${styles.sectionHead}, .${styles.labelsHead}, .${styles.row}:first-child, .${styles.issueLayoutTitleDragArea}, .${styles.issueLayoutGrip}`,
-    );
-    if (
-      !heading ||
-      event.target.closest(
-        "button, a, input, select, textarea, [contenteditable]",
-      )
-    )
+    if (!editing || event.button !== 0 || !event.isPrimary || controls.pending)
       return;
+    if (!(event.target instanceof Element)) return;
+    // The whole widget drags; only its own controls don't.
+    const control = event.target.closest(
+      "button, a, input, select, textarea, [contenteditable]",
+    );
+    if (control && !control.hasAttribute("data-layout-cover")) return;
     // A field inside a group starts its own drag, not the group's.
     event.stopPropagation();
     const source = event.currentTarget;
@@ -602,6 +873,9 @@ export function CustomIssueBody({
     let groupingReady = false;
     let groupTimer: ReturnType<typeof setTimeout> | undefined;
     let ghost: HTMLElement;
+    const moving = groupId
+      ? fields.filter((entry) => entry.group === groupId).map((e) => e.field)
+      : [field];
 
     // Content held over content becomes tabs; a property held over a
     // property becomes (or joins) a property group.
@@ -613,13 +887,17 @@ export function CustomIssueBody({
       )
         return;
       const row = target?.closest<HTMLElement>("[data-layout-groupable]");
-      if (row?.dataset.layoutGroupable !== kind) return;
+      // Inside a group there is nothing to bundle: the pointer picks a slot.
+      if (
+        row?.dataset.layoutGroupable !== kind ||
+        row.closest("[data-layout-property-group]")
+      )
+        return;
       const rect = row.getBoundingClientRect();
-      // Cells side by side are crossed sideways, so only their middle counts.
+      // Widgets side by side are crossed sideways, so only their middle
+      // counts.
       const across =
-        row.dataset.layoutKind === "property" &&
-        (row.dataset.layoutPlacement === "main" ||
-          row.closest('[data-orientation="horizontal"]') !== null);
+        row.offsetWidth < (row.parentElement?.clientWidth ?? 0) - 8;
       if (across) {
         const edge = Math.min(16, rect.width / 4);
         if (x < rect.left + edge || x > rect.right - edge) return;
@@ -631,8 +909,6 @@ export function CustomIssueBody({
         (entry) =>
           entry.field !== field && entry.field === row.dataset.layoutField,
       );
-      // Within its own group a property simply moves.
-      if (hovered?.group && hovered.group === origin?.group) return;
       return hovered?.field;
     }
 
@@ -744,7 +1020,7 @@ export function CustomIssueBody({
         // the pointer while the user is holding over it to create tabs.
         if (group) return;
         const over =
-          dropFor(targetAt(target, x, y, field, openedTab)) ?? initial;
+          dropFor(targetAt(target, x, y, field, openedTab, moving)) ?? initial;
         setDrag((current) => {
           if (
             !current ||
@@ -771,7 +1047,7 @@ export function CustomIssueBody({
           );
           return;
         }
-        const hit = dropFor(targetAt(target, x, y, field, openedTab));
+        const hit = dropFor(targetAt(target, x, y, field, openedTab, moving));
         // Inserting the placeholder moves the surrounding rows. Commit the
         // displayed slot when the pointer is still in that region.
         const over =
@@ -822,10 +1098,11 @@ export function CustomIssueBody({
   }
 
   function startTabDrag(
-    event: PointerEvent<HTMLDivElement>,
+    event: PointerEvent<HTMLElement>,
     source: IssueLayoutTab,
   ) {
     if (
+      !editing ||
       event.button !== 0 ||
       !event.isPrimary ||
       controls.pending ||
@@ -859,10 +1136,36 @@ export function CustomIssueBody({
     }
     function findOutside(x: number, y: number, target: Element | null) {
       if (!first) return;
-      const hit = targetAt(target, x, y, first.field);
+      const hit = targetAt(
+        target,
+        x,
+        y,
+        first.field,
+        undefined,
+        fields.filter((entry) => entry.region === source).map((e) => e.field),
+      );
       return hit && (hit.region === "main" || hit.region === "sidebar")
         ? hit
         : undefined;
+    }
+    /** Another group's bar under the pointer, and the slot there. */
+    function findOther(x: number, y: number) {
+      for (const bar of root.current?.querySelectorAll<HTMLElement>(
+        `[data-layout-tab-group] > nav.${styles.commentsTabs}`,
+      ) ?? []) {
+        if (bar === row) continue;
+        const rect = bar.getBoundingClientRect();
+        if (
+          x < rect.left ||
+          x > rect.right ||
+          y < rect.top - TAB_DROP_MARGIN ||
+          y > rect.bottom + TAB_DROP_MARGIN
+        )
+          continue;
+        const id = bar.parentElement?.dataset.layoutTabGroup;
+        const group = groups.find((entry) => entry.id === id);
+        if (group) return { groupId: group.id, before: tabAt(bar, x, source) };
+      }
     }
     const end = () => {
       cleanupDrag.current = null;
@@ -873,18 +1176,38 @@ export function CustomIssueBody({
       ghostClass: styles.issueLayoutTabGhost,
       onStart: () => setTabDrag({ ...dimensions, over: initial }),
       onMove: (x, y, target) => {
-        const outside = findOutside(x, y, target);
-        const over = outside ? undefined : (findSlot(x, target) ?? initial);
+        const other = findOther(x, y);
+        const outside = other ? undefined : findOutside(x, y, target);
+        const over =
+          other || outside ? undefined : (findSlot(x, target) ?? initial);
         setTabDrag((current) =>
           current?.over?.before === over?.before &&
+          !current?.over === !over &&
+          current?.other?.groupId === other?.groupId &&
+          current?.other?.before === other?.before &&
           current?.outside?.region === outside?.region &&
           current?.outside?.before === outside?.before
             ? current
-            : { ...dimensions, over, outside },
+            : { ...dimensions, over, outside, other },
         );
       },
       onDrop: (x, y, target) => {
         const displayed = displayedTabDrop.current;
+        const found = findOther(x, y);
+        if (found) {
+          // The shown slot, if it is still that bar: inserting it moved the
+          // tabs under the pointer.
+          const { groupId, before } =
+            displayed?.other?.groupId === found.groupId
+              ? displayed.other
+              : found;
+          end();
+          controls.change((draft) =>
+            moveIssueTabToGroup(draft, source, groupId, before),
+          );
+          selectTab(groupId, source);
+          return;
+        }
         const slot = row.contains(target)
           ? (displayed?.over ?? findSlot(x, target))
           : undefined;
@@ -952,8 +1275,14 @@ export function CustomIssueBody({
       : drag
         ? issueLayoutFieldKind(drag.field)
         : undefined;
-    // `cell`: the slot is a cell beside others (a property bar or a group
-    // laid out side by side) and takes its line's height, not the field's.
+    const draggedEntry = fields.find((entry) => entry.field === drag?.field);
+    const draggedSize: IssueWidgetSize = drag?.groupId
+      ? (layout.propertyGroups?.[drag.groupId]?.size ?? "W")
+      : draggedEntry
+        ? issueWidgetSize(draggedEntry)
+        : "W";
+    // `cell`: the slot is a cell inside a horizontal group and takes its
+    // line's height, not the dragged widget's.
     const makePlaceholder = (cell: boolean) =>
       over &&
       !showSource && (
@@ -963,27 +1292,27 @@ export function CustomIssueBody({
           data-layout-placeholder={!(keepSource || drag?.grouping) || undefined}
           data-layout-spacer={!!keepSource || undefined}
           data-layout-group-slot={!!drag?.grouping || undefined}
+          data-layout-line={steady || undefined}
           data-layout-placeholder-field={drag?.field}
           data-layout-placeholder-kind={draggedKind}
           data-layout-before={over.before}
-          style={
-            {
-              height: cell ? undefined : (tabDrag?.height ?? drag?.height),
-              // Read only by cells, which keep the dragged cell's width.
-              "--layout-placeholder-w": drag ? `${drag.width}px` : undefined,
-            } as React.CSSProperties
-          }
+          data-size={draggedSize}
+          style={{
+            height:
+              cell || steady ? undefined : (tabDrag?.height ?? drag?.height),
+          }}
           aria-hidden="true"
         />
       );
-    const placeholder = makePlaceholder(
-      placement === "main" && draggedKind === "property",
-    );
+    const placeholder = makePlaceholder(false);
     const rows: {
       field: IssueLayoutField | null;
       node: React.ReactElement;
       group?: string;
-    }[] = entries.map(({ field, group }, index) => {
+      /** A tab group's fields: any of them can mark the slot before it. */
+      members?: IssueLayoutField[];
+    }[] = entries.map((entry, index) => {
+      const { field, group, accent, background, title } = entry;
       const grouping = drag?.grouping?.field === field ? drag : undefined;
       const inGroup = !!group && !!layout.propertyGroups?.[group];
       const kind = issueLayoutFieldKind(field);
@@ -994,14 +1323,53 @@ export function CustomIssueBody({
         isIssueLayoutTab(region) &&
         !layout.tabNames?.[region] &&
         issueLayoutTabMessage(region) === issueLayoutFieldMessage(field);
+      const size = issueWidgetSize(entry);
+      const name = title ?? label(field);
+      const colored = !!accent || !!background;
+      // Content inside a tab is framed by the tab already.
+      const framed =
+        !inGroup &&
+        (colored ||
+          (field !== "title" && !(placement === "tab" && kind === "content")));
+      const named =
+        field !== "title" && !(labeledByTab && !title && placement === "tab");
+      // Sub-issues and relationships have a header line with their buttons:
+      // it serves as the widget's, so the toggle sits right by the name.
+      // Without anything to list or add there is no such line.
+      const ownHead =
+        named &&
+        ((field === "subIssues" && (!readOnly || issue.children.length > 0)) ||
+          (field === "relations" && (!readOnly || issue.relations.length > 0)));
+      const headed = named && !ownHead;
+      // Inside a group the group decides the sizes.
+      const compact = !inGroup && size === "XS";
+      const overdue = field === "dueDate" && dueState()?.overdue;
+      const { titleColor, iconColor, textColor } = entry;
       return {
         field,
         node: (
           <div
             key={field}
-            className={styles.issueLayoutField}
+            className={`${styles.issueLayoutField} ${widgetStyles.accent}`}
             data-layout-field={field}
-            data-layout-kind={issueLayoutFieldKind(field)}
+            data-layout-kind={kind}
+            data-size={size}
+            data-compact={compact || undefined}
+            title={
+              !editing &&
+              (compact || (inGroup && layout.propertyGroups?.[group]?.labels))
+                ? name
+                : undefined
+            }
+            data-accent={accent}
+            data-bg={background}
+            data-title-color={titleColor}
+            data-icon-color={iconColor}
+            data-text-color={textColor}
+            data-overdue={overdue || undefined}
+            data-widget-framed={framed || undefined}
+            data-widget-headed={headed || undefined}
+            data-widget-own-head={ownHead || undefined}
             data-layout-in-tab={
               (!singleTab && isIssueLayoutTab(region)) || undefined
             }
@@ -1023,7 +1391,7 @@ export function CustomIssueBody({
             inert={source || undefined}
             data-layout-dragging={
               drag?.field === field ||
-              (tabDrag?.outside && region === tabDrag.source) ||
+              (!steady && tabDrag?.outside && region === tabDrag.source) ||
               undefined
             }
             onPointerDown={(event) => startFieldDrag(event, field)}
@@ -1057,66 +1425,116 @@ export function CustomIssueBody({
                 )}
               </div>
             )}
-            <span className={styles.issueLayoutGrip} aria-hidden="true">
-              <Icon icon="lucide:grip-vertical" width={13} />
-            </span>
-            {field === "title" && (
-              <span
-                className={styles.issueLayoutTitleDragArea}
-                data-layout-title-drag
-                aria-hidden="true"
-              />
+            {headed && (
+              <header className={styles.issueWidgetHead}>
+                <Icon icon={FIELD_ICONS[field]} width={13} />
+                <span>{name}</span>
+                {overdue && (
+                  <span
+                    className={styles.issueWidgetOverdue}
+                    suppressHydrationWarning
+                  >
+                    {t("issueLayout.overdue")}
+                  </span>
+                )}
+              </header>
             )}
-            {!isProtectedIssueLayoutField(field) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={controls.pending}
-                className={styles.issueLayoutRemove}
-                icon={<Icon icon="lucide:x" width={15} />}
-                title={t("issueLayout.remove", { field: label(field) })}
-                aria-label={t("issueLayout.remove", { field: label(field) })}
-                aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget || controls.pending)
-                    return;
-                  const direction = {
-                    ArrowUp: -1,
-                    ArrowDown: 1,
-                    ArrowLeft: -1,
-                    ArrowRight: 1,
-                  }[event.key];
-                  if (!direction) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                    const next = regions[regions.indexOf(region) + direction];
-                    if (next) move(field, next);
-                    return;
-                  }
-                  if (entries[index + direction]) {
-                    move(
-                      field,
-                      region,
-                      entries[index + (direction < 0 ? -1 : 2)]?.field,
-                    );
-                  }
-                }}
-                onClick={() =>
-                  controls.change((draft) => ({
-                    ...draft,
-                    fields: draft.fields.filter(
-                      (entry) => entry.field !== field,
-                    ),
-                  }))
-                }
-              />
-            )}
-            {renderField(
-              field,
-              active &&
-                selected &&
-                (!tabDrag?.outside || region !== tabDrag.source),
+            {/* Always wrapped, so entering edit mode never remounts a field
+                and a half-written comment survives it. */}
+            <div
+              className={styles.issueWidgetBody}
+              inert={editing || undefined}
+            >
+              <ShortcutsPausedContext.Provider value={editing}>
+                {renderField(
+                  field,
+                  active &&
+                    selected &&
+                    (!tabDrag?.outside || region !== tabDrag.source),
+                  ownHead ? name : undefined,
+                  !singleTab && isIssueLayoutTab(region),
+                )}
+                {renderExtra(field)}
+              </ShortcutsPausedContext.Provider>
+            </div>
+            {editing && (
+              <>
+                {/* The whole widget drags and, on a click, opens its
+                    settings; the two controls sit above that layer. */}
+                <button
+                  type="button"
+                  className={styles.issueWidgetCover}
+                  data-layout-cover
+                  aria-label={t("issueLayout.settingsFor", { name })}
+                  aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                  onClick={() => openFieldSettings(field)}
+                  onKeyDown={(event) => {
+                    if (controls.pending) return;
+                    const direction = (
+                      {
+                        ArrowUp: -1,
+                        ArrowDown: 1,
+                        ArrowLeft: -1,
+                        ArrowRight: 1,
+                      } as const
+                    )[event.key];
+                    if (!direction) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (
+                      event.key === "ArrowLeft" ||
+                      event.key === "ArrowRight"
+                    ) {
+                      const next = regions[regions.indexOf(region) + direction];
+                      if (!next) return;
+                      refocus.current = field;
+                      move(field, next);
+                      const group = groups.find(
+                        ({ tabs }) =>
+                          isIssueLayoutTab(next) && tabs.includes(next),
+                      );
+                      if (group && isIssueLayoutTab(next))
+                        selectTab(group.id, next);
+                      return;
+                    }
+                    refocus.current = field;
+                    step(field, direction);
+                  }}
+                />
+                {!isProtectedIssueLayoutField(field) && (
+                  <Button
+                    variant="elevated"
+                    size="sm"
+                    disabled={controls.pending}
+                    className={styles.issueLayoutRemove}
+                    icon={<Icon icon="lucide:x" width={14} />}
+                    title={t("issueLayout.remove", { field: name })}
+                    aria-label={t("issueLayout.remove", { field: name })}
+                    onClick={() => removeField(field)}
+                  />
+                )}
+                {/* An XS widget has no room for the switch; its settings
+                    change the size. */}
+                {!inGroup && !compact && issueWidgetSizes(field).length > 1 && (
+                  <fieldset
+                    className={styles.issueWidgetSizes}
+                    aria-label={t("issueLayout.size")}
+                  >
+                    <SegmentedControl
+                      variant="surface"
+                      value={size}
+                      onChange={(next) =>
+                        controls.change((draft) =>
+                          updateIssueWidget(draft, field, {
+                            size: next as IssueWidgetSize,
+                          }),
+                        )
+                      }
+                      items={sizeItems(issueWidgetSizes(field))}
+                    />
+                  </fieldset>
+                )}
+              </>
             )}
           </div>
         ),
@@ -1171,6 +1589,12 @@ export function CustomIssueBody({
         rows.push({
           field: anchor.field,
           node,
+          members: fields
+            .filter(
+              ({ region }) =>
+                isIssueLayoutTab(region) && group.tabs.includes(region),
+            )
+            .map(({ field }) => field),
         });
     }
     if (inline.length) {
@@ -1193,8 +1617,12 @@ export function CustomIssueBody({
         data-layout-placement={placement}
         data-layout-list
       >
-        {rows.flatMap(({ field, node }) =>
-          !over?.group && field === over?.before ? [placeholder, node] : [node],
+        {rows.flatMap(({ field, node, members }) =>
+          !over?.group &&
+          (field === over?.before ||
+            (over?.before && members?.includes(over.before)))
+            ? [placeholder, node]
+            : [node],
         )}
         {over && !over.before && !over.group && placeholder}
         {(drag || tabDrag) && (
@@ -1216,44 +1644,84 @@ export function CustomIssueBody({
     const anchor = members[0]?.field;
     if (!config || !anchor) return null;
     const title = config.title;
-    const editing = editingGroup === id;
     const horizontal = config.orientation === "horizontal";
     const name = title ?? t("issueLayout.propertyGroup");
     const inside = over && members.some(({ field }) => field === over.before);
     return (
       <div
         key={`group:${id}`}
-        className={styles.issuePropertyGroup}
+        className={`${styles.issuePropertyGroup} ${widgetStyles.accent}`}
+        data-size={config.size ?? "W"}
+        data-accent={config.accent}
+        data-bg={config.background}
+        data-title-color={config.titleColor}
+        data-icon-color={config.iconColor}
+        data-text-color={config.textColor}
         data-layout-property-group={id}
         data-layout-property-group-anchor={anchor}
         data-layout-placement={placement}
         data-orientation={config.orientation}
+        data-columns={horizontal ? config.columns : undefined}
+        data-labels={config.labels}
+        data-dividers={config.dividers}
         data-layout-dragging={drag?.groupId === id || undefined}
         onPointerDown={(event) => startFieldDrag(event, anchor, id)}
       >
-        {(title || editing) && (
-          <header className={styles.issuePropertyGroupHead}>
-            {editing ? (
-              <LayoutNameInput
-                className={styles.issuePropertyGroupTitleInput}
-                initial={title ?? ""}
-                placeholder={t("issueLayout.groupTitlePlaceholder")}
-                label={t("issueLayout.groupRename")}
-                onDone={(next) => {
-                  setEditingGroup(null);
-                  if (next !== undefined)
-                    controls.change((draft) =>
-                      updateIssuePropertyGroup(draft, id, { title: next }),
-                    );
-                }}
-              />
-            ) : (
-              <h4
-                className={styles.issuePropertyGroupTitle}
-                onDoubleClick={() => setEditingGroup(id)}
+        {/* While arranging, the group gets a line of its own above its
+            members: the name drags it and opens its settings. */}
+        {editing && (
+          <header className={styles.issuePropertyGroupBar}>
+            <button
+              type="button"
+              className={styles.issuePropertyGroupHandle}
+              data-layout-cover
+              title={t("issueLayout.groupSettings")}
+              aria-label={t("issueLayout.groupSettings")}
+              onClick={() => openGroupSettings(id)}
+            >
+              <span
+                className={styles.issuePropertyGroupGrip}
+                aria-hidden="true"
               >
-                {title}
-              </h4>
+                <Icon icon="lucide:grip-horizontal" width={14} />
+              </span>
+              {config.icon && (
+                <Icon
+                  icon={config.icon}
+                  width={15}
+                  className={styles.issuePropertyGroupIcon}
+                  aria-hidden="true"
+                />
+              )}
+              <span className={styles.issuePropertyGroupName}>{name}</span>
+            </button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={controls.pending}
+              icon={<Icon icon="lucide:ungroup" width={14} />}
+              aria-label={t("issueLayout.ungroup")}
+              title={t("issueLayout.ungroup")}
+              onClick={() =>
+                controls.change((draft) => ungroupIssueProperties(draft, id))
+              }
+            >
+              {t("issueLayout.ungroupShort")}
+            </Button>
+          </header>
+        )}
+        {!editing && (title || config.icon) && (
+          <header className={styles.issuePropertyGroupHead}>
+            {config.icon && (
+              <Icon
+                icon={config.icon}
+                width={15}
+                className={styles.issuePropertyGroupIcon}
+                aria-hidden="true"
+              />
+            )}
+            {title && (
+              <h4 className={styles.issuePropertyGroupTitle}>{title}</h4>
             )}
           </header>
         )}
@@ -1267,70 +1735,27 @@ export function CustomIssueBody({
           )}
           {over && !inside && placeholder}
         </div>
-        {!drag && !tabDrag && (
-          <div
-            className={styles.issuePropertyGroupTools}
-            role="toolbar"
-            aria-label={t("issueLayout.groupTools", { title: name })}
-          >
-            <span
-              className={styles.issuePropertyGroupGrip}
-              title={t("issueLayout.groupMove")}
-              aria-hidden="true"
-            >
-              <Icon icon="lucide:grip-horizontal" width={14} />
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={controls.pending}
-              icon={
-                <Icon
-                  icon={horizontal ? "lucide:rows-3" : "lucide:columns-3"}
-                  width={14}
-                />
-              }
-              title={t(
-                horizontal
-                  ? "issueLayout.groupVertical"
-                  : "issueLayout.groupHorizontal",
-              )}
-              aria-label={t(
-                horizontal
-                  ? "issueLayout.groupVertical"
-                  : "issueLayout.groupHorizontal",
-              )}
-              onClick={() =>
-                controls.change((draft) =>
-                  updateIssuePropertyGroup(draft, id, {
-                    orientation: horizontal ? "vertical" : "horizontal",
-                  }),
-                )
-              }
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={controls.pending}
-              icon={<Icon icon="lucide:pencil" width={14} />}
-              title={t("issueLayout.groupRename")}
-              aria-label={t("issueLayout.groupRename")}
-              onClick={() => setEditingGroup(id)}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={controls.pending}
-              icon={<Icon icon="lucide:ungroup" width={14} />}
-              title={t("issueLayout.ungroup")}
-              aria-label={t("issueLayout.ungroup")}
-              onClick={() =>
-                controls.change((draft) => ungroupIssueProperties(draft, id))
-              }
-            />
-          </div>
-        )}
       </div>
+    );
+  }
+
+  /** What a tab's badge says; nothing to count, no badge. */
+  function tabCounts(group: TabGroup) {
+    const done = issue.children.filter((child) => closed(child.status)).length;
+    const counts: Partial<Record<IssueLayoutField, string | false>> = {
+      comments: issue.comments.length > 0 && String(issue.comments.length),
+      subIssues:
+        issue.children.length > 0 && `${done}/${issue.children.length}`,
+      relations: issue.relations.length > 0 && String(issue.relations.length),
+    };
+    return Object.fromEntries(
+      group.tabs.flatMap((tab) => {
+        const text = fields
+          .filter((entry) => entry.region === tab)
+          .map((entry) => counts[entry.field])
+          .find(Boolean);
+        return text ? [[tab, text]] : [];
+      }),
     );
   }
 
@@ -1342,14 +1767,41 @@ export function CustomIssueBody({
         ? drag.openedTab
         : tab;
     const hasBar = group.tabs.length > 1;
+    // A single tab shows no bar, so there is nothing to style.
+    const look = hasBar ? layout.tabLooks?.[group.id] : undefined;
     return (
       <section
         key={group.id}
-        className={hasBar ? styles.comments : undefined}
+        className={
+          hasBar
+            ? `${styles.comments} ${styles.issueTabGroup} ${widgetStyles.accent}`
+            : undefined
+        }
+        data-size={
+          group.id === "discussion" ? undefined : (look?.size ?? undefined)
+        }
+        data-accent={look?.accent}
+        data-bg={look?.background}
+        data-title-color={look?.titleColor}
+        data-tab-style={look?.style}
+        data-tab-stretch={look?.stretch}
         data-layout-tab-group={group.id}
         data-layout-group-anchor={anchor}
         data-layout-region={shownTab}
       >
+        {/* The bar clicks like a widget: this layer lies under the tabs, which
+            keep selecting and dragging. Gone during a drag, so the empty
+            bar stays a drop target. */}
+        {hasBar && editing && !drag && !tabDrag && (
+          <button
+            type="button"
+            className={styles.issueTabGroupCover}
+            title={t("issueLayout.tabGroupSettings")}
+            aria-label={t("issueLayout.tabGroupSettings")}
+            disabled={controls.pending}
+            onClick={() => openTabSettings(group)}
+          />
+        )}
         {hasBar && (
           <IssueDiscussionTabs
             tab={shownTab}
@@ -1357,13 +1809,15 @@ export function CustomIssueBody({
             openingTab={drag?.openingTab}
             openingDelay={TAB_HOVER_DELAY}
             reorder={{
-              source: tabDrag?.over ? tabDrag.source : undefined,
+              source:
+                tabDrag?.over || tabDrag?.other ? tabDrag.source : undefined,
               slot:
                 tabDrag?.over && group.tabs.includes(tabDrag.source)
                   ? { ...tabDrag.over, width: tabDrag.width }
                   : undefined,
               onPointerDown: startTabDrag,
               onStep: (id, direction) => {
+                if (!editing) return;
                 const index = group.tabs.indexOf(id);
                 if (group.tabs[index + direction]) {
                   controls.change((draft) =>
@@ -1380,12 +1834,17 @@ export function CustomIssueBody({
               drag?.over?.tab &&
               (drag.over.groupId ?? "discussion") === group.id
                 ? { before: drag.over.tabBefore }
-                : undefined
+                : tabDrag?.other?.groupId === group.id
+                  ? { before: tabDrag.other.before }
+                  : undefined
             }
             onSelect={(tab) => selectTab(group.id, tab)}
             names={layout.tabNames}
+            icons={issueTabGroupShowsIcons(look, group.tabs)}
+            segmented={look?.style === "segmented"}
+            counts={tabCounts(group)}
             onRename={
-              controls.pending || drag || tabDrag
+              !editing || controls.pending || drag || tabDrag
                 ? undefined
                 : (id, name) =>
                     controls.change((draft) =>
@@ -1432,13 +1891,20 @@ export function CustomIssueBody({
   );
 
   return stacked ? (
-    <div ref={root} className={styles.stack}>
+    <div
+      ref={root}
+      className={styles.stack}
+      data-editing={editing || undefined}
+      {...hold}
+    >
       <div className={styles.body}>{main}</div>
     </div>
   ) : (
     <div
       ref={root}
       className={styles.split}
+      data-editing={editing || undefined}
+      {...hold}
       style={{ height: tabDrag?.frameHeight ?? drag?.frameHeight }}
     >
       <div className={styles.main}>{main}</div>

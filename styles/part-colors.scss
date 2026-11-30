@@ -1,0 +1,31 @@
+// Colours of single parts of a widget (title, icon, text), on the dashboard
+// and on an issue. `data-title-color` and friends set `--part-title`,
+// `--part-icon` and `--part-text`; each widget decides where they apply.
+// The names are the dashboard's accents (`ACCENTS`).
+
+$part-colors: (
+  "blue": var(--chart-1),
+  "teal": var(--teal),
+  "green": var(--green),
+  "lime": var(--lime),
+  "ochre": var(--chart-2),
+  "amber": var(--amber),
+  "orange": var(--orange),
+  "red": var(--red),
+  "pink": #e05aa8,
+  "purple": var(--purple),
+  "indigo": var(--indigo),
+  "gray": #8a949a,
+);
+
+// Mixed a little into the text colour, so light ones stay readable on a
+// light theme. Include inside the selector of the widget itself.
+@mixin part-colors {
+  @each $name, $color in $part-colors {
+    @each $part in "title", "icon", "text" {
+      &[data-#{$part}-color="#{$name}"] {
+        --part-#{$part}: color-mix(in oklab, #{$color} 82%, var(--on-surface));
+      }
+    }
+  }
+}

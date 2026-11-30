@@ -51,10 +51,11 @@ Die meisten Widgets können einen **eigenen Filter** zusätzlich zu dem des Dash
 
 ## Mach es zu deinem
 
-Klicke oben rechts auf **Bearbeiten**. Jetzt kannst du:
+Klicke oben rechts auf **Bearbeiten** oder halte ein Widget etwa eine Sekunde gedrückt. Jetzt kannst du:
 
 - Ein Widget an eine neue Stelle **ziehen**.
 - Seine **Größe** mit den kleinen Schaltflächen darunter ändern: **S**, **M**, **L**, **T** (hoch), **XL** oder **W** (volle Breite).
+- Ein Widget anklicken und unter **Farben** den **Akzent** für das ganze Widget wählen oder einzeln **Titel**, **Symbol** und **Text** färben. Ein zweiter Klick auf die Farbe eines Teils nimmt sie wieder zurück.
 - Es mit dem **×** in der Ecke **entfernen**.
 - Mit _Widget hinzufügen_ weitere **hinzufügen**.
 

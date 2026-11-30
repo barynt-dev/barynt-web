@@ -309,6 +309,11 @@ export interface WidgetConfig {
   labels?: ChartLabels;
   background?: WidgetBackground;
   accent?: WidgetAccent;
+  /** Single parts in a colour of their own, instead of following `accent`:
+   *  the header's name and icon, and the content's text. */
+  titleColor?: WidgetAccent;
+  iconColor?: WidgetAccent;
+  textColor?: WidgetAccent;
   /** The note's text. */
   text?: string;
   /** The widget's building blocks beyond its main part, in order
@@ -1163,7 +1168,16 @@ export function newBlock(type: BlockType, id: string): WidgetBlock {
 /** An older custom widget of one kind, as a widget of one block. */
 export function toBlocks(widget: Widget): Widget {
   if (!(BLOCK_TYPES as readonly string[]).includes(widget.type)) return widget;
-  const { title, filter, background, accent, ...rest } = widget.config;
+  const {
+    title,
+    filter,
+    background,
+    accent,
+    titleColor,
+    iconColor,
+    textColor,
+    ...rest
+  } = widget.config;
   return {
     id: widget.id,
     type: "blocks",
@@ -1173,6 +1187,9 @@ export function toBlocks(widget: Widget): Widget {
       filter,
       background: background === "fill" ? "tint" : background,
       accent: accent ?? WIDGETS[widget.type].accent,
+      titleColor,
+      iconColor,
+      textColor,
       blocks: [
         {
           id: "b1",
@@ -1260,6 +1277,9 @@ export function templateWidget(
     config: {
       filter: keep.filter,
       accent: keep.accent,
+      titleColor: keep.titleColor,
+      iconColor: keep.iconColor,
+      textColor: keep.textColor,
       background: keep.background,
       blocks: templateBlocks(key, id),
     },
@@ -1460,6 +1480,9 @@ const baseConfigShape = z.object({
   labels: labelsSchema.optional(),
   background: z.enum(BACKGROUNDS).optional(),
   accent: z.enum(ACCENTS).optional(),
+  titleColor: z.enum(ACCENTS).optional(),
+  iconColor: z.enum(ACCENTS).optional(),
+  textColor: z.enum(ACCENTS).optional(),
   text: z.string().max(2000).optional(),
   shortcuts: z
     .array(

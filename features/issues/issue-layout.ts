@@ -1,11 +1,17 @@
 import { z } from "zod";
+import { ACCENTS, type WidgetAccent } from "@/features/dashboard/widgets";
 import {
   DETAIL_FIELD_KEYS,
   type DetailFieldKey,
 } from "@/features/projects/detail-fields";
+import { ISSUE_GROUP_ICONS, type IssueGroupIcon } from "./field-icons";
 
 export const DISCUSSION_FIELDS = ["comments", "activity"] as const;
 export type DiscussionField = (typeof DISCUSSION_FIELDS)[number];
+
+/** Which screens a layout is for, see `issue-layout-actions`. */
+export const ISSUE_LAYOUT_VARIANTS = ["wide", "compact"] as const;
+export type IssueLayoutVariant = (typeof ISSUE_LAYOUT_VARIANTS)[number];
 
 export const ISSUE_LAYOUT_FIELDS = [
   "title",
@@ -45,6 +51,202 @@ export function issueLayoutFieldKind(
 }
 
 /**
+ * Every field is a widget, as on the dashboard: it takes one of a few fixed
+ * widths on the grid of its area and can be named and coloured. Properties
+ * also have a fixed height; content grows with what it holds.
+ *
+ * The main area has eight columns, the sidebar four: `XS` takes one, `S`
+ * two, `M` four, `L` six and `W` the whole row, so a size wider than its area
+ * simply fills it. `XS` shows just the value, for short ones.
+ */
+export const ISSUE_WIDGET_SIZES = ["XS", "S", "M", "L", "W"] as const;
+export type IssueWidgetSize = (typeof ISSUE_WIDGET_SIZES)[number];
+
+/** The dashboard's four: `none` is its "Standard" without a card, where the
+ *  accent colours just the header. */
+export const ISSUE_WIDGET_BACKGROUNDS = [
+  "none",
+  "tint",
+  "gradient",
+  "fill",
+] as const;
+export type IssueWidgetBackground = (typeof ISSUE_WIDGET_BACKGROUNDS)[number];
+
+export type IssueWidgetLook = {
+  size?: IssueWidgetSize;
+  /** Shown instead of the field's own name. */
+  title?: string;
+  accent?: WidgetAccent;
+  background?: IssueWidgetBackground;
+  /** Single parts in a colour of their own, instead of following `accent`. */
+  titleColor?: WidgetAccent;
+  iconColor?: WidgetAccent;
+  textColor?: WidgetAccent;
+};
+
+/** The parts of a widget that take a colour: its header's name and icon, and
+ *  the text below (for the issue's title: the title itself). */
+export const ISSUE_WIDGET_COLOR_PARTS = [
+  "titleColor",
+  "iconColor",
+  "textColor",
+] as const;
+export type IssueWidgetColorPart = (typeof ISSUE_WIDGET_COLOR_PARTS)[number];
+
+export function issueWidgetColorParts(
+  field: IssueLayoutField,
+): readonly IssueWidgetColorPart[] {
+  // The issue's title has no header, only its text.
+  return field === "title" ? ["textColor"] : ISSUE_WIDGET_COLOR_PARTS;
+}
+
+/** Properties whose value still reads in a single column. */
+const EXTRA_SMALL_FIELDS: readonly IssueLayoutField[] = [
+  "type",
+  "status",
+  "priority",
+  "assignee",
+  "dueDate",
+  "storyPoints",
+];
+
+/** The sizes a field offers — only those it looks right in. */
+export function issueWidgetSizes(field: IssueLayoutField): IssueWidgetSize[] {
+  // Narrower than the row, properties can sit beside the title.
+  if (field === "title") return ["M", "L", "W"];
+  if (EXTRA_SMALL_FIELDS.includes(field)) return ["XS", "S", "M", "W"];
+  return issueLayoutFieldKind(field) === "property"
+    ? ["S", "M", "W"]
+    : ["M", "L", "W"];
+}
+
+/** A group holds several properties, so it starts as wide as its area. */
+export const ISSUE_PROPERTY_GROUP_SIZES: IssueWidgetSize[] = ["M", "L", "W"];
+
+export function defaultIssueWidgetSize(
+  field: IssueLayoutField,
+): IssueWidgetSize {
+  if (issueLayoutFieldKind(field) !== "property") return "W";
+  // Half the sidebar each, two to a line; these three need the whole line.
+  return field === "dueDate" || field === "labels" || field === "details"
+    ? "M"
+    : "S";
+}
+
+export function issueWidgetSize(entry: {
+  field: IssueLayoutField;
+  size?: IssueWidgetSize;
+}): IssueWidgetSize {
+  return entry.size && issueWidgetSizes(entry.field).includes(entry.size)
+    ? entry.size
+    : defaultIssueWidgetSize(entry.field);
+}
+
+/**
+ * The stored form of a look: only what differs from the default, so an
+ * untouched widget and one set back to default compare equal.
+ */
+function cleanLook(
+  look: IssueWidgetLook,
+  sizes: readonly IssueWidgetSize[],
+  defaultSize: IssueWidgetSize,
+): IssueWidgetLook {
+  const title = look.title?.trim().slice(0, ISSUE_LAYOUT_TAB_NAME_MAX);
+  return {
+    ...(look.size &&
+      look.size !== defaultSize &&
+      sizes.includes(look.size) && { size: look.size }),
+    ...(title && { title }),
+    ...(look.accent && { accent: look.accent }),
+    // Left out, a widget is bare.
+    ...(look.background && { background: look.background }),
+    ...(look.titleColor && { titleColor: look.titleColor }),
+    ...(look.iconColor && { iconColor: look.iconColor }),
+    ...(look.textColor && { textColor: look.textColor }),
+  };
+}
+
+function lookSignature(look: IssueWidgetLook | undefined) {
+  return [
+    look?.size,
+    look?.title,
+    look?.accent,
+    look?.background,
+    look?.titleColor,
+    look?.iconColor,
+    look?.textColor,
+  ].join(":");
+}
+
+function cleanGroup({
+  orientation,
+  columns,
+  labels,
+  dividers,
+  icon,
+  ...look
+}: IssuePropertyGroup): IssuePropertyGroup {
+  return {
+    orientation,
+    ...(columns && { columns }),
+    ...(labels && { labels }),
+    ...(dividers && { dividers }),
+    ...(icon && { icon }),
+    ...cleanLook(look, ISSUE_PROPERTY_GROUP_SIZES, "W"),
+  };
+}
+
+function cleanTabLook({
+  style,
+  stretch,
+  icons,
+  ...look
+}: IssueTabGroupLook): IssueTabGroupLook {
+  // A tab bar has names only: no icon, no text of its own.
+  const {
+    title: _title,
+    iconColor: _icon,
+    textColor: _text,
+    ...rest
+  } = cleanLook(look, ISSUE_TAB_GROUP_SIZES, "W");
+  return {
+    ...(style && { style }),
+    ...(stretch && { stretch }),
+    ...(icons && { icons }),
+    ...rest,
+  };
+}
+
+function groupSignature(group: IssuePropertyGroup | undefined) {
+  return [
+    group?.orientation,
+    group?.columns,
+    group?.labels,
+    group?.dividers,
+    group?.icon,
+    lookSignature(group),
+  ].join(":");
+}
+
+function tabLookSignature(look: IssueTabGroupLook | undefined) {
+  return [look?.style, look?.stretch, look?.icons, lookSignature(look)].join(
+    ":",
+  );
+}
+
+/** Lenient on purpose: an unknown value falls back to the default instead of
+ *  throwing the whole layout away. */
+const widgetLookShape = {
+  size: z.enum(ISSUE_WIDGET_SIZES).optional().catch(undefined),
+  title: z.string().optional().catch(undefined),
+  accent: z.enum(ACCENTS).optional().catch(undefined),
+  background: z.enum(ISSUE_WIDGET_BACKGROUNDS).optional().catch(undefined),
+  titleColor: z.enum(ACCENTS).optional().catch(undefined),
+  iconColor: z.enum(ACCENTS).optional().catch(undefined),
+  textColor: z.enum(ACCENTS).optional().catch(undefined),
+};
+
+/**
  * Properties can be bundled into a group: a card with an optional title that
  * lays its properties out side by side (`horizontal`) or as rows
  * (`vertical`). A field joins a group through `fields[].group`; the members
@@ -57,10 +259,37 @@ export const ISSUE_PROPERTY_GROUP_ORIENTATIONS = [
 ] as const;
 export type IssuePropertyGroupOrientation =
   (typeof ISSUE_PROPERTY_GROUP_ORIENTATIONS)[number];
-export type IssuePropertyGroup = {
-  orientation: IssuePropertyGroupOrientation;
-  title?: string;
+/** How a group lines its properties up, beyond its orientation. */
+export type IssuePropertyGroupLayout = {
+  /** Most columns a horizontal group uses; left out, as many as fit. */
+  columns?: IssuePropertyGroupColumns;
+  /** `hidden` drops the properties' names, leaving the values. */
+  labels?: "hidden";
+  dividers?: true;
+  /** In front of the group's title; it also stands on its own. */
+  icon?: IssueGroupIcon;
 };
+export const ISSUE_PROPERTY_GROUP_COLUMNS = [2, 3, 4] as const;
+export type IssuePropertyGroupColumns =
+  (typeof ISSUE_PROPERTY_GROUP_COLUMNS)[number];
+export type IssuePropertyGroup = IssueWidgetLook &
+  IssuePropertyGroupLayout & {
+    orientation: IssuePropertyGroupOrientation;
+  };
+
+/** The look of a tab group: its bar and, as for any widget, size and colour.
+ *  Keyed by the group's id (`discussion` or the inline group's tab id). */
+export const ISSUE_TAB_STYLES = ["underline", "pills", "segmented"] as const;
+export type IssueTabStyle = (typeof ISSUE_TAB_STYLES)[number];
+export type IssueTabGroupLook = Omit<IssueWidgetLook, "title"> & {
+  style?: Exclude<IssueTabStyle, "underline">;
+  /** The tabs share the whole width. */
+  stretch?: true;
+  /** Field icons in front of the names; left out, see
+   *  `issueTabGroupShowsIcons`. */
+  icons?: "shown" | "hidden";
+};
+export const ISSUE_TAB_GROUP_SIZES: IssueWidgetSize[] = ["M", "L", "W"];
 const PROPERTY_GROUP_ID = /^g[1-9]\d{0,2}$/;
 
 /** Longest custom tab name; longer input is cut, not rejected. */
@@ -165,12 +394,32 @@ export function renameIssueLayoutTab(
   return Object.keys(tabNames).length ? { ...base, tabNames } : base;
 }
 
-export function issueLayoutTabMessage(tab: IssueLayoutTab) {
+/** The field a tab is named after. */
+export function issueLayoutTabField(tab: IssueLayoutTab): IssueLayoutField {
   const [, field] = tab.split(":");
   const key = ISSUE_LAYOUT_FIELDS.find((key) => key === field);
-  return issueLayoutFieldMessage(
-    key ?? (tab === "activity" ? "activity" : "comments"),
+  return key ?? (tab === "activity" ? "activity" : "comments");
+}
+
+export function issueLayoutTabMessage(tab: IssueLayoutTab) {
+  return issueLayoutFieldMessage(issueLayoutTabField(tab));
+}
+
+/** Comments, activity and the details bring their icons along; a bar without
+ *  them stays text only until someone asks. */
+export function issueTabGroupDefaultIcons(
+  tabs: readonly IssueLayoutTab[],
+): boolean {
+  return tabs.some((tab) =>
+    ["comments", "activity", "details"].includes(issueLayoutTabField(tab)),
   );
+}
+
+export function issueTabGroupShowsIcons(
+  look: IssueTabGroupLook | undefined,
+  tabs: readonly IssueLayoutTab[],
+): boolean {
+  return look?.icons ? look.icons === "shown" : issueTabGroupDefaultIcons(tabs);
 }
 
 export function nextIssueLayoutTab(
@@ -179,12 +428,15 @@ export function nextIssueLayoutTab(
 ): IssueLayoutTab {
   const taken = new Set([
     ...issueLayoutTabs(layout),
+    // A new group must not inherit the look of one that used its id before.
+    ...Object.keys(layout.tabLooks ?? {}),
     ...Object.keys(layout.tabGroups ?? {}),
     ...Object.keys(layout.tabNames ?? {}),
   ]);
-  let index = isDiscussionField(field) ? 2 : 1;
-  let tab: IssueLayoutTab =
-    index === 1 ? `tab:${field}` : `tab:${field}:${index}`;
+  // The field's own tab first — for comments and activity the one they start
+  // in, so moving one out and back is the same tab again, not a second one.
+  let tab: IssueLayoutTab = isDiscussionField(field) ? field : `tab:${field}`;
+  let index = 1;
   while (taken.has(tab)) {
     index += 1;
     tab = `tab:${field}:${index}`;
@@ -216,6 +468,7 @@ export const issueLayoutSchema = z
           field: z.enum(ISSUE_LAYOUT_FIELDS),
           region: z.custom<IssueLayoutRegion>(isIssueLayoutRegion),
           group: z.string().regex(PROPERTY_GROUP_ID).optional(),
+          ...widgetLookShape,
         }),
       )
       .max(ISSUE_LAYOUT_FIELDS.length),
@@ -238,16 +491,34 @@ export const issueLayoutSchema = z
         );
       })
       .optional(),
+    tabLooks: z
+      .record(
+        z.string().max(60),
+        z.object({
+          style: z.enum(["pills", "segmented"]).optional().catch(undefined),
+          stretch: z.literal(true).optional().catch(undefined),
+          icons: z.enum(["shown", "hidden"]).optional().catch(undefined),
+          size: widgetLookShape.size,
+          accent: widgetLookShape.accent,
+          background: widgetLookShape.background,
+          titleColor: widgetLookShape.titleColor,
+        }),
+      )
+      .optional()
+      .catch(undefined),
     propertyGroups: z
       .record(
         z.string().regex(PROPERTY_GROUP_ID),
         z.object({
           orientation: z.enum(ISSUE_PROPERTY_GROUP_ORIENTATIONS),
-          // Lenient like tab names: trimmed and cut, never rejected.
-          title: z
-            .string()
-            .max(ISSUE_LAYOUT_TAB_NAME_MAX * 4)
-            .optional(),
+          columns: z
+            .union([z.literal(2), z.literal(3), z.literal(4)])
+            .optional()
+            .catch(undefined),
+          labels: z.literal("hidden").optional().catch(undefined),
+          dividers: z.literal(true).optional().catch(undefined),
+          icon: z.enum(ISSUE_GROUP_ICONS).optional().catch(undefined),
+          ...widgetLookShape,
         }),
       )
       .optional(),
@@ -271,31 +542,47 @@ export const issueLayoutSchema = z
       tabGroups,
       tabNames,
       propertyGroups,
+      tabLooks,
     }): IssueLayout => {
       const all = [
         ...(!fields.some(({ field }) => field === "title")
           ? [DEFAULT_TITLE_FIELD]
           : []),
-        ...fields,
+        ...fields.map(({ field, region, group, ...look }) => ({
+          field,
+          region,
+          ...(group && { group }),
+          ...cleanLook(
+            look,
+            issueWidgetSizes(field),
+            defaultIssueWidgetSize(field),
+          ),
+        })),
         ...DEFAULT_DISCUSSION_FIELDS.filter(
           (entry) => !fields.some(({ field }) => field === entry.field),
         ),
       ];
       return normalizeIssuePropertyGroups({
+        ...(tabLooks && {
+          tabLooks: Object.fromEntries(
+            Object.entries(tabLooks).flatMap(([id, look]) => {
+              const next = cleanTabLook(look);
+              return (id === "discussion" || isTabId(id)) &&
+                Object.keys(next).length
+                ? [[id, next]]
+                : [];
+            }),
+          ),
+        }),
         ...(tabOrder && { tabOrder: [...new Set(tabOrder)] }),
         ...(tabGroups && { tabGroups }),
         ...(tabNames && liveTabNames(all, tabNames)),
         ...(propertyGroups && {
           propertyGroups: Object.fromEntries(
-            Object.entries(propertyGroups).map(([id, group]) => {
-              const title = group.title
-                ?.trim()
-                .slice(0, ISSUE_LAYOUT_TAB_NAME_MAX);
-              return [
-                id,
-                { orientation: group.orientation, ...(title && { title }) },
-              ];
-            }),
+            Object.entries(propertyGroups).map(([id, group]) => [
+              id,
+              cleanGroup(group),
+            ]),
           ),
         }),
         fields: all,
@@ -303,7 +590,7 @@ export const issueLayoutSchema = z
     },
   );
 
-export type IssueLayoutFieldEntry = {
+export type IssueLayoutFieldEntry = IssueWidgetLook & {
   field: IssueLayoutField;
   region: IssueLayoutRegion;
   /** The property group it belongs to, see `IssuePropertyGroup`. */
@@ -318,6 +605,7 @@ export type IssueLayout = {
   tabGroups?: Partial<Record<IssueLayoutTab, IssueLayoutTab[]>>;
   tabNames?: Partial<Record<IssueLayoutTab, string>>;
   propertyGroups?: Record<string, IssuePropertyGroup>;
+  tabLooks?: Record<string, IssueTabGroupLook>;
 };
 
 export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
@@ -382,6 +670,9 @@ export function moveIssueLayoutField(
   group?: string | null,
 ): IssueLayout {
   if (field === before) return layout;
+  const from = layout.fields.find((entry) => entry.field === field)?.region;
+  const source = leftTabGroup(layout, from, region);
+  if (source) layout = gatherTabGroup(layout, source.tabs);
   const current = layout.fields.find((entry) => entry.field === field);
   const neighbor = layout.fields.find((entry) => entry.field === before);
   const nextGroup =
@@ -416,15 +707,90 @@ export function moveIssueLayoutField(
       : groupEnd != null && groupEnd >= 0
         ? groupEnd + 1
         : fields.length;
+  const { group: _, ...kept } = current ?? { field, region };
   fields.splice(index, 0, {
+    ...kept,
     field,
     region,
     ...(nextGroup && { group: nextGroup }),
   });
-  return normalizeIssuePropertyGroups({
+  return dissolveLoneTab(
+    normalizeIssuePropertyGroups({
+      ...layout,
+      fields,
+      tabOrder: issueLayoutTabs(layout),
+    }),
+    source,
+  );
+}
+
+/** The tab group inside the main column that a move from `from` to `to`
+ *  takes something out of. */
+function leftTabGroup(
+  layout: IssueLayout,
+  from: IssueLayoutRegion | undefined,
+  to: IssueLayoutRegion,
+) {
+  if (!from || !isIssueLayoutTab(from)) return;
+  const group = issueLayoutTabGroups(layout).find(({ tabs }) =>
+    tabs.includes(from),
+  );
+  if (!group || group.id === "discussion") return;
+  if (isIssueLayoutTab(to) && group.tabs.includes(to)) return;
+  return { id: group.id, tabs: group.tabs };
+}
+
+/**
+ * Lines a tab group's fields up at its place, the first one's. The group
+ * stands where its first field is, so without this it would jump down when
+ * that very field leaves.
+ */
+function gatherTabGroup(
+  layout: IssueLayout,
+  tabs: readonly IssueLayoutTab[],
+): IssueLayout {
+  const member = ({ region }: IssueLayoutFieldEntry) =>
+    isIssueLayoutTab(region) && tabs.includes(region);
+  const first = layout.fields.findIndex(member);
+  if (first < 0) return layout;
+  return {
     ...layout,
-    fields,
-    tabOrder: issueLayoutTabs(layout),
+    fields: [
+      ...layout.fields.slice(0, first),
+      ...layout.fields.filter(member),
+      ...layout.fields.slice(first).filter((entry) => !member(entry)),
+    ],
+  };
+}
+
+/** A single tab is no tab bar: what is left of the group becomes ordinary
+ *  widgets in the main column again. */
+function dissolveLoneTab(
+  layout: IssueLayout,
+  source: { id: IssueLayoutTab; tabs: IssueLayoutTab[] } | undefined,
+): IssueLayout {
+  if (!source) return layout;
+  const used = source.tabs.filter((tab) =>
+    layout.fields.some(({ region }) => region === tab),
+  );
+  if (used.length > 1) return layout;
+  const { [source.id]: _group, ...tabGroups } = layout.tabGroups ?? {};
+  const { [source.id]: _look, ...tabLooks } = layout.tabLooks ?? {};
+  const { tabLooks: _old, ...base } = layout;
+  const tabNames = Object.fromEntries(
+    Object.entries(layout.tabNames ?? {}).filter(([tab]) => tab !== used[0]),
+  );
+  return normalizeIssuePropertyGroups({
+    ...base,
+    fields: layout.fields.map((entry) =>
+      entry.region === used[0] ? { ...entry, region: "main" as const } : entry,
+    ),
+    tabGroups,
+    ...(layout.tabNames && { tabNames }),
+    ...(layout.tabOrder && {
+      tabOrder: layout.tabOrder.filter((tab) => tab !== used[0]),
+    }),
+    ...(Object.keys(tabLooks).length && { tabLooks }),
   });
 }
 
@@ -487,7 +853,7 @@ export function groupIssueLayoutFields(
   const grouped = {
     ...layout,
     fields: layout.fields.map((entry) =>
-      entry.field === target ? { field: target, region: targetTab } : entry,
+      entry.field === target ? { ...entry, region: targetTab } : entry,
     ),
     tabGroups: { ...compactIssueTabGroups(layout), [targetTab]: [targetTab] },
   };
@@ -500,6 +866,8 @@ export function moveIssueTabFields(
   region: Exclude<IssueLayoutRegion, IssueLayoutTab>,
   before?: IssueLayoutField,
 ): IssueLayout {
+  const source = leftTabGroup(layout, tab, region);
+  if (source) layout = gatherTabGroup(layout, source.tabs);
   const moved = layout.fields.filter((field) => field.region === tab);
   if (!moved.length) return layout;
   const fields = layout.fields.filter((field) => field.region !== tab);
@@ -509,7 +877,46 @@ export function moveIssueTabFields(
     0,
     ...moved.map((field) => ({ ...field, region })),
   );
-  return { ...layout, fields };
+  return dissolveLoneTab({ ...layout, fields }, source);
+}
+
+/**
+ * Moves a tab from its bar into another one: into the discussion or an
+ * inline group (`groupId`), in front of `before` there.
+ */
+export function moveIssueTabToGroup(
+  layout: IssueLayout,
+  tab: IssueLayoutTab,
+  groupId: IssueLayoutTab | "discussion",
+  before?: IssueLayoutTab,
+): IssueLayout {
+  const groups = issueLayoutTabGroups(layout);
+  const source = groups.find(({ tabs }) => tabs.includes(tab));
+  const target = groups.find(({ id }) => id === groupId);
+  if (!source || !target || source.id === target.id) return layout;
+
+  // Both groups keep their places: each stands where its first field is.
+  let next = layout;
+  if (source.id !== "discussion") next = gatherTabGroup(next, source.tabs);
+  const tabGroups = compactIssueTabGroups(next);
+  const left =
+    source.id === "discussion"
+      ? undefined
+      : { id: source.id, tabs: source.tabs.filter((id) => id !== tab) };
+  if (left) tabGroups[left.id] = left.tabs;
+  if (target.id !== "discussion") {
+    next = gatherTabGroup(next, target.tabs);
+    tabGroups[target.id] = [...target.tabs, tab];
+    const moving = next.fields.filter(({ region }) => region === tab);
+    const fields = next.fields.filter(({ region }) => region !== tab);
+    const last = fields.findLastIndex(
+      ({ region }) => isIssueLayoutTab(region) && target.tabs.includes(region),
+    );
+    fields.splice(last + 1, 0, ...moving);
+    next = { ...next, fields };
+  }
+  next = moveIssueLayoutTab({ ...next, tabGroups }, tab, before);
+  return dissolveLoneTab(next, left);
 }
 
 export function moveIssueLayoutTab(
@@ -530,6 +937,18 @@ export function moveIssueLayoutTab(
 }
 
 export function restoreIssueLayoutField(
+  layout: IssueLayout,
+  field: IssueLayoutField,
+  saved?: IssueLayout,
+): IssueLayout {
+  const restored = placeRestoredField(layout, field, saved);
+  const look = saved?.fields.find((entry) => entry.field === field);
+  if (restored === layout || !look) return restored;
+  const { field: _field, region: _region, group: _group, ...saving } = look;
+  return updateIssueWidget(restored, field, saving);
+}
+
+function placeRestoredField(
   layout: IssueLayout,
   field: IssueLayoutField,
   saved?: IssueLayout,
@@ -599,6 +1018,13 @@ export function sameIssueLayout(a: IssueLayout, b: IssueLayout): boolean {
       .sort()
       .join("|");
   if (groups(a) !== groups(b)) return false;
+  const tabLooks = (layout: IssueLayout) =>
+    issueLayoutTabGroups(layout)
+      .filter(({ tabs }) => tabs.length)
+      .map(({ id }) => `${id}=${tabLookSignature(layout.tabLooks?.[id])}`)
+      .sort()
+      .join("|");
+  if (tabLooks(a) !== tabLooks(b)) return false;
   const names = (layout: IssueLayout) =>
     issueLayoutTabs(layout)
       .map((tab) => `${tab}=${layout.tabNames?.[tab] ?? ""}`)
@@ -612,10 +1038,16 @@ export function sameIssueLayout(a: IssueLayout, b: IssueLayout): boolean {
       .map(({ field, group = "" }) => {
         const first = layout.fields.find((entry) => entry.group === group);
         const config = layout.propertyGroups?.[group];
-        return `${field}@${first?.field}:${config?.orientation}:${config?.title ?? ""}`;
+        return `${field}@${first?.field}:${groupSignature(config)}`;
       })
       .join("|");
   if (propertyGroups(a) !== propertyGroups(b)) return false;
+  const looks = (layout: IssueLayout) =>
+    layout.fields
+      .map((entry) => `${entry.field}=${lookSignature(entry)}`)
+      .sort()
+      .join("|");
+  if (looks(a) !== looks(b)) return false;
   const mainOrder = (layout: IssueLayout) => {
     const inline = issueLayoutTabGroups(layout).filter(
       ({ id }) => id !== "discussion",
@@ -758,6 +1190,9 @@ export function moveIssuePropertyGroup(
   region: IssueLayoutRegion,
   before?: IssueLayoutField,
 ): IssueLayout {
+  const from = issuePropertyGroupMembers(layout, id)[0]?.region;
+  const source = leftTabGroup(layout, from, region);
+  if (source) layout = gatherTabGroup(layout, source.tabs);
   const moved = issuePropertyGroupMembers(layout, id);
   if (!moved.length || moved.some((entry) => entry.field === before))
     return layout;
@@ -768,34 +1203,122 @@ export function moveIssuePropertyGroup(
     0,
     ...moved.map((entry) => ({ ...entry, region })),
   );
-  return normalizeIssuePropertyGroups({
-    ...layout,
-    fields,
-    tabOrder: issueLayoutTabs(layout),
-  });
+  return dissolveLoneTab(
+    normalizeIssuePropertyGroups({
+      ...layout,
+      fields,
+      tabOrder: issueLayoutTabs(layout),
+    }),
+    source,
+  );
 }
 
-/** Changes a group's layout or title; an empty title removes it. */
+/** A patch where a key set to `undefined` returns to the default. */
+export type IssuePropertyGroupPatch = Partial<IssuePropertyGroup>;
+
+/** Changes a group's layout or look; an empty title removes it. */
 export function updateIssuePropertyGroup(
   layout: IssueLayout,
   id: string,
-  patch: { orientation?: IssuePropertyGroupOrientation; title?: string },
+  patch: IssuePropertyGroupPatch,
 ): IssueLayout {
   const group = layout.propertyGroups?.[id];
   if (!group) return layout;
-  const title =
-    patch.title === undefined
-      ? group.title
-      : patch.title.trim().slice(0, ISSUE_LAYOUT_TAB_NAME_MAX) || undefined;
-  const orientation = patch.orientation ?? group.orientation;
-  if (title === group.title && orientation === group.orientation) return layout;
+  const next = cleanGroup({
+    ...group,
+    ...patch,
+    orientation: patch.orientation ?? group.orientation,
+  });
+  if (groupSignature(next) === groupSignature(group)) return layout;
   return {
     ...layout,
-    propertyGroups: {
-      ...layout.propertyGroups,
-      [id]: { orientation, ...(title && { title }) },
-    },
+    propertyGroups: { ...layout.propertyGroups, [id]: next },
   };
+}
+
+/** Changes a tab group's look; a key set to `undefined` resets it. */
+export function updateIssueTabGroup(
+  layout: IssueLayout,
+  id: string,
+  patch: IssueTabGroupLook,
+): IssueLayout {
+  const current = layout.tabLooks?.[id];
+  const next = cleanTabLook({ ...current, ...patch });
+  if (tabLookSignature(next) === tabLookSignature(current)) return layout;
+  const { [id]: _, ...others } = layout.tabLooks ?? {};
+  const tabLooks = Object.keys(next).length
+    ? { ...others, [id]: next }
+    : others;
+  const { tabLooks: _old, ...base } = layout;
+  return Object.keys(tabLooks).length ? { ...base, tabLooks } : base;
+}
+
+/** Changes how one widget looks; a key set to `undefined` resets it. */
+export function updateIssueWidget(
+  layout: IssueLayout,
+  field: IssueLayoutField,
+  patch: IssueWidgetLook,
+): IssueLayout {
+  const current = layout.fields.find((entry) => entry.field === field);
+  if (!current) return layout;
+  const { region, group, ...look } = current;
+  const next = cleanLook(
+    { ...look, ...patch },
+    issueWidgetSizes(field),
+    defaultIssueWidgetSize(field),
+  );
+  if (lookSignature(next) === lookSignature(current)) return layout;
+  return {
+    ...layout,
+    fields: layout.fields.map((entry) =>
+      entry === current
+        ? { field, region, ...(group && { group }), ...next }
+        : entry,
+    ),
+  };
+}
+
+/**
+ * One step earlier or later within an area. A property group counts as one
+ * block: others step over it as a whole, a member steps within it and leaves
+ * it past either end. Fields the project hides are skipped.
+ */
+export function stepIssueLayoutField(
+  layout: IssueLayout,
+  field: IssueLayoutField,
+  by: -1 | 1,
+  visible: (field: IssueLayoutField) => boolean = () => true,
+): IssueLayout {
+  const current = layout.fields.find((entry) => entry.field === field);
+  if (!current) return layout;
+  const { region, group } = current;
+  const neighbors = layout.fields.filter(
+    (entry) => entry.region === region && visible(entry.field),
+  );
+  const move = (before: IssueLayoutField | undefined, into: string | null) =>
+    moveIssueLayoutField(layout, field, region, before, into);
+
+  if (group) {
+    const members = neighbors.filter((entry) => entry.group === group);
+    const index = members.indexOf(current);
+    const last = neighbors.indexOf(members[members.length - 1]);
+    const after = neighbors[last + 1]?.field;
+    if (by < 0)
+      return index > 0
+        ? move(members[index - 1].field, group)
+        : move(members[1]?.field ?? after, null);
+    return index < members.length - 1
+      ? move(members[index + 2]?.field ?? after, group)
+      : move(after, null);
+  }
+
+  const blocks = neighbors.filter(
+    (entry, index) =>
+      !entry.group || neighbors[index - 1]?.group !== entry.group,
+  );
+  const index = blocks.indexOf(current);
+  if (!blocks[index + by]) return layout;
+  return move(blocks[index + (by < 0 ? -1 : 2)]?.field, null);
 }
 
 /** Dissolves a group; its properties stay where they are. */

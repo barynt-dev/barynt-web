@@ -146,6 +146,9 @@ export function Widget({
       className={styles.widget}
       data-accent={accentOf(widget)}
       data-bg={widget.config.background ?? "plain"}
+      data-title-color={widget.config.titleColor}
+      data-icon-color={widget.config.iconColor}
+      data-text-color={widget.config.textColor}
       aria-label={titleOf(widget)}
     >
       <header className={styles.head}>
@@ -194,6 +197,7 @@ export function Widget({
         <Link
           href={data.href}
           className={styles.widgetLink}
+          data-hold-through
           aria-label={t("openBoard", { name: titleOf(widget) })}
           title={t("openBoard", { name: titleOf(widget) })}
         />

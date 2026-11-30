@@ -11,7 +11,6 @@ import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import type { WidgetData } from "@/features/dashboard/types";
 import {
-  ACCENTS,
   AGE_SORTS,
   ATTENTION_SORTS,
   accentOf,
@@ -31,6 +30,7 @@ import { FilterEditor } from "@/features/issues/components/Topbar/components/Fil
 import type { FilterLabelLookups } from "@/features/issues/components/Topbar/filterLabels";
 import { EMPTY_FILTER, type IssueFilter } from "@/features/issues/filter";
 import { useModal } from "@/lib/context";
+import { ColorParts } from "../ColorParts/ColorParts";
 import widgetStyles from "../Widget/widget.module.scss";
 import styles from "../WidgetSettings/widgetSettings.module.scss";
 import { BlocksEditor } from "./BlocksEditor";
@@ -319,23 +319,12 @@ export function WidgetForm({
         {!def.fill && <span className={styles.help}>{t("fillNotHere")}</span>}
       </fieldset>
 
-      <fieldset className={styles.field}>
-        <legend className={styles.label}>{t("accent")}</legend>
-        <div className={styles.swatches}>
-          {ACCENTS.map((accent) => (
-            <button
-              key={accent}
-              type="button"
-              className={`${styles.swatch} ${widgetStyles.accent}`}
-              data-accent={accent}
-              aria-pressed={accentOf(widget) === accent}
-              aria-label={t(`accent_${accent}`)}
-              title={t(`accent_${accent}`)}
-              onClick={() => set({ accent })}
-            />
-          ))}
-        </div>
-      </fieldset>
+      <ColorParts
+        parts={["accent", "titleColor", "iconColor", "textColor"]}
+        value={widget.config}
+        accentFallback={accentOf(widget)}
+        onChange={(part, color) => set({ [part]: color })}
+      />
     </>
   );
 }

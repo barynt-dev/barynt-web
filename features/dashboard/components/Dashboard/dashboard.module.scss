@@ -1,3 +1,4 @@
+@use "hold-to-edit" as hold;
 @use "breakpoints" as bp;
 
 /* The page scrolls as a whole; the toolbar stays on top. */
@@ -501,4 +502,9 @@
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
+}
+
+/* Holding a widget opens edit mode. */
+.cell {
+  @include hold.hold-to-edit;
 }

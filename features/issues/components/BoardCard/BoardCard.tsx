@@ -197,7 +197,7 @@ export function BoardCard({
       ),
       { placement: "bottom", label: t("issues.quickActions") },
     );
-  const longPress = useLongPress(openQuickActions);
+  const { isPressing: _, ...longPress } = useLongPress(openQuickActions);
   // Its `onPointerDown` is chained with the drag's below, not spread over it.
   const {
     onPointerDown: longPressDown,

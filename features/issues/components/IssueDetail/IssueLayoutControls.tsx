@@ -1,12 +1,16 @@
 "use client";
 
+import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import {
   DEFAULT_ISSUE_LAYOUT,
+  ISSUE_LAYOUT_VARIANTS,
   type IssueLayout,
   type IssueLayoutFieldKind,
+  type IssueLayoutVariant,
   isIssueLayoutFieldVisible,
   issueLayoutFieldKind,
   issueLayoutFieldMessage,
@@ -22,64 +26,155 @@ import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import { useUI } from "@/lib/ui-store";
 import styles from "./issueDetail.module.scss";
 
-export function useIssueLayout(projectId: string) {
+type LoadedIssueLayout = NonNullable<
+  Awaited<ReturnType<typeof loadIssueLayout>>
+>;
+
+/** What each project's layout was last seen as, so the next issue of it
+ *  opens in it right away. Only written in the browser: on the server it
+ *  would be shared between people. */
+const layoutCache = new Map<string, LoadedIssueLayout>();
+
+/**
+ * `initial` is the layout the server already loaded for this project; with
+ * it the first render is the right one. Without it, and nothing cached,
+ * `loading` holds until it arrives — showing the standard view in the
+ * meantime would make the page visibly rearrange itself.
+ */
+export function useIssueLayout(
+  projectId: string,
+  /** The version this screen shows. */
+  screen: IssueLayoutVariant,
+  initial?: LoadedIssueLayout | null,
+) {
   const t = useTranslations("issueLayout");
   const { toast } = useUI();
   const [stored, setStored] = useState<{
     projectId: string;
-    result: NonNullable<Awaited<ReturnType<typeof loadIssueLayout>>>;
+    result: LoadedIssueLayout;
   }>();
-  const [edited, setEdited] = useState<{
-    projectId: string;
-    layout: IssueLayout;
-  }>();
+  /** The project whose layout couldn't be loaded: standard view then. */
+  const [failed, setFailed] = useState<string>();
+  /** Unsaved changes, one per project and version (`draftKey`). */
+  const [drafts, setDrafts] = useState<Record<string, IssueLayout>>({});
   const [pending, startTransition] = useTransition();
+  /** Edit mode, as on the dashboard: only there widgets move and change. It
+   *  belongs to the screen it was started on; `preview` is the other version,
+   *  picked there to arrange it too. */
+  const [editSession, setEditSession] = useState<{
+    key: string;
+    preview?: IssueLayoutVariant;
+  }>();
+  const draftKey = (variant: IssueLayoutVariant) => `${projectId}:${variant}`;
+
+  const session =
+    editSession?.key === draftKey(screen) ? editSession : undefined;
+  const variant = session?.preview ?? screen;
 
   useEffect(() => {
     let current = true;
     loadIssueLayout(projectId)
       .then((result) => {
-        if (current && result) setStored({ projectId, result });
+        if (result) layoutCache.set(projectId, result);
+        if (!current) return;
+        if (result) setStored({ projectId, result });
+        else setFailed(projectId);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (current) setFailed(projectId);
+      });
     return () => {
       current = false;
     };
   }, [projectId]);
 
-  const saved = stored?.projectId === projectId ? stored.result : null;
-  const layout =
-    edited?.projectId === projectId ? edited.layout : saved?.layout;
+  const saved =
+    stored?.projectId === projectId
+      ? stored.result
+      : (initial ?? layoutCache.get(projectId) ?? null);
+  const savedLayout = saved?.layouts[variant];
+  const layout = drafts[draftKey(variant)] ?? savedLayout;
+  /** The versions with changes of their own, whichever is on screen. */
+  const changed = ISSUE_LAYOUT_VARIANTS.filter((each) => {
+    const draft = drafts[draftKey(each)];
+    return draft && saved && !sameIssueLayout(draft, saved.layouts[each]);
+  });
+  const dropDrafts = () =>
+    setDrafts((current) => {
+      const next = { ...current };
+      for (const each of ISSUE_LAYOUT_VARIANTS) delete next[draftKey(each)];
+      return next;
+    });
+  const stop = () => {
+    setEditSession(undefined);
+    dropDrafts();
+  };
+
   return {
+    /** The version being shown. */
+    variant,
+    /** Set while the screen shows the other version than its own. */
+    preview: session?.preview,
+    /** Whether this screen can arrange the other version too. */
+    canPreview: screen === "wide",
+    show: (next: IssueLayoutVariant) =>
+      setEditSession({
+        key: draftKey(screen),
+        ...(next !== screen && { preview: next }),
+      }),
     layout,
-    savedLayout: saved?.layout,
+    savedLayout,
+    loading: !saved && failed !== projectId,
     pending,
+    editing: !!layout && !!session,
+    start: () => setEditSession({ key: draftKey(screen) }),
+    /** Leaves edit mode and throws unsaved changes away. */
+    cancel: stop,
     permissions: saved?.permissions,
-    dirty: !!(layout && saved && !sameIssueLayout(layout, saved.layout)),
+    dirty: changed.length > 0,
     change: (update: (draft: IssueLayout) => IssueLayout) => {
-      if (!saved || pending) return;
-      setEdited((entry) => ({
-        projectId,
+      if (!savedLayout || pending) return;
+      const key = draftKey(variant);
+      setDrafts((current) => ({
+        ...current,
         // Every change passes through here, so removing the last member of
         // a property group (or any other edit) can't leave a broken group.
-        layout: normalizeIssuePropertyGroups(
-          update(entry?.projectId === projectId ? entry.layout : saved.layout),
+        [key]: normalizeIssuePropertyGroups(
+          update(current[key] ?? savedLayout),
         ),
       }));
     },
-    reset: () => setEdited(undefined),
     save: (scope: "personal" | "project" | "workspace") => {
-      if (!layout) return;
+      if (!layout || !saved) return;
+      // Every changed version is saved, not only the one on screen. As a
+      // default the one on screen is worth saving even unchanged: that hands
+      // one's own view to everyone.
+      const versions = new Set(changed);
+      if (scope !== "personal") versions.add(variant);
+      // Nothing changed: just leave — writing the unchanged layout as one's
+      // own would freeze the default for this person.
+      if (!versions.size) {
+        stop();
+        return;
+      }
       startTransition(async () => {
         try {
-          const result = await saveIssueLayout(projectId, scope, layout);
+          let result: LoadedIssueLayout | null = null;
+          for (const each of versions) {
+            result = await saveIssueLayout(
+              projectId,
+              scope,
+              drafts[draftKey(each)] ?? saved.layouts[each],
+              each,
+            );
+            if (!result) break;
+          }
           if (result) {
-            setStored((entry) =>
-              entry?.projectId === projectId ? { projectId, result } : entry,
-            );
-            setEdited((entry) =>
-              entry?.projectId === projectId ? undefined : entry,
-            );
+            // A workspace default reaches every project: load those anew.
+            if (scope === "workspace") layoutCache.clear();
+            layoutCache.set(projectId, result);
+            setStored({ projectId, result });
+            stop();
             toast(t(scope === "personal" ? "saved" : "defaultSaved"));
             return;
           }
@@ -94,25 +189,81 @@ export function useIssueLayout(projectId: string) {
 
 export type IssueLayoutControls = ReturnType<typeof useIssueLayout>;
 
-export function IssueLayoutSaveBar({
+/** The way into edit mode, next to the issue's other header actions. */
+export function IssueLayoutEditButton({
   controls,
 }: {
   controls: IssueLayoutControls;
 }) {
+  const t = useTranslations("issueLayout");
+  if (!controls.layout || controls.editing) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={<Icon icon="lucide:layout-dashboard" width={15} />}
+      aria-label={t("edit")}
+      title={t("edit")}
+      onClick={controls.start}
+    />
+  );
+}
+
+/** Edit mode's own bar: add a widget, cancel, save. */
+export function IssueLayoutEditBar({
+  controls,
+  visibleFields,
+}: {
+  controls: IssueLayoutControls;
+  visibleFields: Set<DetailFieldKey>;
+}) {
   const t = useTranslations();
-  if (!controls.dirty) return null;
+  if (!controls.editing) return null;
   return (
     <div className={styles.issueLayoutBar}>
-      <span className={styles.issueLayoutBadge} role="status">
-        {t("views.unsaved")}
-      </span>
+      {/* Which of the two versions is being arranged: a wide screen picks,
+          the side panel and a phone only have their own. */}
+      <div className={styles.issueLayoutVariant}>
+        {controls.canPreview ? (
+          <SegmentedControl
+            variant="surface"
+            value={controls.variant}
+            onChange={(next) =>
+              controls.show(next === "compact" ? "compact" : "wide")
+            }
+            items={[
+              {
+                value: "wide",
+                label: t("issueLayout.screenWide"),
+                icon: <Icon icon="lucide:monitor" width={14} />,
+              },
+              {
+                value: "compact",
+                label: t("issueLayout.screenCompact"),
+                icon: <Icon icon="lucide:smartphone" width={14} />,
+              },
+            ]}
+          />
+        ) : (
+          <>
+            <Icon icon="lucide:smartphone" width={14} aria-hidden="true" />
+            {t("issueLayout.variant_compact")}
+          </>
+        )}
+      </div>
+      <IssueLayoutRestore controls={controls} visibleFields={visibleFields} />
+      {controls.dirty && (
+        <span className={styles.issueLayoutBadge} role="status">
+          {t("views.unsaved")}
+        </span>
+      )}
       <Button
         variant="ghost"
         size="sm"
         disabled={controls.pending}
-        onClick={controls.reset}
+        onClick={controls.cancel}
       >
-        {t("issueLayout.reset")}
+        {t("actions.cancel")}
       </Button>
       {controls.permissions?.project && (
         <Button
@@ -140,13 +291,13 @@ export function IssueLayoutSaveBar({
         disabled={controls.pending}
         onClick={() => controls.save("personal")}
       >
-        {t("actions.save")}
+        {t("issueLayout.saveMine")}
       </Button>
     </div>
   );
 }
 
-export function IssueLayoutRestore({
+function IssueLayoutRestore({
   controls,
   visibleFields,
 }: {

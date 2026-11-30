@@ -344,7 +344,10 @@ export function IssueProperties({
                     size={compact ? 18 : 20}
                     placeholder
                   />
-                  <span className={styles.valueText}>
+                  <span
+                    className={styles.valueText}
+                    data-empty={!assignee || undefined}
+                  >
                     {assignee ? fullName(assignee) : t("fields.unassigned")}
                   </span>
                 </button>
@@ -377,7 +380,10 @@ export function IssueProperties({
           ) : (
             <ValueDisplay>
               <Avatar avatar={assignee} size={compact ? 18 : 20} placeholder />
-              <span className={styles.valueText}>
+              <span
+                className={styles.valueText}
+                data-empty={!assignee || undefined}
+              >
                 {assignee ? fullName(assignee) : t("fields.unassigned")}
               </span>
             </ValueDisplay>

@@ -1,4 +1,6 @@
 @use "breakpoints" as bp;
+@use "part-colors" as parts;
+@use "hold-to-edit" as hold;
 
 /* Detail view of an issue. Background, border, and header come from the
    modal — the layout lives here, and it depends on the width:
@@ -321,6 +323,7 @@
 }
 
 .body {
+  container: issue-pane / inline-size;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -340,6 +343,7 @@
 }
 
 .main {
+  container: issue-pane / inline-size;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -429,6 +433,7 @@
    The cap at half the split is the last line of defense: it kicks in
    where the dialog is narrower than the 28.75rem the handle allows for. */
 .sidebar {
+  container: issue-pane / inline-size;
   flex: none;
   width: var(--detail-sidebar-w);
   max-width: 50%;
@@ -1188,8 +1193,9 @@
   border-top: 1px solid var(--outline-variant);
 }
 
+/* As tall as the view tabs in the header. */
 .commentsTabs {
-  min-height: 2.5rem;
+  min-height: 2.875rem;
   margin-bottom: 0.625rem;
 }
 
@@ -1805,6 +1811,7 @@
 }
 
 .issueLayoutBar {
+  justify-content: flex-end;
   display: flex;
   flex: none;
   align-items: center;
@@ -1824,76 +1831,306 @@
   font-weight: 600;
 }
 
+/* ── The widget grid ──────────────────────────────────────────────────────
+   As on the dashboard: a few fixed widths, gaps fill themselves. Four
+   columns in the main area, two in the sidebar and in narrow places, one
+   when even two would be too tight. Widgets without a size (tab groups,
+   groups of the whole row) take every column. */
 .issueLayoutRegion {
+  --cols: 8;
+
   position: relative;
   display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 0.75rem;
+
+  > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  > [data-size="XS"] {
+    grid-column: span 1;
+  }
+
+  > [data-size="S"] {
+    grid-column: span 2;
+  }
+
+  > [data-size="M"] {
+    grid-column: span 4;
+  }
+
+  > [data-size="L"] {
+    grid-column: span 6;
+  }
+}
+
+.sidebar .issueLayoutRegion {
+  --cols: 4;
+
   gap: 0.625rem;
+
+  > [data-size="L"] {
+    grid-column: span 4;
+  }
+}
+
+@container issue-pane (max-width: 30rem) {
+  .issueLayoutRegion {
+    --cols: 4;
+
+    > [data-size="L"] {
+      grid-column: span 4;
+    }
+  }
+}
+
+@container issue-pane (max-width: 14rem) {
+  .issueLayoutRegion {
+    --cols: 2;
+
+    > :is([data-size="S"], [data-size="M"], [data-size="L"]) {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 .issueLayoutField {
-  --layout-heading-height: calc(var(--text-base) * var(--leading-normal));
-  --layout-heading-offset: 0rem;
-  --layout-grip-width: 1.125rem;
   --layout-action-size: 1.75rem;
-  --layout-remove-overhang: 0.625rem;
+  --layout-heading-height: 1.5rem;
 
   position: relative;
   min-width: 0;
 }
 
-.sidebar .issueLayoutField {
-  --layout-remove-overhang: 1.125rem;
+/* A widget: large radius, no border, a quiet fill — and on request the
+   dashboard's accent and backgrounds. The fill is mixed from the text colour
+   so it shows on the page and on the panel alike. */
+.issueLayoutField,
+.issuePropertyGroup,
+.issueTabGroup {
+  --accent: var(--outline);
+  --widget-fill: color-mix(in oklab, var(--on-surface) 4%, transparent);
 }
 
-.issueLayoutField:has(.relationsWrap) {
-  --layout-heading-height: 1.375rem;
-}
+.issueLayoutField[data-widget-framed],
+.issuePropertyGroup,
+.issueTabGroup {
+  padding: 0.75rem 0.875rem;
+  border-radius: 1.125rem;
+  background: var(--widget-fill);
 
-.issueLayoutField:has(.labelsHead) {
-  --layout-heading-height: 1.625rem;
-  --layout-heading-offset: 0.25rem;
-}
+  &[data-bg="tint"] {
+    background: color-mix(in srgb, var(--accent) 16%, var(--widget-fill));
+  }
 
-.issueLayoutField:has(
-  .relationsWrap > .section:first-child > .sectionHead .iconBtn,
-  .labelsHead .iconBtn
-) {
-  --layout-heading-height: var(--layout-action-size);
-}
-
-.issueLayoutField :is(.sectionHead, .labelsHead):has(.iconBtn),
-.issueLayoutField:not(:has(.sectionHead, .labelsHead)) .row:first-child {
-  padding-inline-end: calc(var(--layout-remove-overhang) + 0.25rem);
-}
-
-.issueLayoutField :is(.sectionHead, .labelsHead):has(.iconBtn) {
-  .iconBtn {
-    flex: 0 0 var(--layout-action-size);
-    width: var(--layout-action-size);
-    height: var(--layout-action-size);
+  &[data-bg="gradient"] {
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--accent) 34%, transparent),
+      var(--widget-fill) 75%
+    );
   }
 }
 
-.issueLayoutField:has(.row):not(:has(.sectionHead, .labelsHead)) {
-  --layout-heading-height: 2rem;
+/* Without a background — one widget's choice, or the whole view's. A widget
+   with a tint or gradient of its own keeps its card. */
+.issueLayoutField[data-widget-framed][data-bg="none"],
+.issuePropertyGroup[data-bg="none"],
+.issueTabGroup[data-bg="none"],
+:is(
+  .issueLayoutField.issueLayoutField[data-widget-framed],
+  .issuePropertyGroup.issuePropertyGroup,
+  .issueTabGroup.issueTabGroup
+):not([data-bg]) {
+  padding-inline: 0.25rem;
+  padding-block: 0.25rem;
+  border-radius: var(--radius-sm);
+  background: transparent;
+
+  .labelsHead,
+  .relationsWrap > .section:first-child > .sectionHead {
+    inset-block-start: 0;
+    inset-inline-end: 0.25rem;
+  }
 }
 
-.issueLayoutField[data-layout-field="title"] {
-  --layout-heading-height: calc(
-    var(--text-2xl) * var(--leading-tight) + 0.625rem
-  );
+/* Single values have one fixed height; content and lists grow. */
+.issueLayoutField[data-widget-framed][data-layout-kind="property"] {
+  min-height: 4.75rem;
 }
 
-.split .issueLayoutField[data-layout-field="title"] {
-  --layout-heading-height: calc(
-    var(--text-xl) * var(--leading-tight) + 0.625rem
-  );
+/* XS: a small tile with just the value, its icon above it. Values without an
+   icon of their own keep the header's; the name stays for screen readers. */
+.issueLayoutField[data-compact] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-height: 4rem;
+  text-align: center;
+
+  &[data-widget-framed] {
+    min-height: 4rem;
+    padding: 0.5rem 0.25rem;
+    border-radius: 0.875rem;
+  }
+
+  &[data-layout-dragging] {
+    display: none;
+  }
+
+  > .issueWidgetHead {
+    min-height: 0;
+    margin: 0;
+
+    > span {
+      @include bp.sr-only;
+    }
+  }
+
+  &:is(
+      [data-layout-field="type"],
+      [data-layout-field="status"],
+      [data-layout-field="priority"],
+      [data-layout-field="assignee"]
+    )
+    > .issueWidgetHead {
+    @include bp.sr-only;
+  }
+
+  > .issueWidgetBody {
+    align-self: stretch;
+  }
+
+  .row .rowValue {
+    justify-content: center;
+  }
+
+  .row :is(.valueBtn, .value) {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 0.125rem;
+    font-size: var(--text-xs);
+    line-height: 1.25;
+  }
+
+  .row .valueText {
+    max-width: 100%;
+  }
 }
 
-.page .main .issueLayoutField[data-layout-field="title"] {
-  --layout-heading-height: calc(
-    var(--text-2xl) * var(--leading-tight) + 0.625rem
-  );
+/* Icon and name, like a dashboard widget's header. */
+.issueWidgetHead {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 1.375rem;
+  margin-block-end: 0.375rem;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+
+  [data-accent] > & {
+    color: var(--accent);
+  }
+
+  > svg {
+    flex: none;
+  }
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Room for the buttons that move up into the header line. */
+.issueLayoutField[data-widget-headed][data-layout-field="labels"]:not(
+    [data-layout-placement="group"]
+  )
+  > .issueWidgetHead {
+  padding-inline-end: 1.75rem;
+}
+
+.issueLayoutField[data-widget-headed]:is(
+    [data-layout-field="subIssues"],
+    [data-layout-field="relations"]
+  )
+  > .issueWidgetHead {
+  padding-inline-end: 5.5rem;
+}
+
+.issueWidgetBody {
+  min-width: 0;
+}
+
+/* The header already names the field: properties drop their own label,
+   except "details", whose rows each say something different. */
+.issueLayoutField[data-widget-headed][data-layout-kind="property"]:not(
+  [data-layout-field="details"]
+) {
+  .rowLabel {
+    @include bp.sr-only;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .valueBtn {
+    margin-inline-start: -0.375rem;
+  }
+
+  .labels {
+    padding: 0;
+  }
+
+  /* Only the add button is left of the labels' head: into the corner. */
+  .labelsHead {
+    position: absolute;
+    inset: 0.5rem 0.625rem auto auto;
+    min-height: 0;
+  }
+
+  .labelsListAside {
+    margin: 0;
+    padding: 0;
+  }
+
+  .labelsEmpty {
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.issueLayoutField[data-layout-field="details"] .row {
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+}
+
+/* Relations keep their add and collapse buttons, up in the header line. */
+.issueLayoutField[data-widget-headed]
+  .relationsWrap
+  > .section:first-child
+  > .sectionHead {
+  position: absolute;
+  inset: 0.375rem 0.625rem auto auto;
+  margin: 0;
+}
+
+.issueLayoutField[data-widget-framed] .comments {
+  border-top: 0;
 }
 
 .main > .issueLayoutRegion {
@@ -1920,93 +2157,125 @@
   }
 }
 
-.issueLayoutTitleDragArea {
+/* ── Edit mode ────────────────────────────────────────────────────────────
+   As on the dashboard: widgets wiggle, a layer on top takes drags and
+   clicks, ✕ removes, the switch at the bottom picks the size. */
+@keyframes issueJiggle {
+  from {
+    rotate: calc(-1 * var(--jiggle, 0.12deg));
+  }
+
+  to {
+    rotate: var(--jiggle, 0.12deg);
+  }
+}
+
+[data-editing] .issueLayoutRegion > .issueLayoutField,
+[data-editing] .issueLayoutRegion > .issuePropertyGroup {
+  outline: 1px dashed var(--outline-variant);
+  outline-offset: 1px;
+  animation: issueJiggle 0.28s ease-in-out infinite alternate;
+
+  &:nth-child(2n) {
+    animation-delay: -0.14s;
+    animation-direction: alternate-reverse;
+  }
+
+  /* Small widgets can wiggle more: their corners travel less. */
+  &:is([data-size="S"], [data-size="M"]) {
+    --jiggle: 0.35deg;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Bare widgets get their room back while arranging: ✕ sits on the corner and
+   would cover the header otherwise. */
+[data-editing]
+  .issueLayoutRegion
+  .issueLayoutField[data-widget-framed]:not([data-compact]) {
+  padding-inline: 0.875rem;
+  padding-block-start: 0.75rem;
+}
+
+[data-editing]
+  .issueLayoutRegion
+  .issueLayoutField[data-widget-framed]
+  :is(.labelsHead, .relationsWrap > .section:first-child > .sectionHead) {
+  inset-block-start: 0.625rem;
+  inset-inline-end: 0.625rem;
+}
+
+/* `.issueLayoutRegion` for weight: it has to beat the padding of every kind
+   of widget, bare ones included. */
+[data-editing] .issueLayoutRegion .issueLayoutField:has(> .issueWidgetSizes) {
+  padding-block-end: 2.75rem;
+}
+
+.issueWidgetCover {
   position: absolute;
+  inset: 0;
   z-index: 2;
-  inset-block-start: 0;
-  inset-inline-end: calc(100% - 0.25rem);
-  width: calc(var(--layout-grip-width) + 0.25rem);
-  height: var(--layout-heading-height);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
   cursor: grab;
   touch-action: none;
 
-  &:active {
-    cursor: grabbing;
-  }
-}
-
-.issueLayoutField :is(.sectionHead, .labelsHead, .row:first-child) {
-  position: relative;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: calc(-1 * var(--layout-grip-width));
-    width: var(--layout-grip-width);
+  /* A finger scrolls up and down; a drag starts sideways. */
+  @include bp.coarse {
+    touch-action: pan-y;
   }
 
-  &:active {
-    cursor: grabbing;
-  }
-}
-
-.issueLayoutField > :is(.issueLayoutGrip, .issueLayoutRemove) {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: calc(
-    var(--layout-heading-offset) + var(--layout-heading-height) / 2
-  );
-  translate: 0 -50%;
-  width: var(--layout-grip-width);
-  height: 1.5rem;
-  min-width: 0;
-  min-height: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
-
-  @media (hover: none) {
-    opacity: 1;
-  }
-}
-
-.issueLayoutField:has(
-  :is(
-      .sectionHead,
-      .labelsHead,
-      .row:first-child,
-      .title,
-      .issueLayoutTitleDragArea
-    ):hover
-),
-.issueLayoutField:has(> .issueLayoutRemove:is(:hover, :focus-visible)) {
-  > :is(.issueLayoutGrip, .issueLayoutRemove) {
-    opacity: 1;
+  &:hover {
+    background: color-mix(in oklab, var(--on-surface) 4%, transparent);
   }
 
-  > .issueLayoutRemove {
-    pointer-events: auto;
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
   }
-}
-
-.issueLayoutField > .issueLayoutGrip {
-  display: grid;
-  place-items: center;
-  inset-inline-end: 100%;
-  color: var(--on-surface-variant);
 }
 
 .issueLayoutField > .issueLayoutRemove {
-  inset-inline-start: calc(100% - var(--layout-remove-overhang));
-  width: var(--layout-action-size);
-  height: var(--layout-action-size);
+  position: absolute;
+  z-index: 3;
+  inset: -0.5rem auto auto -0.5rem;
+  width: 1.625rem;
+  height: 1.625rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
 
-  @media (hover: none) {
-    pointer-events: auto;
+  &:hover {
+    color: var(--red);
+  }
+}
+
+.issueWidgetSizes {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: 0.375rem;
+  z-index: 3;
+  translate: -50% 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+
+  > * {
+    --control-h: 1.625rem;
+
+    background: var(--surface-container);
+  }
+
+  button {
+    min-width: 0;
+    padding-inline: 0.5rem;
   }
 }
 
@@ -2039,22 +2308,30 @@
   pointer-events: none;
 }
 
-.issueLayoutField[data-layout-tab-labeled]:not(
-    [data-layout-tab-labeled="relations"]
+/* A heading the tab or the widget header already shows stays for screen
+   readers only; its buttons stay put. */
+.issueLayoutField:is([data-layout-tab-labeled], [data-widget-headed]):not(
+    [data-layout-field="relations"]
   )
   .sectionHead
   > .sectionTitle,
-.issueLayoutField[data-layout-tab-labeled="relations"]
+.issueLayoutField[data-layout-field="relations"]:is(
+    [data-layout-tab-labeled],
+    [data-widget-headed]
+  )
   [data-layout-relationship-title] {
   @include bp.sr-only;
 }
 
-.issueLayoutField[data-layout-tab-labeled]:not(
-    [data-layout-tab-labeled="relations"]
+.issueLayoutField:is([data-layout-tab-labeled], [data-widget-headed]):not(
+    [data-layout-field="relations"]
   )
   .sectionHead
   > svg[aria-hidden="true"],
-.issueLayoutField[data-layout-tab-labeled="relations"]
+.issueLayoutField[data-layout-field="relations"]:is(
+    [data-layout-tab-labeled],
+    [data-widget-headed]
+  )
   .sectionHead:has(> [data-layout-relationship-title])
   > svg[aria-hidden="true"] {
   display: none;
@@ -2064,66 +2341,19 @@
   display: none;
 }
 
-.issueLayoutField[data-layout-in-tab] .sectionHead > .relationAddButton {
-  flex: 0 1 auto;
-  width: auto;
-  min-width: var(--layout-action-size);
-  gap: 0.375rem;
-  padding-inline: 0.5rem;
-  border: 1px solid var(--outline-variant);
-  font-size: var(--text-xs);
-  font-weight: 600;
-
-  > svg {
-    flex: none;
-  }
-
-  > span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.issueLayoutField[data-layout-in-tab]
-  .sectionHead:has(> .relationAddButton):not(:has(> .commentsCount))
-  > .relationsToggle {
-  display: none;
-}
-
-.issueLayoutField:is(
-  [data-layout-tab-labeled="description"],
-  [data-layout-tab-labeled="attachments"],
-  [data-layout-tab-labeled="comments"],
-  [data-layout-tab-labeled="activity"]
-) {
-  .sectionHead {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    width: 0;
-    height: var(--layout-heading-height);
-    margin: 0;
-
-    &::before {
-      display: none;
-    }
-  }
-
-  & > .issueLayoutGrip {
-    pointer-events: auto;
-    cursor: grab;
-    touch-action: none;
-  }
-
-  &:hover > :is(.issueLayoutGrip, .issueLayoutRemove) {
-    opacity: 1;
-  }
-
-  &:hover > .issueLayoutRemove {
-    pointer-events: auto;
-  }
+/* Headings with nothing but the hidden name take no room. */
+.issueLayoutField:is([data-layout-tab-labeled], [data-widget-headed]):is(
+    [data-layout-field="description"],
+    [data-layout-field="attachments"],
+    [data-layout-field="comments"],
+    [data-layout-field="activity"]
+  )
+  .sectionHead:not(:has(button)) {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
 }
 
 .issueLayoutGhost[data-layout-group-ghost] {
@@ -2163,7 +2393,7 @@
 }
 
 .issueLayoutField[data-layout-grouping]
-  > :is(.issueLayoutGrip, .issueLayoutRemove) {
+  > :is(.issueLayoutRemove, .issueWidgetSizes) {
   visibility: hidden;
 }
 
@@ -2233,8 +2463,43 @@
   margin-inline: 0;
 }
 
+.issueLayoutVariant {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-inline-end: auto;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+/* ── The phone's version, arranged on a wide screen ───────────────────── */
+.phonePreview {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+  padding: 1rem;
+}
+
+.phoneFrame {
+  --detail-pad-x: 1rem;
+
+  display: flex;
+  flex-direction: column;
+  /* A common phone's width. */
+  width: 24.375rem;
+  max-width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--outline);
+  border-radius: 1.75rem;
+  background: var(--detail-bg);
+  box-shadow: var(--shadow-pop);
+}
+
 .issueLayoutRestore {
-  max-width: 8rem;
+  max-width: 12rem;
   padding: 0.25rem;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-sm);
@@ -2247,7 +2512,8 @@
 .issueLayoutTab[data-layout-sortable] {
   touch-action: pan-x;
 
-  button {
+  [data-editing] & button,
+  [data-editing] &:is(button) {
     cursor: grab;
   }
 
@@ -2308,249 +2574,97 @@
   }
 }
 
-/* ── Field placements (`data-layout-placement`) ────────────────────────────
-   One field looks different depending on where it sits. Properties are the
-   short key/value fields (status, assignee, …), content the full sections
-   (description, comments, …). The components always render properties as
-   rows; the rules below turn those rows into the bar, sheet or sidebar look. */
-
-/* main: a normal area. Content stays one full-width section per line; runs
-   of properties line up side by side as the cells of one bar. */
-.issueLayoutRegion[data-layout-placement="main"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem 0.5rem;
-
-  > * {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-
-  > :is(
-      [data-layout-kind="property"],
-      [data-layout-placeholder-kind="property"]
-    ) {
-    flex: 0 1 auto;
-  }
-
-  /* Air between the property bar and the sections below it. */
-  > [data-layout-kind="property"] + :not([data-layout-kind="property"]) {
-    margin-block-start: 0.5rem;
-  }
-
-  /* A cell's slot: as wide as the cell it previews (a row dragged in from
-     the sidebar is much wider, so it's capped), as high as its line. */
-  > .issueLayoutPlaceholder[data-layout-placeholder-kind="property"] {
-    width: min(var(--layout-placeholder-w, 9rem), 12rem);
-    min-height: 3.375rem;
-  }
-}
-
-.issueLayoutField[data-layout-placement="main"][data-layout-kind="property"] {
-  --layout-grip-width: 0.875rem;
-  --layout-heading-offset: 0.3125rem;
-  --layout-heading-height: 1.125rem;
-  --layout-action-size: 1.375rem;
-
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  min-width: 7.5rem;
-  max-width: 100%;
-  padding: 0.3125rem 0.625rem 0.3125rem 0.875rem;
-  /* Filled, not outlined: a row of outlined boxes reads heavier than the
-     content below it. The border only appears on hover. */
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  /* Tinted from the text color, so it shows on the page and the panel alike. */
-  background: color-mix(in oklab, var(--on-surface) 4%, transparent);
-  transition: border-color 0.12s;
-
-  &:hover,
-  &:focus-within {
-    border-color: var(--outline-variant);
-  }
-
-  .labelsHead > .iconBtn {
-    margin-left: 0;
-  }
-
-  /* The shared rules hide the dragged field and dim a grouping source;
-     `display: flex` above would otherwise win over both. */
-  &[data-layout-dragging] {
-    display: none;
-  }
-
-  &[data-layout-group-source] {
-    display: flex;
-  }
-
-  /* Label above value: the bar stays one line high. */
-  .row {
-    grid-template-columns: minmax(0, auto);
-    gap: 0.125rem;
-    min-height: 0;
-  }
-
-  .rowLabel {
-    font-size: var(--text-xs);
-    line-height: var(--layout-heading-height);
-  }
-
-  .valueBtn {
-    width: auto;
-    min-height: 1.5rem;
-    margin-inline-start: -0.375rem;
-  }
-
-  .labels {
-    padding: 0;
-  }
-
-  .labelsHead {
-    min-height: var(--layout-heading-height);
-  }
-
-  /* Controls sit inside the cell: outside it they'd cover the neighbors. */
-  > .issueLayoutGrip {
-    inset-inline: 0.0625rem auto;
-  }
-
-  > .issueLayoutRemove {
-    inset-inline: auto -0.5rem;
-    inset-block-start: 0;
-    translate: 0 -40%;
-    border: 1px solid var(--outline-variant);
-    border-radius: 50%;
-    background: var(--surface);
-  }
-
-  .row:first-child::before,
-  .labelsHead::before {
-    display: none;
-  }
-}
-
-/* tab: the content of a tab. Properties form a key/value sheet with one
-   row per value and a hairline between them. */
-.issueLayoutField[data-layout-placement="tab"][data-layout-kind="property"] {
-  .row,
-  .labels {
-    grid-template-columns: 9rem minmax(0, 1fr);
-    min-height: 2.25rem;
-  }
-
-  .labels {
-    display: grid;
-    align-items: start;
-    column-gap: 0.5rem;
-    padding: 0.25rem 0;
-
-    > :not(.labelsHead) {
-      grid-column: 2;
-    }
-  }
-
-  .labelsHead {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    align-self: start;
-    justify-content: flex-start;
-    gap: 0.25rem;
-
-    > .rowLabel {
-      flex: none;
-    }
-
-    > .iconBtn {
-      margin-left: 0;
-    }
-  }
-
-  & + & {
-    &::after {
-      content: "";
-      position: absolute;
-      inset-inline: 0;
-      top: calc(-0.625rem / 2);
-      height: 1px;
-      background: var(--outline-variant);
-      pointer-events: none;
-    }
-  }
-}
-
-/* sidebar: the narrow column. Properties keep their compact rows; content
-   gets a small heading so it doesn't outweigh them. A hairline marks where
-   one kind gives way to the other. */
-.issueLayoutField[data-layout-placement="sidebar"][data-layout-kind="content"] {
-  --layout-heading-height: calc(var(--text-sm) * var(--leading-normal));
-
-  .sectionHead {
-    gap: 0.375rem;
-    margin-bottom: 0.375rem;
-  }
-
-  .sectionTitle {
-    font-size: var(--text-sm);
-    color: var(--on-surface-variant);
-  }
-}
-
-.issueLayoutField[data-layout-placement="sidebar"]:is(
-  [data-layout-kind="property"] + [data-layout-kind="content"],
-  [data-layout-kind="content"] + [data-layout-kind="property"]
-)::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: calc(-0.625rem / 2);
-  height: 1px;
-  background: var(--outline-variant);
-  pointer-events: none;
-}
-
 /* ── Property groups (`data-layout-property-group`) ────────────────────────
-   Properties bundled into one card, side by side (`horizontal`, labels above
-   values) or as rows (`vertical`). A toolbar on hover moves the group,
-   switches its orientation, edits its title and dissolves it. */
+   One widget holding several properties, side by side (`horizontal`, names
+   above values) or as rows (`vertical`). In edit mode a toolbar moves the
+   group, opens its settings, turns it and dissolves it. */
 
 .issuePropertyGroup {
   position: relative;
   min-width: 0;
-  padding: 0.875rem 1.25rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-lg);
-  background: color-mix(in oklab, var(--on-surface) 3%, transparent);
 
   &[data-layout-dragging] {
     display: none;
   }
 }
 
+[data-editing] .issuePropertyGroup {
+  cursor: grab;
+}
+
+/* Edit mode's line above a group: name (drag, settings) and "ungroup". */
+.issuePropertyGroupBar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 0.75rem;
+}
+
+.issuePropertyGroupHandle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: 600;
+  cursor: grab;
+  touch-action: none;
+
+  @include bp.coarse {
+    min-height: var(--touch-min);
+    touch-action: pan-y;
+  }
+
+  &:hover {
+    background: color-mix(in oklab, var(--on-surface) 6%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+}
+
+.issuePropertyGroupName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .issuePropertyGroupHead {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
   margin-block-end: 0.625rem;
+}
+
+.issuePropertyGroupIcon {
+  flex: none;
+  color: var(--part-icon, var(--on-surface-variant));
+
+  [data-accent] > header & {
+    color: var(--part-icon, var(--accent));
+  }
 }
 
 .issuePropertyGroupTitle {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--on-surface);
-}
 
-.issuePropertyGroupTitleInput input {
-  width: 100%;
-  max-width: 20rem;
-  padding: 0.25rem 0.375rem;
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--on-surface);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  outline: none;
+  [data-accent] > header > & {
+    color: var(--accent);
+  }
 }
 
 .issuePropertyGroupList {
@@ -2561,6 +2675,16 @@
   > .issueLayoutPlaceholder {
     min-height: 2rem;
   }
+}
+
+/* Inside a group the group is the widget: its members have no card. */
+.issueLayoutField[data-layout-placement="group"] {
+  border-radius: var(--radius-sm);
+}
+
+[data-editing] .issueLayoutField[data-layout-placement="group"] {
+  outline: 1px dashed var(--outline-variant);
+  outline-offset: 2px;
 }
 
 /* Horizontal: equal columns that wrap when the card gets narrow. */
@@ -2574,138 +2698,47 @@
     }
   }
 
-  .issueLayoutField[data-layout-placement="group"] {
-    --layout-heading-height: 1.125rem;
-    --layout-heading-offset: 0rem;
-    --layout-action-size: 1.375rem;
-
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.5rem;
-
-    .row {
-      grid-template-columns: minmax(0, auto);
-      gap: 0.375rem;
-      min-height: 0;
-    }
-
-    .rowLabel,
-    .labelsHead > .rowLabel {
-      flex: none;
-      font-size: var(--text-xs);
-      font-weight: 600;
-      line-height: var(--layout-heading-height);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    .valueBtn {
-      width: auto;
-      margin-inline-start: -0.375rem;
-    }
-
-    .labels {
-      padding: 0;
-    }
-
-    .labelsHead {
-      min-height: var(--layout-heading-height);
-
-      > .iconBtn {
-        margin-left: 0;
-      }
-    }
-
-    /* The remove button sits on the cell's corner, not over its neighbor. */
-    > .issueLayoutRemove {
-      inset-inline: auto -0.5rem;
-      inset-block-start: 0;
-      translate: 0 -40%;
-      border: 1px solid var(--outline-variant);
-      border-radius: 50%;
-      background: var(--surface);
-    }
-  }
-}
-
-/* Vertical: label beside value, like the sidebar but inside the card.
-   Labels line up as one of those rows too, their chips in the value column. */
-.issuePropertyGroup[data-orientation="vertical"]
-  .issueLayoutField[data-layout-placement="group"] {
-  .row,
-  .labels {
-    grid-template-columns: 6.5rem minmax(0, 1fr);
-  }
-
-  .labels {
-    display: grid;
-    align-items: start;
-    column-gap: 0.5rem;
-    padding: 0.25rem 0;
-
-    > :not(.labelsHead) {
-      grid-column: 2;
-    }
+  .issueWidgetHead {
+    margin-block-end: 0.25rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
   .labelsHead {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    justify-content: flex-start;
-    gap: 0.25rem;
-
-    > .rowLabel {
-      flex: none;
-    }
-
-    > .iconBtn {
-      margin-left: 0;
-    }
+    inset: 0 0 auto auto;
   }
 }
 
-.issuePropertyGroupTools {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: 0;
-  inset-inline-end: 0.75rem;
-  translate: 0 -50%;
-  display: flex;
+/* Vertical: name beside value, one property per row. */
+.issuePropertyGroup[data-orientation="vertical"]
+  .issueLayoutField[data-layout-placement="group"] {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.125rem;
-  padding: 0.125rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
+  gap: 0.5rem;
+  min-height: 2rem;
 
-  @media (hover: none) {
-    opacity: 1;
-    pointer-events: auto;
+  > .issueWidgetHead {
+    margin: 0;
+    font-weight: 500;
   }
-}
 
-.issuePropertyGroup:is(:hover, :focus-within) > .issuePropertyGroupTools {
-  opacity: 1;
-  pointer-events: auto;
+  .labelsHead {
+    position: static;
+    float: inline-end;
+  }
+
+  &[data-layout-dragging] {
+    display: none;
+  }
 }
 
 .issuePropertyGroupGrip {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--radius-sm);
   color: var(--on-surface-variant);
-  cursor: grab;
-  touch-action: none;
-
-  &:active {
-    cursor: grabbing;
-  }
 }
 
 /* While a property is held over another: the card the two would form. */
@@ -2728,4 +2761,714 @@
     padding: 0.125rem 0.5rem;
     border-radius: var(--radius-sm);
   }
+}
+
+/* The phone's composer sits outside the widgets; it rests while they are
+   being arranged. */
+:is([data-editing], :has([data-editing])) ~ .composerSlot {
+  display: none;
+}
+
+/* ── Tab groups: the bar's style, from the group's settings ───────────── */
+.issueTabGroup {
+  --tab-accent: var(--primary);
+
+  position: relative;
+  min-width: 0;
+
+  &[data-accent] {
+    --tab-accent: var(--accent);
+  }
+
+  /* A card has its own edge; the divider belongs to the bare bar. */
+  &:is([data-bg="tint"], [data-bg="gradient"], [data-bg="fill"]) {
+    border-top: 0;
+  }
+
+  > nav [data-active]::before {
+    background: var(--tab-accent);
+  }
+
+  &[data-tab-stretch] > nav:not([data-segmented]) > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  /* Pills and segments mark the open tab themselves: no line above. */
+  &[data-tab-style] {
+    border-top: 0;
+  }
+
+  &[data-tab-style="pills"] > nav {
+    gap: 0.25rem;
+    padding-block: 0.25rem;
+
+    > * {
+      border-radius: var(--radius-pill);
+
+      &::after {
+        border-radius: var(--radius-pill);
+        inset: 0;
+      }
+    }
+
+    [data-active] {
+      background: var(--primary);
+      color: var(--on-primary);
+
+      &::before {
+        display: none;
+      }
+    }
+  }
+
+  /* An accent of the group's own replaces the primary colour. */
+  &[data-accent][data-tab-style] > nav [data-active] {
+    background: var(--accent);
+    color: rgb(11 16 18);
+  }
+
+  /* The segmented control brings its own look. */
+  > nav[data-segmented] {
+    display: flex;
+    align-items: center;
+    padding-block: 0.25rem;
+
+    > * {
+      flex: none;
+    }
+  }
+
+  &[data-tab-stretch] > nav[data-segmented] > * {
+    flex: 1 1 0;
+
+    [role="radio"] {
+      flex: 1 1 0;
+    }
+  }
+}
+
+/* A bare tab group has no card: its divider is a straight line and the
+   open tab's bar sits right on it, as with the view tabs in the header. The
+   doubled class outweighs the widgets' shared radius and padding. */
+.issueTabGroup.issueTabGroup[data-bg="none"],
+.issueTabGroup.issueTabGroup.issueTabGroup:not([data-bg]) {
+  padding: 0;
+  border-radius: 0;
+}
+
+/* While arranging it is a widget like the others, corners included. */
+[data-editing] .issueTabGroup.issueTabGroup[data-bg="none"],
+[data-editing].issueTabGroup.issueTabGroup.issueTabGroup:not([data-bg]) {
+  border-radius: var(--radius-sm);
+}
+
+/* In a card, the card's own edge takes the divider's place. */
+.issueTabGroup:is([data-bg="tint"], [data-bg="gradient"], [data-bg="fill"]):not(
+    [data-tab-style]
+  )
+  > nav {
+  margin-block-start: -0.75rem;
+}
+
+/* Content in a tab has no card; while arranging it needs one's room, or ✕
+   covers its first words. */
+[data-editing] .issueTabGroup .issueLayoutField:not([data-widget-framed]) {
+  padding-inline: 0.875rem;
+  padding-block-start: 0.75rem;
+}
+
+/* Edit mode: a tab group is outlined like any widget, and its bar is
+   clickable around the tabs. Bar and cover share the first row. */
+[data-editing] .issueTabGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  outline: 1px dashed var(--outline-variant);
+  outline-offset: 1px;
+
+  > nav {
+    grid-area: 1 / 1;
+    z-index: 1;
+  }
+
+  /* Only the tabs themselves take the pointer; the rest falls through. */
+  &:has(> .issueTabGroupCover) > nav {
+    pointer-events: none;
+
+    > *,
+    [role="radio"] {
+      pointer-events: auto;
+    }
+
+    > [role="radiogroup"] {
+      pointer-events: none;
+    }
+  }
+}
+
+.issueTabGroupCover {
+  grid-area: 1 / 1;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in oklab, var(--on-surface) 4%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: -2px;
+  }
+}
+
+/* ── Property groups: columns, names and dividers ─────────────────────── */
+@each $columns in 2, 3, 4 {
+  /* At most this many; fewer where they would get too narrow. */
+  .issuePropertyGroup[data-orientation="horizontal"][data-columns="#{$columns}"]
+    > .issuePropertyGroupList {
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(
+          max(6rem, calc((100% - #{$columns - 1} * 1.25rem) / #{$columns})),
+          1fr
+        )
+      );
+  }
+}
+
+.issuePropertyGroup[data-labels="hidden"]
+  .issueLayoutField[data-layout-placement="group"] {
+  grid-template-columns: minmax(0, 1fr);
+
+  > .issueWidgetHead {
+    @include bp.sr-only;
+  }
+}
+
+.issuePropertyGroup[data-dividers][data-orientation="horizontal"]
+  > .issuePropertyGroupList {
+  /* Hides the line before the first column, keeps what overhangs elsewhere
+     (the ✕ of edit mode). */
+  clip-path: inset(-1rem -1rem -1rem -0.6rem);
+
+  > .issueLayoutField::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -0.75rem;
+    width: 1px;
+    background: var(--outline-variant);
+  }
+}
+
+.issuePropertyGroup[data-dividers][data-orientation="vertical"]
+  > .issuePropertyGroupList
+  > .issueLayoutField
+  + .issueLayoutField {
+  border-block-start: 1px solid var(--outline-variant);
+  border-radius: 0;
+  padding-block-start: 0.25rem;
+}
+
+/* "Details" brings rows with names of their own: they need the whole width,
+   with the group's name for them on top. */
+.issuePropertyGroup[data-orientation="vertical"]
+  .issueLayoutField[data-layout-placement="group"][data-layout-field="details"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* While arranging, ✕ sits at a row's start: keep the name clear of it. */
+[data-editing]
+  .issuePropertyGroup[data-orientation="vertical"]
+  .issueLayoutField[data-layout-placement="group"] {
+  padding-inline-start: 0.875rem;
+}
+
+/* ── Colours of single parts ──────────────────────────────────────────────
+   `accent` tints the whole widget; these name one part each. A group's
+   choice reaches its members through the custom properties. */
+:is(.issueLayoutField, .issuePropertyGroup, .issueTabGroup) {
+  @include parts.part-colors;
+}
+
+/* Unset, each `var()` falls back to what the part inherits anyway. */
+.issueWidgetHead {
+  > span {
+    color: var(--part-title, inherit);
+  }
+
+  > svg {
+    color: var(--part-icon, inherit);
+  }
+}
+
+.issuePropertyGroup[data-title-color]
+  > header
+  :is(.issuePropertyGroupTitle, .issuePropertyGroupName) {
+  color: var(--part-title);
+}
+
+/* Not the open pill or segment, whose text has to stand on its fill. */
+.issueTabGroup[data-title-color]:not([data-tab-style]) > nav > *,
+.issueTabGroup[data-title-color][data-tab-style]
+  > nav
+  [data-layout-region]:not([data-active]),
+.issueTabGroup[data-title-color][data-tab-style="pills"]
+  > nav
+  > :not([data-active]),
+.issueTabGroup[data-title-color][data-tab-style="segmented"]
+  > nav
+  [role="radio"][aria-checked="false"] {
+  color: var(--part-title);
+}
+
+:is(.issueLayoutField, .issuePropertyGroup)[data-text-color]
+  :is(
+    .value,
+    .valueBtn,
+    .labelsEmpty,
+    .title,
+    .description,
+    .tableTitle,
+    .commentsEmpty
+  ),
+.issueLayoutField[data-text-color] .description :is(p, li, h1, h2, h3, h4) {
+  color: var(--part-text);
+}
+
+/* A section's header line standing in for the widget's: same type and
+   colours, with its toggle and count right after the name. */
+.issueLayoutField[data-widget-own-head] .relationsWrap .sectionHead {
+  gap: 0.375rem;
+  min-height: 1.25rem;
+  margin-block-end: 0.375rem;
+  color: var(--on-surface-variant);
+
+  > .sectionTitle {
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--part-title, inherit);
+  }
+
+  > svg {
+    width: 15px;
+    height: 15px;
+    color: var(--part-icon, inherit);
+  }
+}
+
+.issueLayoutField[data-widget-own-head][data-accent]
+  .relationsWrap
+  .sectionHead {
+  color: var(--accent);
+}
+
+/* ── What each size makes of a widget ─────────────────────────────────── */
+.issueWidgetHint {
+  display: block;
+  margin-block-start: 0.125rem;
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+}
+
+.issueWidgetOverdue {
+  flex: none;
+  padding: 0 0.375rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--red) 18%, transparent);
+  color: var(--red);
+
+  /* `.issueWidgetHead > span` colours the name; this one stays red. */
+  .issueWidgetHead > & {
+    flex: none;
+    color: var(--red);
+  }
+}
+
+.issueLayoutField[data-overdue] :is(.valueText, .issueWidgetHint) {
+  color: var(--red);
+}
+
+/* M: one value, large. Not in groups, where the group sets the scale. */
+.issueLayoutField[data-size="M"][data-layout-kind="property"]:not(
+  [data-layout-placement="group"],
+  [data-layout-field="details"],
+  [data-layout-field="labels"]
+) {
+  .row :is(.valueBtn, .value) {
+    gap: 0.625rem;
+    font-size: var(--text-lg);
+    font-weight: 600;
+
+    > :not(.valueText) {
+      zoom: 1.35;
+    }
+  }
+
+  &:is([data-layout-field="storyPoints"], [data-layout-field="estimateHours"])
+    .row
+    .valueText:not([data-empty]) {
+    font-size: var(--text-2xl);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* W: a quiet line — name on the left, value beside it. */
+.issueLayoutRegion
+  > .issueLayoutField[data-size="W"][data-layout-kind="property"][data-widget-headed]:not(
+    [data-layout-field="details"]
+  ) {
+  display: grid;
+  grid-template-columns: min(35%, 12rem) minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 3rem;
+
+  > .issueWidgetHead {
+    margin: 0;
+  }
+
+  > .issueWidgetBody {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+
+  .row {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  /* As wide as its value, so the hint can follow it. */
+  .valueBtn {
+    width: auto;
+    margin-inline: 0;
+  }
+
+  .labels {
+    flex: 1;
+  }
+
+  .issueWidgetHint {
+    margin: 0;
+  }
+
+  &[data-layout-dragging] {
+    display: none;
+  }
+}
+
+/* An unfilled value is quieter than a set one. */
+.issueLayoutField .valueText[data-empty] {
+  font-weight: 400;
+  color: var(--part-text, var(--outline));
+}
+
+/* XS: bigger symbols; "no due date" and the like shrink to a dash. */
+.issueLayoutField[data-compact] {
+  .issueWidgetHead > svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .row :is(.valueBtn, .value) > :not(.valueText) {
+    zoom: 1.35;
+  }
+
+  .row .valueText[data-empty] {
+    font-size: 0;
+
+    &::after {
+      content: "–";
+      font-size: var(--text-base);
+    }
+  }
+
+  .issueWidgetHint,
+  .issueWidgetOverdue {
+    display: none;
+  }
+}
+
+/* Labels: the add button follows the last chip. */
+.issueLayoutRegion
+  .issueLayoutField[data-widget-headed][data-layout-field="labels"]:not(
+    [data-layout-placement="group"]
+  ) {
+  > .issueWidgetHead {
+    padding-inline-end: 0;
+  }
+
+  .labels {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0;
+  }
+
+  .labelsListAside {
+    display: contents;
+  }
+
+  .labelsHead {
+    position: static;
+    order: 1;
+  }
+
+  .iconBtn {
+    margin: 0;
+  }
+}
+
+/* Details: names above their values while narrow, two columns when wide. */
+.issueLayoutField[data-layout-field="details"] {
+  container: issue-details / inline-size;
+}
+
+@container issue-details (max-width: 17rem) {
+  .issueLayoutField[data-layout-field="details"] .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-block-end: 0.375rem;
+
+    .rowLabel {
+      font-size: var(--text-xs);
+    }
+  }
+}
+
+@container issue-details (min-width: 34rem) {
+  .issueLayoutField[data-layout-field="details"] .issueWidgetBody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+}
+
+/* A narrow list drops the identifiers to keep the titles readable. */
+.issueLayoutField .miniTableWrap {
+  container: issue-table / inline-size;
+}
+
+@container issue-table (max-width: 22rem) {
+  .tableIdentifier {
+    display: none;
+  }
+}
+
+/* Attachments fill the width they are given instead of one scrolling row. */
+.issueLayoutField .attachmentGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  overflow: visible;
+
+  > :is(.attachmentTile, .attachmentTileAdd) {
+    position: relative;
+    width: auto;
+  }
+}
+
+/* ── Sub-issues and relationships inside a tab ────────────────────────────
+   The tab names them and its badge counts them, so there is no header line.
+   Adding is the list's last row, or a dashed box while it is empty. */
+.issueTabCount {
+  margin-inline-start: 0.25rem;
+  color: var(--on-surface-variant);
+
+  /* On the filled pill or segment the badge takes its text colour. */
+  [data-tab-style] [data-active] & {
+    border-color: currentcolor;
+    color: inherit;
+  }
+}
+
+.relationsWrap .sectionHead[data-quiet] {
+  @include bp.sr-only;
+}
+
+.relationListAdd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3rem;
+  border: 1px dashed var(--outline-variant);
+  border-radius: var(--radius-lg);
+  /* The elevated button's surface, so it stands off a tinted widget. */
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: -2px;
+  }
+
+  @include bp.coarse {
+    min-height: var(--touch-min);
+  }
+}
+
+/* With entries, one frame holds the list and its last row. */
+.relationList[data-filled] {
+  overflow: hidden;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+
+  [data-relation-table] table {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .relationListAdd {
+    justify-content: flex-start;
+    min-height: 2.125rem;
+    /* The plus under the rows' status symbols. */
+    padding-inline: 1.1875rem 0.75rem;
+    border: 0;
+    border-block-start: 1px solid var(--outline-variant);
+    border-radius: 0;
+
+    @include bp.coarse {
+      min-height: var(--touch-min);
+    }
+  }
+}
+
+/* Before the page knows its width, see `IssueDetailPageView`. */
+.page[data-settling] :is(.split, .stack) {
+  @include bp.tablet-down {
+    visibility: hidden;
+  }
+}
+
+/* A line where the tab would land, taking no room of its own: its negative
+   margins make up for its height and the grid's gap. */
+.issueLayoutPlaceholder[data-layout-line] {
+  height: 4px;
+  margin-block: -0.5rem;
+  border-width: 0;
+  background: var(--primary);
+}
+
+/* The header's icon keeps pace with its larger name. */
+.issueWidgetHead > svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* A property on one line with its value — a row of a group, a cell of a
+   bar, or a widget of the whole width — keeps its name small. */
+.issueLayoutField[data-layout-placement="group"] > .issueWidgetHead,
+.issueLayoutRegion
+  > .issueLayoutField[data-size="W"][data-layout-kind="property"]:not(
+    [data-layout-field="details"]
+  )
+  > .issueWidgetHead {
+  min-height: 1.25rem;
+  font-size: var(--text-xs);
+
+  > svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* ── The styles, as on the dashboard ──────────────────────────────────── */
+
+/* Standard: no card, the accent on the header's name and icon — and on the
+   issue's title, which is its own header. */
+.issueLayoutField[data-accent] .title {
+  color: var(--part-text, var(--accent));
+}
+
+/* A group's accent reaches its members' names and icons. */
+.issuePropertyGroup[data-accent] .issueWidgetHead {
+  color: var(--accent);
+}
+
+/* Full colour: the accent is the surface. Text turns dark ink, and what
+   would draw a surface of its own becomes a lighter wash over the colour —
+   editors, lists and buttons stay readable. */
+.issueLayoutField.issueLayoutField[data-bg="fill"],
+.issuePropertyGroup.issuePropertyGroup[data-bg="fill"],
+.issueTabGroup.issueTabGroup.issueTabGroup[data-bg="fill"] {
+  --ink: rgb(11 16 18);
+  --on-surface: var(--ink);
+  --on-surface-variant: rgb(0 0 0 / 0.68);
+  --outline: rgb(0 0 0 / 0.55);
+  --outline-variant: rgb(0 0 0 / 0.18);
+  --surface: rgb(255 255 255 / 0.5);
+  --surface-container-lowest: rgb(255 255 255 / 0.55);
+  --surface-container-low: rgb(255 255 255 / 0.4);
+  --surface-container: rgb(255 255 255 / 0.3);
+  --surface-container-high: rgb(255 255 255 / 0.45);
+  --surface-container-highest: rgb(255 255 255 / 0.55);
+  --primary: var(--ink);
+  --on-primary: rgb(255 255 255);
+  --tab-accent: var(--ink);
+  /* Lists (`Table`) paint a surface of their own. */
+  --table-surface: rgb(255 255 255 / 0.5);
+  --table-hover: rgb(0 0 0 / 0.07);
+
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--accent) 86%, white),
+    var(--accent)
+  );
+  color: var(--ink);
+
+  /* The header takes the ink, not the accent it sits on. */
+  .issueWidgetHead,
+  .issuePropertyGroupTitle,
+  .issuePropertyGroupName,
+  .issuePropertyGroupIcon,
+  .relationsWrap .sectionHead,
+  .title {
+    color: var(--part-title, rgb(0 0 0 / 0.68));
+  }
+
+  .title {
+    color: var(--part-text, var(--ink));
+  }
+
+  &[data-tab-style] > nav [data-active] {
+    background: var(--ink);
+    color: var(--accent);
+  }
+}
+
+/* Full colour needs a colour: without one it is the first of the palette. */
+:is(.issueLayoutField, .issuePropertyGroup, .issueTabGroup)[data-bg="fill"]:not(
+  [data-accent]
+) {
+  --accent: var(--chart-1);
+}
+
+/* A grey tint — chosen, or the one without an accent — stays darker than a
+   card of any colour. Doubled classes: over the shared tint rule. */
+:is(
+  .issueLayoutField.issueLayoutField[data-widget-framed],
+  .issuePropertyGroup.issuePropertyGroup,
+  .issueTabGroup.issueTabGroup
+)[data-bg="tint"]:is([data-accent="gray"], :not([data-accent])) {
+  background: color-mix(in oklab, var(--on-surface) 3%, transparent);
+}
+
+/* Holding a widget opens edit mode. */
+:is(.issueLayoutField, .issuePropertyGroup, .commentsTabs) {
+  @include hold.hold-to-edit;
 }

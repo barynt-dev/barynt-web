@@ -586,3 +586,22 @@ describe("external links among the shortcuts (BARY-182)", () => {
     expect(parsed.success).toBe(false);
   });
 });
+
+it("keeps the colours of single parts, through a conversion too", () => {
+  const colored: Widget = {
+    id: "c",
+    type: "kpi",
+    size: "M",
+    config: { titleColor: "red", iconColor: "teal", textColor: "amber" },
+  };
+  expect(widgetsSchema.parse([colored])[0].config).toMatchObject({
+    titleColor: "red",
+    iconColor: "teal",
+    textColor: "amber",
+  });
+  const converted = toBlocks(colored);
+  expect(converted.config.titleColor).toBe("red");
+  expect(converted.config.textColor).toBe("amber");
+  // The colours are the widget's: a block holding them would be refused.
+  expect(widgetsSchema.safeParse([converted]).success).toBe(true);
+});

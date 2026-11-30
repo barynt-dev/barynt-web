@@ -1,8 +1,10 @@
 "use client";
 
+import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Resizer } from "@/components/ui/layout/Resizer/Resizer";
+import { FIELD_ICONS } from "@/features/issues/field-icons";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
 import type { IssueDetail } from "@/types";
@@ -127,6 +129,10 @@ export function IssueSidebar({
               </>
             )}
 
+            <header className={styles.sectionHead}>
+              <Icon icon={FIELD_ICONS.details} width={15} aria-hidden="true" />
+              <h3 className={styles.sectionTitle}>{t("fields.details")}</h3>
+            </header>
             <IssueMeta issue={issue} data={data} layout="aside" />
           </>
         )}
