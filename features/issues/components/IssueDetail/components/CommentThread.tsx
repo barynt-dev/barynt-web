@@ -56,7 +56,7 @@ interface AttachmentHandlers {
 }
 
 /** What every comment of a thread needs, the root and its replies alike. */
-interface SharedProps {
+export interface CommentSharedProps {
   members: User[];
   me: User;
   data: IssueEditorData;
@@ -82,7 +82,7 @@ interface SharedProps {
   onCopyLink: (commentId: string) => void;
 }
 
-interface CommentThreadProps extends SharedProps {
+interface CommentThreadProps extends CommentSharedProps {
   comment: Comment;
   /** Every answer below it, however deep, oldest first. */
   replies: Comment[];
@@ -118,7 +118,7 @@ export function CommentThread({
   const t = useTranslations();
   const timeAgo = useTimeAgo();
   const sources = useEditorSources(shared.data);
-  const { members, me, replyTo, compact } = shared;
+  const { members, replyTo } = shared;
   // A linked reply has to be in the page for the jump to find it.
   const linked = replies.some((reply) => reply.id === highlightId);
   const [open, setOpen] = useState(linked || repliesMode !== "collapsed");
@@ -221,14 +221,12 @@ export function CommentThread({
                     onStartReply={startReply}
                     quote={
                       parent && (
-                        <a
-                          href={`#comment-${parent.id}`}
-                          className={styles.commentQuote}
-                          onClick={() => setAll(true)}
-                        >
-                          <b>{nameOf(parent.author)}</b> ·{" "}
-                          {toPreview(parent.body)}
-                        </a>
+                        <ReplyQuote
+                          parent={parent}
+                          members={members}
+                          // The quoted one may wait behind "earlier replies".
+                          onBeforeJump={() => setAll(true)}
+                        />
                       )
                     }
                   />
@@ -278,19 +276,7 @@ export function CommentThread({
                 </Button>
               </div>
             </div>
-          ) : compact ? null : (
-            <div className={styles.replyRow}>
-              <Avatar avatar={me} size={22} />
-              <button
-                type="button"
-                className={styles.composerFake}
-                data-empty
-                onClick={() => startReply(comment.id)}
-              >
-                {t("comments.replyShort")}
-              </button>
-            </div>
-          )}
+          ) : null}
 
           {replies.length > 0 && !writingHere && (
             <button
@@ -314,11 +300,12 @@ export function CommentThread({
 
 /** One comment: who and when with its actions in a line, then what was said,
  *  then its reactions. */
-function CommentItem({
+export function CommentItem({
   comment,
   quote,
   small = false,
   continued = false,
+  replyInMenu = false,
   members,
   me,
   data,
@@ -335,7 +322,7 @@ function CommentItem({
   onDelete,
   onToggleReaction,
   onCopyLink,
-}: SharedProps & {
+}: CommentSharedProps & {
   comment: Comment;
   /** What a reply to a reply answers. */
   quote?: React.ReactNode;
@@ -343,6 +330,9 @@ function CommentItem({
   small?: boolean;
   /** The same person again right after: no face or name. */
   continued?: boolean;
+  /** Replying lives in the sheet only, not in a line of its own on a phone
+   *  (the timeline, where every entry would carry one). */
+  replyInMenu?: boolean;
   onStartReply: (commentId: string) => void;
 }) {
   const t = useTranslations();
@@ -416,7 +406,7 @@ function CommentItem({
 
   // A phone gives a reply no line of its own below: replying lives in the
   // sheet, adding a reaction up beside it.
-  const footed = hasReactions || (compact && !small && !dense);
+  const footed = hasReactions || (compact && !small && !dense && !replyInMenu);
 
   const items = [
     ...(canEdit
@@ -490,17 +480,15 @@ function CommentItem({
           {/* A phone reacts from the sheet. */}
           {!footed && !compact && reactions}
           {!compact && (
-            <>
-              <button
-                type="button"
-                className={styles.commentActionButton}
-                aria-label={t("comments.reply")}
-                title={t("comments.reply")}
-                onClick={() => onStartReply(comment.id)}
-              >
-                <Icon icon="lucide:reply" width={14} />
-              </button>
-            </>
+            <button
+              type="button"
+              className={styles.commentActionButton}
+              aria-label={t("comments.reply")}
+              title={t("comments.reply")}
+              onClick={() => onStartReply(comment.id)}
+            >
+              <Icon icon="lucide:reply" width={14} />
+            </button>
           )}
           {compact ? (
             more
@@ -544,7 +532,7 @@ function CommentItem({
         {footed && (
           <div className={styles.commentFoot}>
             {reactions}
-            {compact && !small && !dense && (
+            {compact && !small && !dense && !replyInMenu && (
               <button
                 type="button"
                 className={styles.threadLink}
@@ -610,5 +598,69 @@ function Clamp({
         </button>
       )}
     </>
+  );
+}
+
+/**
+ * What a reply answers: a small card with who wrote it and how it began —
+ * the author's colour on its edge. A click jumps to it and highlights it
+ * briefly. Without `parent` it was deleted.
+ */
+export function ReplyQuote({
+  parent,
+  members,
+  label,
+  onBeforeJump,
+}: {
+  parent: Comment | undefined;
+  members: User[];
+  /** A line above the name, such as "Reply to …" in the timeline. */
+  label?: string;
+  /** Makes the quoted comment visible first, if it is folded away. */
+  onBeforeJump?: () => void;
+}) {
+  const t = useTranslations();
+  if (!parent)
+    return (
+      <span className={styles.replyQuote} data-gone>
+        <Icon icon="lucide:reply" width={13} aria-hidden="true" />
+        <span className={styles.replyQuoteText}>
+          {t("comments.replyToDeleted")}
+        </span>
+      </span>
+    );
+  const author = members.find((m) => m.id === parent.author) ?? null;
+  const name = author ? fullName(author) : "—";
+  const jump = (event: React.MouseEvent) => {
+    event.preventDefault();
+    onBeforeJump?.();
+    // After the folded replies, if any, have opened.
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`comment-${parent.id}`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.setAttribute("data-flash", "");
+      setTimeout(() => target.removeAttribute("data-flash"), 1600);
+    });
+  };
+  return (
+    <a
+      href={`#comment-${parent.id}`}
+      className={styles.replyQuote}
+      style={
+        author?.color
+          ? ({ "--quote-color": author.color } as React.CSSProperties)
+          : undefined
+      }
+      aria-label={t("comments.jumpToReply", { name })}
+      onClick={jump}
+    >
+      <Icon icon="lucide:reply" width={13} aria-hidden="true" />
+      <Avatar avatar={author} size={16} placeholder />
+      <span className={styles.replyQuoteText}>
+        {label && <span className={styles.replyQuoteLabel}>{label}</span>}
+        <b>{name}</b> {toPreview(parent.body)}
+      </span>
+    </a>
   );
 }

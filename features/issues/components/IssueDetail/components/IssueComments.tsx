@@ -61,6 +61,7 @@ import {
 } from "../composerSlot";
 import styles from "../issueDetail.module.scss";
 import { CommentThread } from "./CommentThread";
+import { CommentTimeline, type TimelineFilter } from "./CommentTimeline";
 import { LayoutNameInput } from "./LayoutNameInput";
 
 /**
@@ -88,11 +89,11 @@ const COMMENTS_PAGE_SIZE = 5;
  *  view. */
 const GROUP_GAP = 10 * 60_000;
 
-/** Up to this many changes in a row show at once in the timeline. */
-const EVENTS_SHOWN = 3;
-
-const TIMELINE_FILTERS = ["all", "comments", "changes"] as const;
-type TimelineFilter = (typeof TIMELINE_FILTERS)[number];
+const TIMELINE_FILTERS: readonly TimelineFilter[] = [
+  "all",
+  "comments",
+  "changes",
+];
 
 interface IssueCommentFieldProps {
   issueId: string;
@@ -342,13 +343,17 @@ export function IssueCommentField({
 
   // Gone with its comment, a reply has nothing left to answer.
   const target = replyTo ? commentsById.get(replyTo) : undefined;
-  const dockedTarget = dockedReply ? target : undefined;
+  // A phone answers in its fixed field; the timeline in the main one, since
+  // the answer lands at the end of the line anyway.
+  const replyInComposer = dockedReply || timeline;
+  const dockedTarget = replyInComposer ? target : undefined;
   const answered = members.find((m) => m.id === dockedTarget?.author);
   const setReplyTo = (id: string | null) => {
     setReplyToState(id);
-    if (!dockedReply) return;
-    if (id) startWriting();
-    else stopWriting();
+    if (!replyInComposer) return;
+    if (!id) stopWriting();
+    else if (isOpen) editorHandle.current?.focus();
+    else startWriting();
   };
 
   const submit = async () => {
@@ -405,50 +410,13 @@ export function IssueCommentField({
     });
   };
 
-  // The timeline: threads and the issue's changes by time, changes that
-  // follow each other in one block.
-  type Item =
-    | { kind: "thread"; comment: Comment; time: number }
-    | { kind: "events"; entries: AuditEntry[]; time: number };
-  const items: Item[] = [];
-  const threads = timeline
-    ? filter === "changes"
-      ? []
-      : [...topLevel].sort((a, b) => a.time - b.time)
-    : listed;
-  if (timeline) {
-    const merged = [
-      ...threads.map((comment) => ({
-        kind: "thread" as const,
-        comment,
-        time: comment.time,
-      })),
-      // The comments stand there themselves: their log lines would only
-      // repeat them.
-      ...(filter === "comments" ? [] : activity)
-        .filter((entry) => !entry.action.startsWith("issue.comment."))
-        .map((entry) => ({
-          kind: "entry" as const,
-          entry,
-          time: new Date(entry.createdAt).getTime(),
-        })),
-    ].sort((a, b) => a.time - b.time);
-    for (const next of merged) {
-      const last = items.at(-1);
-      if (next.kind === "thread") items.push(next);
-      else if (last?.kind === "events") last.entries.push(next.entry);
-      else
-        items.push({ kind: "events", entries: [next.entry], time: next.time });
-    }
-    if (newest) {
-      items.reverse();
-      for (const item of items)
-        if (item.kind === "events") item.entries.reverse();
-    }
-  } else {
-    for (const comment of threads)
-      items.push({ kind: "thread", comment, time: comment.time });
-  }
+  // Threads, newest page first; the timeline lays out its own entries.
+  type Item = { kind: "thread"; comment: Comment; time: number };
+  const items: Item[] = listed.map((comment) => ({
+    kind: "thread",
+    comment,
+    time: comment.time,
+  }));
 
   // The dense view names a person once while they write several in a row.
   const continues = (index: number) => {
@@ -457,15 +425,15 @@ export function IssueCommentField({
     const before = items[index - 1];
     return (
       dense &&
-      item?.kind === "thread" &&
-      before?.kind === "thread" &&
+      !!item &&
+      !!before &&
       before.comment.author === item.comment.author &&
       Math.abs(before.comment.time - item.comment.time) < GROUP_GAP &&
       repliesOf(before.comment.id).length === 0
     );
   };
 
-  const nothing = timeline ? items.length === 0 : comments.length === 0;
+  const nothing = !timeline && comments.length === 0;
 
   const older = !timeline && remainingCount > 0 && (
     <Button
@@ -510,12 +478,40 @@ export function IssueCommentField({
         onClick={toggleOrder}
       >
         <Icon icon="lucide:arrow-down-up" width={14} aria-hidden="true" />
-        {t(`behavior.commentOrder_${newest ? "newest" : "oldest"}`)}
+        <span>
+          {t(`behavior.commentOrder_${newest ? "newest" : "oldest"}`)}
+        </span>
       </button>
     </div>
   );
 
-  const list = nothing ? (
+  const list = timeline ? (
+    <CommentTimeline
+      comments={comments}
+      activity={activity}
+      commentsById={commentsById}
+      filter={filter}
+      newest={newest}
+      highlightId={highlightId}
+      workspaceId={workspaceId}
+      onStartReply={(id) => setReplyTo(id)}
+      members={members}
+      me={me}
+      data={data}
+      canUpdateAnyComment={canUpdateAnyComment}
+      canDeleteAnyComment={canDeleteAnyComment}
+      flashId={flashId}
+      attachmentHandlers={attachmentHandlers}
+      compact={isCompact}
+      dense={false}
+      fullText={fullText}
+      replyTo={target ? replyTo : null}
+      onEdit={editComment}
+      onDelete={removeComment}
+      onToggleReaction={toggleReaction}
+      onCopyLink={copyLink}
+    />
+  ) : nothing ? (
     <p className={styles.commentsEmpty}>
       {t(timeline ? "comments.emptyTimeline" : "comments.empty")}
     </p>
@@ -523,44 +519,35 @@ export function IssueCommentField({
     <>
       {!newest && older}
       <ol className={styles.commentList} data-view={view}>
-        {items.map((item, index) =>
-          item.kind === "events" ? (
-            <li
-              key={`events-${item.entries[0].id}`}
-              className={styles.timelineEvents}
-            >
-              <EventBlock entries={item.entries} workspaceId={workspaceId} />
-            </li>
-          ) : (
-            <CommentThread
-              key={item.comment.id}
-              comment={item.comment}
-              replies={repliesOf(item.comment.id)}
-              commentsById={commentsById}
-              highlightId={highlightId}
-              compact={isCompact}
-              dense={dense}
-              fullText={fullText}
-              repliesMode={repliesMode}
-              continued={continues(index)}
-              dockedReply={dockedReply}
-              replyTo={target ? replyTo : null}
-              setReplyTo={setReplyTo}
-              members={members}
-              me={me}
-              data={data}
-              canUpdateAnyComment={canUpdateAnyComment}
-              canDeleteAnyComment={canDeleteAnyComment}
-              flashId={flashId}
-              attachmentHandlers={attachmentHandlers}
-              onEdit={editComment}
-              onDelete={removeComment}
-              onReply={replyToComment}
-              onToggleReaction={toggleReaction}
-              onCopyLink={copyLink}
-            />
-          ),
-        )}
+        {items.map((item, index) => (
+          <CommentThread
+            key={item.comment.id}
+            comment={item.comment}
+            replies={repliesOf(item.comment.id)}
+            commentsById={commentsById}
+            highlightId={highlightId}
+            compact={isCompact}
+            dense={dense}
+            fullText={fullText}
+            repliesMode={repliesMode}
+            continued={continues(index)}
+            dockedReply={dockedReply}
+            replyTo={target ? replyTo : null}
+            setReplyTo={setReplyTo}
+            members={members}
+            me={me}
+            data={data}
+            canUpdateAnyComment={canUpdateAnyComment}
+            canDeleteAnyComment={canDeleteAnyComment}
+            flashId={flashId}
+            attachmentHandlers={attachmentHandlers}
+            onEdit={editComment}
+            onDelete={removeComment}
+            onReply={replyToComment}
+            onToggleReaction={toggleReaction}
+            onCopyLink={copyLink}
+          />
+        ))}
       </ol>
       {newest && older}
     </>
@@ -723,38 +710,6 @@ export function IssueCommentField({
         </header>
       )}
       {content}
-    </>
-  );
-}
-
-/** Changes that follow each other: a long run shows its latest only, until
- *  asked for the rest. */
-function EventBlock({
-  entries,
-  workspaceId,
-}: {
-  entries: AuditEntry[];
-  workspaceId: string;
-}) {
-  const t = useTranslations();
-  const [open, setOpen] = useState(false);
-  const folded = !open && entries.length > EVENTS_SHOWN;
-  return (
-    <>
-      <ActivityFeed
-        entries={folded ? entries.slice(-1) : entries}
-        workspaceSlug={workspaceId}
-        hideRef
-      />
-      {folded && (
-        <button
-          type="button"
-          className={styles.timelineMore}
-          onClick={() => setOpen(true)}
-        >
-          {t("comments.moreChanges", { count: entries.length - 1 })}
-        </button>
-      )}
     </>
   );
 }

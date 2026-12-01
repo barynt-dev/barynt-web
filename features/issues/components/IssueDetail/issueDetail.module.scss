@@ -1377,16 +1377,145 @@
   }
 }
 
-/* The timeline's changes: a quiet run between the comments. */
-.timelineEvents {
-  padding-inline-start: 0.375rem;
+/* ---------- The timeline: one line through comments and changes ---------- */
+
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  /* The line, through the middle of the faces and markers. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.5rem;
+    inset-inline-start: 0.8125rem;
+    width: 2px;
+    background: var(--outline-variant);
+  }
+
+  > li {
+    position: relative;
+    min-width: 0;
+  }
+
+  /* Faces sit on the line, and the words keep to their column on a phone
+     too — across the line they would be crossed out. */
+  .commentFace {
+    position: relative;
+    z-index: 1;
+    align-self: start;
+  }
+
+  .comment {
+    @include bp.phone {
+      grid-template-areas:
+        "face head"
+        "face body";
+      column-gap: 0.625rem;
+    }
+  }
+}
+
+/* A day: a small label on the line. */
+.timelineDay {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: center;
+  margin-block: 0.25rem -0.25rem;
+
+  &::before {
+    content: "";
+    justify-self: center;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--outline);
+    position: relative;
+    z-index: 1;
+  }
+
+  > span {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+  }
+}
+
+/* A change: its icon on the line, who did what and when in one line. */
+.timelineChange {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: start;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.5rem;
+  text-align: start;
+
+  b {
+    font-weight: 600;
+    color: var(--on-surface);
+  }
+
+  /* Who, what, the change and when run on as one line. */
+  > span:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.375rem;
+    min-width: 0;
+  }
+
+  &:is(button) {
+    cursor: pointer;
+
+    b:last-child {
+      color: var(--primary);
+    }
+  }
+}
+
+.timelineMarker {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--surface-container-high);
   color: var(--on-surface-variant);
 }
 
-.timelineMore {
-  min-height: 1.75rem;
-  margin-inline-start: 1.75rem;
-  padding: 0;
+.timelineRun {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.timelineTime {
+  font-family: var(--font-mono);
+  color: var(--outline);
+}
+
+.timelineOlder {
+  min-height: 2rem;
+  margin-block: 0 0.75rem;
+  padding: 0 0 0 2.5rem;
   border: 0;
   background: none;
   color: var(--primary);
@@ -1397,6 +1526,13 @@
 
   @include bp.coarse {
     min-height: var(--touch-min);
+  }
+}
+
+/* The order: only its icon on a phone, the filter needs the line. */
+.commentOrder > span {
+  @include bp.phone {
+    display: none;
   }
 }
 
@@ -1661,22 +1797,69 @@
   gap: 0.75rem;
 }
 
-/* What a reply to a reply answers. */
-.commentQuote {
-  display: block;
-  margin-block: 0.125rem;
-  padding: 0.125rem 0.625rem;
-  overflow: hidden;
-  border-inline-start: 3px solid var(--outline-variant);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--on-surface-variant);
-  text-decoration: none;
+/* What a reply answers: a small card, the quoted author's colour on its
+   edge, one line of what they wrote. */
+.replyQuote {
+  --quote-color: var(--outline);
 
-  &:hover {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 1.75rem;
+  margin-block: 0.25rem;
+  padding: 0.1875rem 0.625rem 0.1875rem 0.5rem;
+  border-inline-start: 3px solid var(--quote-color);
+  border-radius: 0.25rem var(--radius-sm) var(--radius-sm) 0.25rem;
+  background: color-mix(in srgb, var(--quote-color) 10%, transparent);
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+  text-decoration: none;
+  transition: background 0.12s;
+
+  > svg {
+    flex: none;
+    color: var(--quote-color);
+  }
+
+  > :not(.replyQuoteText) {
+    flex: none;
+  }
+
+  b {
+    font-weight: 600;
     color: var(--on-surface);
   }
+
+  &:is(a):hover {
+    background: color-mix(in srgb, var(--quote-color) 18%, transparent);
+    color: var(--on-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+
+  &[data-gone] {
+    font-style: italic;
+  }
+
+  @include bp.coarse {
+    min-height: 2.25rem;
+  }
+}
+
+.replyQuoteText {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.replyQuoteLabel {
+  margin-inline-end: 0.25rem;
 }
 
 /* Collapsed replies: who, how many, how fresh. */

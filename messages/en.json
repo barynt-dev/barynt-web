@@ -481,6 +481,14 @@
     "platformAdmin": "Platform admin"
   },
   "comments": {
+    "jumpToReply": "Jump to {name}'s comment",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "earlierEntries": "{count, plural, one {Show # earlier entry} other {Show # earlier entries}}",
+    "changesBy": "{count, plural, one {# change by {name}} other {# changes by {name}}}",
+    "changes": "{count, plural, one {# change} other {# changes}}",
+    "showChanges": "show",
+    "replyToDeleted": "Reply to a deleted comment",
     "readMore": "Read more",
     "olderComments": "{count, plural, one {Show # older comment} other {Show # older comments}}",
     "filter_all": "All",
