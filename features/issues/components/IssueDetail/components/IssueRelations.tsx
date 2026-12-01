@@ -1105,6 +1105,19 @@ export function IssueRelations({
       </div>
     );
 
+  /** In a tab adding is the list's last row, or a dashed box while it is
+   *  empty — in a card too, whose head has no room for it. */
+  const inList = (
+    table: React.ReactNode,
+    picker: React.ReactNode,
+    filled: boolean,
+  ) => (
+    <div className={styles.relationList} data-filled={filled || undefined}>
+      {table}
+      {picker}
+    </div>
+  );
+
   return (
     <div
       ref={root}
@@ -1147,9 +1160,11 @@ export function IssueRelations({
               ? doneCount / issue.children.length
               : undefined
           }
-          add={subIssuePicker}
+          add={!inTab && subIssuePicker}
         >
-          {subIssueTable}
+          {inTab
+            ? inList(subIssueTable, subIssuePicker, issue.children.length > 0)
+            : subIssueTable}
         </RelationCard>
       )}
 
@@ -1161,9 +1176,11 @@ export function IssueRelations({
           summary={t("issueWidgets.relationsSummary", {
             count: issue.relations.length,
           })}
-          add={relationPicker}
+          add={!inTab && relationPicker}
         >
-          {relationTable}
+          {inTab
+            ? inList(relationTable, relationPicker, relationRows.length > 0)
+            : relationTable}
         </RelationCard>
       )}
 
@@ -1182,17 +1199,9 @@ export function IssueRelations({
             onAdd={!inTab && subIssuePicker}
             quiet={inTab}
           />
-          {inTab ? (
-            <div
-              className={styles.relationList}
-              data-filled={issue.children.length > 0 || undefined}
-            >
-              {subIssueTable}
-              {subIssuePicker}
-            </div>
-          ) : (
-            subIssueTable
-          )}
+          {inTab
+            ? inList(subIssueTable, subIssuePicker, issue.children.length > 0)
+            : subIssueTable}
         </section>
       )}
 
@@ -1212,17 +1221,9 @@ export function IssueRelations({
             onAdd={!inTab && relationPicker}
             quiet={inTab}
           />
-          {inTab ? (
-            <div
-              className={styles.relationList}
-              data-filled={relationRows.length > 0 || undefined}
-            >
-              {relationTable}
-              {relationPicker}
-            </div>
-          ) : (
-            relationTable
-          )}
+          {inTab
+            ? inList(relationTable, relationPicker, relationRows.length > 0)
+            : relationTable}
         </section>
       )}
     </div>

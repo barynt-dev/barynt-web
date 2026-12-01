@@ -2388,7 +2388,8 @@
     [data-layout-tab-labeled],
     [data-widget-headed]
   )
-  [data-layout-relationship-title] {
+  .sectionHead
+  > [data-layout-relationship-title] {
   @include bp.sr-only;
 }
 
@@ -4067,4 +4068,20 @@
     outline-color: var(--primary);
     outline-style: solid;
   }
+}
+
+/* A card in a tab has the tab to itself, whatever size it has outside. */
+.issueLayoutField[data-layout-in-tab]:has(.relationCard) {
+  grid-column: 1 / -1;
+}
+
+/* "Nothing here" in a tab keeps off the edge, bare widgets included. */
+.issueLayoutField[data-layout-in-tab][data-layout-field="blockers"]
+  [data-widget-empty] {
+  padding: 0.25rem 0.875rem;
+}
+
+/* Wide, the plain details run in two columns; their card spans both. */
+.issueLayoutField[data-layout-field="details"] .relationCard {
+  grid-column: 1 / -1;
 }
