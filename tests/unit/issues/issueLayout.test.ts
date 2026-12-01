@@ -1170,3 +1170,20 @@ it("draws the details as a card only when asked", () => {
   expect(isIssueCardWidget("details", undefined)).toBe(false);
   expect(isIssueCardWidget("details", { view: "card" })).toBe(true);
 });
+
+it("keeps a property group's card style and takes it back", () => {
+  const grouped = groupIssueLayoutProperties(
+    DEFAULT_ISSUE_LAYOUT,
+    "status",
+    "type",
+  );
+  const card = updateIssuePropertyGroup(grouped, "g1", { view: "card" });
+  expect(
+    issueLayoutSchema.parse(JSON.parse(JSON.stringify(card))).propertyGroups?.g1
+      ?.view,
+  ).toBe("card");
+  expect(
+    updateIssuePropertyGroup(card, "g1", { view: undefined }).propertyGroups?.g1
+      ?.view,
+  ).toBeUndefined();
+});

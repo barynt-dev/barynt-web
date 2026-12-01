@@ -299,6 +299,7 @@ function storedConfig(config: IssueWidgetConfig | undefined) {
 
 function cleanGroup({
   orientation,
+  view,
   columns,
   labels,
   dividers,
@@ -307,6 +308,7 @@ function cleanGroup({
 }: IssuePropertyGroup): IssuePropertyGroup {
   return {
     orientation,
+    ...(view && { view }),
     ...(columns && { columns }),
     ...(labels && { labels }),
     ...(dividers && { dividers }),
@@ -339,6 +341,7 @@ function cleanTabLook({
 function groupSignature(group: IssuePropertyGroup | undefined) {
   return [
     group?.orientation,
+    group?.view,
     group?.columns,
     group?.labels,
     group?.dividers,
@@ -384,6 +387,9 @@ export type IssuePropertyGroupOrientation =
   (typeof ISSUE_PROPERTY_GROUP_ORIENTATIONS)[number];
 /** How a group lines its properties up, beyond its orientation. */
 export type IssuePropertyGroupLayout = {
+  /** As a card like the sub-issues': tile, name and count, each property on
+   *  a ground of its own. */
+  view?: "card";
   /** Most columns a horizontal group uses; left out, as many as fit. */
   columns?: IssuePropertyGroupColumns;
   /** `hidden` drops the properties' names, leaving the values. */
@@ -638,6 +644,7 @@ export const issueLayoutSchema = z
         z.string().regex(PROPERTY_GROUP_ID),
         z.object({
           orientation: z.enum(ISSUE_PROPERTY_GROUP_ORIENTATIONS),
+          view: z.literal("card").optional().catch(undefined),
           columns: z
             .union([z.literal(2), z.literal(3), z.literal(4)])
             .optional()

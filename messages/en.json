@@ -691,6 +691,9 @@
     "tabWidthFit": "Fit",
     "tabWidthStretch": "Full width",
     "tabNames": "Tab names",
+    "groupView": "Style",
+    "groupViewStandard": "Standard",
+    "groupViewCard": "Card",
     "orientationHorizontal": "Side by side",
     "orientationVertical": "Rows",
     "ungroupShort": "Ungroup"

@@ -691,6 +691,9 @@
     "tabWidthFit": "Passend",
     "tabWidthStretch": "Volle Breite",
     "tabNames": "Tab-Namen",
+    "groupView": "Darstellung",
+    "groupViewStandard": "Standard",
+    "groupViewCard": "Karte",
     "orientationHorizontal": "Nebeneinander",
     "orientationVertical": "Untereinander",
     "ungroupShort": "Auflösen"

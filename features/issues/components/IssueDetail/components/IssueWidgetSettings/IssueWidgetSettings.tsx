@@ -134,7 +134,9 @@ export function IssueWidgetSettings({
   const background = value.background ?? "none";
   // The content settings as chosen here: a change of view changes the card.
   const [config, setConfig] = useState(content?.value ?? {});
-  const card = cardAccent?.(config);
+  // A property group's card is its own setting; a widget's comes with its
+  // content.
+  const card = value.view === "card" ? "blue" : cardAccent?.(config);
   const [tabNames, setTabNames] = useState(tabs?.names ?? []);
 
   /** A labelled row of choices. */
@@ -217,6 +219,22 @@ export function IssueWidgetSettings({
 
         {value.orientation && (
           <>
+            {choice(
+              t("groupView"),
+              value.view ?? "standard",
+              [
+                ["standard", t("groupViewStandard")],
+                ["card", t("groupViewCard")],
+              ],
+              (next) => {
+                const view = next === "card" ? "card" : undefined;
+                set({
+                  view,
+                  // Like the other cards it starts with a gradient.
+                  ...(view && !value.background && { background: "gradient" }),
+                });
+              },
+            )}
             <fieldset className={styles.group}>
               <legend className={styles.label}>{t("groupIcon")}</legend>
               <div className={styles.icons}>

@@ -1769,6 +1769,7 @@ export function CustomIssueBody({
         data-layout-property-group={id}
         data-layout-property-group-anchor={anchor}
         data-layout-placement={placement}
+        data-view={config.view}
         data-orientation={config.orientation}
         data-columns={horizontal ? config.columns : undefined}
         data-labels={config.labels}
@@ -1819,7 +1820,20 @@ export function CustomIssueBody({
             </Button>
           </header>
         )}
-        {!editing && (title || config.icon) && (
+        {/* The card heads itself with what was given and nothing else: no
+            title and no icon, no head. While arranging, the line above the
+            group names it already. */}
+        {config.view === "card" && !editing && (title || config.icon) && (
+          <header className={styles.propertyCardHead}>
+            {config.icon && (
+              <span className={styles.relationCardTile} aria-hidden="true">
+                <Icon icon={config.icon} width={16} />
+              </span>
+            )}
+            {title && <h3>{title}</h3>}
+          </header>
+        )}
+        {config.view !== "card" && !editing && (title || config.icon) && (
           <header className={styles.issuePropertyGroupHead}>
             {config.icon && (
               <Icon
