@@ -12,6 +12,7 @@ import {
   loadIssueWidgetNumber,
 } from "@/features/issues/issue-widget-actions";
 import {
+  ISSUE_BLOCKER_VIEWS,
   type IssueAddedField,
   type IssueBannerWarning,
   type IssueBlockerView,
@@ -64,7 +65,7 @@ export function IssueExtraWidget({
         <Blockers
           issue={issue}
           data={data}
-          view={config?.view === "table" ? undefined : config?.view}
+          view={ISSUE_BLOCKER_VIEWS.find((view) => view === config?.view)}
           warn={config?.warn}
         />
       );

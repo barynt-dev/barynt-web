@@ -91,6 +91,20 @@ export type IssueBannerWarning = (typeof ISSUE_BANNER_WARNINGS)[number];
 /** The room around a divider's line; `tight` unless chosen otherwise. */
 export const ISSUE_DIVIDER_SPACINGS = ["tight", "normal", "wide"] as const;
 
+/** How comments show: threads, a dense list, or one timeline with the
+ *  issue's changes. `card` is the threads in a card. */
+export const ISSUE_COMMENT_VIEWS = [
+  "threads",
+  "compact",
+  "timeline",
+  "card",
+] as const;
+export type IssueCommentView = (typeof ISSUE_COMMENT_VIEWS)[number];
+
+/** How many of a thread's replies show by themselves. */
+export const ISSUE_COMMENT_REPLIES = ["collapsed", "last", "all"] as const;
+export type IssueCommentReplies = (typeof ISSUE_COMMENT_REPLIES)[number];
+
 /** How a divider's line is drawn; `solid` unless chosen otherwise. `none`
  *  leaves the room (and the heading) without a line. */
 export const ISSUE_DIVIDER_LINES = [
@@ -106,7 +120,8 @@ export const ISSUE_DIVIDER_LINES = [
 
 /** Whether a widget draws a card (or banner) of its own, which then takes
  *  its background: the blockers unless set to a list; the description,
- *  sub-issues, relations, attachments and details only when set to a card. */
+ *  comments, sub-issues, relations, attachments and details only when set
+ *  to a card. */
 export function isIssueCardWidget(
   field: string,
   config: IssueWidgetConfig | undefined,
@@ -114,6 +129,7 @@ export function isIssueCardWidget(
   if (field === "blockers") return config?.view !== "list";
   return (
     [
+      "comments",
       "description",
       "subIssues",
       "relations",
@@ -161,8 +177,12 @@ export const issueWidgetConfigSchema = z.object({
   path: z.literal(true).optional().catch(undefined),
   progress: z.literal(true).optional().catch(undefined),
   // Sub-issues and relations add `table`, their classic list.
+  // Comments add their dense list and their timeline.
+  replies: z.enum(ISSUE_COMMENT_REPLIES).optional().catch(undefined),
+  /** Comments shown whole instead of cut after a few lines. */
+  fullText: z.literal(true).optional().catch(undefined),
   view: z
-    .enum([...ISSUE_BLOCKER_VIEWS, "table"])
+    .enum([...ISSUE_BLOCKER_VIEWS, "table", "compact", "timeline"])
     .optional()
     .catch(undefined),
 });

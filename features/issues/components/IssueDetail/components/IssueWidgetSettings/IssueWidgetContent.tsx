@@ -13,6 +13,8 @@ import {
 import {
   ISSUE_BANNER_WARNINGS,
   ISSUE_BLOCKER_VIEWS,
+  ISSUE_COMMENT_REPLIES,
+  ISSUE_COMMENT_VIEWS,
   ISSUE_DIVIDER_LINES,
   ISSUE_DIVIDER_SPACINGS,
   ISSUE_EMBED_KINDS,
@@ -33,6 +35,7 @@ interface Props {
     | IssueInsight
     | "title"
     | "attachments"
+    | "comments"
     | "description"
     | "details"
     | "divider"
@@ -156,7 +159,7 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
         <>
           {choice(
             t("view"),
-            config.view ?? "card",
+            ISSUE_BLOCKER_VIEWS.find((view) => view === config.view) ?? "card",
             ISSUE_BLOCKER_VIEWS,
             (option) => t(`view_${option}`),
             // The card is the default, so it isn't stored.
@@ -170,6 +173,35 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
               (option) => t(`warn_${option}`),
               (warn) => set({ warn: warn === "both" ? undefined : warn }),
             )}
+        </>
+      );
+    case "comments":
+      return (
+        <>
+          {choice(
+            t("view"),
+            ISSUE_COMMENT_VIEWS.find((view) => view === config.view) ??
+              "threads",
+            ISSUE_COMMENT_VIEWS,
+            (option) => t(`view_${option}`),
+            // Threads are the default, so they aren't stored.
+            (view) => set({ view: view === "threads" ? undefined : view }),
+          )}
+          {choice(
+            t("replies"),
+            config.replies ?? "last",
+            ISSUE_COMMENT_REPLIES,
+            (option) => t(`replies_${option}`),
+            (replies) =>
+              set({ replies: replies === "last" ? undefined : replies }),
+          )}
+          <div className={styles.group}>
+            <Switch
+              checked={!config.fullText}
+              onChange={(on) => set({ fullText: on ? undefined : true })}
+              label={t("clampLong")}
+            />
+          </div>
         </>
       );
     case "attachments":

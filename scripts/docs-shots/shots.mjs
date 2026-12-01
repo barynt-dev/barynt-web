@@ -117,6 +117,9 @@ export const SHOTS = [
     path: `${W}/issue/NIM-11`,
     size: [1200, 900],
     async run({ page }) {
+      // The comment field rests as one line until it is opened.
+      const folded = page.getByRole("button", { name: /Add a comment/ });
+      if (await folded.count()) await folded.last().click();
       const box = page
         .locator("[data-comment-editor] .ProseMirror, .ProseMirror")
         .last();

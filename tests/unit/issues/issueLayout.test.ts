@@ -1197,3 +1197,21 @@ it("draws the attachments as a card only when asked", () => {
   expect(isIssueCardWidget("attachments", undefined)).toBe(false);
   expect(isIssueCardWidget("attachments", { view: "card" })).toBe(true);
 });
+
+it("draws the comments as a card only when asked", () => {
+  expect(isIssueCardWidget("comments", undefined)).toBe(false);
+  expect(isIssueCardWidget("comments", { view: "card" })).toBe(true);
+});
+
+it("stores the comment widget's view, replies and full text", () => {
+  expect(
+    cleanIssueWidgetConfig({
+      view: "timeline",
+      replies: "all",
+      fullText: true,
+    }),
+  ).toEqual({ view: "timeline", replies: "all", fullText: true });
+  expect(
+    issueWidgetConfigSchema.parse({ view: "thread", replies: "some" }),
+  ).toEqual({});
+});

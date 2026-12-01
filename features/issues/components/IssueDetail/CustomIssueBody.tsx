@@ -252,6 +252,32 @@ export function CustomIssueBody({
             onRefresh={onRefresh}
             active={active}
             showHeading
+            activity={issue.activity}
+            view={
+              (["compact", "timeline"] as const).find(
+                (view) =>
+                  view ===
+                  layout.fields.find(({ field }) => field === key)?.config
+                    ?.view,
+              ) ?? "threads"
+            }
+            repliesMode={
+              layout.fields.find(({ field }) => field === key)?.config
+                ?.replies ?? "last"
+            }
+            fullText={
+              !!layout.fields.find(({ field }) => field === key)?.config
+                ?.fullText
+            }
+            card={
+              heading &&
+              isIssueCardWidget(
+                key,
+                layout.fields.find(({ field }) => field === key)?.config,
+              )
+                ? { name: heading }
+                : undefined
+            }
           />
         );
       case "activity":
@@ -497,6 +523,7 @@ export function CustomIssueBody({
                 ? { kind: issueAddedKind(field), value: entry.config }
                 : field === "title" ||
                     field === "attachments" ||
+                    field === "comments" ||
                     field === "description" ||
                     field === "details" ||
                     field === "subIssues" ||

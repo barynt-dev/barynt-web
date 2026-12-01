@@ -63,6 +63,7 @@ interface Props {
       | IssueInsight
       | "title"
       | "attachments"
+      | "comments"
       | "description"
       | "details"
       | "divider"
