@@ -9,6 +9,7 @@ import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/Segment
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
 import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
+import { backgroundProps } from "@/features/dashboard/widgets";
 import { issueFieldIcon } from "@/features/issues/field-icons";
 import {
   addIssueLayoutTab,
@@ -82,6 +83,7 @@ import { IssueProperties } from "./components/IssueProperties";
 import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
+import { IssueTitleBlock } from "./components/IssueTitleBlock/IssueTitleBlock";
 import { IssueWidgetSettings } from "./components/IssueWidgetSettings/IssueWidgetSettings";
 import type { IssueLayoutControls } from "./IssueLayoutControls";
 import styles from "./issueDetail.module.scss";
@@ -197,9 +199,14 @@ export function CustomIssueBody({
   ) {
     // Only the layout knows a divider; the issue has nothing to say in it.
     if (isIssueDivider(key)) {
-      const name = layout.fields.find(({ field }) => field === key)?.title;
+      const divider = layout.fields.find(({ field }) => field === key);
+      const name = divider?.title;
       return (
-        <div className={styles.issueDivider}>
+        <div
+          className={styles.issueDivider}
+          data-space={divider?.config?.spacing ?? "tight"}
+          data-line={divider?.config?.line ?? "solid"}
+        >
           {name ? <h4>{name}</h4> : <hr />}
         </div>
       );
@@ -217,11 +224,17 @@ export function CustomIssueBody({
     switch (key) {
       case "title":
         return (
-          <IssueTitle
-            title={issue.title}
-            readOnly={readOnly}
-            onPatch={onPatch}
-          />
+          <IssueTitleBlock
+            issue={issue}
+            data={data}
+            config={layout.fields.find(({ field }) => field === key)?.config}
+          >
+            <IssueTitle
+              title={issue.title}
+              readOnly={readOnly}
+              onPatch={onPatch}
+            />
+          </IssueTitleBlock>
         );
       case "comments":
         return (
@@ -252,7 +265,22 @@ export function CustomIssueBody({
 
       // Properties always render as rows; the placement styles them.
       case "details":
-        return <IssueMeta issue={issue} data={data} layout="aside" />;
+        return (
+          <IssueMeta
+            issue={issue}
+            data={data}
+            layout="aside"
+            card={
+              heading &&
+              isIssueCardWidget(
+                key,
+                layout.fields.find(({ field }) => field === key)?.config,
+              )
+                ? { name: heading }
+                : undefined
+            }
+          />
+        );
       case "description":
         return (
           <IssueDescription
@@ -433,9 +461,9 @@ export function CustomIssueBody({
           sizes={entry.group ? [] : issueWidgetSizes(field)}
           colorParts={issueWidgetColorParts(field)}
           backgrounds={!isIssueDivider(field)}
-          // The colour a card or banner has without one chosen.
-          accentFallback={
-            !isIssueCardWidget(field, entry.config)
+          plain={isIssueDivider(field)}
+          cardAccent={(config) =>
+            !isIssueCardWidget(field, config)
               ? undefined
               : field === "blockers"
                 ? "orange"
@@ -444,12 +472,17 @@ export function CustomIssueBody({
                   : "blue"
           }
           content={
-            isIssueAddedField(field) &&
-            (!isIssueInsight(field) || field === "blockers")
-              ? { kind: issueAddedKind(field), value: entry.config }
-              : field === "subIssues" || field === "relations"
-                ? { kind: field, value: entry.config }
-                : undefined
+            isIssueDivider(field)
+              ? { kind: "divider", value: entry.config }
+              : isIssueAddedField(field) &&
+                  (!isIssueInsight(field) || field === "blockers")
+                ? { kind: issueAddedKind(field), value: entry.config }
+                : field === "title" ||
+                    field === "details" ||
+                    field === "subIssues" ||
+                    field === "relations"
+                  ? { kind: field, value: entry.config }
+                  : undefined
           }
           textIsTitle={field === "title"}
           openGroup={
@@ -1434,6 +1467,7 @@ export function CustomIssueBody({
             data-accent={accent}
             data-bg={bare ? undefined : background}
             data-card-bg={bare ? background : undefined}
+            {...backgroundProps(entry, background)}
             data-title-color={titleColor}
             data-icon-color={iconColor}
             data-text-color={textColor}
@@ -1728,6 +1762,7 @@ export function CustomIssueBody({
         data-size={config.size ?? "W"}
         data-accent={config.accent}
         data-bg={config.background}
+        {...backgroundProps(config, config.background)}
         data-title-color={config.titleColor}
         data-icon-color={config.iconColor}
         data-text-color={config.textColor}
@@ -1856,6 +1891,7 @@ export function CustomIssueBody({
         }
         data-accent={look?.accent}
         data-bg={look?.background}
+        {...backgroundProps(look, look?.background)}
         data-title-color={look?.titleColor}
         data-tab-style={look?.style}
         data-tab-stretch={look?.stretch}

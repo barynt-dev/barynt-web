@@ -5,12 +5,16 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
+import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import {
   normalizeEmbedUrl,
   normalizeLinkUrl,
 } from "@/features/dashboard/widgets";
 import {
+  ISSUE_BANNER_WARNINGS,
   ISSUE_BLOCKER_VIEWS,
+  ISSUE_DIVIDER_LINES,
+  ISSUE_DIVIDER_SPACINGS,
   ISSUE_EMBED_KINDS,
   ISSUE_KPI_METRICS,
   ISSUE_LINKS_MAX,
@@ -20,10 +24,18 @@ import {
   type IssueInsight,
   type IssueWidgetConfig,
 } from "@/features/issues/issue-widgets";
+import issueStyles from "../../issueDetail.module.scss";
 import styles from "./issueWidgetSettings.module.scss";
 
 interface Props {
-  kind: IssueCustomKind | IssueInsight | "subIssues" | "relations";
+  kind:
+    | IssueCustomKind
+    | IssueInsight
+    | "title"
+    | "details"
+    | "divider"
+    | "subIssues"
+    | "relations";
   value: IssueWidgetConfig | undefined;
   /** Only the keys that changed. */
   onChange: (patch: IssueWidgetConfig) => void;
@@ -83,14 +95,89 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
   );
 
   switch (kind) {
+    case "divider":
+      return (
+        <>
+          <fieldset className={styles.group}>
+            <legend className={styles.label}>{t("line")}</legend>
+            <div className={styles.lines}>
+              {ISSUE_DIVIDER_LINES.map((line) => (
+                <button
+                  key={line}
+                  type="button"
+                  className={styles.lineChoice}
+                  aria-pressed={(config.line ?? "solid") === line}
+                  // Solid is the default, so it isn't stored.
+                  onClick={() =>
+                    set({ line: line === "solid" ? undefined : line })
+                  }
+                >
+                  {/* The line as the issue draws it. */}
+                  <span
+                    className={issueStyles.issueDivider}
+                    data-line={line}
+                    aria-hidden="true"
+                  />
+                  {t(`line_${line}`)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {choice(
+            t("spacing"),
+            config.spacing ?? "tight",
+            ISSUE_DIVIDER_SPACINGS,
+            (option) => t(`spacing_${option}`),
+            // Tight is the default, so it isn't stored.
+            (spacing) =>
+              set({ spacing: spacing === "tight" ? undefined : spacing }),
+          )}
+        </>
+      );
+    case "title":
+      return (
+        <fieldset className={styles.group}>
+          <legend className={styles.label}>{t("show")}</legend>
+          {(["path", "progress"] as const).map((extra) => (
+            <Switch
+              key={extra}
+              checked={config[extra] ?? false}
+              // Off is the default, so it isn't stored.
+              onChange={(on) => set({ [extra]: on || undefined })}
+              label={t(`show_${extra}`)}
+            />
+          ))}
+        </fieldset>
+      );
     case "blockers":
+      return (
+        <>
+          {choice(
+            t("view"),
+            config.view ?? "card",
+            ISSUE_BLOCKER_VIEWS,
+            (option) => t(`view_${option}`),
+            // The card is the default, so it isn't stored.
+            (view) => set({ view: view === "card" ? undefined : view }),
+          )}
+          {config.view === "banner" &&
+            choice(
+              t("warn"),
+              config.warn ?? "both",
+              ISSUE_BANNER_WARNINGS,
+              (option) => t(`warn_${option}`),
+              (warn) => set({ warn: warn === "both" ? undefined : warn }),
+            )}
+        </>
+      );
+    case "details":
       return choice(
         t("view"),
-        config.view ?? "card",
-        ISSUE_BLOCKER_VIEWS,
+        config.view === "card" ? "card" : "standard",
+        ["standard", "card"] as const,
         (option) => t(`view_${option}`),
-        // The card is the default, so it isn't stored.
-        (view) => set({ view: view === "card" ? undefined : view }),
+        // The plain rows are what they are without asking: not stored.
+        (view) => set({ view: view === "card" ? "card" : undefined }),
       );
     case "subIssues":
     case "relations":

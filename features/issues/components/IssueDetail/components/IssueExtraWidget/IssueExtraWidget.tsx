@@ -13,6 +13,7 @@ import {
 } from "@/features/issues/issue-widget-actions";
 import {
   type IssueAddedField,
+  type IssueBannerWarning,
   type IssueBlockerView,
   type IssueWidgetConfig,
   issueAddedKind,
@@ -64,6 +65,7 @@ export function IssueExtraWidget({
           issue={issue}
           data={data}
           view={config?.view === "table" ? undefined : config?.view}
+          warn={config?.warn}
         />
       );
     case "people":
@@ -327,7 +329,8 @@ function Blockers({
   issue,
   data,
   view = "card",
-}: IssueProps & { view?: IssueBlockerView }) {
+  warn = "both",
+}: IssueProps & { view?: IssueBlockerView; warn?: IssueBannerWarning }) {
   const t = useTranslations("issueWidgets");
   const open = (direction: "incoming" | "outgoing") =>
     issue.relations
@@ -339,7 +342,9 @@ function Blockers({
       )
       .map(({ issue }) => issue);
   const blockedBy = open("incoming");
-  const blocks = isClosed(data, issue.status) ? [] : open("outgoing");
+  // Only the banner can be limited to what holds this issue up.
+  const quiet = view === "banner" && warn === "waiting";
+  const blocks = quiet || isClosed(data, issue.status) ? [] : open("outgoing");
   const sides = [
     { tone: "waiting" as const, rows: blockedBy },
     { tone: "blocking" as const, rows: blocks },

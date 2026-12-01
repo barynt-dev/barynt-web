@@ -19,6 +19,7 @@ import {
   issueLayoutSchema,
   issueLayoutTabGroups,
   issueLayoutTabs,
+  issueShownAccent,
   issueTabGroupShowsIcons,
   issueWidgetColorParts,
   issueWidgetSize,
@@ -39,6 +40,11 @@ import {
   updateIssueTabGroup,
   updateIssueWidget,
 } from "@/features/issues/issue-layout";
+import {
+  cleanIssueWidgetConfig,
+  isIssueCardWidget,
+  issueWidgetConfigSchema,
+} from "@/features/issues/issue-widgets";
 
 it("moves a field into a tab without duplicating it", () => {
   const layout = moveIssueLayoutField(
@@ -1051,4 +1057,116 @@ it("offers insights only while the project shows what they are about", () => {
     true,
   );
   expect(isIssueLayoutFieldVisible("note-1", new Set())).toBe(true);
+});
+
+it("stores the title's extras only while they are on", () => {
+  expect(cleanIssueWidgetConfig({ path: true, progress: undefined })).toEqual({
+    path: true,
+  });
+  const on = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+    config: { path: true },
+  });
+  expect(on.fields.find((e) => e.field === "title")?.config).toEqual({
+    path: true,
+  });
+});
+
+it("keeps what the blocker banner warns about, and drops unknown values", () => {
+  expect(cleanIssueWidgetConfig({ view: "banner", warn: "waiting" })).toEqual({
+    view: "banner",
+    warn: "waiting",
+  });
+  expect(
+    issueWidgetConfigSchema.parse({ view: "banner", warn: "nonsense" }).warn,
+  ).toBeUndefined();
+});
+
+it("keeps a background colour of its own, and drops it again", () => {
+  const colour = (layout: typeof DEFAULT_ISSUE_LAYOUT) =>
+    issueLayoutSchema
+      .parse(JSON.parse(JSON.stringify(layout)))
+      .fields.find((entry) => entry.field === "title")?.backgroundColor;
+  const own = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+    background: "fill",
+    backgroundColor: "red",
+  });
+  expect(colour(own)).toBe("red");
+  expect(
+    colour(updateIssueWidget(own, "title", { backgroundColor: undefined })),
+  ).toBeUndefined();
+});
+
+it("keeps the neutral on-surface colour", () => {
+  const neutral = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+    accent: "onSurface",
+  });
+  expect(
+    issueLayoutSchema
+      .parse(JSON.parse(JSON.stringify(neutral)))
+      .fields.find((entry) => entry.field === "title")?.accent,
+  ).toBe("onSurface");
+});
+
+it("names the colour a widget without an accent is drawn in", () => {
+  expect(issueShownAccent(undefined)).toBe("onSurface");
+  expect(issueShownAccent("tint")).toBe("gray");
+  expect(issueShownAccent("gradient")).toBe("gray");
+  expect(issueShownAccent("fill")).toBe("blue");
+  expect(issueShownAccent("fill", "orange")).toBe("orange");
+});
+
+it("keeps a gradient's second colour and a lowered opacity", () => {
+  const look = (patch: { backgroundOpacity?: number }) =>
+    updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+      background: "gradient",
+      gradientColor: "red",
+      ...patch,
+    });
+  const title = (layout: typeof DEFAULT_ISSUE_LAYOUT) =>
+    issueLayoutSchema
+      .parse(JSON.parse(JSON.stringify(layout)))
+      .fields.find((entry) => entry.field === "title");
+  expect(title(look({ backgroundOpacity: 40 }))).toMatchObject({
+    gradientColor: "red",
+    backgroundOpacity: 40,
+  });
+  // Full strength is the default and isn't stored.
+  expect(
+    title(look({ backgroundOpacity: 100 }))?.backgroundOpacity,
+  ).toBeUndefined();
+  expect(
+    title(look({ backgroundOpacity: 5 }))?.backgroundOpacity,
+  ).toBeUndefined();
+});
+
+it("keeps the strength of a gradient's end apart from its start's", () => {
+  const layout = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+    background: "gradient",
+    gradientColor: "red",
+    gradientOpacity: 50,
+  });
+  const title = issueLayoutSchema
+    .parse(JSON.parse(JSON.stringify(layout)))
+    .fields.find((entry) => entry.field === "title");
+  expect(title?.gradientOpacity).toBe(50);
+  expect(title?.backgroundOpacity).toBeUndefined();
+});
+
+it("colours a divider by its accent only and stores a wider spacing", () => {
+  expect(issueWidgetColorParts("divider-1")).toEqual([]);
+  expect(cleanIssueWidgetConfig({ spacing: "wide" })).toEqual({
+    spacing: "wide",
+  });
+});
+
+it("stores a divider's line style and drops an unknown one", () => {
+  expect(cleanIssueWidgetConfig({ line: "dashed" })).toEqual({
+    line: "dashed",
+  });
+  expect(issueWidgetConfigSchema.parse({ line: "wavy" }).line).toBeUndefined();
+});
+
+it("draws the details as a card only when asked", () => {
+  expect(isIssueCardWidget("details", undefined)).toBe(false);
+  expect(isIssueCardWidget("details", { view: "card" })).toBe(true);
 });

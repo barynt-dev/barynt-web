@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { ACCENTS, type WidgetAccent } from "@/features/dashboard/widgets";
+import {
+  backgroundOpacitySchema,
+  PART_COLORS,
+  type PartColor,
+} from "@/features/dashboard/widgets";
 import {
   DETAIL_FIELD_KEYS,
   type DetailFieldKey,
@@ -121,12 +125,20 @@ export type IssueWidgetLook = {
   size?: IssueWidgetSize;
   /** Shown instead of the field's own name. */
   title?: string;
-  accent?: WidgetAccent;
+  accent?: PartColor;
   background?: IssueWidgetBackground;
   /** Single parts in a colour of their own, instead of following `accent`. */
-  titleColor?: WidgetAccent;
-  iconColor?: WidgetAccent;
-  textColor?: WidgetAccent;
+  /** The background in a colour of its own, instead of the accent. */
+  backgroundColor?: PartColor;
+  /** Where a gradient ends, instead of the plain surface. */
+  gradientColor?: PartColor;
+  /** How strong the background is, in percent; unset is full. */
+  backgroundOpacity?: number;
+  /** The strength of the gradient's second colour, in percent. */
+  gradientOpacity?: number;
+  titleColor?: PartColor;
+  iconColor?: PartColor;
+  textColor?: PartColor;
 };
 
 /** The parts of a widget that take a colour: its header's name and icon, and
@@ -138,11 +150,24 @@ export const ISSUE_WIDGET_COLOR_PARTS = [
 ] as const;
 export type IssueWidgetColorPart = (typeof ISSUE_WIDGET_COLOR_PARTS)[number];
 
+/** The colour an issue's widget is really drawn in while no accent is chosen
+ *  — what its colour picker marks. `card`: the colour of a widget that draws
+ *  its own card. Mirrors the fallbacks in `issueDetail.module.scss`. */
+export function issueShownAccent(
+  background: IssueWidgetBackground | undefined,
+  card?: PartColor,
+): PartColor {
+  if (card) return card;
+  if (background === "fill") return "blue";
+  return background && background !== "none" ? "gray" : "onSurface";
+}
+
 export function issueWidgetColorParts(
   field: IssueLayoutField,
 ): readonly IssueWidgetColorPart[] {
-  // A divider has a name at most; the issue's title has no header, only text.
-  if (isIssueDivider(field)) return ["titleColor"];
+  // The issue's title has no header, only text.
+  // A divider is its line: the accent is all there is to colour.
+  if (isIssueDivider(field)) return [];
   return field === "title" ? ["textColor"] : ISSUE_WIDGET_COLOR_PARTS;
 }
 
@@ -230,6 +255,16 @@ function cleanLook(
     ...(look.accent && { accent: look.accent }),
     // Left out, a widget is bare.
     ...(look.background && { background: look.background }),
+    ...(look.backgroundColor && { backgroundColor: look.backgroundColor }),
+    ...(look.gradientColor && { gradientColor: look.gradientColor }),
+    ...(look.backgroundOpacity &&
+      look.backgroundOpacity < 100 && {
+        backgroundOpacity: look.backgroundOpacity,
+      }),
+    ...(look.gradientOpacity &&
+      look.gradientOpacity < 100 && {
+        gradientOpacity: look.gradientOpacity,
+      }),
     ...(look.titleColor && { titleColor: look.titleColor }),
     ...(look.iconColor && { iconColor: look.iconColor }),
     ...(look.textColor && { textColor: look.textColor }),
@@ -247,6 +282,10 @@ function lookSignature(look: IssueWidgetLook | undefined) {
     look?.title,
     look?.accent,
     look?.background,
+    look?.backgroundColor,
+    look?.gradientColor,
+    look?.backgroundOpacity,
+    look?.gradientOpacity,
     look?.titleColor,
     look?.iconColor,
     look?.textColor,
@@ -319,11 +358,15 @@ function tabLookSignature(look: IssueTabGroupLook | undefined) {
 const widgetLookShape = {
   size: z.enum(ISSUE_WIDGET_SIZES).optional().catch(undefined),
   title: z.string().optional().catch(undefined),
-  accent: z.enum(ACCENTS).optional().catch(undefined),
+  accent: z.enum(PART_COLORS).optional().catch(undefined),
   background: z.enum(ISSUE_WIDGET_BACKGROUNDS).optional().catch(undefined),
-  titleColor: z.enum(ACCENTS).optional().catch(undefined),
-  iconColor: z.enum(ACCENTS).optional().catch(undefined),
-  textColor: z.enum(ACCENTS).optional().catch(undefined),
+  backgroundColor: z.enum(PART_COLORS).optional().catch(undefined),
+  gradientColor: z.enum(PART_COLORS).optional().catch(undefined),
+  backgroundOpacity: backgroundOpacitySchema.optional().catch(undefined),
+  gradientOpacity: backgroundOpacitySchema.optional().catch(undefined),
+  titleColor: z.enum(PART_COLORS).optional().catch(undefined),
+  iconColor: z.enum(PART_COLORS).optional().catch(undefined),
+  textColor: z.enum(PART_COLORS).optional().catch(undefined),
 };
 
 /**
@@ -581,6 +624,10 @@ export const issueLayoutSchema = z
           size: widgetLookShape.size,
           accent: widgetLookShape.accent,
           background: widgetLookShape.background,
+          backgroundColor: widgetLookShape.backgroundColor,
+          gradientColor: widgetLookShape.gradientColor,
+          backgroundOpacity: widgetLookShape.backgroundOpacity,
+          gradientOpacity: widgetLookShape.gradientOpacity,
           titleColor: widgetLookShape.titleColor,
         }),
       )

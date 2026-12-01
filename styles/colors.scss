@@ -76,6 +76,10 @@
   --on-background: rgb(219 228 232);
   --surface: rgb(12 21 24);
   --on-surface: rgb(219 228 232);
+  /* "On surface" as a widget colour: unlike the token above, no filled
+     surface redefines these two. */
+  --neutral: var(--on-surface);
+  --neutral-ink: var(--surface);
   --surface-variant: rgb(58 73 79);
   --on-surface-variant: rgb(185 201 208);
   --outline: rgb(132 147 154);
@@ -149,6 +153,10 @@
   --on-background: rgb(21 29 32);
   --surface: rgb(242 251 255);
   --on-surface: rgb(21 29 32);
+  /* "On surface" as a widget colour: unlike the token above, no filled
+     surface redefines these two. */
+  --neutral: var(--on-surface);
+  --neutral-ink: var(--surface);
   --surface-variant: rgb(213 229 236);
   --on-surface-variant: rgb(58 73 79);
   --outline: rgb(106 121 128);

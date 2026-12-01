@@ -55,7 +55,7 @@ Click **Edit** at the top right, or press and hold a widget for about a second. 
 
 - **Drag** a widget to a new place.
 - Change its **size** with the small buttons beneath it: **S**, **M**, **L**, **T** (tall), **XL** or **W** (full width).
-- Click a widget and, under **Colours**, pick the **Accent** for the whole widget, or colour its **Title**, **Icon** and **Text** one by one. A second click on a part's colour takes it back.
+- Click a widget and, under **Colours**, pick the **Accent**, which colours the whole widget. Then colour its **Background** (where it has one), **Title**, **Icon** and **Text** one by one; picking an accent again resets them. The palette also offers **On surface**, the neutral text colour. A gradient has a thin edge, a **Start colour** and an **End colour**, each with its own **Opacity**. The opacity slider sits under the colours of **Background** (or **Start colour** / **End colour**); the end's appears once it has a colour. A second click on a part's colour takes it back.
 - **Remove** it with the **×** in its corner.
 - **Add** more with _Add widget_.
 

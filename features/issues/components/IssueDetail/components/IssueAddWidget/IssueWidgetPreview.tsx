@@ -13,6 +13,7 @@ import {
   issueLayoutFieldMessage,
 } from "@/features/issues/issue-layout";
 import {
+  type IssueBannerWarning,
   type IssueBlockerView,
   type IssueWidgetConfig,
   isIssueAddedField,
@@ -45,6 +46,7 @@ interface Props {
   inTab?: boolean;
   /** How the blockers show, and on what. */
   view?: IssueBlockerView;
+  warn?: IssueBannerWarning;
   background?: IssueWidgetBackground;
 }
 
@@ -61,6 +63,7 @@ export function IssueWidgetPreview({
   grouped,
   inTab,
   view,
+  warn,
   background,
 }: Props) {
   const t = useTranslations();
@@ -163,6 +166,7 @@ export function IssueWidgetPreview({
       );
     const config: IssueWidgetConfig = {
       view,
+      warn,
       text: t("issueWidgets.sampleNote"),
       links: ["sampleLink_1", "sampleLink_2"].map((key) => ({
         label: t(`issueWidgets.${key as "sampleLink_1"}`),

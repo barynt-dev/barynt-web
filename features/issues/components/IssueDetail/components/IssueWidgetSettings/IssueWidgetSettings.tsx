@@ -9,10 +9,14 @@ import { ModalFooter } from "@/components/ui/layout/Modal/components/ModalFooter
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
-import { ColorParts } from "@/features/dashboard/components/ColorParts/ColorParts";
+import { PartOpacity } from "@/features/dashboard/components/BackgroundOpacity/BackgroundOpacity";
+import {
+  ColorParts,
+  colorPatch,
+} from "@/features/dashboard/components/ColorParts/ColorParts";
 import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
 import dashboard from "@/features/dashboard/components/WidgetSettings/widgetSettings.module.scss";
-import type { WidgetAccent } from "@/features/dashboard/widgets";
+import type { PartColor } from "@/features/dashboard/widgets";
 import { ISSUE_GROUP_ICONS } from "@/features/issues/field-icons";
 import {
   ISSUE_LAYOUT_TAB_NAME_MAX,
@@ -25,6 +29,7 @@ import {
   type IssueWidgetColorPart,
   type IssueWidgetLook,
   type IssueWidgetSize,
+  issueShownAccent,
 } from "@/features/issues/issue-layout";
 import type {
   IssueCustomKind,
@@ -53,11 +58,22 @@ interface Props {
   colorParts: readonly IssueWidgetColorPart[];
   /** A custom widget's own content, with the kind it is. */
   content?: {
-    kind: IssueCustomKind | IssueInsight | "subIssues" | "relations";
+    kind:
+      | IssueCustomKind
+      | IssueInsight
+      | "title"
+      | "details"
+      | "divider"
+      | "subIssues"
+      | "relations";
     value: IssueWidgetConfig | undefined;
   };
-  /** The colour a widget has without choosing one. */
-  accentFallback?: WidgetAccent;
+  /** The colour of a card or banner without a chosen one, for the content
+   *  settings as they are now; `undefined` while it draws none. */
+  cardAccent?: (config: IssueWidgetConfig) => PartColor | undefined;
+  /** A widget without a colour of its own until one is chosen, such as a
+   *  divider: nothing is marked, and a second click takes the colour back. */
+  plain?: boolean;
   /** `false` for a widget that never has a card, such as a divider. */
   backgrounds?: boolean;
   /** The issue's title: its text is what a person calls "the title". */
@@ -92,7 +108,8 @@ export function IssueWidgetSettings({
   sizes,
   colorParts,
   backgrounds = true,
-  accentFallback = "gray",
+  cardAccent,
+  plain = false,
   content,
   textIsTitle = false,
   sheet,
@@ -115,6 +132,9 @@ export function IssueWidgetSettings({
     onChange(patch);
   };
   const background = value.background ?? "none";
+  // The content settings as chosen here: a change of view changes the card.
+  const [config, setConfig] = useState(content?.value ?? {});
+  const card = cardAccent?.(config);
   const [tabNames, setTabNames] = useState(tabs?.names ?? []);
 
   /** A labelled row of choices. */
@@ -167,6 +187,7 @@ export function IssueWidgetSettings({
             kind={content.kind}
             value={content.value}
             onChange={(config) => {
+              setConfig((current) => ({ ...current, ...config }));
               onChange({ config });
               // A list turned into a card starts with the card's gradient.
               if (
@@ -356,7 +377,9 @@ export function IssueWidgetSettings({
                   type="button"
                   className={`${dashboard.bgChoice} ${widgetStyles.accent}`}
                   data-bg={bg}
-                  data-accent={value.accent ?? accentFallback}
+                  data-accent={value.accent ?? issueShownAccent(bg, card)}
+                  data-bg-color={value.backgroundColor}
+                  data-gradient-color={value.gradientColor}
                   aria-pressed={background === bg}
                   // "None" is the default, so it isn't stored.
                   onClick={() =>
@@ -373,16 +396,31 @@ export function IssueWidgetSettings({
         )}
 
         <ColorParts
+          // The accent first: it colours everything, the rest refines it. A
+          // background of its own only where the widget has one.
+          parts={[
+            "accent",
+            ...(backgrounds && background !== "none"
+              ? (["backgroundColor"] as const)
+              : []),
+            ...(backgrounds && background === "gradient"
+              ? (["gradientColor"] as const)
+              : []),
+            ...(textIsTitle ? (["textColor"] as const) : colorParts),
+          ]}
           // The issue's title is what a person calls "the title".
-          parts={
-            textIsTitle ? ["textColor", "accent"] : ["accent", ...colorParts]
-          }
           labels={
             textIsTitle ? { textColor: tw("color_titleColor") } : undefined
           }
           value={value}
-          accentFallback={accentFallback}
-          onChange={(part, color) => set({ [part]: color })}
+          accentFallback={
+            plain ? undefined : issueShownAccent(background, card)
+          }
+          clearable={plain}
+          onChange={(part, color) => set(colorPatch(part, color))}
+          extra={(part) => (
+            <PartOpacity part={part} value={value} onChange={set} />
+          )}
         />
       </ModalBody>
 

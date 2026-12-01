@@ -30,7 +30,8 @@ import { FilterEditor } from "@/features/issues/components/Topbar/components/Fil
 import type { FilterLabelLookups } from "@/features/issues/components/Topbar/filterLabels";
 import { EMPTY_FILTER, type IssueFilter } from "@/features/issues/filter";
 import { useModal } from "@/lib/context";
-import { ColorParts } from "../ColorParts/ColorParts";
+import { PartOpacity } from "../BackgroundOpacity/BackgroundOpacity";
+import { ColorParts, colorPatch } from "../ColorParts/ColorParts";
 import widgetStyles from "../Widget/widget.module.scss";
 import styles from "../WidgetSettings/widgetSettings.module.scss";
 import { BlocksEditor } from "./BlocksEditor";
@@ -306,6 +307,8 @@ export function WidgetForm({
                 className={`${styles.bgChoice} ${widgetStyles.accent}`}
                 data-bg={bg}
                 data-accent={accentOf(widget)}
+                data-bg-color={config.backgroundColor}
+                data-gradient-color={config.gradientColor}
                 aria-pressed={(config.background ?? "plain") === bg}
                 disabled={disabled}
                 title={disabled ? t("fillNotHere") : undefined}
@@ -320,10 +323,24 @@ export function WidgetForm({
       </fieldset>
 
       <ColorParts
-        parts={["accent", "titleColor", "iconColor", "textColor"]}
+        parts={[
+          "accent",
+          ...((config.background ?? "plain") !== "plain"
+            ? (["backgroundColor"] as const)
+            : []),
+          ...(config.background === "gradient"
+            ? (["gradientColor"] as const)
+            : []),
+          "titleColor",
+          "iconColor",
+          "textColor",
+        ]}
         value={widget.config}
         accentFallback={accentOf(widget)}
-        onChange={(part, color) => set({ [part]: color })}
+        onChange={(part, color) => set(colorPatch(part, color))}
+        extra={(part) => (
+          <PartOpacity part={part} value={config} onChange={set} />
+        )}
       />
     </>
   );

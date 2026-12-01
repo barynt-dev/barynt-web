@@ -1,3 +1,4 @@
+@use "part-colors" as parts;
 .body {
   display: flex;
   flex-direction: column;
@@ -101,7 +102,7 @@
   &[data-bg="tint"] {
     background: color-mix(
       in srgb,
-      var(--accent) 14%,
+      var(--bg-accent, var(--accent)) 14%,
       var(--surface-container-low)
     );
   }
@@ -110,22 +111,22 @@
   &[data-bg="tint"][data-accent="gray"] {
     background: color-mix(
       in srgb,
-      var(--accent) 6%,
+      var(--bg-accent, var(--accent)) 6%,
       var(--surface-container-low)
     );
   }
 
   &[data-bg="gradient"] {
-    background: linear-gradient(
-      150deg,
-      color-mix(in srgb, var(--accent) 34%, var(--surface-container-low)),
-      var(--surface-container-low) 75%
+    background: parts.fade(
+      var(--bg-accent, var(--accent)),
+      var(--surface-container-low)
     );
+    box-shadow: parts.edge(var(--bg-accent, var(--accent)));
   }
 
   &[data-bg="fill"] {
     border-color: transparent;
-    background: var(--accent);
+    background: var(--bg-accent, var(--accent));
     color: rgb(11 16 18);
   }
 
@@ -308,4 +309,45 @@
   height: 0.5rem;
   border-radius: 50%;
   background: var(--accent);
+}
+
+.bgChoice[data-bg="fill"]:is(
+  [data-bg-color="onSurface"],
+  [data-accent="onSurface"]:not([data-bg-color])
+) {
+  color: var(--neutral-ink);
+}
+
+/* Up to six parts: they wrap instead of scrolling out of the panel. */
+.colorParts [role="radiogroup"] {
+  flex-wrap: wrap;
+  height: auto;
+
+  > * {
+    min-height: calc(var(--control-h) - 0.5rem);
+  }
+}
+
+.opacity {
+  margin-block-start: 0.75rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+
+  > span {
+    grid-column: 1 / -1;
+  }
+
+  > input {
+    width: 100%;
+    min-height: var(--touch-min);
+    accent-color: var(--primary);
+  }
+
+  > output {
+    min-width: 3.5em;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
 }

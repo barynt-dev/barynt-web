@@ -83,16 +83,38 @@ export const ISSUE_EMBED_KINDS = ["website", "image"] as const;
 export const ISSUE_BLOCKER_VIEWS = ["card", "banner", "list"] as const;
 export type IssueBlockerView = (typeof ISSUE_BLOCKER_VIEWS)[number];
 
+/** What the blocker banner warns about: both directions, or only that the
+ *  issue itself is blocked. */
+export const ISSUE_BANNER_WARNINGS = ["both", "waiting"] as const;
+export type IssueBannerWarning = (typeof ISSUE_BANNER_WARNINGS)[number];
+
+/** The room around a divider's line; `tight` unless chosen otherwise. */
+export const ISSUE_DIVIDER_SPACINGS = ["tight", "normal", "wide"] as const;
+
+/** How a divider's line is drawn; `solid` unless chosen otherwise. `none`
+ *  leaves the room (and the heading) without a line. */
+export const ISSUE_DIVIDER_LINES = [
+  "solid",
+  "dashed",
+  "dotted",
+  "double",
+  "thick",
+  "fade",
+  "dots",
+  "none",
+] as const;
+
 /** Whether a widget draws a card (or banner) of its own, which then takes
- *  its background: the blockers unless set to a list, sub-issues and
- *  relations only when set to a card. */
+ *  its background: the blockers unless set to a list, sub-issues, relations
+ *  and details only when set to a card. */
 export function isIssueCardWidget(
   field: string,
   config: IssueWidgetConfig | undefined,
 ): boolean {
   if (field === "blockers") return config?.view !== "list";
   return (
-    (field === "subIssues" || field === "relations") && config?.view === "card"
+    (field === "subIssues" || field === "relations" || field === "details") &&
+    config?.view === "card"
   );
 }
 
@@ -125,6 +147,14 @@ export const issueWidgetConfigSchema = z.object({
   embed: z.enum(ISSUE_EMBED_KINDS).optional().catch(undefined),
   source: z.enum(ISSUE_LIST_SOURCES).optional().catch(undefined),
   metric: z.enum(ISSUE_KPI_METRICS).optional().catch(undefined),
+  warn: z.enum(ISSUE_BANNER_WARNINGS).optional().catch(undefined),
+  // `tight` is the default and isn't stored.
+  spacing: z.enum(ISSUE_DIVIDER_SPACINGS).optional().catch(undefined),
+  // `solid` is the default and isn't stored.
+  line: z.enum(ISSUE_DIVIDER_LINES).optional().catch(undefined),
+  // The title's extras: the path above it, the sub-issue bar below it.
+  path: z.literal(true).optional().catch(undefined),
+  progress: z.literal(true).optional().catch(undefined),
   // Sub-issues and relations add `table`, their classic list.
   view: z
     .enum([...ISSUE_BLOCKER_VIEWS, "table"])

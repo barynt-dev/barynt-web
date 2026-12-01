@@ -3,21 +3,48 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
-import { ACCENTS, type WidgetAccent } from "@/features/dashboard/widgets";
+import { PART_COLORS, type PartColor } from "@/features/dashboard/widgets";
 import widgetStyles from "../Widget/widget.module.scss";
 import styles from "../WidgetSettings/widgetSettings.module.scss";
 
-export type ColorPart = "accent" | "titleColor" | "iconColor" | "textColor";
+export type ColorPart =
+  | "accent"
+  | "backgroundColor"
+  | "gradientColor"
+  | "titleColor"
+  | "iconColor"
+  | "textColor";
+
+/** What picking a colour changes. The accent colours the whole widget, so it
+ *  takes every single part back with it. */
+export function colorPatch(
+  part: ColorPart,
+  color: PartColor | undefined,
+): Partial<Record<ColorPart, PartColor | undefined>> {
+  if (part !== "accent") return { [part]: color };
+  return {
+    accent: color,
+    backgroundColor: undefined,
+    gradientColor: undefined,
+    titleColor: undefined,
+    iconColor: undefined,
+    textColor: undefined,
+  };
+}
 
 interface Props {
   /** The parts that take a colour, in the order shown. */
   parts: readonly ColorPart[];
-  value: Partial<Record<ColorPart, WidgetAccent>>;
-  onChange: (part: ColorPart, color: WidgetAccent | undefined) => void;
+  value: Partial<Record<ColorPart, PartColor>>;
+  onChange: (part: ColorPart, color: PartColor | undefined) => void;
   /** The accent a widget has without choosing one, shown as picked. */
-  accentFallback: WidgetAccent;
+  accentFallback: PartColor | undefined;
+  /** A second click takes the accent back too, not only a single part. */
+  clearable?: boolean;
   /** Own names for single parts. */
   labels?: Partial<Record<ColorPart, string>>;
+  /** More settings of the selected part, under its colours. */
+  extra?: (part: ColorPart) => React.ReactNode;
 }
 
 /**
@@ -29,15 +56,26 @@ export function ColorParts({
   value,
   onChange,
   accentFallback,
+  clearable = false,
   labels,
+  extra,
 }: Props) {
   const t = useTranslations("widgets");
   const [selected, setSelected] = useState<ColorPart>(parts[0]);
   const part = parts.includes(selected) ? selected : parts[0];
-  const color = value[part] ?? (part === "accent" ? accentFallback : undefined);
+  // The accent and the background always have a colour in effect: without
+  // one of its own, the background is the accent's. A title, icon or text
+  // without one follows the widget's style, which no swatch stands for.
+  const color =
+    value[part] ??
+    (part === "accent"
+      ? accentFallback
+      : part === "backgroundColor"
+        ? (value.accent ?? accentFallback)
+        : undefined);
 
   return (
-    <fieldset className={styles.field}>
+    <fieldset className={`${styles.field} ${styles.colorParts}`}>
       <legend className={styles.label}>{t("colors")}</legend>
       <SegmentedControl
         variant="surface"
@@ -45,7 +83,12 @@ export function ColorParts({
         onChange={(next) => setSelected(next as ColorPart)}
         items={parts.map((id) => ({
           value: id,
-          label: labels?.[id] ?? t(`color_${id}`),
+          label:
+            labels?.[id] ??
+            // With a gradient the background is where it starts.
+            (id === "backgroundColor" && parts.includes("gradientColor")
+              ? t("color_gradientStart")
+              : t(`color_${id}`)),
           // A part that has a colour of its own shows it as a dot.
           icon: value[id] && (
             <span
@@ -57,7 +100,7 @@ export function ColorParts({
         }))}
       />
       <div className={styles.swatches}>
-        {ACCENTS.map((accent) => (
+        {PART_COLORS.map((accent) => (
           <button
             key={accent}
             type="button"
@@ -71,7 +114,7 @@ export function ColorParts({
             onClick={() =>
               onChange(
                 part,
-                part !== "accent" && value[part] === accent
+                (clearable || part !== "accent") && value[part] === accent
                   ? undefined
                   : accent,
               )
@@ -79,6 +122,8 @@ export function ColorParts({
           />
         ))}
       </div>
+      {!color && <span className={styles.help}>{t("colorFollows")}</span>}
+      {extra?.(part)}
     </fieldset>
   );
 }

@@ -190,7 +190,8 @@
    grows along with it, until the content settles at `--detail-content-w`
    and sits centered — the same calculation as in the panel (`.body`). */
 .page .main {
-  gap: 1.625rem;
+  --issue-section-gap: 1.625rem;
+  gap: var(--issue-section-gap);
   padding: 2rem
     max(var(--detail-pad-x), calc((100% - var(--detail-content-w)) / 2)) 4rem;
 }
@@ -327,7 +328,8 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 1.625rem;
+  --issue-section-gap: 1.625rem;
+  gap: var(--issue-section-gap);
   min-height: 0;
   padding: 1.625rem
     max(var(--detail-pad-x), calc((100% - var(--detail-content-w)) / 2)) 2.75rem;
@@ -347,7 +349,8 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 1.375rem;
+  --issue-section-gap: 1.375rem;
+  gap: var(--issue-section-gap);
   min-width: 0;
   padding: 1.625rem var(--detail-pad-x) 2.25rem;
   overflow-y: auto;
@@ -1638,12 +1641,14 @@
   }
 
   .body {
-    gap: 1.375rem;
+    --issue-section-gap: 1.375rem;
+    gap: var(--issue-section-gap);
     padding-top: 1.25rem;
   }
 
   .page .main {
-    gap: 1.375rem;
+    --issue-section-gap: 1.375rem;
+    gap: var(--issue-section-gap);
     padding: 1.25rem var(--detail-pad-x) 2rem;
   }
 
@@ -1976,15 +1981,21 @@
   background: var(--widget-fill);
 
   &[data-bg="tint"] {
-    background: color-mix(in srgb, var(--accent) 16%, var(--widget-fill));
+    background: color-mix(
+      in srgb,
+      var(--bg-accent, var(--accent)) #{parts.strength(16%)},
+      var(--widget-fill)
+    );
   }
 
   &[data-bg="gradient"] {
-    background: linear-gradient(
+    background: parts.fade(
+      var(--bg-accent, var(--accent)),
+      transparent,
       150deg,
-      color-mix(in srgb, var(--accent) 34%, transparent),
-      var(--widget-fill) 75%
+      var(--widget-fill)
     );
+    box-shadow: parts.edge(var(--bg-accent, var(--accent)));
   }
 }
 
@@ -2194,9 +2205,14 @@
   --issue-layout-title-spacing: 1rem;
 }
 
+/* Only under a bare title: one on a background is a card like the others and
+   keeps the grid's spacing. */
 :is(.main, .body)
   > .issueLayoutRegion
-  > :is([data-layout-field="title"], [data-layout-placeholder-field="title"]) {
+  > :is(
+    [data-layout-field="title"],
+    [data-layout-placeholder-field="title"]
+  ):not([data-bg="tint"], [data-bg="gradient"], [data-bg="fill"]) {
   &:has(
       ~ :is(
           .issueLayoutField:not(
@@ -3038,6 +3054,12 @@
    choice reaches its members through the custom properties. */
 :is(.issueLayoutField, .issuePropertyGroup, .issueTabGroup) {
   @include parts.part-colors;
+  @include parts.bg-colors;
+}
+
+/* A filled blocker or relation card: part colours as on a filled widget. */
+.issueLayoutField[data-card-bg="fill"] {
+  --part-share: 30%;
 }
 
 /* Unset, each `var()` falls back to what the part inherits anyway. */
@@ -3472,6 +3494,8 @@
 .issuePropertyGroup.issuePropertyGroup[data-bg="fill"],
 .issueTabGroup.issueTabGroup.issueTabGroup[data-bg="fill"] {
   --ink: rgb(11 16 18);
+  /* A chosen part colour sits on a colour here: mostly ink, a hint of hue. */
+  --part-share: 30%;
   --on-surface: var(--ink);
   --on-surface-variant: rgb(0 0 0 / 0.68);
   --outline: rgb(0 0 0 / 0.55);
@@ -3491,8 +3515,8 @@
 
   background: linear-gradient(
     160deg,
-    color-mix(in srgb, var(--accent) 86%, white),
-    var(--accent)
+    parts.solid(var(--bg-accent, var(--accent)), 86%),
+    parts.solid(var(--bg-accent, var(--accent)))
   );
   color: var(--ink);
 
@@ -3529,8 +3553,14 @@
   .issueLayoutField.issueLayoutField[data-widget-framed],
   .issuePropertyGroup.issuePropertyGroup,
   .issueTabGroup.issueTabGroup
-)[data-bg="tint"]:is([data-accent="gray"], :not([data-accent])) {
-  background: color-mix(in oklab, var(--on-surface) 3%, transparent);
+)[data-bg="tint"]:is([data-accent="gray"], :not([data-accent])):not(
+  [data-bg-color]
+) {
+  background: color-mix(
+    in oklab,
+    var(--on-surface) #{parts.strength(3%)},
+    transparent
+  );
 }
 
 /* Holding a widget opens edit mode. */
@@ -3540,21 +3570,83 @@
 
 /* A divider: a line across its area, with a heading if it has one. No card. */
 .issueDivider {
-  --divider-line: color-mix(
-    in oklab,
-    var(--accent) 55%,
-    var(--outline-variant)
-  );
+  --divider-line: var(--outline-variant);
 
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-height: 1.375rem;
+
+  /* Tight is the grid's own gap and the line, nothing more. */
+  &[data-space="normal"] {
+    padding-block: 0.5rem;
+  }
+
+  &[data-space="wide"] {
+    padding-block: 1.25rem;
+  }
+
+  [data-accent] & {
+    --divider-line: color-mix(
+      in oklab,
+      var(--accent) 55%,
+      var(--outline-variant)
+    );
+  }
 
   &::after {
     content: "";
     flex: 1;
     border-block-start: 1px solid var(--divider-line);
+  }
+
+  &[data-line="dashed"]::after {
+    border-block-start-style: dashed;
+  }
+
+  &[data-line="dotted"]::after {
+    border-block-start: 2px dotted var(--divider-line);
+  }
+
+  &[data-line="double"]::after {
+    border-block-start: 3px double var(--divider-line);
+  }
+
+  &[data-line="thick"]::after {
+    height: 4px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--divider-line);
+  }
+
+  /* Runs out towards the end; without a heading, towards both ends. */
+  &[data-line="fade"]::after {
+    height: 1px;
+    border: 0;
+    background: linear-gradient(90deg, var(--divider-line), transparent);
+  }
+
+  &[data-line="fade"]:not(:has(> h4))::after {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--divider-line) 30% 70%,
+      transparent
+    );
+  }
+
+  /* Three dots in the middle of the room that is left. */
+  &[data-line="dots"]::after {
+    content: "\2022\2022\2022";
+    border: 0;
+    color: var(--divider-line);
+    line-height: 1;
+    letter-spacing: 0.75em;
+    text-align: center;
+    text-indent: 0.75em;
+  }
+
+  &[data-line="none"]::after {
+    border: 0;
   }
 
   /* Without a heading the line below is all there is to see. */
@@ -3578,10 +3670,6 @@
   [data-accent] & > h4 {
     color: var(--accent);
   }
-
-  [data-title-color] & > h4 {
-    color: var(--part-title);
-  }
 }
 
 /* While arranging, a thin line still needs something to take hold of. */
@@ -3589,8 +3677,17 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 2.5rem;
+  min-height: 2rem;
   padding-inline: 0.75rem;
+
+  /* Taller with more room around the line, so the choice shows here too. */
+  &:has([data-space="normal"]) {
+    min-height: 3rem;
+  }
+
+  &:has([data-space="wide"]) {
+    min-height: 4.5rem;
+  }
 }
 
 /* An added widget with nothing to say stays out of the way, until someone
@@ -3655,6 +3752,10 @@
   }
 }
 
+.relationCard[data-tone="details"] {
+  --tone: var(--chart-1);
+}
+
 [data-layout-field][data-accent] .relationCard[data-tone] {
   --tone: var(--accent);
 }
@@ -3688,18 +3789,18 @@
 }
 
 [data-layout-field][data-card-bg="tint"] .relationCard {
-  background: color-mix(in srgb, var(--tone) 16%, var(--surface-container-low));
+  background: color-mix(
+    in srgb,
+    var(--bg-accent, var(--tone)) #{parts.strength(16%)},
+    var(--surface-container-low)
+  );
 }
 
 [data-layout-field][data-card-bg="gradient"] .relationCard {
   background:
-    linear-gradient(
-      150deg,
-      color-mix(in srgb, var(--tone) 34%, transparent),
-      transparent 75%
-    ),
+    parts.fade(var(--bg-accent, var(--tone)), transparent),
     var(--surface-container-low);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent);
+  box-shadow: parts.edge(var(--bg-accent, var(--tone)));
 }
 
 [data-layout-field][data-card-bg="fill"] .relationCard {
@@ -3713,8 +3814,8 @@
 
   background: linear-gradient(
     160deg,
-    color-mix(in srgb, var(--tone) 86%, white),
-    var(--tone)
+    parts.solid(var(--bg-accent, var(--tone)), 86%),
+    parts.solid(var(--bg-accent, var(--tone)))
   );
   color: var(--on-surface);
 
@@ -3736,4 +3837,78 @@
   .relationCardBar > span {
     background: var(--on-surface);
   }
+}
+
+/* Filled with "on surface": the writing flips to the surface colour. Doubled
+   classes to sit over the fill rule above. */
+:is(
+  .issueLayoutField.issueLayoutField,
+  .issuePropertyGroup.issuePropertyGroup,
+  .issueTabGroup.issueTabGroup.issueTabGroup
+)[data-bg="fill"]:is(
+  [data-bg-color="onSurface"],
+  [data-accent="onSurface"]:not([data-bg-color])
+) {
+  @include parts.neutral-fill;
+}
+
+[data-layout-field][data-card-bg="fill"]:is(
+    [data-bg-color="onSurface"],
+    [data-accent="onSurface"]:not([data-bg-color])
+  )
+  .relationCard.relationCard {
+  @include parts.neutral-fill;
+}
+
+/* A faint full colour: the surface shows through, so no dark ink. The
+   repeated attribute puts it over the fill's own rules. */
+:is(
+  .issueLayoutField.issueLayoutField,
+  .issuePropertyGroup.issuePropertyGroup,
+  .issueTabGroup.issueTabGroup.issueTabGroup
+)[data-bg="fill"][data-bg-faint][data-bg-faint][data-bg-faint] {
+  --part-share: 82%;
+
+  @include parts.contrast-fill(var(--neutral), var(--neutral-ink));
+}
+
+.issueLayoutField[data-card-bg="fill"][data-bg-faint][data-bg-faint][data-bg-faint] {
+  --part-share: 82%;
+
+  .relationCard.relationCard {
+    @include parts.contrast-fill(var(--neutral), var(--neutral-ink));
+  }
+}
+
+/* A tab group on a background is a card among cards: as far from the widgets
+   above as they are from each other. */
+:is(.main, .body)
+  > .issueTabGroup:is(
+    [data-bg="tint"],
+    [data-bg="gradient"],
+    [data-bg="fill"]
+  ) {
+  margin-block-start: calc(0.75rem - var(--issue-section-gap));
+}
+
+/* The details as a card: each row on a ground of its own, like the issues in
+   the sub-issues' card. */
+.metaCardRows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.issueLayoutField[data-layout-field="details"] .relationCard .row {
+  min-height: 2.5rem;
+  margin: 0;
+  padding-inline: 0.75rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--on-surface) 5%, transparent);
+}
+
+.issueLayoutField[data-layout-field="details"][data-card-bg="fill"]
+  .relationCard
+  .row {
+  background: rgb(255 255 255 / 0.4);
 }

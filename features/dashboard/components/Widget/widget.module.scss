@@ -33,17 +33,19 @@
   &[data-bg="tint"] {
     background: color-mix(
       in srgb,
-      var(--accent) 14%,
+      var(--bg-accent, var(--accent)) #{parts.strength(14%)},
       var(--surface-container-low)
     );
   }
 
   &[data-bg="gradient"] {
-    background: linear-gradient(
-      150deg,
-      color-mix(in srgb, var(--accent) 34%, var(--surface-container-low)),
-      var(--surface-container-low) 75%
+    background: parts.fade(
+      var(--bg-accent, var(--accent)),
+      var(--surface-container-low)
     );
+    box-shadow:
+      parts.edge(var(--bg-accent, var(--accent))),
+      0 0.5rem 1.5rem rgb(0 0 0 / 0.14);
   }
 
   /* Full color: text turns dark, quiet parts become translucent ink. */
@@ -52,11 +54,13 @@
     --spark: rgb(0 0 0 / 0.55);
     --track: rgb(0 0 0 / 0.16);
     --rule: rgb(0 0 0 / 0.12);
+    /* A chosen part colour sits on a colour here: mostly ink. */
+    --part-share: 30%;
 
     background: linear-gradient(
       160deg,
-      color-mix(in srgb, var(--accent) 86%, white),
-      var(--accent)
+      parts.solid(var(--bg-accent, var(--accent)), 86%),
+      parts.solid(var(--bg-accent, var(--accent)))
     );
     color: var(--ink);
   }
@@ -100,6 +104,9 @@
   }
   &[data-accent="gray"] {
     --accent: #8a949a;
+  }
+  &[data-accent="onSurface"] {
+    --accent: var(--neutral);
   }
 }
 
@@ -2448,6 +2455,11 @@
   @include parts.part-colors;
 }
 
+.widget,
+.accent {
+  @include parts.bg-colors;
+}
+
 .head > .title {
   color: var(--part-title, inherit);
 }
@@ -2467,10 +2479,22 @@
 }
 
 /* A grey tint stays as dark as the coloured ones. */
-.widget[data-bg="tint"][data-accent="gray"] {
+.widget[data-bg="tint"][data-accent="gray"]:not([data-bg-color]) {
   background: color-mix(
     in srgb,
-    var(--accent) 6%,
+    var(--accent) #{parts.strength(6%)},
     var(--surface-container-low)
   );
+}
+
+.widget[data-bg="fill"]:is(
+  [data-bg-color="onSurface"],
+  [data-accent="onSurface"]:not([data-bg-color])
+) {
+  @include parts.neutral-fill;
+}
+
+/* A faint full colour: the surface shows through, so no dark ink. */
+.widget.widget[data-bg="fill"][data-bg-faint] {
+  @include parts.contrast-fill(var(--neutral), var(--neutral-ink));
 }

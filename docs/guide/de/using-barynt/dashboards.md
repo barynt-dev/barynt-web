@@ -55,7 +55,7 @@ Klicke oben rechts auf **Bearbeiten** oder halte ein Widget etwa eine Sekunde ge
 
 - Ein Widget an eine neue Stelle **ziehen**.
 - Seine **Größe** mit den kleinen Schaltflächen darunter ändern: **S**, **M**, **L**, **T** (hoch), **XL** oder **W** (volle Breite).
-- Ein Widget anklicken und unter **Farben** den **Akzent** für das ganze Widget wählen oder einzeln **Titel**, **Symbol** und **Text** färben. Ein zweiter Klick auf die Farbe eines Teils nimmt sie wieder zurück.
+- Ein Widget anklicken und unter **Farben** den **Akzent** wählen, er färbt das ganze Widget. Danach lassen sich **Hintergrund** (außer bei **Standard** ohne Fläche), **Titel**, **Symbol** und **Text** einzeln färben; ein neuer Akzent setzt sie zurück. Die Palette bietet außerdem **On surface**, die neutrale Textfarbe. Ein Verlauf hat einen dünnen Rahmen und eine **Startfarbe** und **Endfarbe** mit jeweils eigener **Deckkraft**. Der Deckkraft-Regler steht unter den Farben des Reiters **Hintergrund** bzw. **Startfarbe**/**Endfarbe**; die der Endfarbe erscheint, sobald sie eine Farbe hat. Ein zweiter Klick auf die Farbe eines Teils nimmt sie wieder zurück.
 - Es mit dem **×** in der Ecke **entfernen**.
 - Mit _Widget hinzufügen_ weitere **hinzufügen**.
 

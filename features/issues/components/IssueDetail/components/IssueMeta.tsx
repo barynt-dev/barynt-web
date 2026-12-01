@@ -11,11 +11,14 @@ import { useTimeAgo } from "@/lib/utils/useTimeAgo";
 import type { Issue } from "@/types";
 import styles from "../issueDetail.module.scss";
 import type { IssueDetailLayout } from "../types";
+import { RelationCard } from "./IssueRelations";
 
 interface IssueMetaProps {
   issue: Issue;
   data: IssueComposerData;
   layout: IssueDetailLayout;
+  /** As a card like the sub-issues', under this name. */
+  card?: { name: string };
 }
 
 /** Labeled row: name on the left, value on the right. */
@@ -43,7 +46,7 @@ function Row({
  * the attributes sidebar it closes things out without a heading — the
  * divider above it already separates it.
  */
-export function IssueMeta({ issue, data, layout }: IssueMetaProps) {
+export function IssueMeta({ issue, data, layout, card }: IssueMetaProps) {
   const { members, projects } = data;
   const t = useTranslations();
   const format = useFormatter();
@@ -109,6 +112,18 @@ export function IssueMeta({ issue, data, layout }: IssueMetaProps) {
       </Row>
     </>
   );
+
+  if (card)
+    return (
+      <RelationCard
+        tone="details"
+        icon="lucide:info"
+        title={card.name}
+        summary={project ? `${project.prefix}-${issue.key}` : ""}
+      >
+        <div className={styles.metaCardRows}>{rows}</div>
+      </RelationCard>
+    );
 
   if (layout === "aside") return rows;
 

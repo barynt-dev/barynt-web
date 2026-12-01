@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { WidgetData } from "@/features/dashboard/types";
 import {
   accentOf,
+  backgroundProps,
   blockWidget,
   labelsOf,
   WIDGETS,
@@ -146,6 +147,7 @@ export function Widget({
       className={styles.widget}
       data-accent={accentOf(widget)}
       data-bg={widget.config.background ?? "plain"}
+      {...backgroundProps(widget.config, widget.config.background)}
       data-title-color={widget.config.titleColor}
       data-icon-color={widget.config.iconColor}
       data-text-color={widget.config.textColor}

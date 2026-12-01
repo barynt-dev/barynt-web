@@ -1,3 +1,4 @@
+@use "part-colors" as parts;
 @use "breakpoints" as bp;
 
 /* Colours set on the widget reach these through inheritance and the
@@ -168,19 +169,19 @@
 
 [data-layout-field="blockers"][data-card-bg="tint"]
   :is(.blockerCard, .blockerBanner) {
-  background: color-mix(in srgb, var(--tone) 16%, var(--surface-container-low));
+  background: color-mix(
+    in srgb,
+    var(--bg-accent, var(--tone)) #{parts.strength(16%)},
+    var(--surface-container-low)
+  );
 }
 
 [data-layout-field="blockers"][data-card-bg="gradient"]
   :is(.blockerCard, .blockerBanner) {
   background:
-    linear-gradient(
-      150deg,
-      color-mix(in srgb, var(--tone) 34%, transparent),
-      transparent 75%
-    ),
+    parts.fade(var(--bg-accent, var(--tone)), transparent),
     var(--surface-container-low);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent);
+  box-shadow: parts.edge(var(--bg-accent, var(--tone)));
 }
 
 /* Full colour: dark ink on the tone, as every filled widget. */
@@ -193,14 +194,14 @@
 
   background: linear-gradient(
     160deg,
-    color-mix(in srgb, var(--tone) 86%, white),
-    var(--tone)
+    parts.solid(var(--bg-accent, var(--tone)), 86%),
+    parts.solid(var(--bg-accent, var(--tone)))
   );
   color: var(--on-surface);
 
   .blockerTile {
     background: rgb(255 255 255 / 0.35);
-    color: var(--on-surface);
+    color: var(--part-icon, var(--on-surface));
   }
 
   li {
@@ -216,8 +217,12 @@
     color: var(--on-surface-variant);
   }
 
-  .bannerLine > :is(svg, b) {
-    color: var(--on-surface);
+  .bannerLine > svg {
+    color: var(--part-icon, var(--on-surface));
+  }
+
+  .bannerLine > b {
+    color: var(--part-title, var(--on-surface));
   }
 
   /* A pale status colour would vanish in the tone. The ring lies inside: the
@@ -235,7 +240,7 @@
   height: 2.5rem;
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--tone) 22%, transparent);
-  color: var(--tone);
+  color: var(--part-icon, var(--tone));
 }
 
 .bannerLine {
@@ -247,12 +252,15 @@
 
   > svg {
     flex: none;
-    color: var(--tone);
+    color: var(--part-icon, var(--tone));
   }
 
   > b {
     flex: none;
-    color: color-mix(in oklab, var(--tone) 70%, var(--on-surface));
+    color: var(
+      --part-title,
+      color-mix(in oklab, var(--tone) 70%, var(--on-surface))
+    );
   }
 }
 
@@ -517,4 +525,23 @@
 .status {
   display: inline-flex;
   flex: none;
+}
+
+/* The text colour: what the card says, and the issues it names. */
+[data-layout-field="blockers"][data-text-color]
+  :is(.blockerCard > header p, .name) {
+  color: var(--part-text);
+}
+
+[data-layout-field="blockers"][data-card-bg="fill"]:is(
+    [data-bg-color="onSurface"],
+    [data-accent="onSurface"]:not([data-bg-color])
+  )
+  :is(.blockerCard, .blockerBanner)[data-tone] {
+  @include parts.neutral-fill;
+}
+
+[data-layout-field="blockers"][data-card-bg="fill"][data-bg-faint][data-bg-faint][data-bg-faint]
+  :is(.blockerCard, .blockerBanner) {
+  @include parts.contrast-fill(var(--neutral), var(--neutral-ink));
 }

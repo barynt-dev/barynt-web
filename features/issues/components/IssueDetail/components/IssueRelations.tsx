@@ -678,7 +678,7 @@ function AddRelationMenu({
  */
 /** The card form of a section, like the blockers': a tile, the name with a
  *  summary, the way to add, and the list. It takes the widget's background. */
-function RelationCard({
+export function RelationCard({
   tone,
   icon,
   title,
@@ -687,13 +687,13 @@ function RelationCard({
   add,
   children,
 }: {
-  tone: "subIssues" | "relations";
+  tone: "subIssues" | "relations" | "details";
   icon: string;
   title: string;
   summary: string;
   /** How much is done, `0` to `1`; absent, no bar. */
   share?: number;
-  add: React.ReactNode;
+  add?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (

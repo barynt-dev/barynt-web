@@ -47,9 +47,11 @@ import {
   updateIssueWidget,
 } from "@/features/issues/issue-layout";
 import {
+  ISSUE_BANNER_WARNINGS,
   ISSUE_BLOCKER_VIEWS,
   ISSUE_CUSTOM_KINDS,
   ISSUE_INSIGHTS,
+  type IssueBannerWarning,
   type IssueBlockerView,
   isIssueAddedField,
 } from "@/features/issues/issue-widgets";
@@ -125,6 +127,7 @@ export function IssueAddWidget({
   const [selected, setSelected] = useState("divider");
   const [size, setSize] = useState<IssueWidgetSize>("W");
   const [view, setView] = useState<IssueBlockerView>("card");
+  const [warn, setWarn] = useState<IssueBannerWarning>("both");
   const [chosenBackground, setBackground] = useState<IssueWidgetBackground>();
   // The card starts with its gradient, the banner with a quiet tint, the
   // list like any widget.
@@ -281,7 +284,12 @@ export function IssueAddWidget({
             // Standard is the default, so it isn't stored.
             background: background === "none" ? undefined : background,
             // The card is the default view, so it isn't stored either.
-            ...(view !== "card" && { config: { view } }),
+            ...(view !== "card" && {
+              config: {
+                view,
+                ...(view === "banner" && warn !== "both" && { warn }),
+              },
+            }),
           }),
         });
       }, field);
@@ -299,6 +307,7 @@ export function IssueAddWidget({
           field={field}
           size={shownSize}
           view={view}
+          warn={warn}
           background={background}
         />
       ) : null;
@@ -441,6 +450,25 @@ export function IssueAddWidget({
                 items={ISSUE_BLOCKER_VIEWS.map((value) => ({
                   value,
                   label: t(`issueWidgets.view_${value}`),
+                }))}
+              />
+            </fieldset>
+          )}
+          {field === "blockers" && view === "banner" && (
+            <fieldset className={styles.picks}>
+              <legend>{t("issueWidgets.warn")}</legend>
+              <SegmentedControl
+                variant="surface"
+                value={warn}
+                onChange={(next) =>
+                  setWarn(
+                    ISSUE_BANNER_WARNINGS.find((value) => value === next) ??
+                      "both",
+                  )
+                }
+                items={ISSUE_BANNER_WARNINGS.map((value) => ({
+                  value,
+                  label: t(`issueWidgets.warn_${value}`),
                 }))}
               />
             </fieldset>

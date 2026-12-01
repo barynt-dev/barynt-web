@@ -16,16 +16,120 @@ $part-colors: (
   "purple": var(--purple),
   "indigo": var(--indigo),
   "gray": #8a949a,
+  "onSurface": var(--on-surface),
 );
 
 // Mixed a little into the text colour, so light ones stay readable on a
-// light theme. Include inside the selector of the widget itself.
+// light theme. A coloured surface lowers `--part-share` to mix in more of it.
+// Include inside the selector of the widget itself.
 @mixin part-colors {
   @each $name, $color in $part-colors {
     @each $part in "title", "icon", "text" {
       &[data-#{$part}-color="#{$name}"] {
-        --part-#{$part}: color-mix(in oklab, #{$color} 82%, var(--on-surface));
+        --part-#{$part}: color-mix(
+          in oklab,
+          #{$color} var(--part-share, 82%),
+          var(--on-surface)
+        );
       }
     }
   }
+}
+
+// A share of the background's colour, scaled by its opacity.
+@function strength($share) {
+  @return calc(#{$share} * var(--bg-alpha, 1));
+}
+
+// A gradient from `$color` to the surface — or to a second colour, if one is
+// chosen.
+@function fade($color, $base, $angle: 150deg, $end-base: $base) {
+  @return linear-gradient(
+    #{$angle},
+    color-mix(in srgb, #{$color} #{strength(34%)}, #{$base}),
+    color-mix(
+        in srgb,
+        var(--bg-end, transparent) var(--bg-end-share, 0%),
+        #{$end-base}
+      )
+      var(--bg-stop, 75%)
+  );
+}
+
+// The thin edge of a gradient.
+@function edge($color) {
+  @return inset 0 0 0 1px
+    color-mix(in srgb, #{$color} #{strength(22%)}, transparent);
+}
+
+// A full colour at the chosen opacity.
+@function solid($color, $white: 100%) {
+  @return color-mix(
+    in srgb,
+    color-mix(in srgb, #{$color} #{$white}, white) #{strength(100%)},
+    transparent
+  );
+}
+
+// The background's own colour: `--bg-accent`, which the backgrounds prefer
+// over `--accent`. Reset on every widget, so a group's doesn't reach its
+// members.
+@mixin bg-colors {
+  --bg-accent: initial;
+  --bg-alpha: initial;
+  --end-alpha: initial;
+  --bg-end: initial;
+  --bg-end-share: initial;
+  --bg-stop: initial;
+
+  @each $name, $color in $part-colors {
+    &[data-gradient-color="#{$name}"] {
+      --bg-end: #{$color};
+      --bg-end-share: calc(34% * var(--end-alpha, 1));
+      --bg-stop: 100%;
+    }
+  }
+
+  &[data-gradient-color="onSurface"] {
+    --bg-end: var(--neutral);
+  }
+
+  @each $name, $color in $part-colors {
+    &[data-bg-color="#{$name}"] {
+      --bg-accent: #{$color};
+    }
+  }
+
+  &[data-bg-color="onSurface"] {
+    --bg-accent: var(--neutral);
+  }
+}
+
+// A surface filled with "on surface" flips: what is written on it takes the
+// theme's surface colour. Include under a selector that beats the fill's own.
+@mixin neutral-fill {
+  @include contrast-fill(var(--neutral-ink), var(--neutral));
+}
+
+// What is written on a full colour, in `$ink`.
+@mixin contrast-fill($ink, $paper) {
+  --ink: #{$ink};
+  --on-surface: #{$ink};
+  --on-surface-variant: color-mix(in srgb, #{$ink} 72%, transparent);
+  --muted: color-mix(in srgb, #{$ink} 72%, transparent);
+  --outline: color-mix(in srgb, #{$ink} 60%, transparent);
+  --outline-variant: color-mix(in srgb, #{$ink} 20%, transparent);
+  --spark: color-mix(in srgb, #{$ink} 60%, transparent);
+  --track: color-mix(in srgb, #{$ink} 18%, transparent);
+  --rule: color-mix(in srgb, #{$ink} 14%, transparent);
+  --primary: #{$ink};
+  --on-primary: #{$paper};
+  --surface: color-mix(in srgb, #{$ink} 8%, transparent);
+  --surface-container-lowest: color-mix(in srgb, #{$ink} 6%, transparent);
+  --surface-container-low: color-mix(in srgb, #{$ink} 8%, transparent);
+  --surface-container: color-mix(in srgb, #{$ink} 10%, transparent);
+  --surface-container-high: color-mix(in srgb, #{$ink} 14%, transparent);
+  --surface-container-highest: color-mix(in srgb, #{$ink} 18%, transparent);
+  --table-surface: color-mix(in srgb, #{$ink} 6%, transparent);
+  --table-hover: color-mix(in srgb, #{$ink} 12%, transparent);
 }
