@@ -9,7 +9,7 @@ import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/Segment
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
 import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
-import { FIELD_ICONS } from "@/features/issues/field-icons";
+import { issueFieldIcon } from "@/features/issues/field-icons";
 import {
   addIssueLayoutTab,
   canGroupIssueLayoutField,
@@ -22,6 +22,7 @@ import {
   type IssueLayoutRegion,
   type IssueLayoutTab,
   type IssueWidgetSize,
+  isIssueDivider,
   isIssueLayoutFieldVisible,
   isIssueLayoutRegion,
   isIssueLayoutTab,
@@ -49,6 +50,12 @@ import {
   updateIssueTabGroup,
   updateIssueWidget,
 } from "@/features/issues/issue-layout";
+import {
+  isIssueAddedField,
+  isIssueCardWidget,
+  isIssueInsight,
+  issueAddedKind,
+} from "@/features/issues/issue-widgets";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import { useHasOpenModal, useModal } from "@/lib/context";
@@ -67,6 +74,7 @@ import {
   IssueDiscussionTabs,
 } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
+import { IssueExtraWidget } from "./components/IssueExtraWidget/IssueExtraWidget";
 import { IssueLabels } from "./components/IssueLabels";
 import { IssueMeta } from "./components/IssueMeta";
 import { IssuePlanning } from "./components/IssuePlanning";
@@ -187,6 +195,25 @@ export function CustomIssueBody({
     heading?: string,
     inTab?: boolean,
   ) {
+    // Only the layout knows a divider; the issue has nothing to say in it.
+    if (isIssueDivider(key)) {
+      const name = layout.fields.find(({ field }) => field === key)?.title;
+      return (
+        <div className={styles.issueDivider}>
+          {name ? <h4>{name}</h4> : <hr />}
+        </div>
+      );
+    }
+    if (isIssueAddedField(key)) {
+      return (
+        <IssueExtraWidget
+          field={key}
+          config={layout.fields.find(({ field }) => field === key)?.config}
+          issue={issue}
+          data={data}
+        />
+      );
+    }
     switch (key) {
       case "title":
         return (
@@ -247,6 +274,14 @@ export function CustomIssueBody({
             section={key}
             name={heading}
             inTab={inTab}
+            card={isIssueCardWidget(
+              key,
+              layout.fields.find(({ field }) => field === key)?.config,
+            )}
+            classic={
+              layout.fields.find(({ field }) => field === key)?.config?.view ===
+              "table"
+            }
           />
         );
       case "attachments":
@@ -397,6 +432,25 @@ export function CustomIssueBody({
           value={{ ...entry, size: issueWidgetSize(entry) }}
           sizes={entry.group ? [] : issueWidgetSizes(field)}
           colorParts={issueWidgetColorParts(field)}
+          backgrounds={!isIssueDivider(field)}
+          // The colour a card or banner has without one chosen.
+          accentFallback={
+            !isIssueCardWidget(field, entry.config)
+              ? undefined
+              : field === "blockers"
+                ? "orange"
+                : field === "subIssues"
+                  ? "teal"
+                  : "blue"
+          }
+          content={
+            isIssueAddedField(field) &&
+            (!isIssueInsight(field) || field === "blockers")
+              ? { kind: issueAddedKind(field), value: entry.config }
+              : field === "subIssues" || field === "relations"
+                ? { kind: field, value: entry.config }
+                : undefined
+          }
           textIsTitle={field === "title"}
           openGroup={
             entry.group
@@ -689,13 +743,16 @@ export function CustomIssueBody({
     moving: readonly IssueLayoutField[] = [field],
   ): LayoutDrop | undefined {
     if (!target || !root.current?.contains(target)) return;
+    const divider = isIssueDivider(field);
     const inGroup = groupSlotAt(target, x, y, field);
     if (inGroup) return inGroup;
     const pane = target.closest<HTMLElement>(
       `.${styles.sidebar}, .${styles.main}, .${styles.body}`,
     );
+    // A divider goes between the widgets of an area, never into a tab.
     const row =
       pane &&
+      !divider &&
       Array.from(
         pane.querySelectorAll<HTMLElement>(
           `[data-layout-tab-group] > nav.${styles.commentsTabs}`,
@@ -734,8 +791,11 @@ export function CustomIssueBody({
       }
     }
     const area =
-      target.closest<HTMLElement>("[data-layout-region]") ??
-      regionBeside(pane, x, y);
+      target.closest<HTMLElement>(
+        divider
+          ? '[data-layout-list]:is([data-layout-region="main"], [data-layout-region="sidebar"])'
+          : "[data-layout-region]",
+      ) ?? regionBeside(pane, x, y);
     const region =
       (isIssueLayoutRegion(area?.dataset.layoutRegion)
         ? area.dataset.layoutRegion
@@ -1326,13 +1386,23 @@ export function CustomIssueBody({
       const size = issueWidgetSize(entry);
       const name = title ?? label(field);
       const colored = !!accent || !!background;
+      // A card or banner is its own frame, which takes the widget's
+      // background: no frame around it, and no heading unless named.
+      const bare = isIssueCardWidget(field, entry.config);
+      // The sub-issue and relation cards carry the name inside.
+      const relationCard = bare && field !== "blockers";
       // Content inside a tab is framed by the tab already.
       const framed =
         !inGroup &&
+        !bare &&
+        !isIssueDivider(field) &&
         (colored ||
           (field !== "title" && !(placement === "tab" && kind === "content")));
       const named =
-        field !== "title" && !(labeledByTab && !title && placement === "tab");
+        field !== "title" &&
+        !isIssueDivider(field) &&
+        (!bare || (!relationCard && !!title)) &&
+        !(labeledByTab && !title && placement === "tab");
       // Sub-issues and relationships have a header line with their buttons:
       // it serves as the widget's, so the toggle sits right by the name.
       // Without anything to list or add there is no such line.
@@ -1362,7 +1432,8 @@ export function CustomIssueBody({
                 : undefined
             }
             data-accent={accent}
-            data-bg={background}
+            data-bg={bare ? undefined : background}
+            data-card-bg={bare ? background : undefined}
             data-title-color={titleColor}
             data-icon-color={iconColor}
             data-text-color={textColor}
@@ -1427,7 +1498,7 @@ export function CustomIssueBody({
             )}
             {headed && (
               <header className={styles.issueWidgetHead}>
-                <Icon icon={FIELD_ICONS[field]} width={13} />
+                <Icon icon={issueFieldIcon(field)} width={13} />
                 <span>{name}</span>
                 {overdue && (
                   <span
@@ -1451,7 +1522,7 @@ export function CustomIssueBody({
                   active &&
                     selected &&
                     (!tabDrag?.outside || region !== tabDrag.source),
-                  ownHead ? name : undefined,
+                  ownHead || relationCard ? name : undefined,
                   !singleTab && isIssueLayoutTab(region),
                 )}
                 {renderExtra(field)}
@@ -1485,7 +1556,10 @@ export function CustomIssueBody({
                       event.key === "ArrowLeft" ||
                       event.key === "ArrowRight"
                     ) {
-                      const next = regions[regions.indexOf(region) + direction];
+                      const areas = isIssueDivider(field)
+                        ? regions.slice(0, 2)
+                        : regions;
+                      const next = areas[areas.indexOf(region) + direction];
                       if (!next) return;
                       refocus.current = field;
                       move(field, next);

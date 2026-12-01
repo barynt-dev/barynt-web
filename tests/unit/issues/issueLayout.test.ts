@@ -1,10 +1,15 @@
 import { expect, it } from "bun:test";
 import {
+  addIssueDivider,
   addIssueLayoutTab,
+  addIssueWidget,
   canGroupIssueLayoutField,
+  createIssuePropertyGroup,
+  createIssueTabs,
   DEFAULT_ISSUE_LAYOUT,
   groupIssueLayoutFields,
   groupIssueLayoutProperties,
+  ISSUE_DIVIDER_MAX,
   ISSUE_LAYOUT_FIELDS,
   ISSUE_LAYOUT_TAB_NAME_MAX,
   type IssueLayout,
@@ -23,6 +28,7 @@ import {
   moveIssuePropertyGroup,
   moveIssueTabFields,
   moveIssueTabToGroup,
+  nextIssueCustomField,
   nextIssueLayoutTab,
   renameIssueLayoutTab,
   restoreIssueLayoutField,
@@ -925,4 +931,124 @@ it("offers the dashboard's styles and drops the old card", () => {
   expect(
     widgetOf(issueLayoutSchema.parse(old), "status")?.background,
   ).toBeUndefined();
+});
+
+it("holds several dividers, up to the limit, and keeps them when stored", () => {
+  let layout = DEFAULT_ISSUE_LAYOUT;
+  for (let index = 0; index < ISSUE_DIVIDER_MAX + 2; index += 1)
+    layout = addIssueDivider(layout, "sidebar");
+  const dividers = layout.fields.filter(
+    ({ field }) => issueLayoutFieldKind(field) === "structure",
+  );
+  expect(dividers).toHaveLength(ISSUE_DIVIDER_MAX);
+  expect(isIssueLayoutFieldVisible("divider-1", new Set())).toBe(true);
+
+  const named = updateIssueWidget(layout, "divider-1", { title: "Planung" });
+  const stored = issueLayoutSchema.parse(JSON.parse(JSON.stringify(named)));
+  expect(stored.fields.find(({ field }) => field === "divider-1")).toEqual({
+    field: "divider-1",
+    region: "sidebar",
+    title: "Planung",
+  });
+  expect(sameIssueLayout(layout, named)).toBe(false);
+});
+
+it("keeps dividers out of tabs", () => {
+  const layout = addIssueDivider(DEFAULT_ISSUE_LAYOUT);
+  expect(moveIssueLayoutField(layout, "divider-1", "comments")).toBe(layout);
+  expect(addIssueLayoutTab(layout, "divider-1", "tab:description")).toBe(
+    layout,
+  );
+  expect(groupIssueLayoutFields(layout, "divider-1", "description")).toBe(
+    layout,
+  );
+});
+
+it("creates a property group from picked properties, hidden ones included", () => {
+  const without = {
+    ...DEFAULT_ISSUE_LAYOUT,
+    fields: DEFAULT_ISSUE_LAYOUT.fields.filter(
+      ({ field }) => field !== "priority",
+    ),
+  };
+  const layout = createIssuePropertyGroup(without, ["status", "priority"]);
+  const members = layout.fields.filter(({ group }) => group === "g1");
+  expect(members.map(({ field }) => field)).toEqual(["status", "priority"]);
+  expect(members.every(({ region }) => region === "sidebar")).toBe(true);
+  expect(layout.propertyGroups?.g1?.orientation).toBe("vertical");
+});
+
+it("creates one tab group from picked content, in the picked order", () => {
+  const layout = createIssueTabs(DEFAULT_ISSUE_LAYOUT, [
+    "description",
+    "attachments",
+    "comments",
+  ]);
+  const inline = issueLayoutTabGroups(layout).filter(
+    ({ id }) => id !== "discussion",
+  );
+  expect(inline).toHaveLength(1);
+  expect(inline[0].tabs).toEqual([
+    "tab:description",
+    "tab:attachments",
+    "comments",
+  ]);
+  expect(createIssueTabs(DEFAULT_ISSUE_LAYOUT, ["description"])).toBe(
+    DEFAULT_ISSUE_LAYOUT,
+  );
+});
+
+it("stores added widgets with their content, also as tabs", () => {
+  const note = nextIssueCustomField(DEFAULT_ISSUE_LAYOUT, "note");
+  expect(note).toBe("note-1");
+  let layout = addIssueWidget(DEFAULT_ISSUE_LAYOUT, "note-1");
+  layout = addIssueWidget(layout, "blockers");
+  expect(addIssueWidget(layout, "blockers")).toBe(layout);
+  expect(nextIssueCustomField(layout, "note")).toBe("note-2");
+
+  const written = updateIssueWidget(layout, "note-1", {
+    config: { text: "Definition of done" },
+  });
+  expect(sameIssueLayout(layout, written)).toBe(false);
+  // Changing the look keeps the content.
+  const painted = updateIssueWidget(written, "note-1", { accent: "red" });
+  const tabbed = createIssueTabs(painted, ["note-1", "blockers"]);
+  const stored = issueLayoutSchema.parse(JSON.parse(JSON.stringify(tabbed)));
+  expect(stored.fields.find(({ field }) => field === "note-1")).toEqual({
+    field: "note-1",
+    region: "tab:note-1",
+    accent: "red",
+    config: { text: "Definition of done" },
+  });
+  expect(issueLayoutTabs(stored)).toContain("tab:blockers");
+  expect(sameIssueLayout(tabbed, stored)).toBe(true);
+});
+
+it("drops addresses that are not plain web ones", () => {
+  const stored = issueLayoutSchema.parse({
+    fields: [
+      {
+        field: "links-1",
+        region: "main",
+        config: { links: [{ label: "x", url: "javascript:alert(1)" }] },
+      },
+      {
+        field: "embed-1",
+        region: "main",
+        config: { url: "http://example.com/", embed: "image" },
+      },
+    ],
+  });
+  const config = (field: string) =>
+    stored.fields.find((entry) => entry.field === field)?.config;
+  expect(config("links-1")).toBeUndefined();
+  expect(config("embed-1")).toEqual({ embed: "image" });
+});
+
+it("offers insights only while the project shows what they are about", () => {
+  expect(isIssueLayoutFieldVisible("countdown", new Set())).toBe(false);
+  expect(isIssueLayoutFieldVisible("countdown", new Set(["dueDate"]))).toBe(
+    true,
+  );
+  expect(isIssueLayoutFieldVisible("note-1", new Set())).toBe(true);
 });

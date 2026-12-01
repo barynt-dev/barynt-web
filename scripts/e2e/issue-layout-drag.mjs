@@ -664,9 +664,19 @@ try {
 
   await status.getByRole("button", { name: "Status entfernen" }).click();
   await status.waitFor({ state: "detached" });
-  await dialog
-    .getByRole("combobox", { name: "Widget hinzufügen" })
-    .selectOption("status");
+  await dialog.getByRole("button", { name: "Widget hinzufügen" }).click();
+  await page
+    .getByRole("dialog")
+    .last()
+    .getByRole("button", { name: "Status", exact: true })
+    .click();
+  // The gallery shows it first; the footer adds it.
+  await page
+    .getByRole("dialog")
+    .last()
+    .getByRole("button", { name: "S hinzufügen" })
+    .last()
+    .click();
   await status.waitFor();
   await dirty.waitFor({ state: "detached" });
 

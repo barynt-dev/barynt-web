@@ -9,21 +9,21 @@ import {
   DEFAULT_ISSUE_LAYOUT,
   ISSUE_LAYOUT_VARIANTS,
   type IssueLayout,
-  type IssueLayoutFieldKind,
   type IssueLayoutVariant,
-  isIssueLayoutFieldVisible,
-  issueLayoutFieldKind,
-  issueLayoutFieldMessage,
   normalizeIssuePropertyGroups,
-  restoreIssueLayoutField,
   sameIssueLayout,
 } from "@/features/issues/issue-layout";
 import {
   loadIssueLayout,
   saveIssueLayout,
 } from "@/features/issues/issue-layout-actions";
+import type { IssueComposerData } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
+import { useModal } from "@/lib/context";
 import { useUI } from "@/lib/ui-store";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import type { IssueDetail } from "@/types";
+import { IssueAddWidget } from "./components/IssueAddWidget/IssueAddWidget";
 import styles from "./issueDetail.module.scss";
 
 type LoadedIssueLayout = NonNullable<
@@ -213,9 +213,13 @@ export function IssueLayoutEditButton({
 export function IssueLayoutEditBar({
   controls,
   visibleFields,
+  issue,
+  data,
 }: {
   controls: IssueLayoutControls;
   visibleFields: Set<DetailFieldKey>;
+  issue: IssueDetail;
+  data: IssueComposerData;
 }) {
   const t = useTranslations();
   if (!controls.editing) return null;
@@ -251,7 +255,12 @@ export function IssueLayoutEditBar({
           </>
         )}
       </div>
-      <IssueLayoutRestore controls={controls} visibleFields={visibleFields} />
+      <IssueLayoutAddButton
+        controls={controls}
+        visibleFields={visibleFields}
+        issue={issue}
+        data={data}
+      />
       {controls.dirty && (
         <span className={styles.issueLayoutBadge} role="status">
           {t("views.unsaved")}
@@ -297,63 +306,61 @@ export function IssueLayoutEditBar({
   );
 }
 
-function IssueLayoutRestore({
+/** Opens the window that adds widgets, see `IssueAddWidget`. */
+function IssueLayoutAddButton({
   controls,
   visibleFields,
+  issue,
+  data,
 }: {
   controls: IssueLayoutControls;
   visibleFields: Set<DetailFieldKey>;
+  issue: IssueDetail;
+  data: IssueComposerData;
 }) {
-  const t = useTranslations();
-  if (!controls.layout) return null;
-  const present = new Set(controls.layout.fields.map(({ field }) => field));
-  const missing = DEFAULT_ISSUE_LAYOUT.fields.filter(
-    ({ field }) =>
-      !present.has(field) && isIssueLayoutFieldVisible(field, visibleFields),
-  );
-  if (!missing.length) return null;
+  const t = useTranslations("issueLayout");
+  const { openModal } = useModal();
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const layout = controls.layout;
+  if (!layout) return null;
   return (
-    <select
-      className={styles.issueLayoutRestore}
-      aria-label={t("issueLayout.restore")}
-      value=""
+    <Button
+      variant="outline"
+      size="sm"
+      className={styles.issueLayoutAdd}
       disabled={controls.pending}
-      onChange={(event) => {
-        const entry = missing.find(({ field }) => field === event.target.value);
-        if (entry)
-          controls.change((layout) =>
-            restoreIssueLayoutField(layout, entry.field, controls.savedLayout),
-          );
-      }}
+      icon={<Icon icon="lucide:plus" width={14} />}
+      onClick={() =>
+        openModal(
+          ({ close }) => (
+            <IssueAddWidget
+              layout={layout}
+              saved={controls.savedLayout}
+              visibleFields={visibleFields}
+              issue={issue}
+              data={data}
+              sheet={isPhone}
+              onAdd={(update, added) => {
+                controls.change(update);
+                // The new widget may sit further down than the screen.
+                setTimeout(() => {
+                  [
+                    ...document.querySelectorAll(
+                      `[data-layout-field="${added}"]`,
+                    ),
+                  ]
+                    .at(-1)
+                    ?.scrollIntoView({ block: "nearest" });
+                }, 50);
+              }}
+              close={close}
+            />
+          ),
+          isPhone ? { placement: "bottom" } : { width: 1180, centered: true },
+        )
+      }
     >
-      <option value="" disabled>
-        {t("issueLayout.restore")}
-      </option>
-      {(["property", "content"] as const satisfies IssueLayoutFieldKind[]).map(
-        (kind) => {
-          const options = missing.filter(
-            ({ field }) => issueLayoutFieldKind(field) === kind,
-          );
-          return (
-            options.length > 0 && (
-              <optgroup
-                key={kind}
-                label={t(
-                  kind === "property"
-                    ? "issueLayout.groupProperties"
-                    : "issueLayout.groupContent",
-                )}
-              >
-                {options.map(({ field }) => (
-                  <option key={field} value={field}>
-                    {t(issueLayoutFieldMessage(field))}
-                  </option>
-                ))}
-              </optgroup>
-            )
-          );
-        },
-      )}
-    </select>
+      {t("restore")}
+    </Button>
   );
 }

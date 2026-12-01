@@ -1,0 +1,520 @@
+@use "breakpoints" as bp;
+
+/* Colours set on the widget reach these through inheritance and the
+   `--part-text` it defines. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.empty,
+.legend,
+.figure,
+.note {
+  margin: 0;
+}
+
+.empty,
+.legend {
+  font-size: var(--text-xs);
+  color: var(--part-text, var(--on-surface-variant));
+}
+
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  min-width: 0;
+
+  > b {
+    font-size: 1.75rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    color: var(--part-text, var(--on-surface));
+  }
+
+  > span {
+    font-size: var(--text-xs);
+    color: var(--on-surface-variant);
+  }
+
+  [data-late] > & > b {
+    color: var(--red);
+  }
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+
+  > span {
+    flex-basis: 0;
+    min-width: 0;
+  }
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--part-text, var(--on-surface-variant));
+
+  > li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+}
+
+/* Blockers: orange while this issue waits, red while it holds others up —
+   the colours of the relation list. An accent chosen for the widget replaces
+   both. Card and banner are the widget's background themselves. */
+.blockerCard,
+.blockerBanner {
+  --tone: var(--orange);
+
+  min-width: 0;
+  border-radius: 1.125rem;
+
+  &[data-tone="blocking"] {
+    --tone: var(--red);
+  }
+}
+
+[data-layout-field="blockers"][data-accent]
+  :is(.blockerCard, .blockerBanner)[data-tone] {
+  --tone: var(--accent);
+}
+
+.blockerCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  > header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h4,
+  p {
+    margin: 0;
+  }
+
+  h4 {
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--part-title, var(--on-surface));
+  }
+
+  p {
+    font-size: var(--text-xs);
+    color: var(--on-surface-variant);
+  }
+
+  /* Each issue on a ground of its own, through which the card still shows. */
+  li {
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--on-surface) 5%, transparent);
+
+    + li {
+      margin-block-start: 0.375rem;
+    }
+  }
+
+  .row {
+    min-height: 2.5rem;
+    margin-inline: 0;
+    padding-inline: 0.75rem;
+    border-radius: var(--radius-lg);
+
+    &:is(a):hover {
+      background: color-mix(in srgb, var(--on-surface) 7%, transparent);
+    }
+  }
+}
+
+.blockerBanner {
+  container-type: inline-size;
+}
+
+/* The dashboard's four. Standard is bare; the others make a card. */
+.blockerCard,
+.blockerBanner {
+  padding: 0.25rem;
+}
+
+[data-layout-field="blockers"][data-card-bg] {
+  .blockerCard {
+    padding: 1rem;
+  }
+
+  .blockerBanner {
+    padding: 0.5rem 0.625rem 0.5rem 1rem;
+  }
+}
+
+[data-layout-field="blockers"][data-card-bg="tint"]
+  :is(.blockerCard, .blockerBanner) {
+  background: color-mix(in srgb, var(--tone) 16%, var(--surface-container-low));
+}
+
+[data-layout-field="blockers"][data-card-bg="gradient"]
+  :is(.blockerCard, .blockerBanner) {
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--tone) 34%, transparent),
+      transparent 75%
+    ),
+    var(--surface-container-low);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent);
+}
+
+/* Full colour: dark ink on the tone, as every filled widget. */
+[data-layout-field="blockers"][data-card-bg="fill"]
+  :is(.blockerCard, .blockerBanner) {
+  --on-surface: rgb(11 16 18);
+  --on-surface-variant: rgb(0 0 0 / 0.68);
+  --outline: rgb(0 0 0 / 0.55);
+  --surface-container-high: rgb(255 255 255 / 0.45);
+
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tone) 86%, white),
+    var(--tone)
+  );
+  color: var(--on-surface);
+
+  .blockerTile {
+    background: rgb(255 255 255 / 0.35);
+    color: var(--on-surface);
+  }
+
+  li {
+    background: rgb(255 255 255 / 0.4);
+  }
+
+  .row {
+    color: var(--on-surface);
+  }
+
+  .id,
+  .meta {
+    color: var(--on-surface-variant);
+  }
+
+  .bannerLine > :is(svg, b) {
+    color: var(--on-surface);
+  }
+
+  /* A pale status colour would vanish in the tone. The ring lies inside: the
+     status text clips whatever reaches past its box. */
+  :global(.dot) {
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.55);
+  }
+}
+
+.blockerTile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--tone);
+}
+
+.bannerLine {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+  font-size: var(--text-sm);
+
+  > svg {
+    flex: none;
+    color: var(--tone);
+  }
+
+  > b {
+    flex: none;
+    color: color-mix(in oklab, var(--tone) 70%, var(--on-surface));
+  }
+}
+
+.more {
+  flex: none;
+  color: var(--on-surface-variant);
+}
+
+.bannerStatus {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+}
+
+.bannerAction {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1.875rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-container-high);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+
+  @include bp.coarse {
+    height: var(--touch-min);
+  }
+}
+
+/* Narrow, the title takes a line of its own under the rest. */
+@container (max-width: 32rem) {
+  .bannerLine {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+
+    > .name {
+      order: 1;
+      flex-basis: 100%;
+    }
+
+    > .bannerAction {
+      order: 2;
+    }
+  }
+
+  .bannerStatus {
+    display: none;
+  }
+
+  .bannerLine > .bannerAction {
+    margin-inline-start: auto;
+  }
+}
+
+.rows,
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row,
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: 2rem;
+  font-size: var(--text-sm);
+  color: var(--part-text, var(--on-surface));
+}
+
+.row {
+  margin-inline: -0.375rem;
+  padding-inline: 0.375rem;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+
+  &:is(a):hover {
+    background: var(--surface-container-high);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: -2px;
+  }
+
+  &[aria-current] {
+    background: color-mix(in oklab, var(--primary) 14%, transparent);
+    font-weight: 600;
+  }
+}
+
+.id {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 50%;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+}
+
+.children {
+  padding-inline-start: 1rem;
+}
+
+.note {
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--part-text, var(--on-surface));
+}
+
+.links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: var(--touch-min);
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-lg);
+    background: var(--surface-container-high);
+    color: var(--part-text, var(--on-surface));
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-decoration: none;
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    > svg {
+      flex: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--tertiary);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.frame {
+  width: 100%;
+  height: 20rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-lowest);
+}
+
+.image {
+  max-width: 100%;
+  max-height: 24rem;
+  border-radius: var(--radius-lg);
+  object-fit: contain;
+}
+
+.open {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--text-xs);
+}
+
+/* Under the widget's own heading: a coloured line per direction. */
+.blockerList {
+  min-width: 0;
+
+  > p {
+    margin: 0 0 0.25rem;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--orange);
+  }
+
+  &[data-tone="blocking"] > p {
+    color: var(--red);
+  }
+}
+
+[data-layout-field="blockers"][data-bg="fill"] .blockerList > p {
+  color: var(--on-surface);
+}
+
+/* Outside the blocker card and banner, rows look like the sub-issues'. */
+.rows:not([data-named]) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  .row {
+    gap: 0.625rem;
+    min-height: 2.125rem;
+    margin-inline: 0;
+    padding-inline: 0.75rem;
+    border-radius: var(--radius);
+    background: color-mix(in oklab, var(--on-surface) 5%, transparent);
+
+    &:is(a):hover {
+      background: color-mix(in oklab, var(--on-surface) 10%, transparent);
+    }
+
+    &[aria-current] {
+      background: color-mix(in oklab, var(--primary) 16%, transparent);
+    }
+
+    @include bp.coarse {
+      min-height: var(--touch-min);
+    }
+  }
+}
+
+.status {
+  display: inline-flex;
+  flex: none;
+}

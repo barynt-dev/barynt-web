@@ -1,0 +1,149 @@
+/**
+ * Widgets a layout can add beyond an issue's own fields. Dependency-free
+ * apart from zod and the dashboard's address checks: the server validates
+ * stored layouts with it. It must not import `issue-layout`, which reads it
+ * while loading.
+ */
+import { z } from "zod";
+import {
+  normalizeEmbedUrl,
+  normalizeLinkUrl,
+} from "@/features/dashboard/widgets";
+
+/** Computed from the issue itself; a layout holds each at most once. */
+export const ISSUE_INSIGHTS = [
+  "blockers",
+  "progress",
+  "countdown",
+  "statusTime",
+  "people",
+  "family",
+] as const;
+export type IssueInsight = (typeof ISSUE_INSIGHTS)[number];
+
+/** With content of their own, so a layout can hold several. */
+export const ISSUE_CUSTOM_KINDS = [
+  "note",
+  "issues",
+  "links",
+  "embed",
+  "kpi",
+] as const;
+export type IssueCustomKind = (typeof ISSUE_CUSTOM_KINDS)[number];
+export type IssueCustomField = `${IssueCustomKind}-${number}`;
+export type IssueAddedField = IssueInsight | IssueCustomField;
+
+/** How many of one custom kind a layout takes. */
+export const ISSUE_CUSTOM_MAX = 12;
+
+export function issueCustomKind(field: string): IssueCustomKind | undefined {
+  const match = /^([a-z]+)-([1-9]\d?)$/.exec(field);
+  if (!match || Number(match[2]) > ISSUE_CUSTOM_MAX) return;
+  return ISSUE_CUSTOM_KINDS.find((kind) => kind === match[1]);
+}
+
+export function isIssueInsight(field: string): field is IssueInsight {
+  return (ISSUE_INSIGHTS as readonly string[]).includes(field);
+}
+
+export function isIssueAddedField(field: string): field is IssueAddedField {
+  return isIssueInsight(field) || !!issueCustomKind(field);
+}
+
+/** What an added field is, whichever number it carries. */
+export function issueAddedKind(field: IssueAddedField) {
+  return isIssueInsight(field)
+    ? field
+    : (issueCustomKind(field) as IssueCustomKind);
+}
+
+/** Which issues of the project a list shows, seen from the open one. */
+export const ISSUE_LIST_SOURCES = [
+  "labels",
+  "assignee",
+  "reporter",
+  "project",
+] as const;
+export type IssueListSource = (typeof ISSUE_LIST_SOURCES)[number];
+
+/** What a number widget counts in the issue's project. */
+export const ISSUE_KPI_METRICS = [
+  "open",
+  "started",
+  "overdue",
+  "unassigned",
+  "closedWeek",
+] as const;
+export type IssueKpiMetric = (typeof ISSUE_KPI_METRICS)[number];
+
+export const ISSUE_EMBED_KINDS = ["website", "image"] as const;
+
+/** How the blockers show: a card with all of them, one line each way, or a
+ *  list under a heading like every other widget. */
+export const ISSUE_BLOCKER_VIEWS = ["card", "banner", "list"] as const;
+export type IssueBlockerView = (typeof ISSUE_BLOCKER_VIEWS)[number];
+
+/** Whether a widget draws a card (or banner) of its own, which then takes
+ *  its background: the blockers unless set to a list, sub-issues and
+ *  relations only when set to a card. */
+export function isIssueCardWidget(
+  field: string,
+  config: IssueWidgetConfig | undefined,
+): boolean {
+  if (field === "blockers") return config?.view !== "list";
+  return (
+    (field === "subIssues" || field === "relations") && config?.view === "card"
+  );
+}
+
+export const ISSUE_NOTE_MAX = 2000;
+export const ISSUE_LINKS_MAX = 8;
+
+/** The content of a custom widget; each kind reads its own keys. */
+export const issueWidgetConfigSchema = z.object({
+  text: z.string().max(ISSUE_NOTE_MAX).optional().catch(undefined),
+  links: z
+    .array(
+      z.object({
+        label: z.string().max(60),
+        // Stored addresses reach other people: only plain web ones.
+        url: z
+          .string()
+          .max(2000)
+          .refine((url) => normalizeLinkUrl(url) === url),
+      }),
+    )
+    .max(ISSUE_LINKS_MAX)
+    .optional()
+    .catch(undefined),
+  url: z
+    .string()
+    .max(2000)
+    .refine((url) => normalizeEmbedUrl(url) === url)
+    .optional()
+    .catch(undefined),
+  embed: z.enum(ISSUE_EMBED_KINDS).optional().catch(undefined),
+  source: z.enum(ISSUE_LIST_SOURCES).optional().catch(undefined),
+  metric: z.enum(ISSUE_KPI_METRICS).optional().catch(undefined),
+  // Sub-issues and relations add `table`, their classic list.
+  view: z
+    .enum([...ISSUE_BLOCKER_VIEWS, "table"])
+    .optional()
+    .catch(undefined),
+});
+export type IssueWidgetConfig = z.infer<typeof issueWidgetConfigSchema>;
+
+/** The stored form: no empty values, `undefined` when nothing is left. */
+export function cleanIssueWidgetConfig(
+  config: IssueWidgetConfig | undefined,
+): IssueWidgetConfig | undefined {
+  if (!config) return;
+  const parsed = issueWidgetConfigSchema.parse(config);
+  const entries = Object.entries(parsed).filter(
+    ([, value]) =>
+      value !== undefined &&
+      value !== "" &&
+      !(Array.isArray(value) && value.length === 0),
+  );
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}

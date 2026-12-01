@@ -12,6 +12,7 @@ import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import { ColorParts } from "@/features/dashboard/components/ColorParts/ColorParts";
 import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
 import dashboard from "@/features/dashboard/components/WidgetSettings/widgetSettings.module.scss";
+import type { WidgetAccent } from "@/features/dashboard/widgets";
 import { ISSUE_GROUP_ICONS } from "@/features/issues/field-icons";
 import {
   ISSUE_LAYOUT_TAB_NAME_MAX,
@@ -25,7 +26,13 @@ import {
   type IssueWidgetLook,
   type IssueWidgetSize,
 } from "@/features/issues/issue-layout";
+import type {
+  IssueCustomKind,
+  IssueInsight,
+  IssueWidgetConfig,
+} from "@/features/issues/issue-widgets";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
+import { IssueWidgetContent } from "./IssueWidgetContent";
 import styles from "./issueWidgetSettings.module.scss";
 
 export type IssueWidgetSettingsValue = IssueWidgetLook &
@@ -44,11 +51,22 @@ interface Props {
   sizes: IssueWidgetSize[];
   /** The parts that take a colour of their own, besides the accent. */
   colorParts: readonly IssueWidgetColorPart[];
+  /** A custom widget's own content, with the kind it is. */
+  content?: {
+    kind: IssueCustomKind | IssueInsight | "subIssues" | "relations";
+    value: IssueWidgetConfig | undefined;
+  };
+  /** The colour a widget has without choosing one. */
+  accentFallback?: WidgetAccent;
+  /** `false` for a widget that never has a card, such as a divider. */
+  backgrounds?: boolean;
   /** The issue's title: its text is what a person calls "the title". */
   textIsTitle?: boolean;
   sheet: boolean;
   /** Every change applies at once — the issue behind redraws live. */
-  onChange: (patch: Partial<IssueWidgetSettingsValue>) => void;
+  onChange: (
+    patch: Partial<IssueWidgetSettingsValue> & { config?: IssueWidgetConfig },
+  ) => void;
   onMove?: (by: -1 | 1) => void;
   /** A tab group: its bar's style and the names of its tabs. */
   tabs?: {
@@ -73,6 +91,9 @@ export function IssueWidgetSettings({
   value: initial,
   sizes,
   colorParts,
+  backgrounds = true,
+  accentFallback = "gray",
+  content,
   textIsTitle = false,
   sheet,
   onChange,
@@ -139,6 +160,23 @@ export function IssueWidgetSettings({
               onChange={(event) => set({ title: event.target.value })}
             />
           </label>
+        )}
+
+        {content && (
+          <IssueWidgetContent
+            kind={content.kind}
+            value={content.value}
+            onChange={(config) => {
+              onChange({ config });
+              // A list turned into a card starts with the card's gradient.
+              if (
+                config.view === "card" &&
+                content.kind !== "blockers" &&
+                !value.background
+              )
+                set({ background: "gradient" });
+            }}
+          />
         )}
 
         {sizes.length > 1 && (
@@ -308,29 +346,31 @@ export function IssueWidgetSettings({
           </Button>
         )}
 
-        <fieldset className={styles.group}>
-          <legend className={styles.label}>{t("background")}</legend>
-          <div className={dashboard.backgrounds}>
-            {ISSUE_WIDGET_BACKGROUNDS.map((bg) => (
-              <button
-                key={bg}
-                type="button"
-                className={`${dashboard.bgChoice} ${widgetStyles.accent}`}
-                data-bg={bg}
-                data-accent={value.accent ?? "gray"}
-                aria-pressed={background === bg}
-                // "None" is the default, so it isn't stored.
-                onClick={() =>
-                  set({
-                    background: bg === "none" ? undefined : bg,
-                  })
-                }
-              >
-                {t(`bg_${bg}`)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        {backgrounds && (
+          <fieldset className={styles.group}>
+            <legend className={styles.label}>{t("background")}</legend>
+            <div className={dashboard.backgrounds}>
+              {ISSUE_WIDGET_BACKGROUNDS.map((bg) => (
+                <button
+                  key={bg}
+                  type="button"
+                  className={`${dashboard.bgChoice} ${widgetStyles.accent}`}
+                  data-bg={bg}
+                  data-accent={value.accent ?? accentFallback}
+                  aria-pressed={background === bg}
+                  // "None" is the default, so it isn't stored.
+                  onClick={() =>
+                    set({
+                      background: bg === "none" ? undefined : bg,
+                    })
+                  }
+                >
+                  {t(`bg_${bg}`)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         <ColorParts
           // The issue's title is what a person calls "the title".
@@ -341,7 +381,7 @@ export function IssueWidgetSettings({
             textIsTitle ? { textColor: tw("color_titleColor") } : undefined
           }
           value={value}
-          accentFallback="gray"
+          accentFallback={accentFallback}
           onChange={(part, color) => set({ [part]: color })}
         />
       </ModalBody>

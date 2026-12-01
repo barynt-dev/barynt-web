@@ -1,7 +1,14 @@
-import type { IssueLayoutField } from "./issue-layout";
+// Types only: `issue-layout` reads the icons below while it loads.
+import type { IssueBuiltinField, IssueLayoutField } from "./issue-layout";
+import {
+  type IssueCustomKind,
+  type IssueInsight,
+  isIssueAddedField,
+  issueAddedKind,
+} from "./issue-widgets";
 
 /** Each field's icon: widget headers, tabs and section headings. */
-export const FIELD_ICONS: Record<IssueLayoutField, string> = {
+export const FIELD_ICONS: Record<IssueBuiltinField, string> = {
   title: "lucide:heading",
   type: "lucide:shapes",
   status: "lucide:circle-dot",
@@ -19,6 +26,29 @@ export const FIELD_ICONS: Record<IssueLayoutField, string> = {
   comments: "lucide:message-square",
   activity: "lucide:history",
 };
+
+export const DIVIDER_ICON = "lucide:minus";
+
+export const ADDED_ICONS: Record<IssueInsight | IssueCustomKind, string> = {
+  blockers: "lucide:octagon-alert",
+  progress: "lucide:chart-pie",
+  countdown: "lucide:hourglass",
+  statusTime: "lucide:timer",
+  people: "lucide:users",
+  family: "lucide:git-fork",
+  note: "lucide:sticky-note",
+  issues: "lucide:list",
+  links: "lucide:link-2",
+  embed: "lucide:app-window",
+  kpi: "lucide:gauge",
+};
+
+export function issueFieldIcon(field: IssueLayoutField): string {
+  if (isIssueAddedField(field)) return ADDED_ICONS[issueAddedKind(field)];
+  // Whatever else has no icon of its own was added as a divider.
+  const own: Partial<Record<IssueLayoutField, string>> = FIELD_ICONS;
+  return own[field] ?? DIVIDER_ICON;
+}
 
 /** What a property group can carry in front of its title — a fixed set, so
  *  every one is a literal the icon bundle picks up. */

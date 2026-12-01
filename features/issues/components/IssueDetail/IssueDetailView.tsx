@@ -449,6 +449,8 @@ export function IssueDetailView({
           <IssueLayoutEditBar
             controls={layoutControls}
             visibleFields={visibleFields}
+            issue={issue}
+            data={data}
           />
           {layoutControls.loading ? (
             <IssueBodySkeleton isPanel={isPanel} />

@@ -26,7 +26,7 @@ import {
   updateComment,
 } from "@/features/issues/actions";
 import { useEditorSources } from "@/features/issues/components/IssueRichText/IssueRichText";
-import { FIELD_ICONS } from "@/features/issues/field-icons";
+import { FIELD_ICONS, issueFieldIcon } from "@/features/issues/field-icons";
 import {
   DISCUSSION_FIELDS,
   type DiscussionField,
@@ -590,7 +590,7 @@ export function IssueDiscussionTabs({
   const icon = (id: IssueLayoutTab) =>
     icons ? (
       <Icon
-        icon={FIELD_ICONS[issueLayoutTabField(id)]}
+        icon={issueFieldIcon(issueLayoutTabField(id))}
         width={15}
         aria-hidden="true"
       />

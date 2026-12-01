@@ -201,6 +201,10 @@ export interface IssueDetail extends Issue {
   parent: LinkedIssue | null;
   /** Issues that have this one as their `parent`. */
   children: LinkedIssue[];
+  /** The parent's other sub-issues; empty without a parent. */
+  siblings: LinkedIssue[];
+  /** When the issue entered which status, oldest first. */
+  statusEvents: { status: string; at: number }[];
   /** Blocks/relates to/duplicates edges, both directions. */
   relations: IssueRelationRef[];
   /** Field-change history (status/priority/assignee/labels/…), newest

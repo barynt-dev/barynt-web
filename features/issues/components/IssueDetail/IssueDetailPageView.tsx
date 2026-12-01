@@ -230,6 +230,8 @@ export function IssueDetailPageView({
       <IssueLayoutEditBar
         controls={layoutControls}
         visibleFields={visibleFields}
+        issue={issue}
+        data={data}
       />
       {layoutControls.loading ? null : layoutControls.layout ? (
         <ComposerSlotProvider enabled={isPhone}>

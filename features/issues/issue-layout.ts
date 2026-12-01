@@ -5,6 +5,19 @@ import {
   type DetailFieldKey,
 } from "@/features/projects/detail-fields";
 import { ISSUE_GROUP_ICONS, type IssueGroupIcon } from "./field-icons";
+import {
+  cleanIssueWidgetConfig,
+  ISSUE_CUSTOM_KINDS,
+  ISSUE_CUSTOM_MAX,
+  ISSUE_INSIGHTS,
+  type IssueAddedField,
+  type IssueCustomKind,
+  type IssueInsight,
+  type IssueWidgetConfig,
+  isIssueAddedField,
+  issueAddedKind,
+  issueWidgetConfigSchema,
+} from "./issue-widgets";
 
 export const DISCUSSION_FIELDS = ["comments", "activity"] as const;
 export type DiscussionField = (typeof DISCUSSION_FIELDS)[number];
@@ -20,7 +33,37 @@ export const ISSUE_LAYOUT_FIELDS = [
   "details",
   ...DISCUSSION_FIELDS,
 ] as const;
-export type IssueLayoutField = (typeof ISSUE_LAYOUT_FIELDS)[number];
+/** What every issue has, as opposed to widgets added to a layout. */
+export type IssueBuiltinField = (typeof ISSUE_LAYOUT_FIELDS)[number];
+
+/** Dividers are the one widget a layout can hold several of. */
+export const ISSUE_DIVIDER_MAX = 12;
+export type IssueDividerField = `divider-${number}`;
+export type IssueLayoutField =
+  | IssueBuiltinField
+  | IssueDividerField
+  | IssueAddedField;
+
+export function isIssueDivider(field: string): field is IssueDividerField {
+  const match = /^divider-([1-9]\d?)$/.exec(field);
+  return !!match && Number(match[1]) <= ISSUE_DIVIDER_MAX;
+}
+
+function isIssueLayoutField(value: unknown): value is IssueLayoutField {
+  return (
+    typeof value === "string" &&
+    (isIssueDivider(value) ||
+      isIssueAddedField(value) ||
+      ISSUE_LAYOUT_FIELDS.some((field) => field === value))
+  );
+}
+
+/** The most entries a layout can hold: every field and every added widget. */
+const ISSUE_FIELD_LIMIT =
+  ISSUE_LAYOUT_FIELDS.length +
+  ISSUE_INSIGHTS.length +
+  ISSUE_CUSTOM_KINDS.length * ISSUE_CUSTOM_MAX +
+  ISSUE_DIVIDER_MAX;
 
 /**
  * Properties are compact key/value rows (status, assignee, dates, …) that sit
@@ -40,11 +83,13 @@ export const ISSUE_LAYOUT_PROPERTY_FIELDS = [
   "labels",
   "details",
 ] as const satisfies readonly IssueLayoutField[];
-export type IssueLayoutFieldKind = "property" | "content";
+/** `structure` arranges the others and shows nothing of the issue. */
+export type IssueLayoutFieldKind = "property" | "content" | "structure";
 
 export function issueLayoutFieldKind(
   field: IssueLayoutField,
 ): IssueLayoutFieldKind {
+  if (isIssueDivider(field)) return "structure";
   return (ISSUE_LAYOUT_PROPERTY_FIELDS as readonly string[]).includes(field)
     ? "property"
     : "content";
@@ -96,7 +141,8 @@ export type IssueWidgetColorPart = (typeof ISSUE_WIDGET_COLOR_PARTS)[number];
 export function issueWidgetColorParts(
   field: IssueLayoutField,
 ): readonly IssueWidgetColorPart[] {
-  // The issue's title has no header, only its text.
+  // A divider has a name at most; the issue's title has no header, only text.
+  if (isIssueDivider(field)) return ["titleColor"];
   return field === "title" ? ["textColor"] : ISSUE_WIDGET_COLOR_PARTS;
 }
 
@@ -110,8 +156,28 @@ const EXTRA_SMALL_FIELDS: readonly IssueLayoutField[] = [
   "storyPoints",
 ];
 
+/** Added widgets that still read in a quarter of the main column. */
+const SMALL_WIDGETS: readonly (IssueInsight | IssueCustomKind)[] = [
+  "progress",
+  "countdown",
+  "people",
+  "kpi",
+];
+
+/** Added widgets that start as wide as their area. */
+const WIDE_WIDGETS: readonly (IssueInsight | IssueCustomKind)[] = [
+  "blockers",
+  "family",
+  "embed",
+];
+
 /** The sizes a field offers — only those it looks right in. */
 export function issueWidgetSizes(field: IssueLayoutField): IssueWidgetSize[] {
+  if (isIssueDivider(field)) return ["W"];
+  if (isIssueAddedField(field))
+    return SMALL_WIDGETS.includes(issueAddedKind(field))
+      ? ["S", "M", "W"]
+      : ["M", "L", "W"];
   // Narrower than the row, properties can sit beside the title.
   if (field === "title") return ["M", "L", "W"];
   if (EXTRA_SMALL_FIELDS.includes(field)) return ["XS", "S", "M", "W"];
@@ -126,6 +192,10 @@ export const ISSUE_PROPERTY_GROUP_SIZES: IssueWidgetSize[] = ["M", "L", "W"];
 export function defaultIssueWidgetSize(
   field: IssueLayoutField,
 ): IssueWidgetSize {
+  if (isIssueAddedField(field)) {
+    const kind = issueAddedKind(field);
+    return WIDE_WIDGETS.includes(kind) ? "W" : kind === "kpi" ? "S" : "M";
+  }
   if (issueLayoutFieldKind(field) !== "property") return "W";
   // Half the sidebar each, two to a line; these three need the whole line.
   return field === "dueDate" || field === "labels" || field === "details"
@@ -166,6 +236,11 @@ function cleanLook(
   };
 }
 
+/** Independent of the order the keys were written in. */
+function configSignature(config: IssueWidgetConfig | undefined) {
+  return config ? JSON.stringify(config, Object.keys(config).sort()) : "";
+}
+
 function lookSignature(look: IssueWidgetLook | undefined) {
   return [
     look?.size,
@@ -176,6 +251,11 @@ function lookSignature(look: IssueWidgetLook | undefined) {
     look?.iconColor,
     look?.textColor,
   ].join(":");
+}
+
+function storedConfig(config: IssueWidgetConfig | undefined) {
+  const clean = cleanIssueWidgetConfig(config);
+  return clean ? { config: clean } : {};
 }
 
 function cleanGroup({
@@ -307,7 +387,8 @@ function isTabId(value: unknown): value is IssueLayoutTab {
   return (
     prefix === "tab" &&
     rest.length === 0 &&
-    ISSUE_LAYOUT_FIELDS.some((key) => key === field) &&
+    isIssueLayoutField(field) &&
+    !isIssueDivider(field) &&
     (suffix === undefined || /^[1-9]\d?$/.test(suffix))
   );
 }
@@ -397,8 +478,8 @@ export function renameIssueLayoutTab(
 /** The field a tab is named after. */
 export function issueLayoutTabField(tab: IssueLayoutTab): IssueLayoutField {
   const [, field] = tab.split(":");
-  const key = ISSUE_LAYOUT_FIELDS.find((key) => key === field);
-  return key ?? (tab === "activity" ? "activity" : "comments");
+  if (isIssueLayoutField(field)) return field;
+  return tab === "activity" ? "activity" : "comments";
 }
 
 export function issueLayoutTabMessage(tab: IssueLayoutTab) {
@@ -465,28 +546,27 @@ export const issueLayoutSchema = z
     fields: z
       .array(
         z.object({
-          field: z.enum(ISSUE_LAYOUT_FIELDS),
+          field: z.custom<IssueLayoutField>(isIssueLayoutField),
           region: z.custom<IssueLayoutRegion>(isIssueLayoutRegion),
           group: z.string().regex(PROPERTY_GROUP_ID).optional(),
+          config: issueWidgetConfigSchema.optional().catch(undefined),
           ...widgetLookShape,
         }),
       )
-      .max(ISSUE_LAYOUT_FIELDS.length),
+      .max(ISSUE_FIELD_LIMIT),
     tabOrder: z
       .array(z.custom<IssueLayoutTab>(isTabId))
-      .max(ISSUE_LAYOUT_FIELDS.length + DISCUSSION_FIELDS.length)
+      .max(ISSUE_FIELD_LIMIT)
       .optional(),
     tabGroups: z
       .partialRecord(
         z.custom<IssueLayoutTab>(isTabId),
-        z
-          .array(z.custom<IssueLayoutTab>(isTabId))
-          .max(ISSUE_LAYOUT_FIELDS.length),
+        z.array(z.custom<IssueLayoutTab>(isTabId)).max(ISSUE_FIELD_LIMIT),
       )
       .refine((groups) => {
         const members = Object.values(groups).flat();
         return (
-          Object.keys(groups).length <= ISSUE_LAYOUT_FIELDS.length &&
+          Object.keys(groups).length <= ISSUE_FIELD_LIMIT &&
           new Set(members).size === members.length
         );
       })
@@ -548,10 +628,11 @@ export const issueLayoutSchema = z
         ...(!fields.some(({ field }) => field === "title")
           ? [DEFAULT_TITLE_FIELD]
           : []),
-        ...fields.map(({ field, region, group, ...look }) => ({
+        ...fields.map(({ field, region, group, config, ...look }) => ({
           field,
           region,
           ...(group && { group }),
+          ...storedConfig(config),
           ...cleanLook(
             look,
             issueWidgetSizes(field),
@@ -595,6 +676,8 @@ export type IssueLayoutFieldEntry = IssueWidgetLook & {
   region: IssueLayoutRegion;
   /** The property group it belongs to, see `IssuePropertyGroup`. */
   group?: string;
+  /** What a custom widget shows, see `issue-widgets`. */
+  config?: IssueWidgetConfig;
 };
 
 /** Written out rather than inferred: the schema's transform uses it. A
@@ -634,11 +717,26 @@ export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
   ],
 };
 
+/** An insight about a field the project switched off has nothing to say. */
+const INSIGHT_NEEDS: Partial<
+  Record<IssueInsight | IssueCustomKind, DetailFieldKey>
+> = {
+  blockers: "relations",
+  progress: "relations",
+  family: "relations",
+  countdown: "dueDate",
+};
+
 export function isIssueLayoutFieldVisible(
   field: IssueLayoutField,
   visibleFields: ReadonlySet<DetailFieldKey>,
 ): boolean {
+  if (isIssueAddedField(field)) {
+    const needs = INSIGHT_NEEDS[issueAddedKind(field)];
+    return !needs || visibleFields.has(needs);
+  }
   return (
+    isIssueDivider(field) ||
     field === "details" ||
     isProtectedIssueLayoutField(field) ||
     visibleFields.has(field === "subIssues" ? "relations" : field)
@@ -646,6 +744,9 @@ export function isIssueLayoutFieldVisible(
 }
 
 export function issueLayoutFieldMessage(field: IssueLayoutField) {
+  if (isIssueDivider(field)) return "issueLayout.divider" as const;
+  if (isIssueAddedField(field))
+    return `issueWidgets.name_${issueAddedKind(field)}` as const;
   if (field === "comments") return "comments.title";
   if (field === "activity") return "issueActivity.title";
   if (field === "subIssues") return "relations.subIssues";
@@ -670,6 +771,8 @@ export function moveIssueLayoutField(
   group?: string | null,
 ): IssueLayout {
   if (field === before) return layout;
+  // A divider separates widgets of an area; a tab is already separated.
+  if (isIssueDivider(field) && isIssueLayoutTab(region)) return layout;
   const from = layout.fields.find((entry) => entry.field === field)?.region;
   const source = leftTabGroup(layout, from, region);
   if (source) layout = gatherTabGroup(layout, source.tabs);
@@ -801,6 +904,7 @@ export function addIssueLayoutTab(
   before?: IssueLayoutTab,
   groupId?: IssueLayoutTab,
 ) {
+  if (isIssueDivider(field)) return layout;
   const tabGroups = compactIssueTabGroups(layout);
   if (groupId) tabGroups[groupId] = [...(tabGroups[groupId] ?? []), tab];
   const withGroup =
@@ -1044,7 +1148,10 @@ export function sameIssueLayout(a: IssueLayout, b: IssueLayout): boolean {
   if (propertyGroups(a) !== propertyGroups(b)) return false;
   const looks = (layout: IssueLayout) =>
     layout.fields
-      .map((entry) => `${entry.field}=${lookSignature(entry)}`)
+      .map(
+        (entry) =>
+          `${entry.field}=${lookSignature(entry)}:${JSON.stringify(entry.config ?? null)}`,
+      )
       .sort()
       .join("|");
   if (looks(a) !== looks(b)) return false;
@@ -1257,22 +1364,28 @@ export function updateIssueTabGroup(
 export function updateIssueWidget(
   layout: IssueLayout,
   field: IssueLayoutField,
-  patch: IssueWidgetLook,
+  patch: IssueWidgetLook & { config?: IssueWidgetConfig },
 ): IssueLayout {
   const current = layout.fields.find((entry) => entry.field === field);
   if (!current) return layout;
-  const { region, group, ...look } = current;
+  const { region, group, config, ...look } = current;
+  const { config: changes, ...lookPatch } = patch;
   const next = cleanLook(
-    { ...look, ...patch },
+    { ...look, ...lookPatch },
     issueWidgetSizes(field),
     defaultIssueWidgetSize(field),
   );
-  if (lookSignature(next) === lookSignature(current)) return layout;
+  const content = storedConfig({ ...config, ...changes });
+  if (
+    lookSignature(next) === lookSignature(current) &&
+    configSignature(content.config) === configSignature(config)
+  )
+    return layout;
   return {
     ...layout,
     fields: layout.fields.map((entry) =>
       entry === current
-        ? { field, region, ...(group && { group }), ...next }
+        ? { field, region, ...(group && { group }), ...content, ...next }
         : entry,
     ),
   };
@@ -1329,4 +1442,120 @@ export function ungroupIssueProperties(
   if (!layout.propertyGroups?.[id]) return layout;
   const { [id]: _, ...rest } = layout.propertyGroups;
   return normalizeIssuePropertyGroups({ ...layout, propertyGroups: rest });
+}
+
+/** The id the next divider takes; `undefined` once a layout is full. */
+export function nextIssueDivider(
+  layout: IssueLayout,
+): IssueDividerField | undefined {
+  const taken = new Set<string>(layout.fields.map(({ field }) => field));
+  for (let index = 1; index <= ISSUE_DIVIDER_MAX; index += 1) {
+    const field = `divider-${index}` as const;
+    if (!taken.has(field)) return field;
+  }
+}
+
+/** A new divider at the end of an area. */
+export function addIssueDivider(
+  layout: IssueLayout,
+  region: "main" | "sidebar" = "main",
+): IssueLayout {
+  const field = nextIssueDivider(layout);
+  return field
+    ? { ...layout, fields: [...layout.fields, { field, region }] }
+    : layout;
+}
+
+/** Brings back those of `fields` the layout doesn't show. */
+function withIssueFields(
+  layout: IssueLayout,
+  fields: readonly IssueLayoutField[],
+  saved?: IssueLayout,
+) {
+  return fields.reduce(
+    (next, field) => restoreIssueLayoutField(next, field, saved),
+    layout,
+  );
+}
+
+/**
+ * A new property group of these properties, where the first one is. Hidden
+ * ones come back, ones from another group move over.
+ */
+export function createIssuePropertyGroup(
+  layout: IssueLayout,
+  fields: readonly IssueLayoutField[],
+  saved?: IssueLayout,
+): IssueLayout {
+  const members = fields.filter(
+    (field) => issueLayoutFieldKind(field) === "property",
+  );
+  const [first, ...others] = members;
+  if (!first) return layout;
+  let next = withIssueFields(layout, members, saved);
+  const anchor = next.fields.find(({ field }) => field === first);
+  if (!anchor) return layout;
+  const id = nextIssuePropertyGroupId(next);
+  next = normalizeIssuePropertyGroups({
+    ...next,
+    propertyGroups: {
+      ...next.propertyGroups,
+      [id]: {
+        orientation:
+          anchor.region === "sidebar" ? "vertical" : ("horizontal" as const),
+      },
+    },
+    fields: next.fields.map((entry) =>
+      entry.field === first ? { ...entry, group: id } : entry,
+    ),
+  });
+  for (const field of others) {
+    next = moveIssueLayoutField(next, field, anchor.region, undefined, id);
+  }
+  return next;
+}
+
+/** A new tab group in the main column, one tab for each of these fields. */
+export function createIssueTabs(
+  layout: IssueLayout,
+  fields: readonly IssueLayoutField[],
+  saved?: IssueLayout,
+): IssueLayout {
+  const members = fields.filter(
+    (field) => field !== "title" && canGroupIssueLayoutField(field),
+  );
+  const [first, ...others] = members;
+  if (!first || !others.length) return layout;
+  let next = withIssueFields(layout, members, saved);
+  // Out of wherever they are first, so no tab bar is left half empty.
+  for (const field of members) {
+    if (next.fields.find((entry) => entry.field === field)?.region !== "main")
+      next = moveIssueLayoutField(next, field, "main");
+  }
+  for (const field of others) {
+    next = groupIssueLayoutFields(next, field, first);
+  }
+  return next;
+}
+
+/** The id the next custom widget of a kind takes; `undefined` once full. */
+export function nextIssueCustomField(
+  layout: IssueLayout,
+  kind: IssueCustomKind,
+): IssueAddedField | undefined {
+  const taken = new Set<string>(layout.fields.map(({ field }) => field));
+  for (let index = 1; index <= ISSUE_CUSTOM_MAX; index += 1) {
+    const field = `${kind}-${index}` as const;
+    if (!taken.has(field)) return field;
+  }
+}
+
+/** An added widget at the end of the main column, unless it is there. */
+export function addIssueWidget(
+  layout: IssueLayout,
+  field: IssueAddedField,
+): IssueLayout {
+  return layout.fields.some((entry) => entry.field === field)
+    ? layout
+    : { ...layout, fields: [...layout.fields, { field, region: "main" }] };
 }

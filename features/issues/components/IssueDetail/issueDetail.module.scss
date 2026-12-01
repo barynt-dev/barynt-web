@@ -786,6 +786,59 @@
   font-size: var(--text-sm);
 }
 
+/* The modern list (the default; `data-classic` keeps the framed one): no box,
+   each issue a row on a ground of its own. */
+.relationsWrap:not([data-classic]) .miniTableWrap {
+  --table-pad: 0.75rem;
+  --table-gap: 0.625rem;
+  --row-ground: color-mix(in oklab, var(--on-surface) 5%, transparent);
+  --row-ground-hover: color-mix(in oklab, var(--on-surface) 10%, transparent);
+}
+
+.relationsWrap:not([data-classic]) .miniTableWrap table {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.relationsWrap:not([data-classic]) .miniTableWrap tbody {
+  row-gap: 0.25rem;
+}
+
+.relationsWrap:not([data-classic]) .miniTableWrap tr[role="row"] {
+  border: 0;
+  /* The card table squares its rows off; each stands alone here. */
+  border-radius: var(--radius);
+  padding-block: 0.125rem;
+  background: var(--row-ground);
+
+  &:is(:hover, :focus-within) {
+    background: var(--row-ground-hover);
+  }
+
+  /* Removing is offered where one is, not down the whole list. */
+  .tableRemove {
+    opacity: 0;
+  }
+
+  &:is(:hover, :focus-within) .tableRemove {
+    opacity: 1;
+  }
+
+  /* A finger needs the room a pointer doesn't. */
+  @include bp.coarse {
+    min-height: var(--touch-min);
+  }
+
+  @include bp.no-hover {
+    .tableRemove {
+      opacity: 1;
+    }
+  }
+}
+
 /* Separates "Create new issue" (`CreateIssueAction`) from the search field/
    list below it in the sub-issue and relation pickers — both sit in the
    same `Popover`, without a container of their own to put a border on. */
@@ -2498,15 +2551,9 @@
   box-shadow: var(--shadow-pop);
 }
 
-.issueLayoutRestore {
-  max-width: 12rem;
-  padding: 0.25rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--on-surface);
-  font: inherit;
-  font-size: var(--text-xs);
+/* The way to new widgets stands apart from the saving buttons. */
+.issueLayoutAdd {
+  margin-inline-end: auto;
 }
 
 .issueLayoutTab[data-layout-sortable] {
@@ -3322,8 +3369,27 @@
   }
 }
 
-/* With entries, one frame holds the list and its last row. */
-.relationList[data-filled] {
+/* With entries, the way to add is the last row. */
+.relationsWrap:not([data-classic]) .relationList[data-filled] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  .relationListAdd {
+    justify-content: flex-start;
+    min-height: 2.125rem;
+    border-radius: var(--radius);
+    /* The plus under the rows' status symbols. */
+    padding-inline: 1.4375rem 0.75rem;
+
+    @include bp.coarse {
+      min-height: var(--touch-min);
+    }
+  }
+}
+
+/* Classic: one frame holds the list and its last row. */
+.relationsWrap[data-classic] .relationList[data-filled] {
   overflow: hidden;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
@@ -3336,7 +3402,6 @@
   .relationListAdd {
     justify-content: flex-start;
     min-height: 2.125rem;
-    /* The plus under the rows' status symbols. */
     padding-inline: 1.1875rem 0.75rem;
     border: 0;
     border-block-start: 1px solid var(--outline-variant);
@@ -3471,4 +3536,204 @@
 /* Holding a widget opens edit mode. */
 :is(.issueLayoutField, .issuePropertyGroup, .commentsTabs) {
   @include hold.hold-to-edit;
+}
+
+/* A divider: a line across its area, with a heading if it has one. No card. */
+.issueDivider {
+  --divider-line: color-mix(
+    in oklab,
+    var(--accent) 55%,
+    var(--outline-variant)
+  );
+
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 1.375rem;
+
+  &::after {
+    content: "";
+    flex: 1;
+    border-block-start: 1px solid var(--divider-line);
+  }
+
+  /* Without a heading the line below is all there is to see. */
+  > hr {
+    @include bp.sr-only;
+  }
+
+  > h4 {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--on-surface-variant);
+  }
+
+  [data-accent] & > h4 {
+    color: var(--accent);
+  }
+
+  [data-title-color] & > h4 {
+    color: var(--part-title);
+  }
+}
+
+/* While arranging, a thin line still needs something to take hold of. */
+[data-editing] .issueLayoutField[data-layout-kind="structure"] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding-inline: 0.75rem;
+}
+
+/* An added widget with nothing to say stays out of the way, until someone
+   arranges the layout. In a tab it says so instead: the tab is there. */
+.split:not([data-editing]) .issueLayoutField:not([data-layout-in-tab]),
+.stack:not([data-editing]) .issueLayoutField:not([data-layout-in-tab]) {
+  &:has([data-widget-empty]) {
+    display: none;
+  }
+}
+
+/* Stands for an embedded page in the widget gallery, which loads nothing. */
+.issuePreviewEmbed {
+  display: grid;
+  place-items: center;
+  height: 9rem;
+  border: 1px dashed var(--outline-variant);
+  border-radius: var(--radius-lg);
+  color: var(--on-surface-variant);
+}
+
+/* Sub-issues and relations as a card, like the blockers'. */
+.relationCard {
+  --tone: var(--teal);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border-radius: 1.125rem;
+
+  &[data-tone="relations"] {
+    --tone: var(--chart-1);
+  }
+
+  > header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    > div {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h3 {
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--part-title, var(--on-surface));
+  }
+
+  p {
+    font-size: var(--text-xs);
+    color: var(--on-surface-variant);
+  }
+}
+
+[data-layout-field][data-accent] .relationCard[data-tone] {
+  --tone: var(--accent);
+}
+
+.relationCardTile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--part-icon, var(--tone));
+}
+
+.relationCardBar {
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--on-surface) 10%, transparent);
+
+  > span {
+    display: block;
+    height: 100%;
+    background: var(--tone);
+  }
+}
+
+[data-layout-field][data-card-bg] .relationCard {
+  padding: 1rem;
+}
+
+[data-layout-field][data-card-bg="tint"] .relationCard {
+  background: color-mix(in srgb, var(--tone) 16%, var(--surface-container-low));
+}
+
+[data-layout-field][data-card-bg="gradient"] .relationCard {
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--tone) 34%, transparent),
+      transparent 75%
+    ),
+    var(--surface-container-low);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent);
+}
+
+[data-layout-field][data-card-bg="fill"] .relationCard {
+  --on-surface: rgb(11 16 18);
+  --on-surface-variant: rgb(0 0 0 / 0.68);
+  --outline: rgb(0 0 0 / 0.55);
+  --outline-variant: rgb(0 0 0 / 0.18);
+  --surface-container: rgb(255 255 255 / 0.3);
+  --surface-container-high: rgb(255 255 255 / 0.45);
+  --table-surface: transparent;
+
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--tone) 86%, white),
+    var(--tone)
+  );
+  color: var(--on-surface);
+
+  .miniTableWrap {
+    --row-ground: rgb(255 255 255 / 0.4);
+    --row-ground-hover: rgb(255 255 255 / 0.55);
+  }
+
+  .relationCardTile {
+    background: rgb(255 255 255 / 0.35);
+    color: var(--on-surface);
+  }
+
+  /* Status colours are made for a dark or white ground, not for the tone. */
+  .tablePickerBtn:has(> svg) {
+    background: rgb(11 16 18 / 0.75);
+  }
+
+  .relationCardBar > span {
+    background: var(--on-surface);
+  }
 }

@@ -52,6 +52,12 @@ interface IssueRelationsProps {
   /** Inside a tab, which names the section and counts it: no header line,
    *  and adding is the list's last entry — or the whole of an empty one. */
   inTab?: boolean;
+  /** As a card: the section's name, how much it holds and the way to add in
+   *  a header of its own, instead of the section's header line. */
+  card?: boolean;
+  /** One framed list with the rows against each other, instead of a row of
+   *  its own for each issue. */
+  classic?: boolean;
   /** These mutations bypass `onPatch`/`updateIssue` — a separate refetch,
    *  same reasoning as `IssueAttachments`. */
   onRefresh: () => Promise<void>;
@@ -670,6 +676,48 @@ function AddRelationMenu({
  * `.iconBtn`'s built-in `margin-left: auto`. Shared by the three sections
  * below so they line up identically.
  */
+/** The card form of a section, like the blockers': a tile, the name with a
+ *  summary, the way to add, and the list. It takes the widget's background. */
+function RelationCard({
+  tone,
+  icon,
+  title,
+  summary,
+  share,
+  add,
+  children,
+}: {
+  tone: "subIssues" | "relations";
+  icon: string;
+  title: string;
+  summary: string;
+  /** How much is done, `0` to `1`; absent, no bar. */
+  share?: number;
+  add: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={styles.relationCard} data-tone={tone}>
+      <header>
+        <span className={styles.relationCardTile} aria-hidden="true">
+          <Icon icon={icon} width={20} />
+        </span>
+        <div>
+          <h3 data-layout-relationship-title={tone === "relations"}>{title}</h3>
+          <p>{summary}</p>
+        </div>
+        {add}
+      </header>
+      {share !== undefined && (
+        <div className={styles.relationCardBar} aria-hidden="true">
+          <span style={{ width: `${share * 100}%` }} />
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
 function SectionHead({
   icon,
   label,
@@ -737,6 +785,8 @@ export function IssueRelations({
   section,
   name,
   inTab = false,
+  card = false,
+  classic = false,
 }: IssueRelationsProps) {
   const t = useTranslations();
   const { toast } = useUI();
@@ -1029,8 +1079,8 @@ export function IssueRelations({
     </InlinePicker>
   );
 
-  // A tab can't be collapsed: another tab does that.
-  const subIssueTable = (inTab || !collapsed.subIssues) &&
+  // A card can't be collapsed, and neither can a tab: another tab does that.
+  const subIssueTable = (inTab || card || !collapsed.subIssues) &&
     issue.children.length > 0 && (
       <div className={styles.miniTableWrap} data-relation-table>
         <Table
@@ -1042,7 +1092,7 @@ export function IssueRelations({
         />
       </div>
     );
-  const relationTable = (inTab || !collapsed.relations) &&
+  const relationTable = (inTab || card || !collapsed.relations) &&
     relationRows.length > 0 && (
       <div className={styles.miniTableWrap} data-relation-table>
         <Table
@@ -1056,7 +1106,11 @@ export function IssueRelations({
     );
 
   return (
-    <div ref={root} className={styles.relationsWrap}>
+    <div
+      ref={root}
+      className={styles.relationsWrap}
+      data-classic={classic || undefined}
+    >
       {showParent && issue.parent && (
         <section className={styles.section}>
           <SectionHead
@@ -1079,7 +1133,41 @@ export function IssueRelations({
         </section>
       )}
 
-      {showSubIssues && (
+      {card && section === "subIssues" && showSubIssues && (
+        <RelationCard
+          tone="subIssues"
+          icon="lucide:list-tree"
+          title={name ?? t("relations.subIssues")}
+          summary={t("issueWidgets.subIssuesSummary", {
+            done: doneCount,
+            total: issue.children.length,
+          })}
+          share={
+            issue.children.length > 0
+              ? doneCount / issue.children.length
+              : undefined
+          }
+          add={subIssuePicker}
+        >
+          {subIssueTable}
+        </RelationCard>
+      )}
+
+      {card && section === "relations" && showRelations && (
+        <RelationCard
+          tone="relations"
+          icon="lucide:link-2"
+          title={name ?? t("relations.title")}
+          summary={t("issueWidgets.relationsSummary", {
+            count: issue.relations.length,
+          })}
+          add={relationPicker}
+        >
+          {relationTable}
+        </RelationCard>
+      )}
+
+      {!(card && section === "subIssues") && showSubIssues && (
         <section className={styles.section}>
           <SectionHead
             icon="lucide:list-tree"
@@ -1108,7 +1196,7 @@ export function IssueRelations({
         </section>
       )}
 
-      {showRelations && (
+      {!(card && section === "relations") && showRelations && (
         <section className={styles.section}>
           <SectionHead
             icon="lucide:link-2"
