@@ -703,6 +703,7 @@
     "empty": "Noch keine Änderungen protokolliert."
   },
   "attachments": {
+    "count": "{count, plural, one {# Anhang} other {# Anhänge}}",
     "tapHint": "Tippen, um einen Anhang hinzuzufügen",
     "add": "Anhang hinzufügen",
     "addFile": "Datei hochladen",

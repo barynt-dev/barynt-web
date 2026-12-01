@@ -3349,9 +3349,11 @@
   margin-inline-start: 0.25rem;
   color: var(--on-surface-variant);
 
-  /* On the filled pill or segment the badge takes its text colour. */
+  /* On the filled pill or segment the badge takes its text colour — and no
+     ground of its own, which that dark text would vanish on. */
   [data-tab-style] [data-active] & {
     border-color: currentcolor;
+    background: transparent;
     color: inherit;
   }
 }
@@ -3753,7 +3755,9 @@
   }
 }
 
-.relationCard[data-tone="details"] {
+.relationCard[data-tone="details"],
+.relationCard[data-tone="description"],
+.relationCard[data-tone="attachments"] {
   --tone: var(--chart-1);
 }
 
@@ -3977,5 +3981,90 @@
     > .issuePropertyGroupList > .issueLayoutField {
       background: rgb(255 255 255 / 0.4);
     }
+  }
+}
+
+/* The description as a card: the text on a ground of its own. */
+.descriptionPanel {
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--on-surface) 5%, transparent);
+
+  /* The field's own overhang would reach past the ground. */
+  .description {
+    margin: 0;
+  }
+}
+
+/* On a full colour the text's own surfaces (code, tables) turn into light
+   washes, and links take the ink. */
+.issueLayoutField[data-card-bg="fill"] .descriptionPanel {
+  --primary: var(--on-surface);
+  --surface-container-lowest: rgb(255 255 255 / 0.55);
+  --surface-container-low: rgb(255 255 255 / 0.45);
+  --surface-container: rgb(255 255 255 / 0.4);
+
+  background: rgb(255 255 255 / 0.4);
+}
+
+/* Attachments as a card: the drop box is the ground the files lie on. Its
+   dashed edge stays while it is empty or a file hovers over it. */
+.relationCard[data-tone="attachments"] .attachmentBox {
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--on-surface) 5%, transparent);
+
+  &[data-filled]:not([data-drag-over]) {
+    border-color: transparent;
+  }
+}
+
+.issueLayoutField[data-card-bg="fill"]
+  .relationCard[data-tone="attachments"]
+  .attachmentBox {
+  background: rgb(255 255 255 / 0.4);
+}
+
+/* Underlined tabs on a background: a line at the card's rounded top edge is
+   cut off and says little. It goes under the open tab, which also gets a
+   ground, and the bar a hairline the line sits on. */
+.issueTabGroup:is([data-bg="tint"], [data-bg="gradient"], [data-bg="fill"]):not(
+    [data-tab-style]
+  )
+  > nav {
+  margin-block-start: -0.5rem;
+  border-block-end: 1px solid var(--outline-variant);
+
+  > [data-active] {
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+
+    &::before {
+      inset: auto 0 0;
+    }
+  }
+}
+
+/* On a full colour ink is all there is to tell them apart with: the open tab
+   sits on a light wash, the others step back. */
+.issueTabGroup.issueTabGroup[data-bg="fill"]:not([data-tab-style]) > nav {
+  > :not([data-active]) {
+    color: color-mix(in srgb, var(--ink) 65%, transparent);
+  }
+
+  > [data-active] {
+    background: rgb(255 255 255 / 0.45);
+    color: var(--ink);
+  }
+}
+
+/* While arranging, a group's free surface opens its settings: it says so, and
+   shows which group the click would reach. */
+[data-editing] :is(.issuePropertyGroup, .issueTabGroup) {
+  cursor: pointer;
+
+  &:hover:not(:has(.issueLayoutField:hover)) {
+    outline-color: var(--primary);
+    outline-style: solid;
   }
 }

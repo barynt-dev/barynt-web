@@ -105,16 +105,21 @@ export const ISSUE_DIVIDER_LINES = [
 ] as const;
 
 /** Whether a widget draws a card (or banner) of its own, which then takes
- *  its background: the blockers unless set to a list, sub-issues, relations
- *  and details only when set to a card. */
+ *  its background: the blockers unless set to a list; the description,
+ *  sub-issues, relations, attachments and details only when set to a card. */
 export function isIssueCardWidget(
   field: string,
   config: IssueWidgetConfig | undefined,
 ): boolean {
   if (field === "blockers") return config?.view !== "list";
   return (
-    (field === "subIssues" || field === "relations" || field === "details") &&
-    config?.view === "card"
+    [
+      "description",
+      "subIssues",
+      "relations",
+      "attachments",
+      "details",
+    ].includes(field) && config?.view === "card"
   );
 }
 

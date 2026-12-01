@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import {
   addIssueLinkAttachment,
   deleteIssueAttachment,
@@ -28,6 +29,8 @@ interface IssueDescriptionProps {
    * (`useIssueDetail`).
    */
   onRefresh: () => Promise<void>;
+  /** As a card like the sub-issues', under this name. */
+  card?: { name: string };
 }
 
 /**
@@ -42,6 +45,7 @@ export function IssueDescription({
   readOnly,
   onPatch,
   onRefresh,
+  card,
 }: IssueDescriptionProps) {
   const t = useTranslations();
   // On a phone/tablet the description is edited in the same fixed spot
@@ -50,6 +54,110 @@ export function IssueDescription({
   // While a comment is being written, the text is only read — a tap on it
   // doesn't open a second editor.
   const [isWritingComment] = useComposerWriting();
+  // Held here so the card's buttons can open the editor too.
+  const [editing, setEditing] = useState(false);
+  const locked = readOnly || isWritingComment;
+
+  const text = (
+    <IssueRichText
+      className={styles.description}
+      value={description}
+      data={data}
+      label={t("fields.description")}
+      placeholder={t("placeholders.editDescription")}
+      saveLabel={t("actions.save")}
+      cancelLabel={t("actions.cancel")}
+      readOnly={locked}
+      editing={editing}
+      onEditingChange={setEditing}
+      onCommit={(value) => onPatch({ description: value })}
+      editTarget={slot}
+      onUploadAttachment={
+        readOnly
+          ? undefined
+          : async (file) => {
+              const result = await uploadIssueAttachment(issueId, file);
+              if ("error" in result) return result;
+              const { attachment } = result;
+              if (!attachment.url) {
+                return { error: t("editor.attachmentUploadFailed") };
+              }
+              // Not awaited: the node should appear immediately, the
+              // attachments section catches up shortly after.
+              onRefresh();
+              return {
+                id: attachment.id,
+                url: attachment.url,
+                name: attachment.name,
+                mimeType: attachment.mimeType,
+                size: attachment.size,
+              };
+            }
+      }
+      onRemoveAttachment={
+        readOnly
+          ? undefined
+          : async (id) => {
+              const result = await deleteIssueAttachment(issueId, id);
+              if ("error" in result) throw new Error(result.error);
+              onRefresh();
+            }
+      }
+      onAddLinkAttachment={
+        readOnly
+          ? undefined
+          : async ({ url, name, mimeType }) => {
+              const result = await addIssueLinkAttachment(issueId, {
+                url,
+                name,
+                mimeType,
+              });
+              if ("error" in result) return result;
+              const { attachment } = result;
+              if (!attachment.url) {
+                return { error: t("editor.attachmentUploadFailed") };
+              }
+              // Not awaited: the node should appear immediately, the
+              // attachments section catches up shortly after.
+              onRefresh();
+              return {
+                id: attachment.id,
+                url: attachment.url,
+                name: attachment.name,
+                mimeType: attachment.mimeType,
+                size: attachment.size,
+              };
+            }
+      }
+    />
+  );
+
+  if (card) {
+    return (
+      <section className={styles.relationCard} data-tone="description">
+        <header>
+          <span className={styles.relationCardTile} aria-hidden="true">
+            <Icon icon="lucide:align-left" width={20} />
+          </span>
+          <div>
+            <h3>{card.name}</h3>
+          </div>
+          {!locked && !editing && (
+            <button
+              type="button"
+              className={styles.iconBtn}
+              aria-label={t("placeholders.editDescription")}
+              title={t("placeholders.editDescription")}
+              onClick={() => setEditing(true)}
+            >
+              <Icon icon="lucide:pencil" width={15} aria-hidden="true" />
+            </button>
+          )}
+        </header>
+        <div className={styles.descriptionPanel}>{text}</div>
+      </section>
+    );
+  }
 
   return (
     <section className={styles.section}>
@@ -57,75 +165,7 @@ export function IssueDescription({
         <Icon icon="lucide:align-left" width={15} aria-hidden="true" />
         <h3 className={styles.sectionTitle}>{t("fields.description")}</h3>
       </header>
-      <IssueRichText
-        className={styles.description}
-        value={description}
-        data={data}
-        label={t("fields.description")}
-        placeholder={t("placeholders.editDescription")}
-        saveLabel={t("actions.save")}
-        cancelLabel={t("actions.cancel")}
-        readOnly={readOnly || isWritingComment}
-        onCommit={(value) => onPatch({ description: value })}
-        editTarget={slot}
-        onUploadAttachment={
-          readOnly
-            ? undefined
-            : async (file) => {
-                const result = await uploadIssueAttachment(issueId, file);
-                if ("error" in result) return result;
-                const { attachment } = result;
-                if (!attachment.url) {
-                  return { error: t("editor.attachmentUploadFailed") };
-                }
-                // Not awaited: the node should appear immediately, the
-                // attachments section catches up shortly after.
-                onRefresh();
-                return {
-                  id: attachment.id,
-                  url: attachment.url,
-                  name: attachment.name,
-                  mimeType: attachment.mimeType,
-                  size: attachment.size,
-                };
-              }
-        }
-        onRemoveAttachment={
-          readOnly
-            ? undefined
-            : async (id) => {
-                const result = await deleteIssueAttachment(issueId, id);
-                if ("error" in result) throw new Error(result.error);
-                onRefresh();
-              }
-        }
-        onAddLinkAttachment={
-          readOnly
-            ? undefined
-            : async ({ url, name, mimeType }) => {
-                const result = await addIssueLinkAttachment(issueId, {
-                  url,
-                  name,
-                  mimeType,
-                });
-                if ("error" in result) return result;
-                const { attachment } = result;
-                if (!attachment.url) {
-                  return { error: t("editor.attachmentUploadFailed") };
-                }
-                // Not awaited: the node should appear immediately, the
-                // attachments section catches up shortly after.
-                onRefresh();
-                return {
-                  id: attachment.id,
-                  url: attachment.url,
-                  name: attachment.name,
-                  mimeType: attachment.mimeType,
-                  size: attachment.size,
-                };
-              }
-        }
-      />
+      {text}
     </section>
   );
 }

@@ -32,6 +32,8 @@ interface Props {
     | IssueCustomKind
     | IssueInsight
     | "title"
+    | "attachments"
+    | "description"
     | "details"
     | "divider"
     | "subIssues"
@@ -170,6 +172,8 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
             )}
         </>
       );
+    case "attachments":
+    case "description":
     case "details":
       return choice(
         t("view"),

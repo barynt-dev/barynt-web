@@ -290,6 +290,15 @@ export function CustomIssueBody({
             readOnly={readOnly}
             onPatch={onPatch}
             onRefresh={onRefresh}
+            card={
+              heading &&
+              isIssueCardWidget(
+                key,
+                layout.fields.find(({ field }) => field === key)?.config,
+              )
+                ? { name: heading }
+                : undefined
+            }
           />
         );
       case "subIssues":
@@ -319,6 +328,15 @@ export function CustomIssueBody({
             attachments={issue.attachments}
             readOnly={readOnly}
             onRefresh={onRefresh}
+            card={
+              heading &&
+              isIssueCardWidget(
+                key,
+                layout.fields.find(({ field }) => field === key)?.config,
+              )
+                ? { name: heading }
+                : undefined
+            }
           />
         );
       case "labels":
@@ -478,6 +496,8 @@ export function CustomIssueBody({
                   (!isIssueInsight(field) || field === "blockers")
                 ? { kind: issueAddedKind(field), value: entry.config }
                 : field === "title" ||
+                    field === "attachments" ||
+                    field === "description" ||
                     field === "details" ||
                     field === "subIssues" ||
                     field === "relations"
@@ -509,6 +529,37 @@ export function CustomIssueBody({
       isPhone ? { placement: "bottom" } : { placement: "right" },
     );
   }
+
+  /** Where the last press on a group began: a press that travelled was a
+   *  drag, not a click. */
+  const pressed = useRef({ x: 0, y: 0 });
+  /**
+   * While arranging, everything of a group that isn't one of its widgets or
+   * controls — edge, gaps, head, background — opens its settings.
+   */
+  const groupSurface = (open: () => void) =>
+    editing
+      ? {
+          onPointerDownCapture: (event: React.PointerEvent) => {
+            pressed.current = { x: event.clientX, y: event.clientY };
+          },
+          onClick: (event: React.MouseEvent<HTMLElement>) => {
+            const { target, currentTarget } = event;
+            // The settings window's own clicks bubble here through React.
+            if (!(target instanceof Element)) return;
+            if (!currentTarget.contains(target)) return;
+            const own = target.closest(
+              "button, a, input, select, textarea, label, [contenteditable], [role=radio], [data-layout-field]",
+            );
+            if (own && currentTarget.contains(own)) return;
+            // A group within a group answers for itself.
+            event.stopPropagation();
+            const { x, y } = pressed.current;
+            if (Math.hypot(event.clientX - x, event.clientY - y) > 5) return;
+            if (!controls.pending) open();
+          },
+        }
+      : undefined;
 
   function openGroupSettings(id: string) {
     const config = layout.propertyGroups?.[id];
@@ -1776,6 +1827,7 @@ export function CustomIssueBody({
         data-dividers={config.dividers}
         data-layout-dragging={drag?.groupId === id || undefined}
         onPointerDown={(event) => startFieldDrag(event, anchor, id)}
+        {...groupSurface(() => openGroupSettings(id))}
       >
         {/* While arranging, the group gets a line of its own above its
             members: the name drags it and opens its settings. */}
@@ -1912,6 +1964,8 @@ export function CustomIssueBody({
         data-layout-tab-group={group.id}
         data-layout-group-anchor={anchor}
         data-layout-region={shownTab}
+        // A single tab has no bar, and with it no settings of its own.
+        {...(hasBar ? groupSurface(() => openTabSettings(group)) : undefined)}
       >
         {/* The bar clicks like a widget: this layer lies under the tabs, which
             keep selecting and dragging. Gone during a drag, so the empty

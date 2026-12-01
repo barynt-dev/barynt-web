@@ -62,6 +62,8 @@ interface Props {
       | IssueCustomKind
       | IssueInsight
       | "title"
+      | "attachments"
+      | "description"
       | "details"
       | "divider"
       | "subIssues"

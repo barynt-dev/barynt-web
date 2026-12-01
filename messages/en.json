@@ -703,6 +703,7 @@
     "empty": "No changes logged yet."
   },
   "attachments": {
+    "count": "{count, plural, one {# attachment} other {# attachments}}",
     "tapHint": "Tap to add an attachment",
     "add": "Add attachment",
     "addFile": "Upload a file",

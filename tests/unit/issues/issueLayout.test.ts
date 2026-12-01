@@ -1187,3 +1187,13 @@ it("keeps a property group's card style and takes it back", () => {
       ?.view,
   ).toBeUndefined();
 });
+
+it("draws the description as a card only when asked", () => {
+  expect(isIssueCardWidget("description", undefined)).toBe(false);
+  expect(isIssueCardWidget("description", { view: "card" })).toBe(true);
+});
+
+it("draws the attachments as a card only when asked", () => {
+  expect(isIssueCardWidget("attachments", undefined)).toBe(false);
+  expect(isIssueCardWidget("attachments", { view: "card" })).toBe(true);
+});
