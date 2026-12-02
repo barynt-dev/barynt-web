@@ -13,6 +13,7 @@ import {
 /** Computed from the issue itself; a layout holds each at most once. */
 export const ISSUE_INSIGHTS = [
   "blockers",
+  "parent",
   "progress",
   "countdown",
   "statusTime",
@@ -120,6 +121,22 @@ export function issueListStyle(
   return config?.list ?? (config?.view === "table" ? "classic" : "modern");
 }
 
+/** How the labels are drawn: a soft ground, the colour itself, or a line. */
+export const ISSUE_LABEL_LOOKS = ["tint", "fill", "outline"] as const;
+export type IssueLabelLook = (typeof ISSUE_LABEL_LOOKS)[number];
+
+/** The corners of a label: a pill, or a small radius. */
+export const ISSUE_LABEL_SHAPES = ["round", "square"] as const;
+export type IssueLabelShape = (typeof ISSUE_LABEL_SHAPES)[number];
+
+/** How large the labels are; medium is what they always were. */
+export const ISSUE_LABEL_SIZES = ["small", "medium", "large"] as const;
+export type IssueLabelSize = (typeof ISSUE_LABEL_SIZES)[number];
+
+/** What stands in front of a label's name. */
+export const ISSUE_LABEL_SYMBOLS = ["none", "dot", "tag"] as const;
+export type IssueLabelSymbol = (typeof ISSUE_LABEL_SYMBOLS)[number];
+
 /** How many of a thread's replies show by themselves. */
 export const ISSUE_COMMENT_REPLIES = ["collapsed", "last", "all"] as const;
 export type IssueCommentReplies = (typeof ISSUE_COMMENT_REPLIES)[number];
@@ -137,18 +154,27 @@ export const ISSUE_DIVIDER_LINES = [
   "none",
 ] as const;
 
+/** The widgets that list issues as a card, a banner or a list: the blockers,
+ *  and the issue this one belongs to. */
+export function isIssueRowWidget(
+  field: string,
+): field is "blockers" | "parent" {
+  return field === "blockers" || field === "parent";
+}
+
 /** Whether a widget draws a card (or banner) of its own, which then takes
- *  its background: the blockers unless set to a list; the description,
+ *  its background: the blockers and the parent unless set to a list; the description,
  *  comments, sub-issues, relations, attachments and details only when set
  *  to a card. */
 export function isIssueCardWidget(
   field: string,
   config: IssueWidgetConfig | undefined,
 ): boolean {
-  if (field === "blockers") return config?.view !== "list";
+  if (isIssueRowWidget(field)) return config?.view !== "list";
   return (
     [
       "comments",
+      "labels",
       "description",
       "subIssues",
       "relations",
@@ -198,6 +224,11 @@ export const issueWidgetConfigSchema = z.object({
   /** The list of sub-issues and relations; modern unless chosen otherwise.
    *  Older settings kept the classic one as `view: "table"`. */
   list: z.enum(ISSUE_LIST_STYLES).optional().catch(undefined),
+  /** The labels' look and symbol; tinted and without unless chosen. */
+  look: z.enum(ISSUE_LABEL_LOOKS).optional().catch(undefined),
+  symbol: z.enum(ISSUE_LABEL_SYMBOLS).optional().catch(undefined),
+  shape: z.enum(ISSUE_LABEL_SHAPES).optional().catch(undefined),
+  chipSize: z.enum(ISSUE_LABEL_SIZES).optional().catch(undefined),
   /** The comments' list; threads unless chosen otherwise. */
   feed: z.enum(ISSUE_COMMENT_VIEWS).optional().catch(undefined),
   replies: z.enum(ISSUE_COMMENT_REPLIES).optional().catch(undefined),

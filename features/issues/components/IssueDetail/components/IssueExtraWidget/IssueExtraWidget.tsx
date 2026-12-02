@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { setIssueParent } from "@/features/issues/actions";
 import { StatusIcon } from "@/features/issues/components/IssueIcons/IssueIcons";
 import { useIssueOpen } from "@/features/issues/issue-links";
 import {
@@ -18,10 +19,12 @@ import {
   type IssueBlockerView,
   type IssueWidgetConfig,
   issueAddedKind,
+  issueListStyle,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import { Link } from "@/i18n/navigation";
 import { isClosedCategory } from "@/lib/status-category";
+import { useUI } from "@/lib/ui-store";
 import { fullName } from "@/lib/utils/string";
 import type { IssueDetail, LinkedIssue } from "@/types";
 import { useCardCollapse } from "../useCardCollapse";
@@ -32,6 +35,8 @@ interface Props {
   config: IssueWidgetConfig | undefined;
   issue: IssueDetail;
   data: IssueComposerData;
+  /** Brings the issue up to date after the widget changed it. */
+  onRefresh?: () => void | Promise<void>;
   /** In the widget gallery: shown instead of asking the server. */
   preview?: {
     list: { rows: IssueListRow[]; total: number };
@@ -51,6 +56,7 @@ export function IssueExtraWidget({
   config,
   issue,
   data,
+  onRefresh,
   preview,
 }: Props) {
   const kind = issueAddedKind(field);
@@ -68,6 +74,17 @@ export function IssueExtraWidget({
           data={data}
           view={ISSUE_BLOCKER_VIEWS.find((view) => view === config?.view)}
           warn={config?.warn}
+          classic={issueListStyle(config) === "classic"}
+        />
+      );
+    case "parent":
+      return (
+        <Parent
+          issue={issue}
+          data={data}
+          view={ISSUE_BLOCKER_VIEWS.find((view) => view === config?.view)}
+          classic={issueListStyle(config) === "classic"}
+          onRefresh={onRefresh}
         />
       );
     case "people":
@@ -140,16 +157,23 @@ function Issues({
   data,
   current,
   named,
+  classic,
 }: {
   rows: IssueRow[];
   data: IssueComposerData;
   current?: string;
   /** The status by name at the end, instead of icon and assignee. */
   named?: boolean;
+  /** One framed list, instead of a row of its own for each. */
+  classic?: boolean;
 }) {
   const { linkProps } = useIssueOpen(data.workspaceId);
   return (
-    <ul className={styles.rows} data-named={named || undefined}>
+    <ul
+      className={styles.rows}
+      data-named={named || undefined}
+      data-classic={classic || undefined}
+    >
       {rows.map((row) => {
         const prefix = data.projects.find((p) => p.id === row.project)?.prefix;
         const identifier = `${prefix}-${row.key}`;
@@ -323,7 +347,14 @@ function StatusTime({ issue, data }: IssueProps) {
   );
 }
 
-type BlockTone = "waiting" | "blocking";
+type BlockTone = "waiting" | "blocking" | "parent";
+
+/** What a card, banner or list leads with. */
+const TONE_ICON: Record<BlockTone, string> = {
+  waiting: "lucide:octagon-x",
+  blocking: "lucide:octagon-x",
+  parent: "lucide:corner-left-up",
+};
 
 /** Both directions: what holds this issue up, and what it holds up itself.
  *  Done issues neither block nor wait. */
@@ -332,7 +363,12 @@ function Blockers({
   data,
   view = "card",
   warn = "both",
-}: IssueProps & { view?: IssueBlockerView; warn?: IssueBannerWarning }) {
+  classic,
+}: IssueProps & {
+  view?: IssueBlockerView;
+  warn?: IssueBannerWarning;
+  classic?: boolean;
+}) {
   const t = useTranslations("issueWidgets");
   const open = (direction: "incoming" | "outgoing") =>
     issue.relations
@@ -364,7 +400,13 @@ function Blockers({
   return (
     <div className={styles.stack}>
       {sides.map(({ tone, rows }) => (
-        <Side key={tone} tone={tone} rows={rows} data={data} />
+        <Side
+          key={tone}
+          tone={tone}
+          rows={rows}
+          data={data}
+          classic={classic}
+        />
       ))}
     </div>
   );
@@ -374,40 +416,87 @@ interface BlockerSide {
   tone: BlockTone;
   rows: LinkedIssue[];
   data: IssueComposerData;
+  /** The list view as one framed list. */
+  classic?: boolean;
+  /** Lets go of the rows: the parent can be unlinked from here. */
+  onRemove?: () => void;
+  removeLabel?: string;
 }
 
-function BlockerList({ tone, rows, data }: BlockerSide) {
+function UnlinkButton({
+  onRemove,
+  label,
+}: Pick<BlockerSide, "onRemove"> & { label?: string }) {
+  if (!onRemove) return null;
+  return (
+    <button
+      type="button"
+      className={styles.unlink}
+      aria-label={label}
+      title={label}
+      onClick={onRemove}
+    >
+      <Icon icon="lucide:x" width={14} aria-hidden="true" />
+    </button>
+  );
+}
+
+function BlockerList({
+  tone,
+  rows,
+  data,
+  classic,
+  onRemove,
+  removeLabel,
+}: BlockerSide) {
   const t = useTranslations("issueWidgets");
   return (
     <div className={styles.blockerList} data-tone={tone}>
-      <p>{t(`count_${tone}`, { count: rows.length })}</p>
-      <Issues data={data} rows={rows} />
+      <p>
+        {t(`count_${tone}`, { count: rows.length })}
+        <UnlinkButton onRemove={onRemove} label={removeLabel} />
+      </p>
+      <Issues data={data} rows={rows} classic={classic} />
     </div>
   );
 }
 
-function BlockerCard({ tone, rows, data }: BlockerSide) {
+function BlockerCard({
+  tone,
+  rows,
+  data,
+  classic,
+  onRemove,
+  removeLabel,
+}: BlockerSide) {
   const t = useTranslations("issueWidgets");
   const fold = useCardCollapse();
   return (
     <section className={styles.blockerCard} data-tone={tone} {...fold.section}>
       <header {...fold.head}>
         <span className={styles.blockerTile} aria-hidden="true">
-          <Icon icon="lucide:octagon-x" width={20} />
+          <Icon icon={TONE_ICON[tone]} width={20} />
         </span>
         <div>
           <h4>{t(`cardTitle_${tone}`)}</h4>
           <p>{t(`cardText_${tone}`, { count: rows.length })}</p>
         </div>
+        <UnlinkButton onRemove={onRemove} label={removeLabel} />
         {fold.toggle}
       </header>
-      <Issues data={data} rows={rows} named />
+      <Issues data={data} rows={rows} named classic={classic} />
     </section>
   );
 }
 
 /** One line: the first issue by name, the others behind "show all". */
-function BlockerBanner({ tone, rows, data }: BlockerSide) {
+function BlockerBanner({
+  tone,
+  rows,
+  data,
+  onRemove,
+  removeLabel,
+}: BlockerSide) {
   const t = useTranslations("issueWidgets");
   const { linkProps } = useIssueOpen(data.workspaceId);
   const [all, setAll] = useState(false);
@@ -418,7 +507,7 @@ function BlockerBanner({ tone, rows, data }: BlockerSide) {
   return (
     <div className={styles.blockerBanner} data-tone={tone}>
       <div className={styles.bannerLine}>
-        <Icon icon="lucide:octagon-x" width={18} aria-hidden="true" />
+        <Icon icon={TONE_ICON[tone]} width={18} aria-hidden="true" />
         <b>{t(`banner_${tone}`)}</b>
         <span className={styles.id}>{identifier}</span>
         <span className={styles.name}>{first.title}</span>
@@ -445,12 +534,53 @@ function BlockerBanner({ tone, rows, data }: BlockerSide) {
             {t("openIssue")}
           </Link>
         )}
+        <UnlinkButton onRemove={onRemove} label={removeLabel} />
       </div>
       {/* The first one is named in the line already. */}
       {all && rows.length > 1 && (
         <Issues data={data} rows={rows.slice(1)} named />
       )}
     </div>
+  );
+}
+
+/** The issue this one belongs to, as the blockers show theirs. Nothing
+ *  above it, nothing to show. */
+function Parent({
+  issue,
+  data,
+  view = "card",
+  classic,
+  onRefresh,
+}: IssueProps & {
+  view?: IssueBlockerView;
+  classic?: boolean;
+  onRefresh?: () => void | Promise<void>;
+}) {
+  const t = useTranslations("issueWidgets");
+  const tr = useTranslations("relations");
+  const { toast } = useUI();
+  const { parent } = issue;
+  if (!parent) return <Empty>{t("noParent")}</Empty>;
+  const Side = {
+    card: BlockerCard,
+    banner: BlockerBanner,
+    list: BlockerList,
+  }[view];
+  const unlink = async () => {
+    const result = await setIssueParent(issue.id, null);
+    if ("error" in result) toast(result.error);
+    else await onRefresh?.();
+  };
+  return (
+    <Side
+      tone="parent"
+      rows={[parent]}
+      data={data}
+      classic={classic}
+      onRemove={issue.access.canEdit ? unlink : undefined}
+      removeLabel={tr("removeParent")}
+    />
   );
 }
 

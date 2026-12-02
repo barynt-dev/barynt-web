@@ -31,6 +31,7 @@ export const DIVIDER_ICON = "lucide:minus";
 
 export const ADDED_ICONS: Record<IssueInsight | IssueCustomKind, string> = {
   blockers: "lucide:octagon-alert",
+  parent: "lucide:corner-left-up",
   progress: "lucide:chart-pie",
   countdown: "lucide:hourglass",
   statusTime: "lucide:timer",

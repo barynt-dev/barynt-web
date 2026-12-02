@@ -65,7 +65,7 @@ interface IssueRelationsProps {
 }
 
 type ActionResult = { ok: true } | { error: string };
-type SectionKey = "parent" | "subIssues" | "relations";
+type SectionKey = "subIssues" | "relations";
 
 const RELATION_KINDS: readonly IssueRelationKind[] = [
   "BLOCKS",
@@ -803,7 +803,6 @@ export function IssueRelations({
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<SectionKey, boolean>>({
-    parent: false,
     subIssues: false,
     relations: false,
   });
@@ -921,12 +920,11 @@ export function IssueRelations({
     return <Link {...linkProps(ref)} aria-label={`${ref} ${li.title}`} />;
   };
 
-  const showParent = includesRelations && issue.parent !== null;
   const showSubIssues =
     includesSubIssues && (issue.children.length > 0 || canEdit);
   const showRelations =
     includesRelations && (issue.relations.length > 0 || canEdit);
-  if (!showParent && !showSubIssues && !showRelations) return null;
+  if (!showSubIssues && !showRelations) return null;
 
   // Same project this issue is already in, provided the viewer can create
   // there — otherwise the first project they can, same fallback
@@ -964,14 +962,6 @@ export function IssueRelations({
     setEditingId,
     onPatch: patchLinked,
   };
-
-  const parentColumns = makeLinkedColumns({
-    ...columnBase,
-    onRemove: canEdit
-      ? () => () => run(() => setIssueParent(issue.id, null))
-      : undefined,
-    removeLabel: t("relations.removeParent"),
-  });
 
   const childColumns = makeLinkedColumns({
     ...columnBase,
@@ -1130,28 +1120,6 @@ export function IssueRelations({
       className={styles.relationsWrap}
       data-classic={classic || undefined}
     >
-      {showParent && issue.parent && (
-        <section className={styles.section}>
-          <SectionHead
-            icon="lucide:corner-left-up"
-            label={t("relations.parent")}
-            collapsed={collapsed.parent}
-            onToggleCollapse={() => toggle("parent")}
-          />
-          {!collapsed.parent && (
-            <div className={styles.miniTableWrap} data-relation-table>
-              <Table
-                variant="card"
-                columns={parentColumns}
-                rows={[issue.parent]}
-                getRowKey={(li) => li.id}
-                rowOverlay={rowOverlay}
-              />
-            </div>
-          )}
-        </section>
-      )}
-
       {card && section === "subIssues" && showSubIssues && (
         <RelationCard
           tone="subIssues"

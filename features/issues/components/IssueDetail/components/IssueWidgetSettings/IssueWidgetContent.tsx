@@ -19,6 +19,10 @@ import {
   ISSUE_DIVIDER_SPACINGS,
   ISSUE_EMBED_KINDS,
   ISSUE_KPI_METRICS,
+  ISSUE_LABEL_LOOKS,
+  ISSUE_LABEL_SHAPES,
+  ISSUE_LABEL_SIZES,
+  ISSUE_LABEL_SYMBOLS,
   ISSUE_LINKS_MAX,
   ISSUE_LIST_SOURCES,
   ISSUE_LIST_STYLES,
@@ -39,6 +43,7 @@ interface Props {
     | "title"
     | "attachments"
     | "comments"
+    | "labels"
     | "description"
     | "details"
     | "divider"
@@ -158,6 +163,7 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
         </fieldset>
       );
     case "blockers":
+    case "parent":
       return (
         <>
           {choice(
@@ -168,7 +174,19 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
             // The card is the default, so it isn't stored.
             (view) => set({ view: view === "card" ? undefined : view }),
           )}
-          {config.view === "banner" &&
+          {config.view !== "banner" &&
+            choice(
+              t("listView"),
+              issueListStyle(config),
+              ISSUE_LIST_STYLES,
+              (option) => t(`list_${option}`),
+              // Modern is the default, so it isn't stored; neither is an
+              // older classic list kept in `view`.
+              (style) =>
+                set({ list: style === "classic" ? "classic" : undefined }),
+            )}
+          {kind === "blockers" &&
+            config.view === "banner" &&
             choice(
               t("warn"),
               config.warn ?? "both",
@@ -222,6 +240,50 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
         </>
       );
     }
+    case "labels":
+      return (
+        <>
+          {choice(
+            t("view"),
+            config.view === "card" ? "card" : "standard",
+            ["standard", "card"] as const,
+            (option) => t(`view_${option}`),
+            (view) => set({ view: view === "card" ? "card" : undefined }),
+          )}
+          {choice(
+            t("labelLook"),
+            config.look ?? "tint",
+            ISSUE_LABEL_LOOKS,
+            (option) => t(`look_${option}`),
+            // Tinted is the default, so it isn't stored.
+            (look) => set({ look: look === "tint" ? undefined : look }),
+          )}
+          {choice(
+            t("labelShape"),
+            config.shape ?? "round",
+            ISSUE_LABEL_SHAPES,
+            (option) => t(`shape_${option}`),
+            // Round is the default, so it isn't stored.
+            (shape) => set({ shape: shape === "round" ? undefined : shape }),
+          )}
+          {choice(
+            t("labelSize"),
+            config.chipSize ?? "medium",
+            ISSUE_LABEL_SIZES,
+            (option) => t(`size_${option}`),
+            // Medium is the default, so it isn't stored.
+            (chipSize) =>
+              set({ chipSize: chipSize === "medium" ? undefined : chipSize }),
+          )}
+          {choice(
+            t("labelSymbol"),
+            config.symbol ?? "none",
+            ISSUE_LABEL_SYMBOLS,
+            (option) => t(`symbol_${option}`),
+            (symbol) => set({ symbol: symbol === "none" ? undefined : symbol }),
+          )}
+        </>
+      );
     case "attachments":
     case "description":
     case "details":

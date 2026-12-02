@@ -64,6 +64,7 @@ interface Props {
       | "title"
       | "attachments"
       | "comments"
+      | "labels"
       | "description"
       | "details"
       | "divider"
@@ -201,6 +202,7 @@ export function IssueWidgetSettings({
                 config.view === "card" &&
                 current.view !== "card" &&
                 content.kind !== "blockers" &&
+                content.kind !== "parent" &&
                 !value.background
               )
                 set({ background: "gradient" });

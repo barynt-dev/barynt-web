@@ -55,6 +55,7 @@ import {
   isIssueAddedField,
   isIssueCardWidget,
   isIssueInsight,
+  isIssueRowWidget,
   issueAddedKind,
   issueCommentView,
   issueListStyle,
@@ -220,6 +221,7 @@ export function CustomIssueBody({
           config={layout.fields.find(({ field }) => field === key)?.config}
           issue={issue}
           data={data}
+          onRefresh={onRefresh}
         />
       );
     }
@@ -370,6 +372,16 @@ export function CustomIssueBody({
             data={data}
             layout="aside"
             onPatch={onPatch}
+            config={layout.fields.find(({ field }) => field === key)?.config}
+            card={
+              heading &&
+              isIssueCardWidget(
+                key,
+                layout.fields.find(({ field }) => field === key)?.config,
+              )
+                ? { name: heading }
+                : undefined
+            }
           />
         );
       case "dueDate":
@@ -509,21 +521,24 @@ export function CustomIssueBody({
               ? undefined
               : field === "blockers"
                 ? "orange"
-                : field === "subIssues"
+                : field === "parent"
                   ? "teal"
-                  : "blue"
+                  : field === "subIssues"
+                    ? "teal"
+                    : "blue"
           }
           content={
             isIssueDivider(field)
               ? { kind: "divider", value: entry.config }
               : isIssueAddedField(field) &&
-                  (!isIssueInsight(field) || field === "blockers")
+                  (!isIssueInsight(field) || isIssueRowWidget(field))
                 ? { kind: issueAddedKind(field), value: entry.config }
                 : field === "title" ||
                     field === "attachments" ||
                     field === "comments" ||
                     field === "description" ||
                     field === "details" ||
+                    field === "labels" ||
                     field === "subIssues" ||
                     field === "relations"
                   ? { kind: field, value: entry.config }
@@ -1499,7 +1514,7 @@ export function CustomIssueBody({
       // background: no frame around it, and no heading unless named.
       const bare = isIssueCardWidget(field, entry.config);
       // The sub-issue and relation cards carry the name inside.
-      const relationCard = bare && field !== "blockers";
+      const relationCard = bare && !isIssueRowWidget(field);
       // Content inside a tab is framed by the tab already.
       const framed =
         !inGroup &&

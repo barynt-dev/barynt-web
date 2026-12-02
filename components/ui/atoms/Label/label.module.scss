@@ -54,9 +54,45 @@
   }
 
   &.filled {
-    background: color-mix(in oklab, var(--label-color) 15%, transparent);
-    border-color: color-mix(in oklab, var(--label-color) 25%, transparent);
-    color: var(--label-color);
+    background: var(
+      --label-tint-bg,
+      color-mix(in oklab, var(--label-color) 15%, transparent)
+    );
+    border-color: var(
+      --label-tint-edge,
+      color-mix(in oklab, var(--label-color) 25%, transparent)
+    );
+    /* On a solid full colour the label leans to the ink (`ink-fill`). */
+    color: color-mix(
+      in oklab,
+      var(--label-color) var(--label-ink-share, 100%),
+      var(--on-surface)
+    );
+  }
+
+  &.square {
+    border-radius: var(--radius-sm);
+  }
+
+  /* The colour itself, dark text on it. */
+  &.solid {
+    background: var(--label-color);
+    border-color: var(--label-solid-edge, transparent);
+    color: var(--label-ink, rgb(11 16 18));
+
+    .dot {
+      background: currentColor !important;
+    }
+  }
+
+  /* A line in the colour, nothing inside. */
+  &.outlined {
+    background: transparent;
+    border-color: var(
+      --label-outline-edge,
+      color-mix(in oklab, var(--label-color) 70%, transparent)
+    );
+    color: var(--on-surface);
   }
 
   /* Only removable chips are focusable at all (see `Label.tsx`) — same

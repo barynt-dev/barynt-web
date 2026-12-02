@@ -4,7 +4,16 @@ import styles from "./label.module.scss";
 interface LabelProps {
   color?: string;
   size?: "xs" | "sm" | "md";
+  /** The tinted look; `look="tint"` says the same. */
   filled?: boolean;
+  /** `tint` (a soft ground, the text in the colour), `fill` (the colour
+   *  itself, dark text) or `outline` (a line in the colour, nothing inside). */
+  look?: "tint" | "fill" | "outline";
+  /** In front of the name: the colour's dot (the default with a colour), the
+   *  tag symbol, or nothing. */
+  symbol?: "dot" | "tag" | "none";
+  /** Corners: a pill (the default) or a small radius. */
+  shape?: "round" | "square";
   className?: string;
   style?: React.CSSProperties;
   children: React.ReactNode;
@@ -28,6 +37,9 @@ export function Label({
   children,
   hasIcon,
   filled,
+  look,
+  symbol,
+  shape,
   title,
   onRemove,
   removeLabel = "Remove",
@@ -41,11 +53,15 @@ export function Label({
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: `aria-label` is likewise only set alongside `role="button"`
     <span
       title={title}
+      data-look={look ?? (filled ? "tint" : undefined)}
       className={[
         styles.label,
         // "md" is the base style and deliberately has no modifier class.
         styles[size],
-        filled && styles.filled,
+        (filled || look === "tint") && styles.filled,
+        look === "fill" && styles.solid,
+        look === "outline" && styles.outlined,
+        shape === "square" && styles.square,
         onRemove && styles.removable,
         className,
       ]
@@ -80,8 +96,11 @@ export function Label({
           : undefined
       }
     >
-      {color && !hasIcon && (
+      {(symbol ?? (color && !hasIcon ? "dot" : "none")) === "dot" && color && (
         <span className={styles.dot} style={{ background: color }} />
+      )}
+      {symbol === "tag" && (
+        <Icon icon="lucide:tag" width={11} aria-hidden="true" />
       )}
       {children}
 

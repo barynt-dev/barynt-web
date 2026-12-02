@@ -794,8 +794,8 @@
 .relationsWrap:not([data-classic]) .miniTableWrap {
   --table-pad: 0.75rem;
   --table-gap: 0.625rem;
-  --row-ground: color-mix(in oklab, var(--on-surface) 5%, transparent);
-  --row-ground-hover: color-mix(in oklab, var(--on-surface) 10%, transparent);
+  --row-ground: #{parts.ground(1)};
+  --row-ground-hover: #{parts.ground(2)};
 }
 
 /* The remove button overhangs a row's corner: the scroller around the rows
@@ -1623,7 +1623,7 @@
   > .thread {
     padding: 0.625rem 0.75rem;
     border-radius: var(--radius);
-    background: color-mix(in oklab, var(--on-surface) 5%, transparent);
+    background: #{parts.ground(1)};
 
     @include bp.phone {
       padding: 0.5rem 0.625rem;
@@ -4086,12 +4086,9 @@
   }
 }
 
-/* Full colour: the status colours are made for a dark or white ground, not
-   for the accent. Their own hue, darkened, reads on any colour. */
-.issueLayoutField[data-bg="fill"]
-  .relationsWrap
-  :is(.tablePickerBtn > svg, [style*="--label-color"]) {
-  filter: brightness(0.5) saturate(1.5);
+/* Status colours on a full colour: `--status-filter` (see `ink-fill`). */
+.relationsWrap .tablePickerBtn > svg {
+  filter: var(--status-filter, none);
 }
 
 /* Classic on a tinted, gradient or filled widget: the frame is a soft ground
@@ -4103,8 +4100,8 @@
     [data-card-bg]
   )
   .relationsWrap[data-classic] {
-  --table-surface: color-mix(in oklab, var(--on-surface) 6%, transparent);
-  --classic-line: color-mix(in oklab, var(--on-surface) 12%, transparent);
+  --table-surface: #{parts.ground(1)};
+  --classic-line: #{parts.ground("line")};
   --table-divider: var(--classic-line);
 
   [data-relation-table] table,
@@ -4115,12 +4112,6 @@
   .relationListAdd {
     border-block-start-color: var(--classic-line);
   }
-}
-
-.issueLayoutField:is([data-bg="fill"], [data-card-bg="fill"])
-  .relationsWrap[data-classic] {
-  --table-surface: rgb(255 255 255 / 0.4);
-  --classic-line: rgb(0 0 0 / 0.14);
 }
 
 /* Before the page knows its width, see `IssueDetailPageView`. */
@@ -4181,21 +4172,9 @@
 .issueLayoutField.issueLayoutField[data-bg="fill"],
 .issuePropertyGroup.issuePropertyGroup[data-bg="fill"],
 .issueTabGroup.issueTabGroup.issueTabGroup[data-bg="fill"] {
-  --ink: rgb(11 16 18);
   /* A chosen part colour sits on a colour here: mostly ink, a hint of hue. */
-  --part-share: 30%;
-  --on-surface: var(--ink);
-  --on-surface-variant: rgb(0 0 0 / 0.68);
-  --outline: rgb(0 0 0 / 0.55);
-  --outline-variant: rgb(0 0 0 / 0.18);
-  --surface: rgb(255 255 255 / 0.5);
-  --surface-container-lowest: rgb(255 255 255 / 0.55);
-  --surface-container-low: rgb(255 255 255 / 0.4);
-  --surface-container: rgb(255 255 255 / 0.3);
-  --surface-container-high: rgb(255 255 255 / 0.45);
-  --surface-container-highest: rgb(255 255 255 / 0.55);
-  --primary: var(--ink);
-  --on-primary: rgb(255 255 255);
+  @include parts.ink-fill;
+
   --tab-accent: var(--ink);
   /* Lists (`Table`) paint a surface of their own. */
   --table-surface: rgb(255 255 255 / 0.5);
@@ -4445,6 +4424,7 @@
 }
 
 .relationCard[data-tone="details"],
+.relationCard[data-tone="labels"],
 .relationCard[data-tone="description"],
 .relationCard[data-tone="attachments"] {
   --tone: var(--chart-1);
@@ -4463,6 +4443,12 @@
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--tone) 22%, transparent);
   color: var(--part-icon, var(--tone));
+
+  /* On a full colour the tone is the ground itself: a wash instead. */
+  :is([data-card-bg="fill"], [data-bg="fill"]) & {
+    background: #{parts.ground(2)};
+    color: var(--part-icon, var(--on-surface));
+  }
 }
 
 .relationCardBar {
@@ -4498,12 +4484,8 @@
 }
 
 [data-layout-field][data-card-bg="fill"] .relationCard {
-  --on-surface: rgb(11 16 18);
-  --on-surface-variant: rgb(0 0 0 / 0.68);
-  --outline: rgb(0 0 0 / 0.55);
-  --outline-variant: rgb(0 0 0 / 0.18);
-  --surface-container: rgb(255 255 255 / 0.3);
-  --surface-container-high: rgb(255 255 255 / 0.45);
+  @include parts.ink-fill;
+
   --table-surface: transparent;
 
   background: linear-gradient(
@@ -4512,22 +4494,6 @@
     parts.solid(var(--bg-accent, var(--tone)))
   );
   color: var(--on-surface);
-
-  .miniTableWrap {
-    --row-ground: rgb(255 255 255 / 0.4);
-    --row-ground-hover: rgb(255 255 255 / 0.55);
-  }
-
-  .relationCardTile {
-    background: rgb(255 255 255 / 0.35);
-    color: var(--on-surface);
-  }
-
-  /* Status colours are made for a dark or white ground, not for the tone:
-     their own hue, darkened. */
-  :is(.tablePickerBtn > svg, [style*="--label-color"]) {
-    filter: brightness(0.5) saturate(1.5);
-  }
 
   .relationCardBar > span {
     background: var(--on-surface);
@@ -4599,13 +4565,7 @@
   margin: 0;
   padding-inline: 0.75rem;
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--on-surface) 5%, transparent);
-}
-
-.issueLayoutField[data-layout-field="details"][data-card-bg="fill"]
-  .relationCard
-  .row {
-  background: rgb(255 255 255 / 0.4);
+  background: #{parts.ground(1)};
 }
 
 /* A property group as a card: the background around, each property a tile on
@@ -4653,23 +4613,12 @@
       padding: 0.375rem 0.625rem;
       border: 0;
       border-radius: 0.75rem;
-      background: color-mix(in srgb, var(--on-surface) 5%, transparent);
+      background: #{parts.ground(1)};
 
       /* The grounds separate them already. */
       &::before {
         display: none;
       }
-    }
-  }
-
-  &[data-bg="fill"] {
-    .relationCardTile {
-      background: rgb(255 255 255 / 0.35);
-      color: var(--part-icon, var(--ink));
-    }
-
-    > .issuePropertyGroupList > .issueLayoutField {
-      background: rgb(255 255 255 / 0.4);
     }
   }
 }
@@ -4679,7 +4628,7 @@
   min-width: 0;
   padding: 0.5rem 0.75rem;
   border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--on-surface) 5%, transparent);
+  background: #{parts.ground(1)};
 
   /* The field's own overhang would reach past the ground. */
   .description {
@@ -4687,32 +4636,27 @@
   }
 }
 
-/* On a full colour the text's own surfaces (code, tables) turn into light
-   washes, and links take the ink. */
-.issueLayoutField[data-card-bg="fill"] .descriptionPanel {
-  --primary: var(--on-surface);
-  --surface-container-lowest: rgb(255 255 255 / 0.55);
-  --surface-container-low: rgb(255 255 255 / 0.45);
-  --surface-container: rgb(255 255 255 / 0.4);
+/* The text's own surfaces (code, tables) are grounds of the same family, and
+   links take the ink. */
+.descriptionPanel {
+  --surface-container-lowest: #{parts.ground(1)};
+  --surface-container-low: #{parts.ground(1)};
+  --surface-container: #{parts.ground(2)};
+}
 
-  background: rgb(255 255 255 / 0.4);
+:is([data-card-bg="fill"], [data-bg="fill"]) .descriptionPanel {
+  --primary: var(--on-surface);
 }
 
 /* Attachments as a card: the drop box is the ground the files lie on. Its
    dashed edge stays while it is empty or a file hovers over it. */
 .relationCard[data-tone="attachments"] .attachmentBox {
   border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--on-surface) 5%, transparent);
+  background: #{parts.ground(1)};
 
   &[data-filled]:not([data-drag-over]) {
     border-color: transparent;
   }
-}
-
-.issueLayoutField[data-card-bg="fill"]
-  .relationCard[data-tone="attachments"]
-  .attachmentBox {
-  background: rgb(255 255 255 / 0.4);
 }
 
 /* Underlined tabs on a background: a line at the card's rounded top edge is
@@ -4727,7 +4671,7 @@
 
   > [data-active] {
     border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-    background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+    background: #{parts.ground(1)};
 
     &::before {
       inset: auto 0 0;
@@ -4743,7 +4687,7 @@
   }
 
   > [data-active] {
-    background: rgb(255 255 255 / 0.45);
+    background: #{parts.ground(2)};
     color: var(--ink);
   }
 }
@@ -4765,7 +4709,10 @@
 }
 
 /* "Nothing here" in a tab keeps off the edge, bare widgets included. */
-.issueLayoutField[data-layout-in-tab][data-layout-field="blockers"]
+.issueLayoutField[data-layout-in-tab]:is(
+    [data-layout-field="blockers"],
+    [data-layout-field="parent"]
+  )
   [data-widget-empty] {
   padding: 0.25rem 0.875rem;
 }
@@ -4786,14 +4733,6 @@
 
 .commentCardBody {
   min-width: 0;
-}
-
-.issueLayoutField[data-card-bg="fill"] .relationCard[data-tone="comments"] {
-  --primary: var(--on-surface);
-
-  .commentList[data-view="cards"] > .thread {
-    background: rgb(255 255 255 / 0.4);
-  }
 }
 
 /* A head that carries the comment order keeps close to the first comment. */
@@ -4844,5 +4783,61 @@
   @include bp.coarse {
     width: var(--touch-min);
     height: var(--touch-min);
+  }
+}
+
+/* The labels' overflow: "+N" folds the rest away, like the dashed add chip. */
+.moreLabels {
+  display: inline-flex;
+  align-items: center;
+  height: 1.625rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-pill);
+  background: #{parts.ground(1)};
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  transition:
+    background 0.12s,
+    color 0.12s;
+
+  &:hover {
+    background: #{parts.ground(2)};
+    color: var(--on-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+
+  @include bp.coarse {
+    min-height: var(--touch-min);
+  }
+}
+
+/* The add chip's dashed edge is a ground line, like the other edges. */
+.labelsList .addLabel {
+  border-color: #{parts.ground("edge")};
+}
+
+/* The add and overflow chips follow the labels' size and corners. */
+.labelsList {
+  &[data-shape="square"] :is(.addLabel, .moreLabels) {
+    border-radius: var(--radius-sm);
+  }
+
+  &[data-size="small"] :is(.addLabel, .moreLabels) {
+    height: 1.25rem;
+    padding-block: 0;
+    padding-inline: 0.5rem;
+    font-size: var(--text-xxs);
+  }
+
+  &[data-size="large"] :is(.addLabel, .moreLabels) {
+    height: 1.75rem;
+    padding-block: 0;
+    padding-inline: 0.75rem;
+    font-size: var(--text-sm);
   }
 }

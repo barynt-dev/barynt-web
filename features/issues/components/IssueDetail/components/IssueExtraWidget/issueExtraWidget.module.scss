@@ -91,9 +91,13 @@
   &[data-tone="blocking"] {
     --tone: var(--red);
   }
+
+  &[data-tone="parent"] {
+    --tone: var(--teal);
+  }
 }
 
-[data-layout-field="blockers"][data-accent]
+:is([data-layout-field="blockers"], [data-layout-field="parent"])[data-accent]
   :is(.blockerCard, .blockerBanner)[data-tone] {
   --tone: var(--accent);
 }
@@ -170,7 +174,10 @@
   padding: 0.25rem;
 }
 
-[data-layout-field="blockers"][data-card-bg] {
+:is(
+  [data-layout-field="blockers"],
+  [data-layout-field="parent"]
+)[data-card-bg] {
   .blockerCard {
     padding: 1rem;
   }
@@ -180,7 +187,10 @@
   }
 }
 
-[data-layout-field="blockers"][data-card-bg="tint"]
+:is(
+    [data-layout-field="blockers"],
+    [data-layout-field="parent"]
+  )[data-card-bg="tint"]
   :is(.blockerCard, .blockerBanner) {
   background: color-mix(
     in srgb,
@@ -189,7 +199,10 @@
   );
 }
 
-[data-layout-field="blockers"][data-card-bg="gradient"]
+:is(
+    [data-layout-field="blockers"],
+    [data-layout-field="parent"]
+  )[data-card-bg="gradient"]
   :is(.blockerCard, .blockerBanner) {
   background:
     parts.fade(var(--bg-accent, var(--tone)), transparent),
@@ -198,12 +211,12 @@
 }
 
 /* Full colour: dark ink on the tone, as every filled widget. */
-[data-layout-field="blockers"][data-card-bg="fill"]
+:is(
+    [data-layout-field="blockers"],
+    [data-layout-field="parent"]
+  )[data-card-bg="fill"]
   :is(.blockerCard, .blockerBanner) {
-  --on-surface: rgb(11 16 18);
-  --on-surface-variant: rgb(0 0 0 / 0.68);
-  --outline: rgb(0 0 0 / 0.55);
-  --surface-container-high: rgb(255 255 255 / 0.45);
+  @include parts.ink-fill;
 
   background: linear-gradient(
     160deg,
@@ -213,12 +226,12 @@
   color: var(--on-surface);
 
   .blockerTile {
-    background: rgb(255 255 255 / 0.35);
+    background: #{parts.ground(2)};
     color: var(--part-icon, var(--on-surface));
   }
 
   li {
-    background: rgb(255 255 255 / 0.4);
+    background: #{parts.ground(1)};
   }
 
   .row {
@@ -501,9 +514,17 @@
   &[data-tone="blocking"] > p {
     color: var(--red);
   }
+  &[data-tone="parent"] > p {
+    color: var(--teal);
+  }
 }
 
-[data-layout-field="blockers"][data-bg="fill"] .blockerList > p {
+:is(
+    [data-layout-field="blockers"],
+    [data-layout-field="parent"]
+  )[data-bg="fill"]
+  .blockerList
+  > p {
   color: var(--on-surface);
 }
 
@@ -519,10 +540,10 @@
     margin-inline: 0;
     padding-inline: 0.75rem;
     border-radius: var(--radius);
-    background: color-mix(in oklab, var(--on-surface) 5%, transparent);
+    background: #{parts.ground(1)};
 
     &:is(a):hover {
-      background: color-mix(in oklab, var(--on-surface) 10%, transparent);
+      background: #{parts.ground(2)};
     }
 
     &[aria-current] {
@@ -535,18 +556,76 @@
   }
 }
 
+/* Classic: one frame, the rows divided by lines, as the sub-issues'. */
+.rows[data-classic]:not([data-named]) {
+  --classic-line: var(--outline-variant);
+
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--classic-line);
+  border-radius: var(--radius-lg);
+  background: var(--table-surface, var(--background));
+
+  > li + li {
+    border-block-start: 1px solid var(--classic-line);
+  }
+
+  .row {
+    border-radius: 0;
+    background: none;
+
+    &:is(a):hover {
+      background: #{parts.ground(1)};
+    }
+
+    &[aria-current] {
+      background: color-mix(in oklab, var(--primary) 14%, transparent);
+    }
+  }
+}
+
+/* On a tinted, gradient or filled widget the frame is a soft ground the
+   background shows through. */
+:is([data-layout-field="blockers"], [data-layout-field="parent"]):is(
+    [data-bg="tint"],
+    [data-bg="gradient"],
+    [data-bg="fill"]
+  )
+  .rows[data-classic]:not([data-named]) {
+  --classic-line: #{parts.ground("line")};
+
+  background: #{parts.ground(1)};
+}
+
 .status {
   display: inline-flex;
   flex: none;
 }
 
+/* Full colour: the status colours are made for a dark or white ground, not
+   for the accent — their own hue, darkened. */
+:is([data-layout-field="blockers"], [data-layout-field="parent"]):is(
+    [data-bg="fill"],
+    [data-card-bg="fill"]
+  )
+  .status
+  svg {
+  filter: var(--status-filter, none);
+}
+
 /* The text colour: what the card says, and the issues it names. */
-[data-layout-field="blockers"][data-text-color]
+:is(
+    [data-layout-field="blockers"],
+    [data-layout-field="parent"]
+  )[data-text-color]
   :is(.blockerCard > header p, .name) {
   color: var(--part-text);
 }
 
-[data-layout-field="blockers"][data-card-bg="fill"]:is(
+:is(
+    [data-layout-field="blockers"],
+    [data-layout-field="parent"]
+  )[data-card-bg="fill"]:is(
     [data-bg-color="onSurface"],
     [data-accent="onSurface"]:not([data-bg-color])
   )
@@ -554,7 +633,71 @@
   @include parts.neutral-fill;
 }
 
-[data-layout-field="blockers"][data-card-bg="fill"][data-bg-faint][data-bg-faint][data-bg-faint]
+:is(
+    [data-layout-field="blockers"],
+    [data-layout-field="parent"]
+  )[data-card-bg="fill"][data-bg-faint][data-bg-faint][data-bg-faint]
   :is(.blockerCard, .blockerBanner) {
   @include parts.contrast-fill(var(--neutral), var(--neutral-ink));
+}
+
+/* Lets go of the parent: a small button at the end of the card, the banner's
+   line or the list's heading. */
+.unlink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-start: auto;
+  border-radius: var(--radius-sm);
+  color: var(--part-icon, var(--on-surface-variant));
+  transition:
+    background 0.12s,
+    color 0.12s;
+
+  &:hover {
+    background: #{parts.ground(2)};
+    color: var(--on-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+
+  @include bp.coarse {
+    width: var(--touch-min);
+    height: var(--touch-min);
+  }
+}
+
+.blockerList > p:has(.unlink) {
+  display: flex;
+  align-items: center;
+}
+
+/* The card's list, classic: one frame, the issues divided by lines. */
+.blockerCard .rows[data-classic] {
+  --classic-line: #{parts.ground("line")};
+
+  overflow: hidden;
+  border: 1px solid var(--classic-line);
+  border-radius: var(--radius-lg);
+  background: #{parts.ground(1)};
+
+  li {
+    border-radius: 0;
+    background: none;
+  }
+
+  li + li {
+    margin-block-start: 0;
+    border-block-start: 1px solid var(--classic-line);
+  }
+
+  .row {
+    border-radius: 0;
+  }
 }

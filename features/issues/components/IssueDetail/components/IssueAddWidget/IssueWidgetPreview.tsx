@@ -15,8 +15,10 @@ import {
 import {
   type IssueBannerWarning,
   type IssueBlockerView,
+  type IssueListStyle,
   type IssueWidgetConfig,
   isIssueAddedField,
+  isIssueRowWidget,
   issueAddedKind,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
@@ -47,6 +49,7 @@ interface Props {
   /** How the blockers show, and on what. */
   view?: IssueBlockerView;
   warn?: IssueBannerWarning;
+  listStyle?: IssueListStyle;
   background?: IssueWidgetBackground;
 }
 
@@ -64,6 +67,7 @@ export function IssueWidgetPreview({
   inTab,
   view,
   warn,
+  listStyle,
   background,
 }: Props) {
   const t = useTranslations();
@@ -72,7 +76,7 @@ export function IssueWidgetPreview({
   const divider = isIssueDivider(field);
   const ownHead = field === "subIssues" || field === "relations";
   // As on the issue: a blocker card or banner is its own frame.
-  const bare = field === "blockers" && view !== "list";
+  const bare = isIssueRowWidget(field) && view !== "list";
   const painted = background === "none" ? undefined : background;
 
   function body() {
@@ -167,6 +171,7 @@ export function IssueWidgetPreview({
     const config: IssueWidgetConfig = {
       view,
       warn,
+      ...(listStyle === "classic" && view !== "banner" && { list: listStyle }),
       text: t("issueWidgets.sampleNote"),
       links: ["sampleLink_1", "sampleLink_2"].map((key) => ({
         label: t(`issueWidgets.${key as "sampleLink_1"}`),

@@ -336,7 +336,7 @@ export function BoardCard({
       {showField("labels") && issueLabels.length > 0 && (
         <div className={styles.labels} ref={labelRow}>
           {shownLabels.map((l) => (
-            <Label key={l.id} color={l.color} size="xs">
+            <Label key={l.id} color={l.color} size="xs" filled symbol="none">
               {l.name}
             </Label>
           ))}

@@ -237,7 +237,7 @@ it("places a new group at the hovered field and derives tabs only from occupied 
     { field: "title", region: "main" },
     { field: "description", region: "tab:description" },
     { field: "attachments", region: "tab:attachments" },
-    { field: "subIssues", region: "main" },
+    expect.objectContaining({ field: "parent", region: "main" }),
   ]);
   expect(issueLayoutSchema.parse(grouped)).toEqual(grouped);
   const single = moveIssueTabFields(
@@ -832,9 +832,26 @@ it("turns the last tab of a group back into a widget, in place", () => {
   expect(regionOf(moved, "main")).toEqual([
     "title",
     "description",
+    "parent",
     "relations",
     "attachments",
   ]);
+});
+
+it("starts with the parent as a quiet banner of its own", () => {
+  const parent = DEFAULT_ISSUE_LAYOUT.fields.find(
+    ({ field }) => field === "parent",
+  );
+  expect(parent).toMatchObject({
+    region: "main",
+    background: "tint",
+    config: { view: "banner" },
+  });
+  expect(issueLayoutSchema.parse(DEFAULT_ISSUE_LAYOUT)).toEqual(
+    DEFAULT_ISSUE_LAYOUT,
+  );
+  expect(isIssueCardWidget("parent", undefined)).toBe(true);
+  expect(isIssueCardWidget("parent", { view: "list" })).toBe(false);
 });
 
 it("keeps the tabs while two of them remain", () => {
@@ -1234,4 +1251,32 @@ it("reads the list style, also where it shared the card's key", () => {
     view: "card",
     list: "classic",
   });
+});
+
+it("stores the labels widget's look and symbol, and draws it as a card on request", () => {
+  expect(
+    cleanIssueWidgetConfig({
+      view: "card",
+      look: "outline",
+      symbol: "tag",
+      shape: "square",
+      chipSize: "large",
+    }),
+  ).toEqual({
+    view: "card",
+    look: "outline",
+    symbol: "tag",
+    shape: "square",
+    chipSize: "large",
+  });
+  expect(
+    issueWidgetConfigSchema.parse({
+      look: "neon",
+      symbol: "star",
+      shape: "oval",
+      chipSize: "huge",
+    }),
+  ).toEqual({});
+  expect(isIssueCardWidget("labels", undefined)).toBe(false);
+  expect(isIssueCardWidget("labels", { view: "card" })).toBe(true);
 });

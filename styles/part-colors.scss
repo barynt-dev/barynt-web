@@ -105,6 +105,73 @@ $part-colors: (
   }
 }
 
+// ── Grounds ──────────────────────────────────────────────────────────────
+// The quiet surfaces *inside* a widget (rows, tiles, a text's panel, a drop
+// box) and the lines between them. Every widget asks for them with
+// `ground()` and never paints its own white or black wash, so one choice of
+// background restyles all of them, in the dark and the light theme alike:
+//   · bare, tinted, gradient: a little of the ink (`--on-surface`) — the
+//     fallback below, resolved where it is used;
+//   · a faint or "on surface" full colour: the same, because `contrast-fill`
+//     swaps the ink and clears the tokens;
+//   · a solid full colour: light washes and dark lines, set by `ink-fill`.
+@function ground($which) {
+  @if $which == 1 {
+    @return var(
+      --ground-1,
+      color-mix(in srgb, var(--on-surface) 5%, transparent)
+    );
+  }
+
+  @if $which == 2 {
+    @return var(
+      --ground-2,
+      color-mix(in srgb, var(--on-surface) 10%, transparent)
+    );
+  }
+
+  @if $which == "line" {
+    @return var(
+      --ground-line,
+      color-mix(in srgb, var(--on-surface) 12%, transparent)
+    );
+  }
+
+  @return var(--ground-edge, var(--outline-variant));
+}
+
+// A solid full colour: the accent is the surface. Text turns dark ink, and
+// what would draw a surface of its own becomes a lighter wash over the colour.
+// Status icons are made for a dark or white ground, not for the accent: their
+// own hue, darkened (`--status-filter`, used where they are drawn).
+@mixin ink-fill {
+  --ink: rgb(11 16 18);
+  --part-share: 30%;
+  --on-surface: var(--ink);
+  --on-surface-variant: rgb(0 0 0 / 0.68);
+  --outline: rgb(0 0 0 / 0.55);
+  --outline-variant: rgb(0 0 0 / 0.18);
+  --surface: rgb(255 255 255 / 0.5);
+  --surface-container-lowest: rgb(255 255 255 / 0.55);
+  --surface-container-low: rgb(255 255 255 / 0.4);
+  --surface-container: rgb(255 255 255 / 0.3);
+  --surface-container-high: rgb(255 255 255 / 0.45);
+  --surface-container-highest: rgb(255 255 255 / 0.55);
+  --primary: var(--ink);
+  --on-primary: rgb(255 255 255);
+  --ground-1: rgb(255 255 255 / 0.4);
+  --ground-2: rgb(255 255 255 / 0.55);
+  --ground-line: rgb(0 0 0 / 0.14);
+  --ground-edge: rgb(0 0 0 / 0.4);
+  --status-filter: brightness(0.5) saturate(1.5);
+  // Labels (`Label`): a white wash with dark-leaning text, dark lines.
+  --label-tint-bg: rgb(255 255 255 / 0.5);
+  --label-ink-share: 50%;
+  --label-tint-edge: rgb(0 0 0 / 0.12);
+  --label-outline-edge: rgb(0 0 0 / 0.45);
+  --label-solid-edge: rgb(0 0 0 / 0.22);
+}
+
 // A surface filled with "on surface" flips: what is written on it takes the
 // theme's surface colour. Include under a selector that beats the fill's own.
 @mixin neutral-fill {
@@ -132,4 +199,15 @@ $part-colors: (
   --surface-container-highest: color-mix(in srgb, #{$ink} 18%, transparent);
   --table-surface: color-mix(in srgb, #{$ink} 6%, transparent);
   --table-hover: color-mix(in srgb, #{$ink} 12%, transparent);
+  // The grounds follow the ink again (see `ground()`).
+  --ground-1: initial;
+  --ground-2: initial;
+  --ground-line: initial;
+  --ground-edge: initial;
+  --status-filter: initial;
+  --label-tint-bg: initial;
+  --label-ink-share: initial;
+  --label-tint-edge: initial;
+  --label-outline-edge: initial;
+  --label-solid-edge: initial;
 }

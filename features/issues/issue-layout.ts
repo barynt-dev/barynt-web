@@ -192,6 +192,7 @@ const SMALL_WIDGETS: readonly (IssueInsight | IssueCustomKind)[] = [
 /** Added widgets that start as wide as their area. */
 const WIDE_WIDGETS: readonly (IssueInsight | IssueCustomKind)[] = [
   "blockers",
+  "parent",
   "family",
   "embed",
 ];
@@ -748,12 +749,18 @@ export type IssueLayout = {
 export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
   fields: [
     DEFAULT_TITLE_FIELD,
-    ...(["description", "subIssues", "relations", "attachments"] as const).map(
-      (field) => ({
-        field,
-        region: "main" as const,
-      }),
-    ),
+    { field: "description" as const, region: "main" as const },
+    // One quiet line, where the parent used to head the relations.
+    {
+      field: "parent" as const,
+      region: "main" as const,
+      background: "tint" as const,
+      config: { view: "banner" as const },
+    },
+    ...(["subIssues", "relations", "attachments"] as const).map((field) => ({
+      field,
+      region: "main" as const,
+    })),
     ...(
       [
         "type",
@@ -776,6 +783,7 @@ const INSIGHT_NEEDS: Partial<
   Record<IssueInsight | IssueCustomKind, DetailFieldKey>
 > = {
   blockers: "relations",
+  parent: "relations",
   progress: "relations",
   family: "relations",
   countdown: "dueDate",

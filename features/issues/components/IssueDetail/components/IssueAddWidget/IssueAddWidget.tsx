@@ -51,9 +51,13 @@ import {
   ISSUE_BLOCKER_VIEWS,
   ISSUE_CUSTOM_KINDS,
   ISSUE_INSIGHTS,
+  ISSUE_LIST_STYLES,
   type IssueBannerWarning,
   type IssueBlockerView,
+  type IssueListStyle,
+  type IssueWidgetConfig,
   isIssueAddedField,
+  isIssueRowWidget,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
@@ -128,6 +132,7 @@ export function IssueAddWidget({
   const [size, setSize] = useState<IssueWidgetSize>("W");
   const [view, setView] = useState<IssueBlockerView>("card");
   const [warn, setWarn] = useState<IssueBannerWarning>("both");
+  const [listStyle, setListStyle] = useState<IssueListStyle>("modern");
   const [chosenBackground, setBackground] = useState<IssueWidgetBackground>();
   // The card starts with its gradient, the banner with a quiet tint, the
   // list like any widget.
@@ -278,18 +283,22 @@ export function IssueAddWidget({
               : isIssueAddedField(field)
                 ? addIssueWidget(draft, field)
                 : draft;
+        // What differs from the defaults: the card and the modern list.
+        const content: IssueWidgetConfig = {
+          ...(view !== "card" && { view }),
+          ...(listStyle === "classic" &&
+            view !== "banner" && { list: listStyle }),
+          ...(field === "blockers" &&
+            view === "banner" &&
+            warn !== "both" && { warn }),
+        };
         return updateIssueWidget(next, field, {
           size: chosen,
-          ...(field === "blockers" && {
+          ...(isIssueRowWidget(field) && {
             // Standard is the default, so it isn't stored.
             background: background === "none" ? undefined : background,
             // The card is the default view, so it isn't stored either.
-            ...(view !== "card" && {
-              config: {
-                view,
-                ...(view === "banner" && warn !== "both" && { warn }),
-              },
-            }),
+            ...(Object.keys(content).length > 0 && { config: content }),
           }),
         });
       }, field);
@@ -308,6 +317,7 @@ export function IssueAddWidget({
           size={shownSize}
           view={view}
           warn={warn}
+          listStyle={listStyle}
           background={background}
         />
       ) : null;
@@ -435,7 +445,7 @@ export function IssueAddWidget({
               {entry.taken && ` · ${t("issueWidgets.taken")}`}
             </p>
           </div>
-          {field === "blockers" && (
+          {field && isIssueRowWidget(field) && (
             <fieldset className={styles.picks}>
               <legend>{t("issueWidgets.view")}</legend>
               <SegmentedControl
@@ -450,6 +460,25 @@ export function IssueAddWidget({
                 items={ISSUE_BLOCKER_VIEWS.map((value) => ({
                   value,
                   label: t(`issueWidgets.view_${value}`),
+                }))}
+              />
+            </fieldset>
+          )}
+          {field && isIssueRowWidget(field) && view !== "banner" && (
+            <fieldset className={styles.picks}>
+              <legend>{t("issueWidgets.listView")}</legend>
+              <SegmentedControl
+                variant="surface"
+                value={listStyle}
+                onChange={(next) =>
+                  setListStyle(
+                    ISSUE_LIST_STYLES.find((value) => value === next) ??
+                      "modern",
+                  )
+                }
+                items={ISSUE_LIST_STYLES.map((value) => ({
+                  value,
+                  label: t(`issueWidgets.list_${value}`),
                 }))}
               />
             </fieldset>
@@ -473,7 +502,7 @@ export function IssueAddWidget({
               />
             </fieldset>
           )}
-          {field === "blockers" && (
+          {field && isIssueRowWidget(field) && (
             <fieldset className={styles.picks}>
               <legend>{t("issueLayout.background")}</legend>
               <SegmentedControl
