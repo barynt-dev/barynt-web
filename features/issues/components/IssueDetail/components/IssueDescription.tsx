@@ -10,9 +10,11 @@ import {
 import { IssueRichText } from "@/features/issues/components/IssueRichText/IssueRichText";
 import type { IssueEditorData, IssuePatch } from "@/features/issues/types";
 import { uploadIssueAttachment } from "@/features/issues/uploadAttachment";
+import { isEmptyDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";
 import { useComposerSlot, useComposerWriting } from "../composerSlot";
 import styles from "../issueDetail.module.scss";
+import { useCardCollapse } from "./useCardCollapse";
 
 interface IssueDescriptionProps {
   issueId: string;
@@ -56,6 +58,7 @@ export function IssueDescription({
   const [isWritingComment] = useComposerWriting();
   // Held here so the card's buttons can open the editor too.
   const [editing, setEditing] = useState(false);
+  const fold = useCardCollapse(!isEmptyDoc(description));
   const locked = readOnly || isWritingComment;
 
   const text = (
@@ -134,8 +137,12 @@ export function IssueDescription({
 
   if (card) {
     return (
-      <section className={styles.relationCard} data-tone="description">
-        <header>
+      <section
+        className={styles.relationCard}
+        data-tone="description"
+        {...fold.section}
+      >
+        <header {...fold.head}>
           <span className={styles.relationCardTile} aria-hidden="true">
             <Icon icon="lucide:align-left" width={20} />
           </span>
@@ -153,6 +160,7 @@ export function IssueDescription({
               <Icon icon="lucide:pencil" width={15} aria-hidden="true" />
             </button>
           )}
+          {fold.toggle}
         </header>
         <div className={styles.descriptionPanel}>{text}</div>
       </section>

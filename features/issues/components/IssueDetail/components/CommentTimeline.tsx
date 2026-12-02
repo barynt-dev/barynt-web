@@ -12,6 +12,7 @@ import { useTimeAgo } from "@/lib/utils/useTimeAgo";
 import type { Comment } from "@/types";
 import styles from "../issueDetail.module.scss";
 import {
+  answersMe,
   CommentItem,
   type CommentSharedProps,
   ReplyQuote,
@@ -145,7 +146,7 @@ export function CommentTimeline({
     <>
       {!newest && older}
       <ol className={styles.timeline}>
-        {rows.map((row) => {
+        {rows.map((row, index) => {
           if (row.kind === "day")
             return (
               <li
@@ -208,6 +209,18 @@ export function CommentTimeline({
           const parent = comment.parentId
             ? commentsById.get(comment.parentId)
             : undefined;
+          const before = rows[index - 1];
+          const above =
+            !!parent &&
+            before?.kind === "comment" &&
+            before.comment.id === parent.id;
+          const quoted = comment.parentId && (
+            <ReplyQuote
+              parent={parent}
+              members={shared.members}
+              short={above}
+            />
+          );
           return (
             <li key={comment.id}>
               <CommentItem
@@ -215,11 +228,9 @@ export function CommentTimeline({
                 comment={comment}
                 replyInMenu
                 onStartReply={onStartReply}
-                quote={
-                  comment.parentId && (
-                    <ReplyQuote parent={parent} members={shared.members} />
-                  )
-                }
+                toMe={answersMe(comment, parent, shared.me)}
+                replyingTo={above && quoted}
+                quote={!above && quoted}
               />
             </li>
           );

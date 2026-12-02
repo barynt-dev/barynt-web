@@ -108,7 +108,7 @@ export const DEFAULT_BEHAVIOR: BehaviorPreferences = {
   startViewId: null,
   issueOpenMode: "panel",
   issuePageOpenMode: "tab",
-  commentOrder: "oldest",
+  commentOrder: "newest",
   defaultGrouping: "status",
   defaultSort: "manual",
   defaultShowSubIssues: false,

@@ -24,6 +24,7 @@ import { Link } from "@/i18n/navigation";
 import { isClosedCategory } from "@/lib/status-category";
 import { fullName } from "@/lib/utils/string";
 import type { IssueDetail, LinkedIssue } from "@/types";
+import { useCardCollapse } from "../useCardCollapse";
 import styles from "./issueExtraWidget.module.scss";
 
 interface Props {
@@ -387,9 +388,10 @@ function BlockerList({ tone, rows, data }: BlockerSide) {
 
 function BlockerCard({ tone, rows, data }: BlockerSide) {
   const t = useTranslations("issueWidgets");
+  const fold = useCardCollapse();
   return (
-    <section className={styles.blockerCard} data-tone={tone}>
-      <header>
+    <section className={styles.blockerCard} data-tone={tone} {...fold.section}>
+      <header {...fold.head}>
         <span className={styles.blockerTile} aria-hidden="true">
           <Icon icon="lucide:octagon-x" width={20} />
         </span>
@@ -397,6 +399,7 @@ function BlockerCard({ tone, rows, data }: BlockerSide) {
           <h4>{t(`cardTitle_${tone}`)}</h4>
           <p>{t(`cardText_${tone}`, { count: rows.length })}</p>
         </div>
+        {fold.toggle}
       </header>
       <Issues data={data} rows={rows} named />
     </section>

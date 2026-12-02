@@ -60,9 +60,10 @@ import {
   useComposerWriting,
 } from "../composerSlot";
 import styles from "../issueDetail.module.scss";
-import { CommentThread } from "./CommentThread";
+import { CommentThread, quoteColor } from "./CommentThread";
 import { CommentTimeline, type TimelineFilter } from "./CommentTimeline";
 import { LayoutNameInput } from "./LayoutNameInput";
+import { useCardCollapse } from "./useCardCollapse";
 
 /**
  * The comment history along with the input field.
@@ -85,10 +86,6 @@ const RichTextEditor = dynamic(
  *  batches. */
 const COMMENTS_PAGE_SIZE = 5;
 
-/** Within this, one person's comments in a row count as one in the dense
- *  view. */
-const GROUP_GAP = 10 * 60_000;
-
 const TIMELINE_FILTERS: readonly TimelineFilter[] = [
   "all",
   "comments",
@@ -101,7 +98,7 @@ interface IssueCommentFieldProps {
   showHeading?: boolean;
   /** As a card like the sub-issues', under this name. */
   card?: { name: string };
-  /** Threads, the dense list, or one timeline with the issue's changes. */
+  /** Threads, a card per thread, or one timeline with the issue's changes. */
   view?: Exclude<IssueCommentView, "card">;
   /** How many of a thread's replies show by themselves. */
   repliesMode?: IssueCommentReplies;
@@ -212,6 +209,7 @@ export function IssueCommentField({
   onRefresh,
 }: IssueCommentFieldProps) {
   const t = useTranslations();
+  const fold = useCardCollapse(comments.length > 0);
   const sources = useEditorSources(data);
   const searchParams = useSearchParams();
   const [body, setBody] = useState<PMDoc>(emptyDoc);
@@ -251,7 +249,6 @@ export function IssueCommentField({
   // follow-up action (e.g. a reaction) would trigger another jump.
   const scrolledTo = useRef<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(COMMENTS_PAGE_SIZE);
-  const dense = view === "compact";
   const timeline = view === "timeline";
   const [filter, setFilter] = useState<TimelineFilter>("all");
   // The order is the person's own; a click here changes it for good, and
@@ -418,29 +415,11 @@ export function IssueCommentField({
     time: comment.time,
   }));
 
-  // The dense view names a person once while they write several in a row.
-  const continues = (index: number) => {
-    const item = items[index];
-    // The one just above, whichever way round: the name heads the group.
-    const before = items[index - 1];
-    return (
-      dense &&
-      !!item &&
-      !!before &&
-      before.comment.author === item.comment.author &&
-      Math.abs(before.comment.time - item.comment.time) < GROUP_GAP &&
-      repliesOf(before.comment.id).length === 0
-    );
-  };
-
   const nothing = !timeline && comments.length === 0;
 
   const older = !timeline && remainingCount > 0 && (
-    <Button
+    <button
       type="button"
-      variant="outline"
-      size="sm"
-      full
       className={styles.loadMoreComments}
       data-top={!newest || undefined}
       onClick={() =>
@@ -449,13 +428,31 @@ export function IssueCommentField({
         )
       }
     >
+      <Icon
+        icon={newest ? "lucide:chevron-down" : "lucide:chevron-up"}
+        width={15}
+        aria-hidden="true"
+      />
       {t("comments.olderComments", {
         count: Math.min(COMMENTS_PAGE_SIZE, remainingCount),
       })}
-    </Button>
+    </button>
   );
 
-  const toolbar = (timeline || comments.length > 1) && (
+  // The order sits in the head; without one, it has a row of its own.
+  const headed = !!card || showHeading;
+  const order = (timeline || comments.length > 1) && (
+    <button
+      type="button"
+      className={styles.commentOrder}
+      title={t("behavior.commentOrder")}
+      onClick={toggleOrder}
+    >
+      <Icon icon="lucide:arrow-down-up" width={14} aria-hidden="true" />
+      <span>{t(`behavior.commentOrder_${newest ? "newest" : "oldest"}`)}</span>
+    </button>
+  );
+  const toolbar = (timeline || (!headed && order)) && (
     <div className={styles.commentToolbar}>
       {timeline && (
         <div className={styles.commentFilter}>
@@ -471,17 +468,7 @@ export function IssueCommentField({
           ))}
         </div>
       )}
-      <button
-        type="button"
-        className={styles.commentOrder}
-        title={t("behavior.commentOrder")}
-        onClick={toggleOrder}
-      >
-        <Icon icon="lucide:arrow-down-up" width={14} aria-hidden="true" />
-        <span>
-          {t(`behavior.commentOrder_${newest ? "newest" : "oldest"}`)}
-        </span>
-      </button>
+      {!headed && order}
     </div>
   );
 
@@ -503,7 +490,6 @@ export function IssueCommentField({
       flashId={flashId}
       attachmentHandlers={attachmentHandlers}
       compact={isCompact}
-      dense={false}
       fullText={fullText}
       replyTo={target ? replyTo : null}
       onEdit={editComment}
@@ -519,7 +505,7 @@ export function IssueCommentField({
     <>
       {!newest && older}
       <ol className={styles.commentList} data-view={view}>
-        {items.map((item, index) => (
+        {items.map((item) => (
           <CommentThread
             key={item.comment.id}
             comment={item.comment}
@@ -527,10 +513,8 @@ export function IssueCommentField({
             commentsById={commentsById}
             highlightId={highlightId}
             compact={isCompact}
-            dense={dense}
             fullText={fullText}
             repliesMode={repliesMode}
-            continued={continues(index)}
             dockedReply={dockedReply}
             replyTo={target ? replyTo : null}
             setReplyTo={setReplyTo}
@@ -557,15 +541,20 @@ export function IssueCommentField({
     <>
       {active && (
         <InComposerSlot>
-          <div className={styles.composer} data-top={newest || undefined}>
+          <div className={styles.composer}>
             <Avatar avatar={me} size={28} />
             {/* Marks the composer for the panel's field-roving (`IssueDetailView.tsx`):
                 ArrowUp out of it, back to the last field, only while it's still
                 empty — once there's real multi-line text, ArrowUp goes back to
                 being the cursor's, same as the description once editing. */}
-            <div className={styles.composerMain}>
+            <div
+              className={styles.composerMain}
+              style={quoteColor(answered)}
+              data-quoting={dockedTarget ? true : undefined}
+            >
               {dockedTarget && (
                 <div className={styles.replyChip}>
+                  <Icon icon="lucide:reply" width={13} aria-hidden="true" />
                   <span>
                     {t("comments.replyingToTarget", {
                       name: answered ? fullName(answered) : "—",
@@ -677,16 +666,19 @@ export function IssueCommentField({
   const content = (
     <>
       {toolbar}
-      {newest && composerBlock}
       {list}
-      {!newest && composerBlock}
+      {composerBlock}
     </>
   );
 
   if (card)
     return (
-      <section className={styles.relationCard} data-tone="comments">
-        <header>
+      <section
+        className={styles.relationCard}
+        data-tone="comments"
+        {...fold.section}
+      >
+        <header {...fold.head}>
           <span className={styles.relationCardTile} aria-hidden="true">
             <Icon icon={FIELD_ICONS.comments} width={20} />
           </span>
@@ -696,6 +688,8 @@ export function IssueCommentField({
               <p>{t("comments.count", { count: comments.length })}</p>
             )}
           </div>
+          {order}
+          {fold.toggle}
         </header>
         <div className={styles.commentCardBody}>{content}</div>
       </section>
@@ -707,6 +701,7 @@ export function IssueCommentField({
         <header className={styles.sectionHead}>
           <Icon icon={FIELD_ICONS.comments} width={15} aria-hidden="true" />
           <h3 className={styles.sectionTitle}>{t("comments.title")}</h3>
+          {order}
         </header>
       )}
       {content}

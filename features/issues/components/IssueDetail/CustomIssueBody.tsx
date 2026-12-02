@@ -56,6 +56,8 @@ import {
   isIssueCardWidget,
   isIssueInsight,
   issueAddedKind,
+  issueCommentView,
+  issueListStyle,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
@@ -253,14 +255,9 @@ export function CustomIssueBody({
             active={active}
             showHeading
             activity={issue.activity}
-            view={
-              (["compact", "timeline"] as const).find(
-                (view) =>
-                  view ===
-                  layout.fields.find(({ field }) => field === key)?.config
-                    ?.view,
-              ) ?? "threads"
-            }
+            view={issueCommentView(
+              layout.fields.find(({ field }) => field === key)?.config,
+            )}
             repliesMode={
               layout.fields.find(({ field }) => field === key)?.config
                 ?.replies ?? "last"
@@ -342,8 +339,9 @@ export function CustomIssueBody({
               layout.fields.find(({ field }) => field === key)?.config,
             )}
             classic={
-              layout.fields.find(({ field }) => field === key)?.config?.view ===
-              "table"
+              issueListStyle(
+                layout.fields.find(({ field }) => field === key)?.config,
+              ) === "classic"
             }
           />
         );

@@ -22,6 +22,7 @@ import { faviconOf } from "@/lib/richtext/link";
 import { useTimeAgo } from "@/lib/utils/useTimeAgo";
 import type { IssueAttachment } from "@/types";
 import styles from "../issueDetail.module.scss";
+import { useCardCollapse } from "./useCardCollapse";
 
 interface IssueAttachmentsProps {
   issueId: string;
@@ -140,6 +141,7 @@ export function IssueAttachments({
 
   const canAdd = !readOnly;
   const isEmpty = attachments.length === 0;
+  const fold = useCardCollapse(!isEmpty);
 
   /** Instead of linking directly to the (for uploads, presigned and
    *  expiring) URL: a preview in a dialog, from which a targeted download
@@ -280,9 +282,10 @@ export function IssueAttachments({
     <section
       className={card ? styles.relationCard : styles.section}
       data-tone={card ? "attachments" : undefined}
+      {...(card ? fold.section : {})}
     >
       {card ? (
-        <header>
+        <header {...fold.head}>
           <span className={styles.relationCardTile} aria-hidden="true">
             <Icon icon="lucide:paperclip" width={20} />
           </span>
@@ -292,6 +295,7 @@ export function IssueAttachments({
               <p>{t("attachments.count", { count: attachments.length })}</p>
             )}
           </div>
+          {fold.toggle}
         </header>
       ) : (
         <header className={styles.sectionHead}>

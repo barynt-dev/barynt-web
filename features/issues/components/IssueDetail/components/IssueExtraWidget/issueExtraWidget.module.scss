@@ -107,6 +107,19 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
+
+    > div {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &[data-foldable] > header {
+    cursor: pointer;
+  }
+
+  &[data-collapsed] > :not(header) {
+    display: none;
   }
 
   h4,

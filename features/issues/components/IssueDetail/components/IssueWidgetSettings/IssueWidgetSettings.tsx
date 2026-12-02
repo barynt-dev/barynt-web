@@ -136,10 +136,10 @@ export function IssueWidgetSettings({
   };
   const background = value.background ?? "none";
   // The content settings as chosen here: a change of view changes the card.
-  const [config, setConfig] = useState(content?.value ?? {});
+  const [shownConfig, setConfig] = useState(content?.value ?? {});
   // A property group's card is its own setting; a widget's comes with its
   // content.
-  const card = value.view === "card" ? "blue" : cardAccent?.(config);
+  const card = value.view === "card" ? "blue" : cardAccent?.(shownConfig);
   const [tabNames, setTabNames] = useState(tabs?.names ?? []);
 
   /** A labelled row of choices. */
@@ -192,11 +192,14 @@ export function IssueWidgetSettings({
             kind={content.kind}
             value={content.value}
             onChange={(config) => {
+              const current = shownConfig;
               setConfig((current) => ({ ...current, ...config }));
               onChange({ config });
-              // A list turned into a card starts with the card's gradient.
+              // A list turned into a card starts with the card's gradient —
+              // only then: other changes keep the background chosen.
               if (
                 config.view === "card" &&
+                current.view !== "card" &&
                 content.kind !== "blockers" &&
                 !value.background
               )

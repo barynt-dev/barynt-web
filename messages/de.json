@@ -501,6 +501,7 @@
     "earlierReplies": "{count, plural, one {# frühere Antwort anzeigen} other {# frühere Antworten anzeigen}}",
     "replyShort": "Antworten…",
     "replyingToTarget": "Antwort an {name}",
+    "replyToYou": "Antwort an dich",
     "cancelReply": "Antwort abbrechen",
     "count": "{count, plural, one {# Kommentar} other {# Kommentare}}",
     "title": "Kommentare",
@@ -516,8 +517,11 @@
   },
   "issueWidgets": {
     "view_threads": "Threads",
-    "view_compact": "Kompakt",
+    "view_cards": "Karten",
     "view_timeline": "Verlauf",
+    "commentView": "Kommentaransicht",
+    "cardCollapse": "Einklappen",
+    "cardExpand": "Aufklappen",
     "replies": "Antworten",
     "replies_collapsed": "Eingeklappt",
     "replies_last": "Letzte zwei",
@@ -644,8 +648,9 @@
     "count_blocking": "{count, plural, one {Blockiert 1 Aufgabe} other {Blockiert # Aufgaben}}",
     "subIssuesSummary": "{done} von {total} erledigt",
     "relationsSummary": "{count, plural, =0 {Noch keine Verknüpfung} one {1 verknüpfte Aufgabe} other {# verknüpfte Aufgaben}}",
-    "view_modern": "Modern",
-    "view_table": "Klassisch"
+    "listView": "Listenansicht",
+    "list_modern": "Modern",
+    "list_classic": "Klassisch"
   },
   "issueLayout": {
     "divider": "Trenner",
@@ -1872,7 +1877,7 @@
     "issuePageOpenMode": "„Vollständig öffnen“ im Issue",
     "issuePageOpenModeDesc": "Was der Knopf oben im Issue-Detail (und die Taste O) tut: die ganze Seite des Issues öffnen.",
     "commentOrder": "Reihenfolge der Kommentare",
-    "commentOrderDesc": "Ob in einem Issue die ältesten oder die neuesten Kommentare oben stehen. Bei „Neueste zuerst“ steht auch das Eingabefeld oben.",
+    "commentOrderDesc": "Ob in einem Issue die ältesten oder die neuesten Kommentare oben stehen. Das Eingabefeld bleibt darunter.",
     "commentOrder_oldest": "Älteste zuerst",
     "commentOrder_newest": "Neueste zuerst",
     "openSameTab": "Im selben Tab",

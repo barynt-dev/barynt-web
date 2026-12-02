@@ -21,10 +21,13 @@ import {
   ISSUE_KPI_METRICS,
   ISSUE_LINKS_MAX,
   ISSUE_LIST_SOURCES,
+  ISSUE_LIST_STYLES,
   ISSUE_NOTE_MAX,
   type IssueCustomKind,
   type IssueInsight,
   type IssueWidgetConfig,
+  issueCommentView,
+  issueListStyle,
 } from "@/features/issues/issue-widgets";
 import issueStyles from "../../issueDetail.module.scss";
 import styles from "./issueWidgetSettings.module.scss";
@@ -175,17 +178,31 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
             )}
         </>
       );
-    case "comments":
+    case "comments": {
+      const feed = issueCommentView(config);
+      const view = config.view === "card" ? "card" : "standard";
+      // Both are written together, so an older list kept in `view` survives
+      // a change of the card.
+      const pick = (next: typeof view, list: typeof feed) =>
+        set({
+          view: next === "card" ? "card" : undefined,
+          feed: list === "threads" ? undefined : list,
+        });
       return (
         <>
           {choice(
             t("view"),
-            ISSUE_COMMENT_VIEWS.find((view) => view === config.view) ??
-              "threads",
+            view,
+            ["standard", "card"] as const,
+            (option) => t(`view_${option}`),
+            (next) => pick(next, feed),
+          )}
+          {choice(
+            t("commentView"),
+            feed,
             ISSUE_COMMENT_VIEWS,
             (option) => t(`view_${option}`),
-            // Threads are the default, so they aren't stored.
-            (view) => set({ view: view === "threads" ? undefined : view }),
+            (list) => pick(view, list),
           )}
           {choice(
             t("replies"),
@@ -204,6 +221,7 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
           </div>
         </>
       );
+    }
     case "attachments":
     case "description":
     case "details":
@@ -216,17 +234,36 @@ export function IssueWidgetContent({ kind, value, onChange }: Props) {
         (view) => set({ view: view === "card" ? "card" : undefined }),
       );
     case "subIssues":
-    case "relations":
-      return choice(
-        t("view"),
-        config.view === "card" || config.view === "table"
-          ? config.view
-          : "list",
-        ["list", "table", "card"] as const,
-        (option) => t(option === "list" ? "view_modern" : `view_${option}`),
-        // The modern list is what they are without asking: not stored.
-        (view) => set({ view: view === "list" ? undefined : view }),
+    case "relations": {
+      const list = issueListStyle(config);
+      const view = config.view === "card" ? "card" : "standard";
+      // Both are written together, so an older classic list kept in `view`
+      // survives a change of the card. What they are without asking isn't
+      // stored.
+      const pick = (next: typeof view, style: typeof list) =>
+        set({
+          view: next === "card" ? "card" : undefined,
+          list: style === "classic" ? "classic" : undefined,
+        });
+      return (
+        <>
+          {choice(
+            t("view"),
+            view,
+            ["standard", "card"] as const,
+            (option) => t(`view_${option}`),
+            (next) => pick(next, list),
+          )}
+          {choice(
+            t("listView"),
+            list,
+            ISSUE_LIST_STYLES,
+            (option) => t(`list_${option}`),
+            (style) => pick(view, style),
+          )}
+        </>
       );
+    }
     case "note":
       return (
         <label className={styles.group}>

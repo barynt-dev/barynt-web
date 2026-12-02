@@ -43,6 +43,8 @@ import {
 import {
   cleanIssueWidgetConfig,
   isIssueCardWidget,
+  issueCommentView,
+  issueListStyle,
   issueWidgetConfigSchema,
 } from "@/features/issues/issue-widgets";
 
@@ -1203,15 +1205,33 @@ it("draws the comments as a card only when asked", () => {
   expect(isIssueCardWidget("comments", { view: "card" })).toBe(true);
 });
 
-it("stores the comment widget's view, replies and full text", () => {
-  expect(
-    cleanIssueWidgetConfig({
-      view: "timeline",
-      replies: "all",
-      fullText: true,
-    }),
-  ).toEqual({ view: "timeline", replies: "all", fullText: true });
+it("stores the comment widget's card, view, replies and full text", () => {
+  const config = {
+    view: "card",
+    feed: "timeline",
+    replies: "all",
+    fullText: true,
+  } as const;
+  expect(cleanIssueWidgetConfig(config)).toEqual(config);
   expect(
     issueWidgetConfigSchema.parse({ view: "thread", replies: "some" }),
   ).toEqual({});
+});
+
+it("reads the comment view, also where it shared the card's key", () => {
+  expect(issueCommentView(undefined)).toBe("threads");
+  expect(issueCommentView({ view: "card" })).toBe("threads");
+  expect(issueCommentView({ view: "card", feed: "cards" })).toBe("cards");
+  expect(issueCommentView({ view: "timeline" })).toBe("timeline");
+});
+
+it("reads the list style, also where it shared the card's key", () => {
+  expect(issueListStyle(undefined)).toBe("modern");
+  expect(issueListStyle({ view: "card" })).toBe("modern");
+  expect(issueListStyle({ view: "table" })).toBe("classic");
+  expect(issueListStyle({ view: "card", list: "classic" })).toBe("classic");
+  expect(cleanIssueWidgetConfig({ view: "card", list: "classic" })).toEqual({
+    view: "card",
+    list: "classic",
+  });
 });

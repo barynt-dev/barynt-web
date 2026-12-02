@@ -501,6 +501,7 @@
     "earlierReplies": "{count, plural, one {Show # earlier reply} other {Show # earlier replies}}",
     "replyShort": "Reply…",
     "replyingToTarget": "Replying to {name}",
+    "replyToYou": "Reply to you",
     "cancelReply": "Cancel reply",
     "count": "{count, plural, one {# comment} other {# comments}}",
     "title": "Comments",
@@ -516,8 +517,11 @@
   },
   "issueWidgets": {
     "view_threads": "Threads",
-    "view_compact": "Compact",
+    "view_cards": "Cards",
     "view_timeline": "Timeline",
+    "commentView": "Comment view",
+    "cardCollapse": "Collapse",
+    "cardExpand": "Expand",
     "replies": "Replies",
     "replies_collapsed": "Collapsed",
     "replies_last": "Last two",
@@ -644,8 +648,9 @@
     "count_blocking": "{count, plural, one {Blocks 1 issue} other {Blocks # issues}}",
     "subIssuesSummary": "{done} of {total} done",
     "relationsSummary": "{count, plural, =0 {Nothing linked yet} one {1 linked issue} other {# linked issues}}",
-    "view_modern": "Modern",
-    "view_table": "Classic"
+    "listView": "List view",
+    "list_modern": "Modern",
+    "list_classic": "Classic"
   },
   "issueLayout": {
     "divider": "Divider",
@@ -1872,7 +1877,7 @@
     "issuePageOpenMode": "“Open full page” in an issue",
     "issuePageOpenModeDesc": "What the button at the top of the issue detail (and the O key) does: open the issue's full page.",
     "commentOrder": "Comment order",
-    "commentOrderDesc": "Whether an issue shows its oldest or newest comments on top. With “Newest first” the comment field moves to the top too.",
+    "commentOrderDesc": "Whether an issue shows its oldest or newest comments on top. The comment field stays below them.",
     "commentOrder_oldest": "Oldest first",
     "commentOrder_newest": "Newest first",
     "openSameTab": "In the same tab",

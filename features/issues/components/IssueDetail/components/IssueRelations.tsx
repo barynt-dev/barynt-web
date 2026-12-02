@@ -42,6 +42,7 @@ import type {
   User,
 } from "@/types";
 import styles from "../issueDetail.module.scss";
+import { useCardCollapse } from "./useCardCollapse";
 
 interface IssueRelationsProps {
   issue: IssueDetail;
@@ -685,6 +686,7 @@ export function RelationCard({
   summary,
   share,
   add,
+  foldable = true,
   children,
 }: {
   tone: "subIssues" | "relations" | "details";
@@ -694,11 +696,14 @@ export function RelationCard({
   /** How much is done, `0` to `1`; absent, no bar. */
   share?: number;
   add?: React.ReactNode;
+  /** Whether there is anything to fold away; a card without has no chevron. */
+  foldable?: boolean;
   children: React.ReactNode;
 }) {
+  const fold = useCardCollapse(foldable);
   return (
-    <section className={styles.relationCard} data-tone={tone}>
-      <header>
+    <section className={styles.relationCard} data-tone={tone} {...fold.section}>
+      <header {...fold.head}>
         <span className={styles.relationCardTile} aria-hidden="true">
           <Icon icon={icon} width={20} />
         </span>
@@ -707,6 +712,7 @@ export function RelationCard({
           <p>{summary}</p>
         </div>
         {add}
+        {fold.toggle}
       </header>
       {share !== undefined && (
         <div className={styles.relationCardBar} aria-hidden="true">
@@ -1161,6 +1167,7 @@ export function IssueRelations({
               : undefined
           }
           add={!inTab && subIssuePicker}
+          foldable={issue.children.length > 0}
         >
           {inTab
             ? inList(subIssueTable, subIssuePicker, issue.children.length > 0)
@@ -1177,6 +1184,7 @@ export function IssueRelations({
             count: issue.relations.length,
           })}
           add={!inTab && relationPicker}
+          foldable={issue.relations.length > 0}
         >
           {inTab
             ? inList(relationTable, relationPicker, relationRows.length > 0)

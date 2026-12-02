@@ -156,9 +156,9 @@ describe("toBehavior()", () => {
   });
 
   it("reads the comment order, oldest first unless it says newest", () => {
-    expect(toBehavior({ commentOrder: "newest" }).commentOrder).toBe("newest");
-    expect(toBehavior({ commentOrder: "random" }).commentOrder).toBe("oldest");
-    expect(toBehavior({}).commentOrder).toBe("oldest");
+    expect(toBehavior({ commentOrder: "oldest" }).commentOrder).toBe("oldest");
+    expect(toBehavior({ commentOrder: "random" }).commentOrder).toBe("newest");
+    expect(toBehavior({}).commentOrder).toBe("newest");
   });
 
   it("keeps valid choices", () => {

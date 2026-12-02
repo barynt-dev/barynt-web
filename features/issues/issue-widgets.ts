@@ -91,15 +91,34 @@ export type IssueBannerWarning = (typeof ISSUE_BANNER_WARNINGS)[number];
 /** The room around a divider's line; `tight` unless chosen otherwise. */
 export const ISSUE_DIVIDER_SPACINGS = ["tight", "normal", "wide"] as const;
 
-/** How comments show: threads, a dense list, or one timeline with the
- *  issue's changes. `card` is the threads in a card. */
-export const ISSUE_COMMENT_VIEWS = [
-  "threads",
-  "compact",
-  "timeline",
-  "card",
-] as const;
+/** How comments are listed: threads, a card per thread, or one timeline with
+ *  the issue's changes. Whether they sit in a card is a setting of its own. */
+export const ISSUE_COMMENT_VIEWS = ["threads", "cards", "timeline"] as const;
 export type IssueCommentView = (typeof ISSUE_COMMENT_VIEWS)[number];
+
+/** The list chosen. Layouts saved while it shared `view` with the card keep
+ *  it there. */
+export function issueCommentView(
+  config: IssueWidgetConfig | undefined,
+): IssueCommentView {
+  return (
+    config?.feed ??
+    ISSUE_COMMENT_VIEWS.find((view) => view === config?.view) ??
+    "threads"
+  );
+}
+
+/** How the sub-issues and relations list: a row of its own each, or one
+ *  framed list. Whether they sit in a card is a setting of its own. */
+export const ISSUE_LIST_STYLES = ["modern", "classic"] as const;
+export type IssueListStyle = (typeof ISSUE_LIST_STYLES)[number];
+
+/** The list chosen, also where it shared `view` with the card. */
+export function issueListStyle(
+  config: IssueWidgetConfig | undefined,
+): IssueListStyle {
+  return config?.list ?? (config?.view === "table" ? "classic" : "modern");
+}
 
 /** How many of a thread's replies show by themselves. */
 export const ISSUE_COMMENT_REPLIES = ["collapsed", "last", "all"] as const;
@@ -176,13 +195,17 @@ export const issueWidgetConfigSchema = z.object({
   // The title's extras: the path above it, the sub-issue bar below it.
   path: z.literal(true).optional().catch(undefined),
   progress: z.literal(true).optional().catch(undefined),
-  // Sub-issues and relations add `table`, their classic list.
-  // Comments add their dense list and their timeline.
+  /** The list of sub-issues and relations; modern unless chosen otherwise.
+   *  Older settings kept the classic one as `view: "table"`. */
+  list: z.enum(ISSUE_LIST_STYLES).optional().catch(undefined),
+  /** The comments' list; threads unless chosen otherwise. */
+  feed: z.enum(ISSUE_COMMENT_VIEWS).optional().catch(undefined),
   replies: z.enum(ISSUE_COMMENT_REPLIES).optional().catch(undefined),
   /** Comments shown whole instead of cut after a few lines. */
   fullText: z.literal(true).optional().catch(undefined),
+  // `timeline` is only read, from older comment settings.
   view: z
-    .enum([...ISSUE_BLOCKER_VIEWS, "table", "compact", "timeline"])
+    .enum([...ISSUE_BLOCKER_VIEWS, "table", "timeline"])
     .optional()
     .catch(undefined),
 });

@@ -70,8 +70,6 @@ export interface CommentSharedProps {
   /** Phone and tablet: no hover, so fewer and bigger controls, and the
    *  actions in a sheet from below. */
   compact: boolean;
-  /** The dense view: small faces, actions on hover. */
-  dense: boolean;
   /** Long comments shown whole instead of cut. */
   fullText: boolean;
   /** The comment being replied to, if any. */
@@ -93,8 +91,6 @@ interface CommentThreadProps extends CommentSharedProps {
   dockedReply: boolean;
   /** How many replies show by themselves. */
   repliesMode: IssueCommentReplies;
-  /** The dense view: the same person again right after, without name. */
-  continued?: boolean;
   setReplyTo: (commentId: string | null) => void;
   onReply: (parentId: string, body: PMDoc) => Promise<void>;
 }
@@ -110,7 +106,6 @@ export function CommentThread({
   highlightId,
   dockedReply,
   repliesMode,
-  continued = false,
   setReplyTo,
   onReply,
   ...shared
@@ -162,13 +157,7 @@ export function CommentThread({
 
   return (
     <li className={styles.thread}>
-      <CommentItem
-        {...shared}
-        comment={comment}
-        small={shared.dense}
-        continued={continued}
-        onStartReply={startReply}
-      />
+      <CommentItem {...shared} comment={comment} onStartReply={startReply} />
 
       {replies.length > 0 && !expanded && (
         <button
@@ -206,12 +195,23 @@ export function CommentThread({
           )}
 
           <ol>
-            {shown.map((reply) => {
+            {shown.map((reply, index) => {
               // Answering the root needs no quote: the thread is the quote.
               const parent =
                 reply.parentId && reply.parentId !== comment.id
                   ? commentsById.get(reply.parentId)
                   : undefined;
+              // Right above, the name says it; further away, a quote does.
+              const above = !!parent && shown[index - 1]?.id === parent.id;
+              const quoted = parent && (
+                <ReplyQuote
+                  parent={parent}
+                  members={members}
+                  short={above}
+                  // The quoted one may wait behind "earlier replies".
+                  onBeforeJump={() => setAll(true)}
+                />
+              );
               return (
                 <li key={reply.id}>
                   <CommentItem
@@ -219,16 +219,13 @@ export function CommentThread({
                     comment={reply}
                     small
                     onStartReply={startReply}
-                    quote={
-                      parent && (
-                        <ReplyQuote
-                          parent={parent}
-                          members={members}
-                          // The quoted one may wait behind "earlier replies".
-                          onBeforeJump={() => setAll(true)}
-                        />
-                      )
-                    }
+                    toMe={answersMe(
+                      reply,
+                      commentsById.get(reply.parentId ?? ""),
+                      shared.me,
+                    )}
+                    replyingTo={above && quoted}
+                    quote={!above && quoted}
                   />
                 </li>
               );
@@ -237,12 +234,20 @@ export function CommentThread({
 
           {writingHere ? (
             // Full screen takes the buttons along (`richTextEditor.module.scss`).
-            <div className={styles.reply} data-editor-frame>
-              {target && target.id !== comment.id && (
+            <div
+              className={styles.reply}
+              style={quoteColor(authorOf(target?.author ?? ""))}
+              data-editor-frame
+            >
+              {target && (
                 <p className={styles.replyTarget}>
-                  {t("comments.replyingToTarget", {
-                    name: nameOf(target.author),
-                  })}
+                  <Icon icon="lucide:reply" width={13} aria-hidden="true" />
+                  <span>
+                    {t("comments.replyingToTarget", {
+                      name: nameOf(target.author),
+                    })}{" "}
+                    · {toPreview(target.body)}
+                  </span>
                 </p>
               )}
               <RichTextEditor
@@ -303,8 +308,9 @@ export function CommentThread({
 export function CommentItem({
   comment,
   quote,
+  replyingTo,
+  toMe = false,
   small = false,
-  continued = false,
   replyInMenu = false,
   members,
   me,
@@ -314,7 +320,6 @@ export function CommentItem({
   flashId,
   attachmentHandlers,
   compact,
-  dense,
   fullText,
   replyTo,
   onStartReply,
@@ -326,10 +331,12 @@ export function CommentItem({
   comment: Comment;
   /** What a reply to a reply answers. */
   quote?: React.ReactNode;
-  /** A reply, or the dense view: a smaller face. */
+  /** The same in short, beside the name: the answered one is right above. */
+  replyingTo?: React.ReactNode;
+  /** Someone else answering the person reading. */
+  toMe?: boolean;
+  /** A reply: a smaller face. */
   small?: boolean;
-  /** The same person again right after: no face or name. */
-  continued?: boolean;
   /** Replying lives in the sheet only, not in a line of its own on a phone
    *  (the timeline, where every entry would carry one). */
   replyInMenu?: boolean;
@@ -406,7 +413,7 @@ export function CommentItem({
 
   // A phone gives a reply no line of its own below: replying lives in the
   // sheet, adding a reaction up beside it.
-  const footed = hasReactions || (compact && !small && !dense && !replyInMenu);
+  const footed = hasReactions || (compact && !small && !replyInMenu);
 
   const items = [
     ...(canEdit
@@ -445,18 +452,13 @@ export function CommentItem({
       id={`comment-${comment.id}`}
       className={styles.comment}
       data-small={small || undefined}
-      data-dense={dense || undefined}
-      data-continued={continued || undefined}
       {...(compact ? longPress : {})}
       data-flash={flashId === comment.id ? "" : undefined}
       data-replying={replyTo === comment.id || undefined}
+      data-to-me={toMe || undefined}
     >
       <span className={styles.commentFace}>
-        <Avatar
-          avatar={author}
-          size={dense ? 20 : small ? 22 : 28}
-          placeholder
-        />
+        <Avatar avatar={author} size={small ? 22 : 28} placeholder />
       </span>
 
       <header className={styles.commentMeta}>
@@ -464,6 +466,10 @@ export function CommentItem({
         <span className={styles.commentTime} suppressHydrationWarning>
           {timeAgo(comment.time)}
         </span>
+        {toMe && (
+          <span className={styles.commentToMe}>{t("comments.replyToYou")}</span>
+        )}
+        {replyingTo}
         {comment.updated && (
           <span className={styles.commentEdited}>{t("comments.edited")}</span>
         )}
@@ -532,7 +538,7 @@ export function CommentItem({
         {footed && (
           <div className={styles.commentFoot}>
             {reactions}
-            {compact && !small && !dense && !replyInMenu && (
+            {compact && !small && !replyInMenu && (
               <button
                 type="button"
                 className={styles.threadLink}
@@ -609,11 +615,14 @@ function Clamp({
 export function ReplyQuote({
   parent,
   members,
+  short = false,
   label,
   onBeforeJump,
 }: {
   parent: Comment | undefined;
   members: User[];
+  /** Only the arrow and the name. */
+  short?: boolean;
   /** A line above the name, such as "Reply to …" in the timeline. */
   label?: string;
   /** Makes the quoted comment visible first, if it is folded away. */
@@ -643,24 +652,53 @@ export function ReplyQuote({
       setTimeout(() => target.removeAttribute("data-flash"), 1600);
     });
   };
+  // Pointing at the quote shows which comment it means.
+  const light = (on: boolean) => {
+    const target = document.getElementById(`comment-${parent.id}`);
+    if (!target) return;
+    target.style.setProperty("--quote-color", author?.color ?? "");
+    target.toggleAttribute("data-lit", on);
+  };
   return (
     <a
       href={`#comment-${parent.id}`}
-      className={styles.replyQuote}
-      style={
-        author?.color
-          ? ({ "--quote-color": author.color } as React.CSSProperties)
-          : undefined
-      }
+      className={short ? styles.replyShort : styles.replyQuote}
+      style={quoteColor(author)}
       aria-label={t("comments.jumpToReply", { name })}
       onClick={jump}
+      onPointerEnter={() => light(true)}
+      onPointerLeave={() => light(false)}
+      onFocus={() => light(true)}
+      onBlur={() => light(false)}
     >
       <Icon icon="lucide:reply" width={13} aria-hidden="true" />
-      <Avatar avatar={author} size={16} placeholder />
-      <span className={styles.replyQuoteText}>
-        {label && <span className={styles.replyQuoteLabel}>{label}</span>}
-        <b>{name}</b> {toPreview(parent.body)}
-      </span>
+      {short ? (
+        <span className={styles.replyQuoteText}>{name}</span>
+      ) : (
+        <>
+          <Avatar avatar={author} size={16} placeholder />
+          <span className={styles.replyQuoteText}>
+            {label && <span className={styles.replyQuoteLabel}>{label}</span>}
+            <b>{name}</b> {toPreview(parent.body)}
+          </span>
+        </>
+      )}
     </a>
   );
+}
+
+/** The quoted person's colour, for whatever stands for the answer. */
+export function quoteColor(author: User | null | undefined) {
+  return author?.color
+    ? ({ "--quote-color": author.color } as React.CSSProperties)
+    : undefined;
+}
+
+/** Whether someone else answered the person reading. */
+export function answersMe(
+  reply: Comment,
+  parent: Comment | undefined,
+  me: User,
+) {
+  return parent?.author === me.id && reply.author !== me.id;
 }

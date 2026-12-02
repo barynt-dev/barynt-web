@@ -414,9 +414,9 @@ model UserPreferences {
   /// in Barynt) | "browserTab" | "page" (gleicher Tab).
   issuePageOpenMode String @default("tab")
 
-  /// Wo die Kommentare eines Issues beginnen: "oldest" | "newest" (dann steht
-  /// auch das Eingabefeld oben).
-  commentOrder String @default("oldest")
+  /// Wo die Kommentare eines Issues beginnen: "newest" | "oldest". Das
+  /// Eingabefeld steht immer darunter.
+  commentOrder String @default("newest")
 
   /// Gruppierung und Sortierung für Ansichten, in denen die URL nichts
   /// vorgibt — dieselben Schlüssel wie `?group=` und `?sort=`.
