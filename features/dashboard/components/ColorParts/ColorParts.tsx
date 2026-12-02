@@ -13,7 +13,9 @@ export type ColorPart =
   | "gradientColor"
   | "titleColor"
   | "iconColor"
-  | "textColor";
+  | "textColor"
+  /** An issue's progress or time-left bar. */
+  | "barColor";
 
 /** What picking a colour changes. The accent colours the whole widget, so it
  *  takes every single part back with it. */

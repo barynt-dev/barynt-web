@@ -2538,16 +2538,13 @@
 }
 
 /* ── The widget grid ──────────────────────────────────────────────────────
-   As on the dashboard: a few fixed widths, gaps fill themselves. Four
-   columns in the main area, two in the sidebar and in narrow places, one
-   when even two would be too tight. Widgets without a size (tab groups,
-   groups of the whole row) take every column. */
+   Two widths in every area: half (`M`) and the whole row (`W`). Widgets
+   without a size (tab groups, groups of the whole row) take the row too.
+   Where half would be too tight, every widget takes the row. */
 .issueLayoutRegion {
-  --cols: 8;
-
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-flow: row dense;
   gap: 0.75rem;
 
@@ -2556,50 +2553,18 @@
     min-width: 0;
   }
 
-  > [data-size="XS"] {
-    grid-column: span 1;
-  }
-
-  > [data-size="S"] {
-    grid-column: span 2;
-  }
-
   > [data-size="M"] {
-    grid-column: span 4;
-  }
-
-  > [data-size="L"] {
-    grid-column: span 6;
+    grid-column: span 1;
   }
 }
 
 .sidebar .issueLayoutRegion {
-  --cols: 4;
-
   gap: 0.625rem;
-
-  > [data-size="L"] {
-    grid-column: span 4;
-  }
-}
-
-@container issue-pane (max-width: 30rem) {
-  .issueLayoutRegion {
-    --cols: 4;
-
-    > [data-size="L"] {
-      grid-column: span 4;
-    }
-  }
 }
 
 @container issue-pane (max-width: 14rem) {
-  .issueLayoutRegion {
-    --cols: 2;
-
-    > :is([data-size="S"], [data-size="M"], [data-size="L"]) {
-      grid-column: 1 / -1;
-    }
+  .issueLayoutRegion > [data-size="M"] {
+    grid-column: 1 / -1;
   }
 }
 
@@ -2674,72 +2639,6 @@
   min-height: 4.75rem;
 }
 
-/* XS: a small tile with just the value, its icon above it. Values without an
-   icon of their own keep the header's; the name stays for screen readers. */
-.issueLayoutField[data-compact] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.125rem;
-  min-height: 4rem;
-  text-align: center;
-
-  &[data-widget-framed] {
-    min-height: 4rem;
-    padding: 0.5rem 0.25rem;
-    border-radius: 0.875rem;
-  }
-
-  &[data-layout-dragging] {
-    display: none;
-  }
-
-  > .issueWidgetHead {
-    min-height: 0;
-    margin: 0;
-
-    > span {
-      @include bp.sr-only;
-    }
-  }
-
-  &:is(
-      [data-layout-field="type"],
-      [data-layout-field="status"],
-      [data-layout-field="priority"],
-      [data-layout-field="assignee"]
-    )
-    > .issueWidgetHead {
-    @include bp.sr-only;
-  }
-
-  > .issueWidgetBody {
-    align-self: stretch;
-  }
-
-  .row .rowValue {
-    justify-content: center;
-  }
-
-  .row :is(.valueBtn, .value) {
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.25rem;
-    min-width: 0;
-    max-width: 100%;
-    height: auto;
-    margin: 0;
-    padding: 0.125rem;
-    font-size: var(--text-xs);
-    line-height: 1.25;
-  }
-
-  .row .valueText {
-    max-width: 100%;
-  }
-}
-
 /* Icon and name, like a dashboard widget's header. */
 .issueWidgetHead {
   display: flex;
@@ -2789,9 +2688,10 @@
 
 /* The header already names the field: properties drop their own label,
    except "details", whose rows each say something different. */
-.issueLayoutField[data-widget-headed][data-layout-kind="property"]:not(
-  [data-layout-field="details"]
-) {
+.issueLayoutField:is(
+  [data-widget-headed],
+  [data-widget-card]
+)[data-layout-kind="property"]:not([data-layout-field="details"]) {
   .rowLabel {
     @include bp.sr-only;
   }
@@ -2910,9 +2810,7 @@
 
 /* Bare widgets get their room back while arranging: ✕ sits on the corner and
    would cover the header otherwise. */
-[data-editing]
-  .issueLayoutRegion
-  .issueLayoutField[data-widget-framed]:not([data-compact]) {
+[data-editing] .issueLayoutRegion .issueLayoutField[data-widget-framed] {
   padding-inline: 0.875rem;
   padding-block-start: 0.75rem;
 }
@@ -3027,9 +2925,11 @@
 
 /* A heading the tab or the widget header already shows stays for screen
    readers only; its buttons stay put. */
-.issueLayoutField:is([data-layout-tab-labeled], [data-widget-headed]):not(
-    [data-layout-field="relations"]
-  )
+.issueLayoutField:is(
+    [data-layout-tab-labeled],
+    [data-widget-headed],
+    [data-widget-card]
+  ):not([data-layout-field="relations"])
   .sectionHead
   > .sectionTitle,
 .issueLayoutField[data-layout-field="relations"]:is(
@@ -3041,9 +2941,11 @@
   @include bp.sr-only;
 }
 
-.issueLayoutField:is([data-layout-tab-labeled], [data-widget-headed]):not(
-    [data-layout-field="relations"]
-  )
+.issueLayoutField:is(
+    [data-layout-tab-labeled],
+    [data-widget-headed],
+    [data-widget-card]
+  ):not([data-layout-field="relations"])
   .sectionHead
   > svg[aria-hidden="true"],
 .issueLayoutField[data-layout-field="relations"]:is(
@@ -3060,7 +2962,11 @@
 }
 
 /* Headings with nothing but the hidden name take no room. */
-.issueLayoutField:is([data-layout-tab-labeled], [data-widget-headed]):is(
+.issueLayoutField:is(
+    [data-layout-tab-labeled],
+    [data-widget-headed],
+    [data-widget-card]
+  ):is(
     [data-layout-field="description"],
     [data-layout-field="attachments"],
     [data-layout-field="comments"],
@@ -3691,6 +3597,37 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* A vertical group's row height. Normal is the rows above; compact packs
+   them, spacious gives each room. Tripled class: over a card's own rows. */
+.issuePropertyGroup.issuePropertyGroup.issuePropertyGroup[data-orientation="vertical"] {
+  &[data-density="compact"] {
+    > .issuePropertyGroupList {
+      gap: 0.125rem;
+    }
+
+    > .issuePropertyGroupList > .issueLayoutField {
+      min-height: 1.75rem;
+      padding-block: 0.0625rem;
+    }
+
+    .valueBtn {
+      min-height: 1.5rem;
+      padding-block: 0.0625rem;
+    }
+  }
+
+  &[data-density="spacious"] {
+    > .issuePropertyGroupList {
+      gap: 0.5rem;
+    }
+
+    > .issuePropertyGroupList > .issueLayoutField {
+      min-height: 3.25rem;
+      padding-block: 0.5rem;
+    }
+  }
+}
+
 /* While arranging, ✕ sits at a row's start: keep the name clear of it. */
 [data-editing]
   .issuePropertyGroup[data-orientation="vertical"]
@@ -3809,9 +3746,12 @@
   color: var(--red);
 }
 
-/* M: one value, large. Not in groups, where the group sets the scale. */
+/* M: one value, large. Not in groups, where the group sets the scale, and
+   not in half the sidebar, which has no room for it. */
 .issueLayoutField[data-size="M"][data-layout-kind="property"]:not(
   [data-layout-placement="group"],
+  [data-layout-placement="sidebar"],
+  [data-widget-card],
   [data-layout-field="details"],
   [data-layout-field="labels"]
 ) {
@@ -3833,10 +3773,12 @@
   }
 }
 
-/* W: a quiet line — name on the left, value beside it. */
+/* W: a quiet line — name on the left, value beside it. Not the details and
+   labels, whose rows and chips need the width under their header. */
 .issueLayoutRegion
   > .issueLayoutField[data-size="W"][data-layout-kind="property"][data-widget-headed]:not(
-    [data-layout-field="details"]
+    [data-layout-field="details"],
+    [data-layout-field="labels"]
   ) {
   display: grid;
   grid-template-columns: min(35%, 12rem) minmax(0, 1fr);
@@ -3867,10 +3809,6 @@
     margin-inline: 0;
   }
 
-  .labels {
-    flex: 1;
-  }
-
   .issueWidgetHint {
     margin: 0;
   }
@@ -3880,36 +3818,49 @@
   }
 }
 
+/* A standard property, half or full width, is its value's button, as a
+   card is: the press area stretches over the widget, so the picker still
+   opens at the value. Hover and focus show on the whole widget. */
+.issueLayoutRegion
+  > .issueLayoutField[data-layout-kind="property"][data-widget-headed]:not(
+    [data-layout-field="details"],
+    [data-layout-field="labels"],
+    [data-layout-placement="group"]
+  ):has(button[data-field-nav]) {
+  cursor: pointer;
+  transition: box-shadow 0.12s;
+
+  &:has(button[data-field-nav]:hover) {
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in oklab, var(--on-surface) 6%, transparent);
+  }
+
+  &:has(button[data-field-nav]:focus-visible) {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 2px;
+  }
+
+  button[data-field-nav] {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    &:hover {
+      background: none;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+}
+
 /* An unfilled value is quieter than a set one. */
 .issueLayoutField .valueText[data-empty] {
   font-weight: 400;
   color: var(--part-text, var(--outline));
-}
-
-/* XS: bigger symbols; "no due date" and the like shrink to a dash. */
-.issueLayoutField[data-compact] {
-  .issueWidgetHead > svg {
-    width: 1.125rem;
-    height: 1.125rem;
-  }
-
-  .row :is(.valueBtn, .value) > :not(.valueText) {
-    zoom: 1.35;
-  }
-
-  .row .valueText[data-empty] {
-    font-size: 0;
-
-    &::after {
-      content: "–";
-      font-size: var(--text-base);
-    }
-  }
-
-  .issueWidgetHint,
-  .issueWidgetOverdue {
-    display: none;
-  }
 }
 
 /* Labels: the add button follows the last chip. */
@@ -4141,7 +4092,8 @@
 .issueLayoutField[data-layout-placement="group"] > .issueWidgetHead,
 .issueLayoutRegion
   > .issueLayoutField[data-size="W"][data-layout-kind="property"]:not(
-    [data-layout-field="details"]
+    [data-layout-field="details"],
+    [data-layout-field="labels"]
   )
   > .issueWidgetHead {
   min-height: 1.25rem;
@@ -4411,8 +4363,11 @@
     }
 
     h3 {
+      overflow: hidden;
       font-size: var(--text-base);
       font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: var(--part-title, var(--on-surface));
     }
 
@@ -4424,6 +4379,7 @@
 }
 
 .relationCard[data-tone="details"],
+.relationCard[data-tone="widget"],
 .relationCard[data-tone="labels"],
 .relationCard[data-tone="description"],
 .relationCard[data-tone="attachments"] {
@@ -4441,7 +4397,12 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  /* An icon in a colour of its own takes its ground along. */
+  background: color-mix(
+    in srgb,
+    var(--part-icon, var(--tone)) 22%,
+    transparent
+  );
   color: var(--part-icon, var(--tone));
 
   /* On a full colour the tone is the ground itself: a wash instead. */
@@ -4613,13 +4574,62 @@
       padding: 0.375rem 0.625rem;
       border: 0;
       border-radius: 0.75rem;
-      background: #{parts.ground(1)};
 
-      /* The grounds separate them already. */
+      /* No lines between them: the card's spacing parts them, and a
+         property with a background of its own is a tile (below). Without
+         one — "Standard" in its panel — it stands on the card itself. */
       &::before {
         display: none;
       }
     }
+  }
+}
+
+/* A property in a group can have a background of its own: in a group's
+   card its tile takes it, in a plain group it becomes a tile. Its colour is
+   its own, else the group's. Doubled classes: over the card's tile ground. */
+.issuePropertyGroup.issuePropertyGroup
+  > .issuePropertyGroupList
+  > .issueLayoutField.issueLayoutField:is(
+    [data-bg="tint"],
+    [data-bg="gradient"],
+    [data-bg="fill"]
+  ) {
+  min-height: 2.5rem;
+  align-content: center;
+  padding: 0.375rem 0.625rem;
+  border: 0;
+  border-radius: 0.75rem;
+
+  /* Its ground separates it already. */
+  &::before {
+    display: none;
+  }
+
+  &[data-bg="tint"] {
+    background: color-mix(
+      in srgb,
+      var(--bg-accent, var(--accent)) #{parts.strength(18%)},
+      #{parts.ground(1)}
+    );
+  }
+
+  &[data-bg="gradient"] {
+    background: parts.fade(
+      var(--bg-accent, var(--accent)),
+      transparent,
+      150deg,
+      #{parts.ground(1)}
+    );
+    box-shadow: parts.edge(var(--bg-accent, var(--accent)));
+  }
+
+  &[data-bg="fill"] {
+    background: linear-gradient(
+      160deg,
+      parts.solid(var(--bg-accent, var(--accent)), 86%),
+      parts.solid(var(--bg-accent, var(--accent)))
+    );
   }
 }
 
@@ -4704,7 +4714,7 @@
 }
 
 /* A card in a tab has the tab to itself, whatever size it has outside. */
-.issueLayoutField[data-layout-in-tab]:has(.relationCard) {
+.issueLayoutField[data-layout-in-tab]:has(.relationCard:not(.propertyCard)) {
   grid-column: 1 / -1;
 }
 
@@ -4786,6 +4796,396 @@
   }
 }
 
+/* ── Properties as tiles ───────────────────────────────────────────────
+   A half-width property keeps one height, whatever its view, so they line
+   up as tiles: two side by side, rows of them in the sidebar. A full-width
+   one grows with what it holds. Not the details, and not in a group, which
+   lays its members out itself. */
+.issueLayoutField[data-size="M"][data-layout-kind="property"]:not(
+  [data-layout-field="details"],
+  [data-layout-placement="group"]
+) {
+  /* Room for the tallest: the name above a large value. */
+  height: 5rem;
+
+  /* Arranging, the size switch takes room below: on top of the height,
+     not out of the content. */
+  [data-editing] .issueLayoutRegion &:has(> .issueWidgetSizes) {
+    height: calc(5rem + 2.75rem);
+  }
+
+  /* A card is the frame itself: it fills the height. Its width decides
+     how much room the tile and the padding take (below). */
+  > .issueWidgetBody:has(> .propertyCard) {
+    height: 100%;
+    container: property-card / inline-size;
+  }
+}
+
+/* Half width, the labels' chips stay on one line at that height and scroll
+   sideways; full width, they wrap. */
+.issueLayoutField[data-size="M"][data-layout-field="labels"]:not(
+    [data-layout-placement="group"]
+  )
+  .labelsList {
+  flex-wrap: nowrap;
+  /* Room at the end for the fade, so nothing fades while all fit. */
+  padding-inline-end: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > * {
+    flex: none;
+  }
+}
+
+/* A property as a card: tile, name and value on one line. */
+.relationCard.propertyCard {
+  --tone: var(--chart-1);
+
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  height: 100%;
+
+  /* The tile carries the card: as large as the height allows. */
+  > .relationCardTile {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.75rem;
+
+    > svg {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
+}
+
+/* The whole card is the value's button: its press area stretches over the
+   card, so the picker still opens at the value. Hover and focus show on the
+   card instead of around the value. */
+.relationCard.propertyCard[data-property-card] {
+  position: relative;
+  transition:
+    filter 0.12s,
+    box-shadow 0.12s;
+
+  &:has(button.valueBtn:hover) {
+    filter: brightness(1.12);
+  }
+
+  &:has(button.valueBtn:focus-visible) {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 2px;
+  }
+
+  button.valueBtn {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+    }
+
+    &:hover {
+      background: none;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+}
+
+/* Half width, the labels are a summary: a few chips as a preview, and the
+   whole widget is the button that opens the picker, as a value's is. */
+/* An empty button over the whole widget, under the chips. */
+.labelsSummaryBtn {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.labelsPreview {
+  --chip-row: 1.375rem;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  /* Exactly its rows: what doesn't fit is counted in "+N", not cut. */
+  max-height: var(--chip-row);
+  overflow: hidden;
+
+  &[data-rows="2"] {
+    max-height: calc(2 * var(--chip-row) + 0.25rem);
+  }
+
+  > * {
+    flex: none;
+    max-width: 100%;
+  }
+
+  /* Before "+N", the last chip squeezes in beside it, its name cut short,
+     instead of leaving its row to the count alone. It starts small, so it
+     stays on the row with the count, and grows no wider than its name. */
+  &:has(> .labelsRest) > :nth-last-child(2) {
+    flex: 1 1 2.75rem;
+    min-width: 0;
+    max-width: max-content;
+  }
+
+  /* Above the button, but only the × takes a press: the rest of a chip
+     opens the picker like the widget around it. */
+  .labelsSummary &,
+  .propertyCardBody & {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+
+    [data-label-chip] button {
+      pointer-events: auto;
+    }
+
+    /* A long name gives way, the cross stays. */
+    [data-label-chip] button {
+      flex: none;
+    }
+  }
+}
+
+.labelsRest {
+  display: inline-flex;
+  align-items: center;
+  height: var(--chip-row);
+  padding-inline: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--on-surface) 10%, transparent);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.labelsSummary {
+  min-width: 0;
+}
+
+/* A plain half-width widget packs itself tighter, so two rows of chips fit
+   under its header within the fixed height: 7 + 22 + 2 + 2 × 20 + 2 + 7. */
+.issueLayoutField.issueLayoutField[data-size="M"][data-layout-field="labels"][data-widget-headed]:has(
+  .labelsSummary
+) {
+  padding-block: 0.4375rem;
+
+  > .issueWidgetHead {
+    margin-block-end: 0.125rem;
+  }
+
+  .labelsPreview {
+    --chip-row: 1.25rem;
+
+    row-gap: 0.125rem;
+  }
+}
+
+/* Hover and focus on the whole widget: a card brightens, a plain widget
+   gets a light wash. */
+.relationCard.propertyCard:has([data-labels-summary]) {
+  position: relative;
+  transition: filter 0.12s;
+
+  &:has([data-labels-summary]:hover) {
+    filter: brightness(1.12);
+  }
+}
+
+.issueLayoutField:has(.labelsSummary [data-labels-summary]) {
+  transition: box-shadow 0.12s;
+
+  &:has([data-labels-summary]:hover) {
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in oklab, var(--on-surface) 6%, transparent);
+  }
+}
+
+:is(.relationCard.propertyCard, .issueLayoutField):has(
+  [data-labels-summary]:focus-visible
+) {
+  outline: 2px solid var(--tertiary);
+  outline-offset: 2px;
+}
+
+/* Half a sidebar is narrow: less room around, more for the value. */
+[data-layout-field][data-card-bg] .relationCard.propertyCard {
+  padding: 0.75rem 0.875rem;
+}
+
+.propertyCardBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.propertyCardName {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--part-title, var(--on-surface-variant));
+  white-space: nowrap;
+}
+
+.propertyCardCount {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.propertyCardValue {
+  min-width: 0;
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .row :is(.valueBtn, .value) {
+    min-height: 0;
+    /* Close under the name; the hover ground stays around the value. */
+    padding-block: 0.0625rem;
+    font-size: 0.8125rem;
+    font-weight: 650;
+    line-height: 1.25;
+
+    /* Two lines before an ellipsis: a name like "Fatima Zahra" reads whole
+       in half a sidebar, where one line cuts it after the first name. */
+    > .valueText {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    /* The tile stands for the value: no symbol or avatar beside it. */
+    > :not(.valueText) {
+      display: none;
+    }
+  }
+}
+
+/* Narrow, as in half a sidebar: a smaller tile and less room around, so the
+   value keeps most of the width. */
+@container property-card (max-width: 12rem) {
+  [data-layout-field] .relationCard.propertyCard.propertyCard {
+    gap: 0.625rem;
+    padding: 0.75rem 0.625rem 0.75rem 0.75rem;
+
+    > .relationCardTile {
+      width: 2.5rem;
+      height: 2.5rem;
+      border-radius: 0.6875rem;
+
+      > svg {
+        width: 1.375rem;
+        height: 1.375rem;
+      }
+
+      /* The avatar sets its own size inline: 44px down to the tile's 40. */
+      &[data-value-hero="assignee"] > * {
+        zoom: 0.909;
+      }
+    }
+  }
+}
+
+/* A value's own symbol in the tile; an avatar fills it. */
+.relationCardTile[data-value-hero] {
+  color: inherit;
+}
+
+.relationCardTile[data-value-hero="assignee"] {
+  overflow: hidden;
+  border-radius: 50%;
+  background: none;
+}
+
+/* The value's own colour in place of the accent: the card's tone, and the
+   standard widget's header. */
+[data-layout-field][data-value-color] .relationCard[data-tone] {
+  --tone: var(--accent);
+}
+
+.issueLayoutField[data-value-color] > .issueWidgetHead {
+  color: var(--accent);
+}
+
+/* The priority's symbols are one tone on their own (amber for urgent); with
+   its colour chosen they take it, in the value and in a card's tile. Not on
+   a full colour, where they would vanish into their own ground. */
+.issueLayoutField[data-value-color][data-layout-field="priority"]:not(
+    [data-bg="fill"],
+    [data-card-bg="fill"]
+  )
+  :is(.valueBtn, .value, .relationCardTile)
+  svg {
+  color: var(--accent);
+}
+
+/* What a widget without a card of its own holds, inside the plain one. */
+.widgetCardBody {
+  min-width: 0;
+}
+
+/* A standard widget folds the same way, behind its header line, with the
+   sub-issues' toggle right after its name. */
+.issueWidgetHead[data-foldable] {
+  cursor: pointer;
+
+  > .relationsToggle {
+    flex: none;
+
+    @include bp.coarse {
+      width: 2rem;
+      height: 2rem;
+      margin-block: -0.3125rem;
+    }
+  }
+}
+
+/* Repeated: folded wins over every placement's own layout of the body and
+   header, the widest of which (a wide property in the sidebar) is (0,7,0). */
+.issueLayoutField.issueLayoutField[data-collapsed][data-collapsed][data-collapsed][data-collapsed][data-collapsed] {
+  > .issueWidgetBody {
+    display: none;
+  }
+
+  > .issueWidgetHead {
+    margin-block-end: 0;
+  }
+}
+
 /* The labels' overflow: "+N" folds the rest away, like the dashed add chip. */
 .moreLabels {
   display: inline-flex;
@@ -4839,5 +5239,40 @@
     padding-block: 0;
     padding-inline: 0.75rem;
     font-size: var(--text-sm);
+  }
+}
+
+/* A widget's own card, narrow (half of a narrow column): a smaller tile and
+   less room between, so the name keeps the width. */
+.issueLayoutField > .issueWidgetBody:has(> .relationCard:not(.propertyCard)) {
+  container: widget-card / inline-size;
+}
+
+@container widget-card (max-width: 13rem) {
+  [data-layout-field][data-card-bg] .relationCard:not(.propertyCard) {
+    padding: 0.75rem 0.625rem 0.75rem 0.75rem;
+  }
+
+  .relationCard:not(.propertyCard) > header .cardToggle {
+    width: 1.5rem;
+  }
+
+  .relationCard:not(.propertyCard) > header {
+    gap: 0.375rem;
+
+    > .relationCardTile {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 0.625rem;
+
+      > svg {
+        width: 1.125rem;
+        height: 1.125rem;
+      }
+    }
+
+    h3 {
+      font-size: var(--text-sm);
+    }
   }
 }

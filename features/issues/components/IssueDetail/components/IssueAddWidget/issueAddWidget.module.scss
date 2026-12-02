@@ -95,27 +95,15 @@
   font-size: var(--text-xs);
   color: var(--on-surface-variant);
 
-  &[data-size="XS"] {
-    --width: calc(var(--main) / 8);
-  }
-  &[data-size="S"] {
-    --width: calc(var(--main) / 4);
-  }
   &[data-size="M"] {
     --width: calc(var(--main) / 2);
-  }
-  &[data-size="L"] {
-    --width: calc(var(--main) * 0.75);
   }
 
   /* Properties live in the side column. */
   &[data-narrow] {
     --width: var(--side);
 
-    &[data-size="XS"] {
-      --width: calc(var(--side) / 4);
-    }
-    &[data-size="S"] {
+    &[data-size="M"] {
       --width: calc(var(--side) / 2);
     }
   }

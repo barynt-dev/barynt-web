@@ -17,6 +17,7 @@ import {
   loadIssueLayout,
   saveIssueLayout,
 } from "@/features/issues/issue-layout-actions";
+import { issueCustomKind } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import { useModal } from "@/lib/context";
@@ -342,15 +343,24 @@ function IssueLayoutAddButton({
               sheet={isPhone}
               onAdd={(update, added) => {
                 controls.change(update);
-                // The new widget may sit further down than the screen.
+                // The new widget may sit further down than the screen. One
+                // that is nothing without content (a note, links, a page to
+                // embed) opens its settings right away: saved empty, it
+                // would not show at all.
                 setTimeout(() => {
-                  [
-                    ...document.querySelectorAll(
+                  const widget = [
+                    ...document.querySelectorAll<HTMLElement>(
                       `[data-layout-field="${added}"]`,
                     ),
-                  ]
-                    .at(-1)
-                    ?.scrollIntoView({ block: "nearest" });
+                  ].at(-1);
+                  widget?.scrollIntoView({ block: "nearest" });
+                  if (
+                    issueCustomKind(added) &&
+                    widget?.querySelector("[data-widget-empty]")
+                  )
+                    widget
+                      .querySelector<HTMLElement>("[data-layout-cover]")
+                      ?.click();
                 }, 50);
               }}
               close={close}

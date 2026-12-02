@@ -689,10 +689,11 @@ export function RelationCard({
   foldable = true,
   children,
 }: {
-  tone: "subIssues" | "relations" | "details";
+  /** `widget`: the plain card any widget without one of its own gets. */
+  tone: "subIssues" | "relations" | "details" | "widget";
   icon: string;
   title: string;
-  summary: string;
+  summary?: string;
   /** How much is done, `0` to `1`; absent, no bar. */
   share?: number;
   add?: React.ReactNode;
@@ -709,7 +710,7 @@ export function RelationCard({
         </span>
         <div>
           <h3 data-layout-relationship-title={tone === "relations"}>{title}</h3>
-          <p>{summary}</p>
+          {summary && <p>{summary}</p>}
         </div>
         {add}
         {fold.toggle}

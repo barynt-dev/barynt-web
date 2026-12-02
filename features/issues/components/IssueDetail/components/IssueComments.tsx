@@ -18,7 +18,6 @@ import type {
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
 import { updateBehavior } from "@/features/account/actions";
 import type { CommentOrder } from "@/features/account/preferences";
-import { ActivityFeed } from "@/features/audit/components/ActivityFeed/ActivityFeed";
 import {
   addComment,
   addIssueLinkAttachment,
@@ -40,6 +39,7 @@ import { issuePath } from "@/features/issues/issue-links";
 import type {
   IssueCommentReplies,
   IssueCommentView,
+  IssueWidgetConfig,
 } from "@/features/issues/issue-widgets";
 import type { IssueEditorData } from "@/features/issues/types";
 import { uploadIssueAttachment } from "@/features/issues/uploadAttachment";
@@ -62,6 +62,7 @@ import {
 import styles from "../issueDetail.module.scss";
 import { CommentThread, quoteColor } from "./CommentThread";
 import { CommentTimeline, type TimelineFilter } from "./CommentTimeline";
+import { IssueActivity } from "./IssueActivity/IssueActivity";
 import { LayoutNameInput } from "./LayoutNameInput";
 import { useCardCollapse } from "./useCardCollapse";
 
@@ -713,10 +714,13 @@ export function IssueActivityField({
   activity,
   workspaceId,
   showHeading = false,
+  config,
 }: {
   activity: AuditEntry[];
   workspaceId: string;
   showHeading?: boolean;
+  /** The widget's settings: list, times, folding, filter. */
+  config?: IssueWidgetConfig;
 }) {
   const t = useTranslations();
   return (
@@ -727,19 +731,11 @@ export function IssueActivityField({
           <h3 className={styles.sectionTitle}>{t("issueActivity.title")}</h3>
         </header>
       )}
-      {activity.length === 0 ? (
-        <p className={styles.commentsEmpty}>{t("issueActivity.empty")}</p>
-      ) : (
-        <div className={styles.activityCard}>
-          <div className={styles.activityScroll}>
-            <ActivityFeed
-              entries={activity}
-              workspaceSlug={workspaceId}
-              hideRef
-            />
-          </div>
-        </div>
-      )}
+      <IssueActivity
+        activity={activity}
+        workspaceId={workspaceId}
+        config={config}
+      />
     </>
   );
 }
@@ -756,6 +752,7 @@ export function IssueDiscussionTabs({
   names,
   onRename,
   icons = true,
+  iconOverrides,
   segmented = false,
   counts,
 }: {
@@ -782,6 +779,8 @@ export function IssueDiscussionTabs({
   onRename?: (tab: IssueLayoutTab, name: string) => void;
   /** Each tab's field icon in front of its name. */
   icons?: boolean;
+  /** A tab's own symbol, in place of its field's. */
+  iconOverrides?: Partial<Record<IssueLayoutTab, string>>;
   /** The app's segmented control instead of a tab row. */
   segmented?: boolean;
   /** Behind a tab's name: how much it holds. */
@@ -816,7 +815,7 @@ export function IssueDiscussionTabs({
   const icon = (id: IssueLayoutTab) =>
     icons ? (
       <Icon
-        icon={issueFieldIcon(issueLayoutTabField(id))}
+        icon={iconOverrides?.[id] ?? issueFieldIcon(issueLayoutTabField(id))}
         width={15}
         aria-hidden="true"
       />

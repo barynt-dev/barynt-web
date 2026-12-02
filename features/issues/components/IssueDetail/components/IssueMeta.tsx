@@ -2,8 +2,13 @@
 
 import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
+import { Fragment } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
+import {
+  ISSUE_META_FIELDS,
+  type IssueMetaField,
+} from "@/features/issues/issue-layout";
 import type { IssueComposerData } from "@/features/issues/types";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { fullName } from "@/lib/utils/string";
@@ -19,6 +24,8 @@ interface IssueMetaProps {
   layout: IssueDetailLayout;
   /** As a card like the sub-issues', under this name. */
   card?: { name: string };
+  /** Just this one value, as a widget of its own on a custom layout. */
+  only?: IssueMetaField;
 }
 
 /** Labeled row: name on the left, value on the right. */
@@ -46,7 +53,7 @@ function Row({
  * the attributes sidebar it closes things out without a heading — the
  * divider above it already separates it.
  */
-export function IssueMeta({ issue, data, layout, card }: IssueMetaProps) {
+export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
   const { members, projects } = data;
   const t = useTranslations();
   const format = useFormatter();
@@ -56,15 +63,28 @@ export function IssueMeta({ issue, data, layout, card }: IssueMetaProps) {
   const project = projects.find((p) => p.id === issue.project);
   const reporter = members.find((m) => m.id === issue.reporter) ?? null;
 
-  const rows = (
-    <>
+  // Keyed, so a layout can show each as a widget of its own.
+  const each: Record<IssueMetaField, React.ReactNode> = {
+    project: (
       <Row label={t("fields.project")}>
         <span className={styles.value}>
-          <span className="dot" style={{ background: project?.color }} />
+          {/* Its logo, else its initials in its colour — as in the path
+              above the title, and as the creator shows their avatar. */}
+          {project ? (
+            <Avatar
+              avatar={{
+                name: project.name,
+                color: project.color,
+                image: project.avatarUrl ?? undefined,
+              }}
+              size={20}
+            />
+          ) : null}
           <span className={styles.valueText}>{project?.name ?? "—"}</span>
         </span>
       </Row>
-
+    ),
+    creator: (
       <Row label={t("fields.creator")}>
         <span className={styles.value}>
           <Avatar avatar={reporter} size={20} placeholder />
@@ -81,7 +101,8 @@ export function IssueMeta({ issue, data, layout, card }: IssueMetaProps) {
           )}
         </span>
       </Row>
-
+    ),
+    created: (
       <Row label={t("fields.created")}>
         <span className={`${styles.value} ${styles.valueMuted}`}>
           {format.dateTime(
@@ -92,7 +113,8 @@ export function IssueMeta({ issue, data, layout, card }: IssueMetaProps) {
           )}
         </span>
       </Row>
-
+    ),
+    updated: (
       <Row label={t("fields.updated")}>
         <span
           className={`${styles.value} ${styles.valueMuted}`}
@@ -110,6 +132,14 @@ export function IssueMeta({ issue, data, layout, card }: IssueMetaProps) {
             : timeAgo(issue.updated)}
         </span>
       </Row>
+    ),
+  };
+  if (only) return each[only];
+  const rows = (
+    <>
+      {ISSUE_META_FIELDS.map((field) => (
+        <Fragment key={field}>{each[field]}</Fragment>
+      ))}
     </>
   );
 

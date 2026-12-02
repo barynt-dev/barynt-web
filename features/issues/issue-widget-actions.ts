@@ -5,6 +5,7 @@ import {
   ISSUE_KPI_METRICS,
   ISSUE_LIST_SOURCES,
   type IssueKpiMetric,
+  type IssueListMatch,
   type IssueListSource,
 } from "@/features/issues/issue-widgets";
 import { db } from "@/lib/db";
@@ -23,6 +24,9 @@ async function visibleIssue(issueId: string) {
       labels: true,
       assigneeId: true,
       reporterId: true,
+      type: true,
+      priority: true,
+      status: true,
     },
   });
   if (
@@ -39,38 +43,69 @@ export interface IssueListRow {
   title: string;
   status: string;
   assignee: string | null;
+  /** The labels it shares with the open issue. */
+  shared?: string[];
 }
 
 const LIST_SIZE = 6;
+/** How many alike issues are looked at to put the most alike first. */
+const LIST_POOL = 60;
+
+const listOptions = z.object({
+  sources: z.array(z.enum(ISSUE_LIST_SOURCES)).min(1).max(8),
+  size: z.union([z.literal(3), z.literal(6), z.literal(10)]).catch(LIST_SIZE),
+  withClosed: z.boolean().catch(false),
+});
 
 /**
- * Open issues of the same project for a list widget: those sharing a label,
- * of the same assignee or reporter, or simply the latest ones.
+ * Issues of the same project for a list widget: those that share all of
+ * the chosen with the open one — a label, the assignee, the reporter, the
+ * type, the priority, the status — or simply the latest ones. Open ones
+ * unless done ones are asked for too; those sharing the most labels first,
+ * then the latest. `missing`: what the open issue lacks to compare by.
  */
 export async function loadIssueWidgetList(
   issueId: string,
-  source: IssueListSource,
-): Promise<{ rows: IssueListRow[]; total: number } | null> {
+  options: {
+    sources: IssueListSource[];
+    size?: number;
+    withClosed?: boolean;
+  },
+): Promise<{
+  rows: IssueListRow[];
+  total: number;
+  missing?: IssueListMatch;
+} | null> {
   const issue = await visibleIssue(issueId);
-  const by = z.enum(ISSUE_LIST_SOURCES).safeParse(source);
-  if (!issue || !by.success) return null;
-  const match = {
+  const parsed = listOptions.safeParse(options);
+  if (!issue || !parsed.success) return null;
+  const { sources, size, withClosed } = parsed.data;
+  const project = sources.includes("project");
+  const match: Record<IssueListMatch, object | undefined> = {
     labels: issue.labels.length
       ? { labels: { hasSome: issue.labels } }
       : undefined,
     assignee: issue.assigneeId ? { assigneeId: issue.assigneeId } : undefined,
     reporter: { reporterId: issue.reporterId },
-    project: {},
-  }[by.data];
+    type: { type: issue.type },
+    priority: { priority: issue.priority },
+    status: { status: issue.status },
+  };
+  const matches = project
+    ? []
+    : sources.filter(
+        (source): source is IssueListMatch => source !== "project",
+      );
   // Without a label or an assignee there is nothing alike.
-  if (!match) return { rows: [], total: 0 };
+  const missing = matches.find((source) => !match[source]);
+  if (missing) return { rows: [], total: 0, missing };
   const where = {
-    ...match,
+    AND: matches.map((source) => match[source] ?? {}),
     projectId: issue.projectId,
-    closedAt: null,
+    ...(withClosed ? {} : { closedAt: null }),
     id: { not: issue.id },
   };
-  const [rows, total] = await Promise.all([
+  const [pool, total] = await Promise.all([
     db.issue.findMany({
       where,
       select: {
@@ -79,19 +114,22 @@ export async function loadIssueWidgetList(
         title: true,
         status: true,
         assigneeId: true,
+        labels: true,
       },
       orderBy: { updated: "desc" },
-      take: LIST_SIZE,
+      take: matches.includes("labels") ? LIST_POOL : size,
     }),
     db.issue.count({ where }),
   ]);
-  return {
-    rows: rows.map(({ assigneeId, ...row }) => ({
-      ...row,
-      assignee: assigneeId,
-    })),
-    total,
-  };
+  const rows = pool.map(({ assigneeId, labels, ...row }) => ({
+    ...row,
+    assignee: assigneeId,
+    shared: labels.filter((label) => issue.labels.includes(label)),
+  }));
+  // The most alike first; the sort keeps the latest first among equals.
+  if (matches.includes("labels"))
+    rows.sort((a, b) => b.shared.length - a.shared.length);
+  return { rows: rows.slice(0, size), total };
 }
 
 const DAY = 86_400_000;

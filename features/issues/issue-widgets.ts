@@ -8,6 +8,7 @@ import { z } from "zod";
 import {
   normalizeEmbedUrl,
   normalizeLinkUrl,
+  PART_COLORS,
 } from "@/features/dashboard/widgets";
 
 /** Computed from the issue itself; a layout holds each at most once. */
@@ -63,9 +64,30 @@ export const ISSUE_LIST_SOURCES = [
   "labels",
   "assignee",
   "reporter",
+  "type",
+  "priority",
+  "status",
   "project",
 ] as const;
 export type IssueListSource = (typeof ISSUE_LIST_SOURCES)[number];
+/** What an issue can share with the open one; `project` stands alone. */
+export type IssueListMatch = Exclude<IssueListSource, "project">;
+export const ISSUE_LIST_MATCHES = ISSUE_LIST_SOURCES.filter(
+  (source): source is IssueListMatch => source !== "project",
+);
+/** How many issues a list shows; 6 unless chosen. */
+export const ISSUE_LIST_SIZES = [3, 6, 10] as const;
+
+/** What a list widget matches on: what it shares, all of it, or the
+ *  project's latest. Older settings chose one `source`. */
+export function issueListSources(
+  config: IssueWidgetConfig | undefined,
+): IssueListSource[] {
+  const sources = config?.sources?.length
+    ? config.sources
+    : [config?.source ?? "labels"];
+  return sources.includes("project") ? ["project"] : sources;
+}
 
 /** What a number widget counts in the issue's project. */
 export const ISSUE_KPI_METRICS = [
@@ -137,6 +159,23 @@ export type IssueLabelSize = (typeof ISSUE_LABEL_SIZES)[number];
 export const ISSUE_LABEL_SYMBOLS = ["none", "dot", "tag"] as const;
 export type IssueLabelSymbol = (typeof ISSUE_LABEL_SYMBOLS)[number];
 
+/** How the activity is listed: two lines each, along a line by day, or one
+ *  line each. */
+export const ISSUE_ACTIVITY_VIEWS = ["list", "timeline", "compact"] as const;
+export type IssueActivityView = (typeof ISSUE_ACTIVITY_VIEWS)[number];
+
+/** When a change happened: how long ago, the date, or both. */
+export const ISSUE_ACTIVITY_TIMES = ["relative", "absolute", "both"] as const;
+export type IssueActivityTime = (typeof ISSUE_ACTIVITY_TIMES)[number];
+
+/** Its shape: one bar, a segment per sub-issue, or a ring. */
+export const ISSUE_PROGRESS_STYLES = ["bar", "segments", "ring"] as const;
+export type IssueProgressStyle = (typeof ISSUE_PROGRESS_STYLES)[number];
+export const ISSUE_PROGRESS_SIZES = ["thin", "normal", "thick"] as const;
+export type IssueProgressSize = (typeof ISSUE_PROGRESS_SIZES)[number];
+/** The big figure: `3/5` or `60 %`. */
+export const ISSUE_PROGRESS_FIGURES = ["fraction", "percent"] as const;
+
 /** How many of a thread's replies show by themselves. */
 export const ISSUE_COMMENT_REPLIES = ["collapsed", "last", "all"] as const;
 export type IssueCommentReplies = (typeof ISSUE_COMMENT_REPLIES)[number];
@@ -162,34 +201,125 @@ export function isIssueRowWidget(
   return field === "blockers" || field === "parent";
 }
 
-/** Whether a widget draws a card (or banner) of its own, which then takes
- *  its background: the blockers and the parent unless set to a list; the description,
- *  comments, sub-issues, relations, attachments and details only when set
- *  to a card. */
+/** The two looks every widget offers, apart from the title and dividers
+ *  (which only arrange) and the blockers and parent (card, banner or list). */
+export const ISSUE_WIDGET_VIEWS = ["standard", "card"] as const;
+export type IssueWidgetView = (typeof ISSUE_WIDGET_VIEWS)[number];
+
+/** Properties that hold one value: their card is a line of tile, name and
+ *  value, and they take on the colour of that value where it has one. */
+export const ISSUE_SINGLE_VALUE_FIELDS = [
+  "type",
+  "status",
+  "priority",
+  "assignee",
+  "dueDate",
+  "storyPoints",
+  "estimateHours",
+  // Shown only, never picked: no colour or symbol of their own to offer.
+  "project",
+  "creator",
+  "created",
+  "updated",
+] as const;
+export type IssueSingleValueField = (typeof ISSUE_SINGLE_VALUE_FIELDS)[number];
+
+export function isIssueSingleValueField(
+  field: string,
+): field is IssueSingleValueField {
+  return (ISSUE_SINGLE_VALUE_FIELDS as readonly string[]).includes(field);
+}
+
+/** The values with a colour of their own, which the widget can take on; a
+ *  due date has one only once it has passed. */
+export const ISSUE_VALUE_COLOR_FIELDS = [
+  "type",
+  "status",
+  "priority",
+  "dueDate",
+] as const satisfies readonly IssueSingleValueField[];
+
+export type IssueValueColorField = (typeof ISSUE_VALUE_COLOR_FIELDS)[number];
+
+export function hasIssueValueColor(
+  field: string,
+): field is IssueValueColorField {
+  return (ISSUE_VALUE_COLOR_FIELDS as readonly string[]).includes(field);
+}
+
+/** The values with a symbol of their own (the type's, the status', the
+ *  priority's, the assignee's avatar), which a card can show large in its
+ *  tile instead of the field's. */
+export const ISSUE_VALUE_ICON_FIELDS = [
+  "type",
+  "status",
+  "priority",
+  "assignee",
+] as const satisfies readonly IssueSingleValueField[];
+export type IssueValueIconField = (typeof ISSUE_VALUE_ICON_FIELDS)[number];
+
+export function hasIssueValueIcon(field: string): field is IssueValueIconField {
+  return (ISSUE_VALUE_ICON_FIELDS as readonly string[]).includes(field);
+}
+
+/** Whether a widget offers standard and card. */
+export function hasIssueWidgetView(field: string): boolean {
+  return (
+    field !== "title" &&
+    !field.startsWith("divider-") &&
+    !isIssueRowWidget(field)
+  );
+}
+
+/** The widgets that draw their card themselves, with what they hold in its
+ *  head; every other one gets the plain card around its content. */
+const OWN_CARD_FIELDS = [
+  "comments",
+  "labels",
+  "description",
+  "subIssues",
+  "relations",
+  "attachments",
+];
+
+export function hasOwnIssueCard(field: string): boolean {
+  return isIssueRowWidget(field) || OWN_CARD_FIELDS.includes(field);
+}
+
+/** Whether a widget draws a card (or banner), which then takes its
+ *  background: the blockers and the parent unless set to a list; every other
+ *  widget with standard and card only when set to a card. */
 export function isIssueCardWidget(
   field: string,
   config: IssueWidgetConfig | undefined,
 ): boolean {
   if (isIssueRowWidget(field)) return config?.view !== "list";
-  return (
-    [
-      "comments",
-      "labels",
-      "description",
-      "subIssues",
-      "relations",
-      "attachments",
-      "details",
-    ].includes(field) && config?.view === "card"
-  );
+  return hasIssueWidgetView(field) && config?.view === "card";
 }
 
 export const ISSUE_NOTE_MAX = 2000;
+/** A note's look: plain text, a hint with a symbol, or a quote. */
+export const ISSUE_NOTE_STYLES = ["plain", "callout", "quote"] as const;
+export const ISSUE_NOTE_SIZES = ["small", "normal", "large"] as const;
+/** The symbols a hint can carry; the first is the default. */
+export const ISSUE_NOTE_ICONS = [
+  "lucide:info",
+  "lucide:lightbulb",
+  "lucide:triangle-alert",
+  "lucide:circle-check",
+  "lucide:pin",
+  "lucide:book-open",
+] as const;
 export const ISSUE_LINKS_MAX = 8;
 
 /** The content of a custom widget; each kind reads its own keys. */
 export const issueWidgetConfigSchema = z.object({
   text: z.string().max(ISSUE_NOTE_MAX).optional().catch(undefined),
+  /** The note's look (`plain` unless chosen), its text size (`normal`
+   *  unless chosen) and a hint's symbol (the first unless chosen). */
+  noteStyle: z.enum(["callout", "quote"]).optional().catch(undefined),
+  noteSize: z.enum(["small", "large"]).optional().catch(undefined),
+  noteIcon: z.enum(ISSUE_NOTE_ICONS).optional().catch(undefined),
   links: z
     .array(
       z.object({
@@ -234,6 +364,51 @@ export const issueWidgetConfigSchema = z.object({
   replies: z.enum(ISSUE_COMMENT_REPLIES).optional().catch(undefined),
   /** Comments shown whole instead of cut after a few lines. */
   fullText: z.literal(true).optional().catch(undefined),
+  /** The progress bar's own colour (picked among the widget's colours); it
+   *  follows the widget's unless one is chosen. */
+  barColor: z.enum(PART_COLORS).optional().catch(undefined),
+  /** The bar in the statuses' colours (the time left's: a traffic light),
+   *  whatever the widget's colour. */
+  barStatus: z.literal(true).optional().catch(undefined),
+  /** Its shape (`bar` unless chosen), its thickness (`normal` unless
+   *  chosen) and its figure (`fraction` unless chosen). */
+  barStyle: z.enum(["segments", "ring"]).optional().catch(undefined),
+  barSize: z.enum(["thin", "thick"]).optional().catch(undefined),
+  progressFigure: z.literal("percent").optional().catch(undefined),
+  /** Time in status: the big figure is the time in the status it is in
+   *  now, instead of the whole time. */
+  timeFigure: z.literal("current").optional().catch(undefined),
+  /** The people widget: a stack of avatars or tiles instead of rows, and
+   *  who changed the issue among them. */
+  peopleView: z.enum(["avatars", "tiles"]).optional().catch(undefined),
+  withEditors: z.literal(true).optional().catch(undefined),
+  /** The issue list: what its issues share with the open one (all of
+   *  it), how many it shows, and whether done ones count too. */
+  sources: z
+    .array(z.enum(ISSUE_LIST_SOURCES))
+    .max(ISSUE_LIST_SOURCES.length)
+    .optional()
+    .catch(undefined),
+  listSize: z
+    .union([z.literal(3), z.literal(10)])
+    .optional()
+    .catch(undefined),
+  withClosed: z.literal(true).optional().catch(undefined),
+  /** Without the line of counts below the bar. */
+  noLegend: z.literal(true).optional().catch(undefined),
+  /** The activity's list; `list` unless chosen. */
+  log: z.enum(["timeline", "compact"]).optional().catch(undefined),
+  /** The activity's times; `relative` unless chosen. */
+  when: z.enum(["absolute", "both"]).optional().catch(undefined),
+  /** Each change on its own line instead of runs folded. */
+  unmerged: z.literal(true).optional().catch(undefined),
+  /** The activity's filter by kind of change, above the list. */
+  kindFilter: z.literal(true).optional().catch(undefined),
+  /** A single value takes on its own colour (status, priority, type, a
+   *  passed due date) instead of the accent. */
+  valueColor: z.literal(true).optional().catch(undefined),
+  /** A card shows its value's own symbol (or avatar) in its tile. */
+  heroIcon: z.literal(true).optional().catch(undefined),
   // `timeline` is only read, from older comment settings.
   view: z
     .enum([...ISSUE_BLOCKER_VIEWS, "table", "timeline"])

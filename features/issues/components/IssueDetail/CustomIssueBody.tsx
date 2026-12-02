@@ -3,19 +3,36 @@
 import { Icon } from "@iconify/react";
 import { useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
 import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
 import { backgroundProps } from "@/features/dashboard/widgets";
-import { issueFieldIcon } from "@/features/issues/field-icons";
+import {
+  PriorityIcon,
+  StatusIcon,
+  TypeIcon,
+} from "@/features/issues/components/IssueIcons/IssueIcons";
+import {
+  ISSUE_GROUP_ICONS,
+  issueFieldIcon,
+} from "@/features/issues/field-icons";
 import {
   addIssueLayoutTab,
+  addIssuePropertyToGroup,
   canGroupIssueLayoutField,
   groupIssueLayoutFields,
   groupIssueLayoutProperties,
+  ISSUE_LAYOUT_PROPERTY_FIELDS,
   ISSUE_PROPERTY_GROUP_SIZES,
   ISSUE_TAB_GROUP_SIZES,
   type IssueLayout,
@@ -30,9 +47,11 @@ import {
   isProtectedIssueLayoutField,
   issueLayoutFieldKind,
   issueLayoutFieldMessage,
+  issueLayoutTabField,
   issueLayoutTabGroups,
   issueLayoutTabMessage,
   issueLayoutTabs,
+  issuePropertyGroupMembers,
   issueTabGroupDefaultIcons,
   issueTabGroupShowsIcons,
   issueWidgetColorParts,
@@ -42,20 +61,27 @@ import {
   moveIssueLayoutTab,
   moveIssuePropertyGroup,
   moveIssueTabFields,
+  moveIssueTabGroup,
   moveIssueTabToGroup,
   nextIssueLayoutTab,
+  removeIssuePropertyFromGroup,
   renameIssueLayoutTab,
+  setIssueLayoutTabIcon,
   stepIssueLayoutField,
+  stepIssuePropertyInGroup,
   ungroupIssueProperties,
   updateIssuePropertyGroup,
   updateIssueTabGroup,
   updateIssueWidget,
 } from "@/features/issues/issue-layout";
 import {
+  hasIssueValueColor,
+  hasIssueValueIcon,
+  hasOwnIssueCard,
   isIssueAddedField,
   isIssueCardWidget,
-  isIssueInsight,
   isIssueRowWidget,
+  isIssueSingleValueField,
   issueAddedKind,
   issueCommentView,
   issueListStyle,
@@ -66,6 +92,7 @@ import { useHasOpenModal, useModal } from "@/lib/context";
 import type { PMDoc } from "@/lib/richtext/types";
 import { ShortcutsPausedContext } from "@/lib/shortcuts/useShortcut";
 import { isClosedCategory } from "@/lib/status-category";
+import { fullName } from "@/lib/utils/string";
 import { useHoldToEdit } from "@/lib/utils/useHoldToEdit";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
@@ -83,10 +110,11 @@ import { IssueLabels } from "./components/IssueLabels";
 import { IssueMeta } from "./components/IssueMeta";
 import { IssuePlanning } from "./components/IssuePlanning";
 import { IssueProperties } from "./components/IssueProperties";
-import { IssueRelations } from "./components/IssueRelations";
+import { IssueRelations, RelationCard } from "./components/IssueRelations";
 import { IssueSidebar } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
 import { IssueTitleBlock } from "./components/IssueTitleBlock/IssueTitleBlock";
+import type { TabsManager } from "./components/IssueWidgetSettings/IssueTabManager";
 import { IssueWidgetSettings } from "./components/IssueWidgetSettings/IssueWidgetSettings";
 import type { IssueLayoutControls } from "./IssueLayoutControls";
 import styles from "./issueDetail.module.scss";
@@ -285,26 +313,18 @@ export function CustomIssueBody({
             activity={issue.activity}
             workspaceId={data.workspaceId}
             showHeading
+            config={layout.fields.find(({ field }) => field === key)?.config}
           />
         );
 
       // Properties always render as rows; the placement styles them.
-      case "details":
+      // Origin and times are shown only: no button, nothing to pick.
+      case "project":
+      case "creator":
+      case "created":
+      case "updated":
         return (
-          <IssueMeta
-            issue={issue}
-            data={data}
-            layout="aside"
-            card={
-              heading &&
-              isIssueCardWidget(
-                key,
-                layout.fields.find(({ field }) => field === key)?.config,
-              )
-                ? { name: heading }
-                : undefined
-            }
-          />
+          <IssueMeta issue={issue} data={data} layout="aside" only={key} />
         );
       case "description":
         return (
@@ -382,6 +402,9 @@ export function CustomIssueBody({
                 ? { name: heading }
                 : undefined
             }
+            summary={narrow(key)}
+            // A group's tiles stay low: one row of chips, the rest "+N".
+            previewRows={inPropertyGroup(key) ? 1 : 2}
           />
         );
       case "dueDate":
@@ -428,6 +451,86 @@ export function CustomIssueBody({
     };
   }
 
+  /** The colour of a single value, for a widget that takes it on: the
+   *  status', priority's or type's own, red for a passed due date. */
+  function valueColor(field: IssueLayoutField): string | undefined {
+    switch (field) {
+      case "status":
+        return data.statuses.find(({ id }) => id === issue.status)?.color;
+      case "priority":
+        return data.priorities.find(({ id }) => id === issue.priority)?.color;
+      case "type":
+        return data.issueTypes.find(({ id }) => id === issue.type)?.color;
+      case "dueDate":
+        return dueState()?.overdue ? "var(--red)" : undefined;
+    }
+  }
+
+  /** Where a widget is narrow: at half width, or as a tile of a property
+   *  group (which sets the widths there). */
+  function narrow(field: IssueLayoutField) {
+    const entry = layout.fields.find((other) => other.field === field);
+    if (!entry) return false;
+    if (inPropertyGroup(field)) return true;
+    return issueWidgetSize(entry) === "M";
+  }
+
+  function inPropertyGroup(field: IssueLayoutField) {
+    const entry = layout.fields.find((other) => other.field === field);
+    return !!entry?.group && !!layout.propertyGroups?.[entry.group];
+  }
+
+  /** A value as text, for a card's tooltip: only the names, which can be
+   *  longer than the card is wide. Dates and numbers always fit. */
+  function valueName(field: IssueLayoutField): string | undefined {
+    switch (field) {
+      case "type":
+        return data.issueTypes.find(({ id }) => id === issue.type)?.name;
+      case "status":
+        return data.statuses.find(({ id }) => id === issue.status)?.name;
+      case "priority":
+        return data.priorities.find(({ id }) => id === issue.priority)?.name;
+      case "assignee": {
+        const member = data.members.find(({ id }) => id === issue.assignee);
+        return member ? fullName(member) : t("fields.unassigned");
+      }
+    }
+  }
+
+  /** A value's own symbol, large, for a card's tile. */
+  function valueHero(field: IssueLayoutField) {
+    switch (field) {
+      case "type":
+        return (
+          <TypeIcon
+            type={issue.type}
+            size={24}
+            color={data.issueTypes.find(({ id }) => id === issue.type)?.color}
+          />
+        );
+      case "status":
+        return (
+          <StatusIcon
+            status={issue.status}
+            size={24}
+            color={data.statuses.find(({ id }) => id === issue.status)?.color}
+          />
+        );
+      case "priority":
+        return <PriorityIcon priority={issue.priority} size={24} />;
+      case "assignee":
+        return (
+          <Avatar
+            avatar={
+              data.members.find(({ id }) => id === issue.assignee) ?? null
+            }
+            size={44}
+            placeholder
+          />
+        );
+    }
+  }
+
   /** What a widget says beyond its value, where its size has room. */
   function renderExtra(field: IssueLayoutField) {
     if (field === "dueDate") {
@@ -441,10 +544,22 @@ export function CustomIssueBody({
       );
     }
   }
+  /** Standard widgets folded away behind their header, as a card folds. */
+  const [folded, setFolded] = useState<ReadonlySet<IssueLayoutField>>(
+    () => new Set(),
+  );
+  const toggleFolded = (field: IssueLayoutField) =>
+    setFolded((current) => {
+      const next = new Set(current);
+      if (!next.delete(field)) next.add(field);
+      return next;
+    });
   const [drag, setDrag] = useState<{
     field: IssueLayoutField;
     /** Set while a whole property group moves; `field` is its first one. */
     groupId?: string;
+    /** Set while a whole tab group moves; `field` is its first field. */
+    tabGroupId?: IssueLayoutTab;
     width: number;
     height: number;
     frameHeight?: number;
@@ -489,7 +604,8 @@ export function CustomIssueBody({
   const sizeItems = (sizes: IssueWidgetSize[]) =>
     sizes.map((size) => ({
       value: size,
-      label: t(`issueLayout.size_${size}`),
+      // Short: the switch sits on the widget, which may be half the sidebar.
+      label: t(`issueLayout.sizeShort_${size}`),
     }));
   const step = (field: IssueLayoutField, by: -1 | 1) =>
     controls.change((draft) =>
@@ -530,18 +646,20 @@ export function CustomIssueBody({
           content={
             isIssueDivider(field)
               ? { kind: "divider", value: entry.config }
-              : isIssueAddedField(field) &&
-                  (!isIssueInsight(field) || isIssueRowWidget(field))
+              : isIssueAddedField(field)
                 ? { kind: issueAddedKind(field), value: entry.config }
-                : field === "title" ||
-                    field === "attachments" ||
-                    field === "comments" ||
-                    field === "description" ||
-                    field === "details" ||
-                    field === "labels" ||
-                    field === "subIssues" ||
-                    field === "relations"
-                  ? { kind: field, value: entry.config }
+                : // In a group, the group is the frame: no card of its own —
+                  // but a single value still takes its own colour there.
+                  field === "title" ||
+                    !entry.group ||
+                    hasOwnIssueCard(field) ||
+                    isIssueSingleValueField(field)
+                  ? {
+                      kind: field,
+                      value: entry.config,
+                      grouped: inPropertyGroup(field),
+                      summary: field === "labels" && narrow(field),
+                    }
                   : undefined
           }
           textIsTitle={field === "title"}
@@ -601,6 +719,13 @@ export function CustomIssueBody({
         }
       : undefined;
 
+  /** A property as the group settings list it. */
+  const groupMember = (field: IssueLayoutField) => ({
+    field,
+    name: label(field),
+    icon: issueFieldIcon(field),
+  });
+
   function openGroupSettings(id: string) {
     const config = layout.propertyGroups?.[id];
     if (!config) return;
@@ -617,6 +742,35 @@ export function CustomIssueBody({
               updateIssuePropertyGroup(draft, id, patch),
             )
           }
+          members={{
+            items: issuePropertyGroupMembers(layout, id).map(({ field }) =>
+              groupMember(field),
+            ),
+            // Every property the project shows that isn't in this group:
+            // elsewhere on the page, in another group, or removed.
+            available: ISSUE_LAYOUT_PROPERTY_FIELDS.filter(
+              (field) =>
+                isIssueLayoutFieldVisible(field, visibleFields) &&
+                layout.fields.find((entry) => entry.field === field)?.group !==
+                  id,
+            )
+              .map(groupMember)
+              .sort((a, b) => a.name.localeCompare(b.name)),
+            add: (field) =>
+              controls.change((draft) =>
+                addIssuePropertyToGroup(draft, field as IssueLayoutField, id),
+              ),
+            remove: (field) =>
+              controls.change((draft) =>
+                removeIssuePropertyFromGroup(draft, field as IssueLayoutField),
+              ),
+            move: (field, by) =>
+              controls.change((draft) =>
+                stepIssuePropertyInGroup(draft, field as IssueLayoutField, by),
+              ),
+            open: (field) =>
+              latestOpenFieldSettings.current(field as IssueLayoutField),
+          }}
           remove={{
             label: t("issueLayout.ungroup"),
             run: () =>
@@ -627,6 +781,113 @@ export function CustomIssueBody({
       ),
       isPhone ? { placement: "bottom" } : { placement: "right" },
     );
+  }
+
+  /** An inline tab group's tabs for its settings, read from the live
+   *  layout (the settings window outlives the render that opened it). */
+  function tabsManager(id: IssueLayoutTab): TabsManager {
+    const visible = (current: IssueLayout) =>
+      current.fields.filter(({ field }) =>
+        isIssueLayoutFieldVisible(field, visibleFields),
+      );
+    const tabsOf = (current: IssueLayout) =>
+      issueLayoutTabGroups(
+        current,
+        issueLayoutTabs({ ...current, fields: visible(current) }),
+      ).find((group) => group.id === id)?.tabs ?? [];
+    const widget = (entry: { field: IssueLayoutField; title?: string }) => ({
+      field: entry.field,
+      name: entry.title ?? label(entry.field),
+      icon: issueFieldIcon(entry.field),
+    });
+    return {
+      read: () => {
+        const current = latestLayout.current;
+        const tabs = tabsOf(current);
+        const shown = visible(current);
+        return {
+          tabs: tabs.map((tab) => ({
+            id: tab,
+            placeholder: t(issueLayoutTabMessage(tab)),
+            name: current.tabNames?.[tab] ?? "",
+            icon: current.tabIcons?.[tab],
+            defaultIcon: issueFieldIcon(issueLayoutTabField(tab)),
+            widgets: shown.filter((e) => e.region === tab).map(widget),
+          })),
+          // Anything on the page outside this group, but the title and the
+          // dividers, which no tab takes.
+          addable: shown
+            .filter(
+              (e) =>
+                e.field !== "title" &&
+                !isIssueDivider(e.field) &&
+                !(isIssueLayoutTab(e.region) && tabs.includes(e.region)),
+            )
+            .map(widget)
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        };
+      },
+      rename: (tab, name) =>
+        controls.change((draft) =>
+          renameIssueLayoutTab(draft, tab as IssueLayoutTab, name),
+        ),
+      setIcon: (tab, icon) =>
+        controls.change((draft) =>
+          setIssueLayoutTabIcon(
+            draft,
+            tab as IssueLayoutTab,
+            ISSUE_GROUP_ICONS.find((option) => option === icon),
+          ),
+        ),
+      moveTab: (tab, by) =>
+        controls.change((draft) => {
+          const tabs = tabsOf(draft);
+          const index = tabs.indexOf(tab as IssueLayoutTab);
+          if (index < 0 || !tabs[index + by]) return draft;
+          return moveIssueLayoutTab(
+            draft,
+            tab as IssueLayoutTab,
+            tabs[index + (by < 0 ? -1 : 2)],
+          );
+        }),
+      addWidget: (tab, field) =>
+        controls.change((draft) =>
+          moveIssueLayoutField(
+            draft,
+            field as IssueLayoutField,
+            tab as IssueLayoutTab,
+          ),
+        ),
+      // Out of the tab into the main column, right after the group.
+      removeWidget: (field) =>
+        controls.change((draft) => {
+          const tabs = tabsOf(draft);
+          const last = draft.fields.findLastIndex(
+            ({ region }) => isIssueLayoutTab(region) && tabs.includes(region),
+          );
+          const next = draft.fields
+            .slice(last + 1)
+            .find(({ region }) => region === "main")?.field;
+          return moveIssueLayoutField(
+            draft,
+            field as IssueLayoutField,
+            "main",
+            next,
+          );
+        }),
+      openWidget: (field) =>
+        latestOpenFieldSettings.current(field as IssueLayoutField),
+      addTab: (field) =>
+        controls.change((draft) =>
+          addIssueLayoutTab(
+            draft,
+            field as IssueLayoutField,
+            nextIssueLayoutTab(draft, field as IssueLayoutField),
+            undefined,
+            id,
+          ),
+        ),
+    };
   }
 
   function openTabSettings(group: TabGroup) {
@@ -675,6 +936,10 @@ export function CustomIssueBody({
                   renameIssueLayoutTab(draft, tab, name),
                 );
             },
+            // The discussion's tabs are arranged on the page only.
+            ...(group.id !== "discussion" && {
+              manage: tabsManager(group.id),
+            }),
           }}
           close={close}
         />
@@ -684,6 +949,12 @@ export function CustomIssueBody({
   }
 
   const root = useRef<HTMLDivElement>(null);
+  // For windows opened from here, which outlive the render that opened them.
+  const latestLayout = useRef(layout);
+  latestLayout.current = layout;
+  // Opened from another window, after the layout may have changed there.
+  const latestOpenFieldSettings = useRef(openFieldSettings);
+  latestOpenFieldSettings.current = openFieldSettings;
   // Holding a widget, a group or a tab bar down opens edit mode — a tab too,
   // which stands for its bar. Fields one can write in, the title among them,
   // keep their press.
@@ -692,7 +963,15 @@ export function CustomIssueBody({
     controls.start,
     {
       enabled: !editing && !controls.pending,
-      through: "[data-layout-tab-group] > nav",
+      // A property card, and a standard property, are one big
+      // button for their value: holding it anywhere counts for the widget,
+      // as on a dashboard tile.
+      through: [
+        "[data-layout-tab-group] > nav",
+        "[data-property-card] button",
+        "[data-labels-summary]",
+        '[data-layout-kind="property"][data-widget-headed]:not([data-layout-field="labels"], [data-layout-placement="group"]) button[data-field-nav]',
+      ].join(", "),
     },
   );
   const cleanupDrag = useRef<(() => void) | null>(null);
@@ -1014,12 +1293,15 @@ export function CustomIssueBody({
 
   /**
    * Drags one field, or with `groupId` a whole property group by its grip
-   * (`field` is then the group's first member).
+   * (`field` is then the group's first member), or with `tabGroupId` a whole
+   * tab group by its bar (`field` is then its first field). A tab group
+   * stays in the main column, where tab groups live.
    */
   function startFieldDrag(
-    event: PointerEvent<HTMLDivElement>,
+    event: PointerEvent<HTMLElement>,
     field: IssueLayoutField,
     groupId?: string,
+    tabGroupId?: IssueLayoutTab,
   ) {
     if (!editing || event.button !== 0 || !event.isPrimary || controls.pending)
       return;
@@ -1046,9 +1328,9 @@ export function CustomIssueBody({
       following?.getAttribute("data-layout-property-group-anchor");
     // Dropped nowhere, a field returns to where it was, group included.
     const initial: LayoutDrop = {
-      region: origin.region,
+      region: tabGroupId ? "main" : origin.region,
       before: fields.find(({ field }) => field === nextField)?.field,
-      ...(!groupId && origin.group && { group: origin.group }),
+      ...(!groupId && !tabGroupId && origin.group && { group: origin.group }),
     };
     let hoveredTab: IssueLayoutTab | undefined;
     let openedTab: IssueLayoutTab | undefined;
@@ -1057,15 +1339,26 @@ export function CustomIssueBody({
     let groupingReady = false;
     let groupTimer: ReturnType<typeof setTimeout> | undefined;
     let ghost: HTMLElement;
+    const tabGroupTabs = tabGroupId
+      ? (layout.tabGroups?.[tabGroupId] ?? [])
+      : [];
     const moving = groupId
       ? fields.filter((entry) => entry.group === groupId).map((e) => e.field)
-      : [field];
+      : tabGroupId
+        ? fields
+            .filter(
+              ({ region }) =>
+                isIssueLayoutTab(region) && tabGroupTabs.includes(region),
+            )
+            .map((e) => e.field)
+        : [field];
 
     // Content held over content becomes tabs; a property held over a
     // property becomes (or joins) a property group.
     function groupingAt(target: Element | null, x: number, y: number) {
       if (
         groupId ||
+        tabGroupId ||
         (kind === "content" && !canGroupIssueLayoutField(field)) ||
         !root.current?.contains(target)
       )
@@ -1158,9 +1451,12 @@ export function CustomIssueBody({
       }, TAB_HOVER_DELAY);
     }
 
-    /** A whole group can't open a new tab or nest into another group. */
+    /** A whole group can't open a new tab or nest into another group; a
+     *  tab group stays in the main column. */
     function dropFor(hit: LayoutDrop | undefined): LayoutDrop | undefined {
-      if (!groupId || !hit) return hit;
+      if (tabGroupId && (hit?.region !== "main" || hit.tab || hit.tabHeader))
+        return undefined;
+      if ((!groupId && !tabGroupId) || !hit) return hit;
       if (hit.tab) return undefined;
       if (hit.group) {
         const anchor = fields.find((entry) => entry.group === hit.group);
@@ -1183,12 +1479,15 @@ export function CustomIssueBody({
         ghost.dataset.layoutFieldLabel = groupId
           ? (layout.propertyGroups?.[groupId]?.title ??
             t("issueLayout.propertyGroup"))
-          : label(field);
+          : tabGroupId
+            ? t("issueLayout.tabGroup")
+            : label(field);
         ghost.style.setProperty("--layout-grab-x", `${grabX}px`);
         ghost.style.setProperty("--layout-grab-y", `${grabY}px`);
         setDrag({
           field,
           groupId,
+          tabGroupId,
           width: rect.width,
           height: rect.height,
           frameHeight,
@@ -1197,7 +1496,8 @@ export function CustomIssueBody({
         });
       },
       onMove: (x, y, target) => {
-        watchTab(target, x);
+        // A tab group passing over tab bars opens none of their tabs.
+        if (!tabGroupId) watchTab(target, x);
         const group = groupingAt(target, x, y);
         watchGrouping(group);
         // A moving insertion placeholder can push the field out from under
@@ -1244,7 +1544,12 @@ export function CustomIssueBody({
             ? displayedDrop.current
             : hit;
         end();
-        if (over && groupId) {
+        if (tabGroupId) {
+          if (over)
+            controls.change((draft) =>
+              moveIssueTabGroup(draft, tabGroupId, over.before),
+            );
+        } else if (over && groupId) {
           controls.change((draft) =>
             moveIssuePropertyGroup(draft, groupId, over.region, over.before),
           );
@@ -1456,15 +1761,19 @@ export function CustomIssueBody({
       over.before === drag.origin.before;
     const draggedKind = drag?.groupId
       ? "group"
-      : drag
-        ? issueLayoutFieldKind(drag.field)
-        : undefined;
+      : drag?.tabGroupId
+        ? "content"
+        : drag
+          ? issueLayoutFieldKind(drag.field)
+          : undefined;
     const draggedEntry = fields.find((entry) => entry.field === drag?.field);
     const draggedSize: IssueWidgetSize = drag?.groupId
       ? (layout.propertyGroups?.[drag.groupId]?.size ?? "W")
-      : draggedEntry
-        ? issueWidgetSize(draggedEntry)
-        : "W";
+      : drag?.tabGroupId
+        ? (layout.tabLooks?.[drag.tabGroupId]?.size ?? "W")
+        : draggedEntry
+          ? issueWidgetSize(draggedEntry)
+          : "W";
     // `cell`: the slot is a cell inside a horizontal group and takes its
     // line's height, not the dragged widget's.
     const makePlaceholder = (cell: boolean) =>
@@ -1510,9 +1819,15 @@ export function CustomIssueBody({
       const size = issueWidgetSize(entry);
       const name = title ?? label(field);
       const colored = !!accent || !!background;
+      // In a group the group is the frame: no card of its own, whatever a
+      // widget brought along when it joined.
+      const cardView = !inGroup && isIssueCardWidget(field, entry.config);
+      // A widget without a card of its own gets the plain one around its
+      // content — not in a group, which frames it already.
+      const plainCard = cardView && !hasOwnIssueCard(field) && !inGroup;
       // A card or banner is its own frame, which takes the widget's
       // background: no frame around it, and no heading unless named.
-      const bare = isIssueCardWidget(field, entry.config);
+      const bare = hasOwnIssueCard(field) ? cardView : plainCard;
       // The sub-issue and relation cards carry the name inside.
       const relationCard = bare && !isIssueRowWidget(field);
       // Content inside a tab is framed by the tab already.
@@ -1535,9 +1850,19 @@ export function CustomIssueBody({
         ((field === "subIssues" && (!readOnly || issue.children.length > 0)) ||
           (field === "relations" && (!readOnly || issue.relations.length > 0)));
       const headed = named && !ownHead;
-      // Inside a group the group decides the sizes.
-      const compact = !inGroup && size === "XS";
+      // A standard widget folds away behind its header, as a card does —
+      // not a group's row, and not while arranging. Properties keep one
+      // fixed height, so they line up as tiles: none of them folds.
+      const singleValue = kind === "property";
+      const foldable = headed && !inGroup && !singleValue && !editing;
+      const collapsed = foldable && folded.has(field);
       const overdue = field === "dueDate" && dueState()?.overdue;
+      // Its own colour stands in for the accent, everywhere the accent goes.
+      const ownColor =
+        entry.config?.valueColor && hasIssueValueColor(field)
+          ? valueColor(field)
+          : undefined;
+      const bgProps = backgroundProps(entry, background);
       const { titleColor, iconColor, textColor } = entry;
       return {
         field,
@@ -1548,17 +1873,25 @@ export function CustomIssueBody({
             data-layout-field={field}
             data-layout-kind={kind}
             data-size={size}
-            data-compact={compact || undefined}
             title={
-              !editing &&
-              (compact || (inGroup && layout.propertyGroups?.[group]?.labels))
+              !editing && inGroup && layout.propertyGroups?.[group]?.labels
                 ? name
                 : undefined
             }
             data-accent={accent}
+            data-value-color={ownColor ? true : undefined}
             data-bg={bare ? undefined : background}
             data-card-bg={bare ? background : undefined}
-            {...backgroundProps(entry, background)}
+            {...bgProps}
+            style={
+              ownColor
+                ? ({
+                    ...bgProps.style,
+                    "--accent": ownColor,
+                    "--bg-accent": ownColor,
+                  } as CSSProperties)
+                : bgProps.style
+            }
             data-title-color={titleColor}
             data-icon-color={iconColor}
             data-text-color={textColor}
@@ -1566,6 +1899,8 @@ export function CustomIssueBody({
             data-widget-framed={framed || undefined}
             data-widget-headed={headed || undefined}
             data-widget-own-head={ownHead || undefined}
+            data-widget-card={plainCard || undefined}
+            data-collapsed={collapsed || undefined}
             data-layout-in-tab={
               (!singleTab && isIssueLayoutTab(region)) || undefined
             }
@@ -1622,9 +1957,42 @@ export function CustomIssueBody({
               </div>
             )}
             {headed && (
-              <header className={styles.issueWidgetHead}>
+              <header
+                className={styles.issueWidgetHead}
+                data-foldable={foldable || undefined}
+                // The chevron is the control; the rest of the line is a
+                // larger target for the same.
+                onClickCapture={
+                  foldable ? () => toggleFolded(field) : undefined
+                }
+              >
                 <Icon icon={issueFieldIcon(field)} width={13} />
                 <span>{name}</span>
+                {foldable && (
+                  <button
+                    type="button"
+                    // The sub-issues' own header has the same one.
+                    className={styles.relationsToggle}
+                    data-widget-toggle
+                    aria-expanded={!collapsed}
+                    aria-label={t(
+                      collapsed
+                        ? "issueWidgets.cardExpand"
+                        : "issueWidgets.cardCollapse",
+                    )}
+                    title={t(
+                      collapsed
+                        ? "issueWidgets.cardExpand"
+                        : "issueWidgets.cardCollapse",
+                    )}
+                  >
+                    <Icon
+                      icon="lucide:chevron-down"
+                      width={13}
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
                 {overdue && (
                   <span
                     className={styles.issueWidgetOverdue}
@@ -1642,15 +2010,78 @@ export function CustomIssueBody({
               inert={editing || undefined}
             >
               <ShortcutsPausedContext.Provider value={editing}>
-                {renderField(
-                  field,
-                  active &&
-                    selected &&
-                    (!tabDrag?.outside || region !== tabDrag.source),
-                  ownHead || relationCard ? name : undefined,
-                  !singleTab && isIssueLayoutTab(region),
-                )}
-                {renderExtra(field)}
+                {(() => {
+                  const content = (
+                    <>
+                      {renderField(
+                        field,
+                        active &&
+                          selected &&
+                          (!tabDrag?.outside || region !== tabDrag.source),
+                        ownHead || relationCard ? name : undefined,
+                        !singleTab && isIssueLayoutTab(region),
+                      )}
+                      {renderExtra(field)}
+                    </>
+                  );
+                  // A single value: tile, name and value on one line.
+                  if (plainCard && isIssueSingleValueField(field)) {
+                    // The whole value on hover, in case two lines cut it.
+                    const whole = valueName(field);
+                    return (
+                      <section
+                        className={`${styles.relationCard} ${styles.propertyCard}`}
+                        data-tone="property"
+                        data-property-card
+                        title={whole ? `${name}: ${whole}` : undefined}
+                      >
+                        {entry.config?.heroIcon && hasIssueValueIcon(field) ? (
+                          <span
+                            className={styles.relationCardTile}
+                            data-value-hero={field}
+                            aria-hidden="true"
+                          >
+                            {valueHero(field)}
+                          </span>
+                        ) : (
+                          <span
+                            className={styles.relationCardTile}
+                            aria-hidden="true"
+                          >
+                            <Icon icon={issueFieldIcon(field)} width={24} />
+                          </span>
+                        )}
+                        <div className={styles.propertyCardBody}>
+                          <span className={styles.propertyCardName}>
+                            {name}
+                            {overdue && (
+                              <span
+                                className={styles.issueWidgetOverdue}
+                                suppressHydrationWarning
+                              >
+                                {t("issueLayout.overdue")}
+                              </span>
+                            )}
+                          </span>
+                          <div className={styles.propertyCardValue}>
+                            {content}
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  }
+                  return plainCard ? (
+                    <RelationCard
+                      tone="widget"
+                      icon={issueFieldIcon(field)}
+                      title={name}
+                    >
+                      <div className={styles.widgetCardBody}>{content}</div>
+                    </RelationCard>
+                  ) : (
+                    content
+                  );
+                })()}
               </ShortcutsPausedContext.Provider>
             </div>
             {editing && (
@@ -1712,9 +2143,7 @@ export function CustomIssueBody({
                     onClick={() => removeField(field)}
                   />
                 )}
-                {/* An XS widget has no room for the switch; its settings
-                    change the size. */}
-                {!inGroup && !compact && issueWidgetSizes(field).length > 1 && (
+                {!inGroup && issueWidgetSizes(field).length > 1 && (
                   <fieldset
                     className={styles.issueWidgetSizes}
                     aria-label={t("issueLayout.size")}
@@ -1862,6 +2291,9 @@ export function CustomIssueBody({
         data-layout-placement={placement}
         data-view={config.view}
         data-orientation={config.orientation}
+        data-density={
+          config.orientation === "vertical" ? config.density : undefined
+        }
         data-columns={horizontal ? config.columns : undefined}
         data-labels={config.labels}
         data-dividers={config.dividers}
@@ -2004,6 +2436,16 @@ export function CustomIssueBody({
         data-layout-tab-group={group.id}
         data-layout-group-anchor={anchor}
         data-layout-region={shownTab}
+        data-layout-dragging={
+          (drag?.tabGroupId && drag.tabGroupId === group.id) || undefined
+        }
+        // The bar and the edge move the whole group; a tab moves itself,
+        // a widget in it itself (both stop the press on their own).
+        onPointerDown={(event) => {
+          const id = group.id;
+          if (hasBar && anchor && id !== "discussion")
+            startFieldDrag(event, anchor, undefined, id);
+        }}
         // A single tab has no bar, and with it no settings of its own.
         {...(hasBar ? groupSurface(() => openTabSettings(group)) : undefined)}
       >
@@ -2014,6 +2456,8 @@ export function CustomIssueBody({
           <button
             type="button"
             className={styles.issueTabGroupCover}
+            // Like a widget's cover: it drags, and a click opens settings.
+            data-layout-cover
             title={t("issueLayout.tabGroupSettings")}
             aria-label={t("issueLayout.tabGroupSettings")}
             disabled={controls.pending}
@@ -2058,6 +2502,7 @@ export function CustomIssueBody({
             }
             onSelect={(tab) => selectTab(group.id, tab)}
             names={layout.tabNames}
+            iconOverrides={layout.tabIcons}
             icons={issueTabGroupShowsIcons(look, group.tabs)}
             segmented={look?.style === "segmented"}
             counts={tabCounts(group)}

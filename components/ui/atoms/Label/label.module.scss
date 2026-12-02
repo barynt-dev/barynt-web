@@ -105,6 +105,12 @@
   }
 }
 
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The dot is the same size everywhere: it carries the label's color, not a
    size statement — and only an even measurement stays on whole pixels
    within the even line box (it used to be 0.4375rem, and thus half a pixel off).

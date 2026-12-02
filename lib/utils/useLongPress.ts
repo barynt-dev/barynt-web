@@ -11,7 +11,9 @@ import { useEffect, useRef } from "react";
  *   the browser (scrolling starts → `pointercancel`) cancels it.
  * - The click that follows a fired long press is swallowed, so pressing a
  *   card doesn't also open it; the browser's own context menu is
- *   suppressed for touch for the same reason.
+ *   suppressed for touch for the same reason. Only that click: when it
+ *   never comes (what the press opened replaced the element under the
+ *   pointer), the next press forgets it, so its click goes through.
  */
 export function useLongPress(
   onLongPress: () => void,
@@ -39,6 +41,11 @@ export function useLongPress(
   return {
     /** Whether a press is still running towards firing. */
     isPressing: () => start.current !== null,
+    // Before anything inside handles the press, even when `onPointerDown`
+    // is wrapped and skipped (`useHoldToEdit` while editing).
+    onPointerDownCapture: () => {
+      fired.current = false;
+    },
     onPointerDown: (event: React.PointerEvent) => {
       touch.current = event.pointerType !== "mouse";
       fired.current = false;

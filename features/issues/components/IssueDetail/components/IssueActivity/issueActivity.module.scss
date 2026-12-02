@@ -1,0 +1,208 @@
+/* The issue's activity: a list of changes in one of three ways. */
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.empty {
+  margin: 0;
+  padding-block: 0.25rem;
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
+/* Kinds of change as small toggles; the open one stands out. */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  > button {
+    height: 1.625rem;
+    padding-inline: 0.625rem;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--on-surface-variant);
+    font: inherit;
+    font-size: var(--text-xs);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--on-surface);
+    }
+
+    &[aria-pressed="true"] {
+      border-color: transparent;
+      background: var(--tertiary-container);
+      color: var(--on-tertiary-container);
+    }
+  }
+}
+
+.list,
+.days,
+.rail {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One change: its symbol, what changed, and below it who and when. */
+.change {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: 0.25rem 0.5rem;
+  align-items: start;
+  padding-block: 0.4375rem;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.375rem;
+  color: var(--on-surface-variant);
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-height: 1.375rem;
+  font-size: var(--text-sm);
+}
+
+.name {
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+/* How many changes a folded line stands for. */
+.count {
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--on-surface) 10%, transparent);
+  font-size: var(--text-xxs, 0.6875rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface-variant);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+
+  > time {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.person {
+  display: inline-flex;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact: one line each — the change, then the avatar and the time. */
+.activity[data-view="compact"] {
+  .change {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: 0.25rem;
+  }
+
+  .line {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .name {
+    font-weight: 500;
+  }
+}
+
+/* Timeline: by day, along a line through the changes' symbols. */
+.days {
+  gap: 0.75rem;
+}
+
+.day {
+  margin: 0 0 0.25rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+
+.rail {
+  position: relative;
+
+  /* The line, through the middle of the symbols. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.75rem;
+    inset-inline-start: 0.75rem;
+    width: 1px;
+    background: var(--outline-variant);
+  }
+
+  .icon {
+    position: relative;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background: var(--surface-container-high);
+    box-shadow: 0 0 0 3px var(--surface-container-low);
+  }
+
+  /* The kinds that matter most stand out on the line. */
+  [data-kind="status"] .icon {
+    color: var(--primary);
+  }
+
+  [data-kind="people"] .icon {
+    color: var(--tertiary);
+  }
+}
+
+.more {
+  align-self: flex-start;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}

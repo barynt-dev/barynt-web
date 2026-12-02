@@ -129,8 +129,13 @@ export function IssueWidgetPreview({
             onPatch={nothing}
           />
         );
-      case "details":
-        return <IssueMeta issue={issue} data={data} layout="aside" />;
+      case "project":
+      case "creator":
+      case "created":
+      case "updated":
+        return (
+          <IssueMeta issue={issue} data={data} layout="aside" only={field} />
+        );
       case "dueDate":
       case "storyPoints":
       case "estimateHours":
@@ -200,7 +205,6 @@ export function IssueWidgetPreview({
       data-size={size}
       data-bg={bare ? undefined : painted}
       data-card-bg={bare ? painted : undefined}
-      data-compact={size === "XS" || undefined}
       data-widget-framed={(!grouped && !divider && !bare) || undefined}
       data-widget-headed={
         (!divider && !ownHead && !inTab && !bare) || undefined

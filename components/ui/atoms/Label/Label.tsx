@@ -102,7 +102,9 @@ export function Label({
       {symbol === "tag" && (
         <Icon icon="lucide:tag" width={11} aria-hidden="true" />
       )}
-      {children}
+      {/* Its own box, so a chip held narrower than its name (by a
+          `max-width` around it) cuts the name with "…", not the cross. */}
+      <span className={styles.text}>{children}</span>
 
       {onRemove && (
         <button

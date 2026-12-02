@@ -8,7 +8,8 @@ import {
 } from "./issue-widgets";
 
 /** Each field's icon: widget headers, tabs and section headings. */
-export const FIELD_ICONS: Record<IssueBuiltinField, string> = {
+/** The classic sidebar still heads its origin and times as "details". */
+export const FIELD_ICONS: Record<IssueBuiltinField | "details", string> = {
   title: "lucide:heading",
   type: "lucide:shapes",
   status: "lucide:circle-dot",
@@ -19,6 +20,10 @@ export const FIELD_ICONS: Record<IssueBuiltinField, string> = {
   estimateHours: "lucide:clock",
   labels: "lucide:tag",
   details: "lucide:info",
+  project: "lucide:folder",
+  creator: "lucide:user-pen",
+  created: "lucide:calendar-plus",
+  updated: "lucide:history",
   description: "lucide:align-left",
   subIssues: "lucide:list-tree",
   relations: "lucide:link",
