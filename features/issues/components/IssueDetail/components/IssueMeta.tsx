@@ -67,9 +67,12 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
   const reporter = members.find((m) => m.id === issue.reporter) ?? null;
 
   // Who changed it last: the newest change in its history. A comment is not
-  // a change of the issue, same as for the time above.
+  // a change of the issue, same as for the time above, and neither is its
+  // creation — there is no "updated by" before someone really updated it.
   const changedBy = issue.activity?.find(
-    (entry) => !entry.action.startsWith("issue.comment."),
+    (entry) =>
+      !entry.action.startsWith("issue.comment.") &&
+      entry.action !== "issue.created",
   );
   const changedByName = changedBy ? actorDisplayName(changedBy.actorLabel) : "";
 
@@ -145,8 +148,8 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
     ),
     updatedBy: (
       <Row label={t("fields.updatedBy")}>
-        <span className={styles.value}>
-          {changedBy ? (
+        {changedBy ? (
+          <span className={styles.value}>
             <Avatar
               avatar={
                 changedBy.actorColor
@@ -157,25 +160,32 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
                     }
                   : null
               }
+              shape="circle"
               size={20}
               placeholder
               placeholderLabel={changedByName}
             />
-          ) : (
-            // Never changed since it was written: its writer.
-            <Avatar avatar={reporter} size={20} placeholder />
-          )}
-          <span className={styles.valueText}>
-            {changedBy ? changedByName : reporter ? fullName(reporter) : "—"}
+            <span className={styles.valueText}>{changedByName}</span>
           </span>
-        </span>
+        ) : (
+          // Nobody changed it yet: a widget of its own shows this only while
+          // arranging, the layout hides it otherwise.
+          <span
+            className={`${styles.value} ${styles.valueMuted}`}
+            data-widget-empty
+          >
+            {t("fields.updatedByNone")}
+          </span>
+        )}
       </Row>
     ),
   };
   if (only) return each[only];
   const rows = (
     <>
-      {ISSUE_META_FIELDS.map((field) => (
+      {ISSUE_META_FIELDS.filter(
+        (field) => field !== "updatedBy" || changedBy,
+      ).map((field) => (
         <Fragment key={field}>{each[field]}</Fragment>
       ))}
     </>

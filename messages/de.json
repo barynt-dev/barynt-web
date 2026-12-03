@@ -151,6 +151,7 @@
     "created": "Erstellt",
     "updated": "Aktualisiert",
     "updatedBy": "Aktualisiert von",
+    "updatedByNone": "Noch nicht geändert",
     "createdVia": "Erstellt über {source}",
     "unassigned": "Nicht zugewiesen",
     "none": "Keine",
