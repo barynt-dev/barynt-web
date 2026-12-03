@@ -150,6 +150,7 @@
     "creator": "Creator",
     "created": "Created",
     "updated": "Updated",
+    "updatedBy": "Updated by",
     "createdVia": "Created via {source}",
     "unassigned": "Unassigned",
     "none": "None",

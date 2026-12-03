@@ -310,6 +310,7 @@ it("splits fields into properties and content, and only groups content", () => {
     "creator",
     "created",
     "updated",
+    "updatedBy",
   ]);
   // The default layout keeps every property in the sidebar.
   for (const { field, region } of DEFAULT_ISSUE_LAYOUT.fields) {
@@ -1394,7 +1395,13 @@ describe("the details widget, split into its values", () => {
   });
 
   it("shows the values on every project and puts them in the default sidebar", () => {
-    for (const field of ["project", "creator", "created", "updated"] as const) {
+    for (const field of [
+      "project",
+      "creator",
+      "created",
+      "updated",
+      "updatedBy",
+    ] as const) {
       expect(isIssueLayoutFieldVisible(field, new Set())).toBe(true);
       expect(
         DEFAULT_ISSUE_LAYOUT.fields.find((e) => e.field === field)?.region,

@@ -10,16 +10,19 @@ import {
   type IssueMetaField,
 } from "@/features/issues/issue-layout";
 import type { IssueComposerData } from "@/features/issues/types";
+import { actorDisplayName } from "@/lib/audit/actions";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { fullName } from "@/lib/utils/string";
 import { useTimeAgo } from "@/lib/utils/useTimeAgo";
-import type { Issue } from "@/types";
+import type { Issue, IssueDetail } from "@/types";
 import styles from "../issueDetail.module.scss";
 import type { IssueDetailLayout } from "../types";
 import { RelationCard } from "./IssueRelations";
 
 interface IssueMetaProps {
-  issue: Issue;
+  /** With its `activity` (an `IssueDetail`) the widget can name who changed
+   *  it last. */
+  issue: Issue & Partial<Pick<IssueDetail, "activity">>;
   data: IssueComposerData;
   layout: IssueDetailLayout;
   /** As a card like the sub-issues', under this name. */
@@ -62,6 +65,13 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
 
   const project = projects.find((p) => p.id === issue.project);
   const reporter = members.find((m) => m.id === issue.reporter) ?? null;
+
+  // Who changed it last: the newest change in its history. A comment is not
+  // a change of the issue, same as for the time above.
+  const changedBy = issue.activity?.find(
+    (entry) => !entry.action.startsWith("issue.comment."),
+  );
+  const changedByName = changedBy ? actorDisplayName(changedBy.actorLabel) : "";
 
   // Keyed, so a layout can show each as a widget of its own.
   const each: Record<IssueMetaField, React.ReactNode> = {
@@ -130,6 +140,34 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
                 timeStyle: "short",
               })
             : timeAgo(issue.updated)}
+        </span>
+      </Row>
+    ),
+    updatedBy: (
+      <Row label={t("fields.updatedBy")}>
+        <span className={styles.value}>
+          {changedBy ? (
+            <Avatar
+              avatar={
+                changedBy.actorColor
+                  ? {
+                      name: changedByName,
+                      color: changedBy.actorColor,
+                      image: changedBy.actorAvatarUrl ?? undefined,
+                    }
+                  : null
+              }
+              size={20}
+              placeholder
+              placeholderLabel={changedByName}
+            />
+          ) : (
+            // Never changed since it was written: its writer.
+            <Avatar avatar={reporter} size={20} placeholder />
+          )}
+          <span className={styles.valueText}>
+            {changedBy ? changedByName : reporter ? fullName(reporter) : "—"}
+          </span>
         </span>
       </Row>
     ),

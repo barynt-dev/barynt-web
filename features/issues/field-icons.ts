@@ -24,6 +24,7 @@ export const FIELD_ICONS: Record<IssueBuiltinField | "details", string> = {
   creator: "lucide:user-pen",
   created: "lucide:calendar-plus",
   updated: "lucide:history",
+  updatedBy: "lucide:user-round-pen",
   description: "lucide:align-left",
   subIssues: "lucide:list-tree",
   relations: "lucide:link",

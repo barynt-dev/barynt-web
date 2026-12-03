@@ -38,8 +38,17 @@ export const ISSUE_META_FIELDS = [
   "creator",
   "created",
   "updated",
+  "updatedBy",
 ] as const;
 export type IssueMetaField = (typeof ISSUE_META_FIELDS)[number];
+
+/** What the old "details" widget showed. */
+const LEGACY_DETAILS_FIELDS: readonly IssueMetaField[] = [
+  "project",
+  "creator",
+  "created",
+  "updated",
+];
 
 export function isIssueMetaField(field: string): field is IssueMetaField {
   return (ISSUE_META_FIELDS as readonly string[]).includes(field);
@@ -690,7 +699,8 @@ function splitIssueDetails(input: unknown): unknown {
   const held = new Set(
     fields.map((entry) => entry && typeof entry === "object" && entry.field),
   );
-  const split = ISSUE_META_FIELDS.filter((field) => !held.has(field)).map(
+  // The four it was made of; later values (updated by) are added by hand.
+  const split = LEGACY_DETAILS_FIELDS.filter((field) => !held.has(field)).map(
     (field) => ({ ...kept, field }),
   );
   return {

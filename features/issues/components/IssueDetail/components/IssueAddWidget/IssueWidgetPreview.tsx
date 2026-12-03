@@ -133,6 +133,7 @@ export function IssueWidgetPreview({
       case "creator":
       case "created":
       case "updated":
+      case "updatedBy":
         return (
           <IssueMeta issue={issue} data={data} layout="aside" only={field} />
         );

@@ -246,6 +246,7 @@ export const ISSUE_SINGLE_VALUE_FIELDS = [
   "creator",
   "created",
   "updated",
+  "updatedBy",
 ] as const;
 export type IssueSingleValueField = (typeof ISSUE_SINGLE_VALUE_FIELDS)[number];
 
