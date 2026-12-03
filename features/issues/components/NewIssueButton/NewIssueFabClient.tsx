@@ -72,7 +72,7 @@ export function NewIssueFabClient({
 
   if (pageAction) {
     return (
-      <div className={styles.root}>
+      <div className={styles.root} data-always={pageAction.always || undefined}>
         <button
           type="button"
           className={styles.fab}

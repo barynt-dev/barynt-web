@@ -269,11 +269,14 @@ export function IssueLayoutEditButton({
 /** Edit mode's own bar: add a widget, step back, cancel, save — the same
  *  `EditBar` as the dashboard's. */
 export function IssueLayoutEditBar({
+  compact = false,
   controls,
   visibleFields,
   issue,
   data,
 }: {
+  /** The side panel: undo and redo stay beside "add" whatever the width. */
+  compact?: boolean;
   controls: IssueLayoutControls;
   visibleFields: Set<DetailFieldKey>;
   issue: IssueDetail;
@@ -323,6 +326,7 @@ export function IssueLayoutEditBar({
   return (
     <div className={styles.issueLayoutBar}>
       <EditBar
+        compact={compact}
         add={{
           label: t("issueLayout.restore"),
           shortLabel: t("issueLayout.addShort"),

@@ -1,5 +1,13 @@
 @use "breakpoints" as bp;
 
+/* The bar follows the width it is given, not the window's: the issue's side
+   panel is narrow on a wide screen. */
+.root {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+}
+
 /* The edit bar: start · history (exactly centered) · end. The containers
    around it (dashboard toolbar, issue bar) bring the tint and the sticky
    edge; this only lays out. */
@@ -88,15 +96,61 @@
   display: none;
 }
 
-.more {
-  display: inline-flex;
-  /* Closer to the save button than the other controls are to each other. */
-  margin-left: -0.25rem;
-}
-
 .save {
   position: relative;
   display: inline-flex;
+}
+
+/* ── Not enough room for three columns: add with history right beside it,
+   the way out on the same row, wrapping only when it must. ── */
+@mixin narrow {
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  /* Undo and redo stay right beside "add". */
+  .start {
+    flex: 0 1 auto;
+  }
+
+  .end {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+@container (max-width: 46rem) {
+  @include narrow;
+}
+
+/* Narrower still: "add" is the floating plus (`EditBar.tsx`, `FAB_BELOW`). */
+@container (max-width: 36rem) {
+  .add {
+    display: none;
+  }
+}
+
+/* The side panel: the narrow arrangement at any width (a phone has its own
+   rules below). */
+@media (min-width: #{bp.$phone + 1px}) {
+  .bar[data-compact] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    .start {
+      flex: 0 1 auto;
+    }
+
+    .end {
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+  }
 }
 
 /* ── Tablet and phone: "add" is the floating plus ── */
@@ -117,6 +171,7 @@
    "unsaved" pill becomes a dot on the save button. */
 @include bp.phone {
   .bar {
+    display: grid;
     grid-template-columns: auto auto 1fr auto;
     grid-template-areas: "cancel history . save";
     gap: 0.5rem;

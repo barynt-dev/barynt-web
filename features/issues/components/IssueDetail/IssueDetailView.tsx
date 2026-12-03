@@ -447,6 +447,7 @@ export function IssueDetailView({
           on the full page, it stays content on the left, attributes on the
           right. */}
           <IssueLayoutEditBar
+            compact={isPanel}
             controls={layoutControls}
             visibleFields={visibleFields}
             issue={issue}

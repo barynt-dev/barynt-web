@@ -1,18 +1,22 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import type { ISelectItem } from "@/components/ui/atoms/SelectMenu/SelectMenu";
-import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { SplitButton } from "@/components/ui/atoms/SplitButton/SplitButton";
 import { setFabAction } from "@/lib/fab-action";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import styles from "./editBar.module.scss";
 
+/** Narrower than this (the bar's own width), "add" is the floating plus —
+ *  keep in step with the container query in the stylesheet. */
+const FAB_BELOW = 36 * 16;
+
 export interface EditBarProps {
+  /** Keeps the narrow arrangement whatever the width (a side panel). */
+  compact?: boolean;
   /** Opens the way to new widgets: a button on a wide screen, the floating
    *  plus on a tablet and phone. */
   add: { label: string; shortLabel: string; run: () => void };
@@ -42,8 +46,8 @@ export interface EditBarProps {
     onPick: (value: string | number | null) => void;
     menuLabel: string;
   };
-  /** A ⋯ menu for what isn't saving: preview and example switches, reset to
-   *  the default. Left out without items. */
+  /** What isn't saving (example switches, reset to the default) joins the
+   *  save button's menu, after the ways to save. */
   more?: {
     label: string;
     items: ISelectItem[];
@@ -61,6 +65,7 @@ export interface EditBarProps {
  * and "add" is the floating plus.
  */
 export function EditBar({
+  compact = false,
   add,
   mode,
   history,
@@ -76,25 +81,37 @@ export function EditBar({
   const isPhone = useMediaQuery(PHONE_QUERY);
   const addRef = useRef(add.run);
   addRef.current = add.run;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setNarrow(entry.contentRect.width < FAB_BELOW),
+    );
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     setFabAction({
+      always: narrow,
       label: add.label,
       text: add.shortLabel,
       icon: "lucide:plus",
-      variant: "elevated",
+      variant: "primary",
       run: () => addRef.current(),
     });
     return () => setFabAction(null);
-  }, [add.label, add.shortLabel]);
+  }, [add.label, add.shortLabel, narrow]);
 
   useShortcut("mod+z", history.undo, { enabled: shortcuts && history.canUndo });
   useShortcut("mod+shift+z", history.redo, {
     enabled: shortcuts && history.canRedo,
   });
 
-  // A phone has no room for the ⋯ button: its items join the save menu.
+  // What isn't saving (examples, reset) sits behind the save button's arrow.
   const moreItems = more?.items ?? [];
-  const mergeMore = isPhone && moreItems.length > 0;
+  const mergeMore = moreItems.length > 0;
   const saveItems = mergeMore ? [...save.items, ...moreItems] : save.items;
   const pickSave = (value: string | number | null) => {
     if (mergeMore && moreItems.some((item) => item.value === value))
@@ -103,111 +120,83 @@ export function EditBar({
   };
 
   return (
-    <div
-      className={styles.bar}
-      data-dirty={dirty || undefined}
-      data-mode={mode ? true : undefined}
-    >
-      <div className={styles.start}>
-        <Button
-          variant="primary"
-          size="md"
-          className={styles.add}
-          icon={<Icon icon="lucide:plus" width={15} />}
-          onClick={add.run}
-        >
-          {add.label}
-        </Button>
-        {mode && <div className={styles.mode}>{mode}</div>}
-      </div>
+    <div ref={rootRef} className={styles.root}>
+      <div
+        className={styles.bar}
+        data-dirty={dirty || undefined}
+        data-mode={mode ? true : undefined}
+        data-compact={compact || undefined}
+      >
+        <div className={styles.start}>
+          <Button
+            variant="primary"
+            size="md"
+            className={styles.add}
+            icon={<Icon icon="lucide:plus" width={15} />}
+            onClick={add.run}
+          >
+            {add.label}
+          </Button>
+          {mode && <div className={styles.mode}>{mode}</div>}
+        </div>
 
-      <div className={styles.history}>
-        <button
-          type="button"
-          aria-label={history.undoLabel}
-          title={history.undoLabel}
-          disabled={!history.canUndo || pending}
-          onClick={history.undo}
-        >
-          <Icon icon="lucide:undo-2" width={17} />
-        </button>
-        <button
-          type="button"
-          aria-label={history.redoLabel}
-          title={history.redoLabel}
-          disabled={!history.canRedo || pending}
-          onClick={history.redo}
-        >
-          <Icon icon="lucide:redo-2" width={17} />
-        </button>
-      </div>
+        <div className={styles.history}>
+          <button
+            type="button"
+            aria-label={history.undoLabel}
+            title={history.undoLabel}
+            disabled={!history.canUndo || pending}
+            onClick={history.undo}
+          >
+            <Icon icon="lucide:undo-2" width={17} />
+          </button>
+          <button
+            type="button"
+            aria-label={history.redoLabel}
+            title={history.redoLabel}
+            disabled={!history.canRedo || pending}
+            onClick={history.redo}
+          >
+            <Icon icon="lucide:redo-2" width={17} />
+          </button>
+        </div>
 
-      <div className={styles.end}>
-        {dirty && (
-          <span className={styles.unsaved} role="status">
-            {unsavedLabel}
-          </span>
-        )}
-        <Button
-          variant="ghost"
-          size="md"
-          className={styles.cancel}
-          onClick={onCancel}
-          disabled={pending}
-        >
-          {cancelLabel}
-        </Button>
-        <Button
-          variant="ghost"
-          size="md"
-          className={styles.cancelIcon}
-          icon={<Icon icon="lucide:x" width={18} />}
-          aria-label={cancelLabel}
-          title={cancelLabel}
-          onClick={onCancel}
-          disabled={pending}
-        />
-        <span className={styles.save}>
-          <SplitButton
-            label={isPhone ? (save.phoneLabel ?? save.label) : save.label}
-            onClick={save.onClick}
-            items={saveItems}
-            onPick={pickSave}
-            menuLabel={save.menuLabel}
+        <div className={styles.end}>
+          {dirty && (
+            <span className={styles.unsaved} role="status">
+              {unsavedLabel}
+            </span>
+          )}
+          <Button
+            variant="ghost"
+            size="md"
+            className={styles.cancel}
+            onClick={onCancel}
+            disabled={pending}
+          >
+            {cancelLabel}
+          </Button>
+          <Button
+            variant="ghost"
+            size="md"
+            className={styles.cancelIcon}
+            icon={<Icon icon="lucide:x" width={18} />}
+            aria-label={cancelLabel}
+            title={cancelLabel}
+            onClick={onCancel}
             disabled={pending}
           />
-        </span>
-        {more && !mergeMore && moreItems.length > 0 && (
-          <span className={styles.more}>
-            <InlinePicker
-              width={260}
-              align="end"
-              title={more.label}
-              trigger={
-                <Button
-                  variant="elevated"
-                  size="md"
-                  icon={<Icon icon="lucide:ellipsis" width={18} />}
-                  aria-label={more.label}
-                  title={more.label}
-                  disabled={pending}
-                />
-              }
-            >
-              {(close) => (
-                <SelectMenu
-                  items={more.items}
-                  value={null}
-                  onPick={(value) => {
-                    close();
-                    more.onPick(value);
-                  }}
-                  onClose={close}
-                />
-              )}
-            </InlinePicker>
+          <span className={styles.save}>
+            <SplitButton
+              label={isPhone ? (save.phoneLabel ?? save.label) : save.label}
+              onClick={save.onClick}
+              items={saveItems}
+              onPick={pickSave}
+              menuLabel={save.menuLabel}
+              disabled={pending}
+            />
           </span>
-        )}
+        </div>
       </div>
     </div>
   );
