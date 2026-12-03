@@ -2516,49 +2516,15 @@
   }
 }
 
-/* The same bar as the dashboard's: the primary's tint across the width, the
-   way to new widgets first, the hint, then cancel and the ways to save. */
+/* The same bar as the dashboard's (`EditBar`): the primary's tint across the
+   width, the bar itself laid out by the component. */
 .issueLayoutBar {
   display: flex;
   flex: none;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.625rem;
   padding: 0.5rem var(--detail-pad-x);
   border-bottom: 1px solid
     color-mix(in srgb, var(--primary) 22%, var(--surface));
   background: color-mix(in srgb, var(--primary) 6%, var(--surface));
-}
-
-.issueLayoutSpacer {
-  flex: 1;
-}
-
-.issueLayoutHint {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--on-surface-variant);
-
-  @include bp.phone {
-    flex: 1 1 100%;
-    order: 9;
-  }
-}
-
-.issueLayoutBadge {
-  display: inline-flex;
-  align-items: center;
-  height: 1.625rem;
-  padding: 0 0.625rem;
-  border-radius: var(--radius-pill);
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-  font-size: var(--text-xs);
-  font-weight: 600;
 }
 
 /* ── The widget grid ──────────────────────────────────────────────────────
@@ -3100,15 +3066,6 @@
 .issueLayoutTabSlot[data-layout-tab-insert] {
   min-width: 3.25rem;
   margin-inline: 0;
-}
-
-.issueLayoutVariant {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--on-surface-variant);
 }
 
 /* ── The phone's version, arranged on a wide screen ───────────────────── */
@@ -5347,4 +5304,17 @@
 
 .issuePropertyGroupList[hidden] {
   display: none;
+}
+
+/* ── Arranging on a phone ─────────────────────────────────────────────────
+   The ✕, the size switch and the ungroup buttons crowd the widgets on a
+   narrow screen. A tap on a widget opens its settings instead, which have
+   the size, the order, and the way to remove or ungroup it. */
+@include bp.phone {
+  [data-editing] {
+    .issueLayoutRemove,
+    .issueWidgetSizes {
+      display: none;
+    }
+  }
 }

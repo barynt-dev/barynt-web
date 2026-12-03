@@ -5,10 +5,10 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
-import { SplitButton } from "@/components/ui/atoms/SplitButton/SplitButton";
 import { RangePicker } from "@/components/ui/charts/RangePicker/RangePicker";
 import { ScopePicker } from "@/components/ui/charts/ScopePicker/ScopePicker";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
+import { EditBar } from "@/components/ui/layout/EditBar/EditBar";
 import {
   loadWidgetData,
   resetDashboardWidgets,
@@ -29,8 +29,8 @@ import { useOpenViewModal } from "@/features/views/useOpenViewModal";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import type { RangeKey } from "@/lib/buckets";
 import { useHasOpenModal, useModal } from "@/lib/context";
-import { setFabAction } from "@/lib/fab-action";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
+import { useHistory } from "@/lib/utils/useHistory";
 import { useHoldToEdit } from "@/lib/utils/useHoldToEdit";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { NoteContext } from "../NoteContext/NoteContext";
@@ -116,7 +116,11 @@ export function Dashboard({
   const [editing, setEditing] = useState(false);
   // What's stored — the server's layout.
   const saved = layout.widgets;
-  const [draft, setDraft] = useState<WidgetModel[]>(layout.widgets);
+  const history = useHistory<WidgetModel[]>(layout.widgets);
+  const draft = history.value;
+  const setDraft = history.set;
+  /** Edit mode shows the dashboard at a phone's width, to arrange for it. */
+  const [compact, setCompact] = useState(false);
   const [data, setData] = useState<WidgetDataMap>(view.data);
   const [pending, startTransition] = useTransition();
   /** A widget just added: scrolled to and focused once it's on screen. */
@@ -172,12 +176,28 @@ export function Dashboard({
 
   const discard = () => {
     setEditing(false);
-    setDraft(saved);
+    setCompact(false);
+    history.reset(saved);
   };
 
   const startEditing = () => {
-    setDraft(saved);
+    history.reset(saved);
     setEditing(true);
+  };
+
+  /** Undo / redo bring back an older arrangement — numbers a widget
+   *  changed since need to be loaded again. */
+  const stepTo = (step: "undo" | "redo") => {
+    const target = step === "undo" ? history.previous : history.next;
+    if (target) {
+      const changed = target.filter((w) => {
+        const now = draft.find((d) => d.id === w.id);
+        return !now || needsData(now, w);
+      });
+      fetchData(changed);
+    }
+    if (step === "undo") history.undo();
+    else history.redo();
   };
   const hold = useHoldToEdit("li[data-widget-id]", startEditing, {
     enabled: !editing && !pending,
@@ -281,21 +301,6 @@ export function Dashboard({
       isPhone ? { placement: "bottom" } : { width: 1180, centered: true },
     );
 
-  // Edit mode on a phone or tablet: the floating plus adds widgets.
-  const openGalleryRef = useRef(openGallery);
-  openGalleryRef.current = openGallery;
-  useEffect(() => {
-    if (!editing) return;
-    setFabAction({
-      label: t("add"),
-      text: t("addShort"),
-      icon: "lucide:plus",
-      variant: "elevated",
-      run: () => openGalleryRef.current(),
-    });
-    return () => setFabAction(null);
-  }, [editing, t]);
-
   // After the gallery closes (and hands focus back to its trigger), move
   // focus to the new widget and bring it into view. A frame later, so the
   // dialog's own focus restore has run first.
@@ -345,158 +350,121 @@ export function Dashboard({
     });
   };
 
-  // The phone's edit bar, pinned to the bottom (BARY-169): cancel on the
-  // left, save on the right — the other ways to save behind its arrow.
-  const phoneBar = editing && (
-    <div className={styles.phoneBar}>
-      {!dirty && resetLevel ? (
-        <Button
-          variant="text"
-          className={styles.reset}
-          icon={<Icon icon="lucide:rotate-ccw" width={14} />}
-          onClick={() => reset(resetLevel)}
-          disabled={pending}
-        >
-          {t("reset")}
-        </Button>
-      ) : (
-        dirty && <span className={styles.unsavedPhone}>{t("unsaved")}</span>
-      )}
-      <span className={styles.spacer} />
-      <Button variant="elevated" onClick={discard} disabled={pending}>
-        {t("cancel")}
-      </Button>
-      <SplitButton
-        label={canSave ? t("save") : t("saveAsView")}
-        onClick={() =>
-          canSave
-            ? dirty
-              ? save("personal")
-              : setEditing(false)
-            : saveAsView()
-        }
-        disabled={pending}
-        menuLabel={t("saveOptions")}
-        items={[
-          ...(canSave && target.kind !== "view"
-            ? [
-                {
-                  value: "personal",
-                  label: t("savePersonal"),
-                  icon: <Icon icon="lucide:user" width={15} />,
-                },
-              ]
-            : []),
-          ...(layout.canEditShared &&
-          target.kind !== "view" &&
-          view.scope === "all"
-            ? [
-                {
-                  value: "shared",
-                  label: t("saveShared"),
-                  icon: <Icon icon="lucide:users" width={15} />,
-                },
-              ]
-            : []),
+  // One main way to save, the rest behind its arrow — plus the way back to
+  // the default while nothing is changed.
+  const moreItems = resetLevel
+    ? [
+        {
+          value: "reset",
+          label: t(resetLevel === "shared" ? "resetShared" : "resetPersonal"),
+          icon: <Icon icon="lucide:rotate-ccw" width={15} />,
+        },
+      ]
+    : [];
+  const saveMain = () =>
+    canSave ? (dirty ? save("personal") : setEditing(false)) : saveAsView();
+  const saveItems = [
+    ...(layout.canEditShared && target.kind !== "view" && view.scope === "all"
+      ? [
+          {
+            value: "shared",
+            label: t("saveShared"),
+            icon: <Icon icon="lucide:users" width={15} />,
+            hint: t("hintShared"),
+          },
+        ]
+      : []),
+    ...(canSave
+      ? [
           {
             value: "view",
             label: t("saveAsView"),
             icon: <Icon icon="lucide:layers" width={15} />,
           },
-        ]}
-        onPick={(value) => {
-          if (value === "view") saveAsView();
-          else if (value === "shared")
-            dirty ? save("shared") : setEditing(false);
-          else if (value === "personal")
-            dirty ? save("personal") : setEditing(false);
-        }}
-      />
-    </div>
-  );
-
-  // Edit mode's own actions, always there while editing: cancel, a new
-  // view from this arrangement, and save — for oneself, and with
-  // `dashboard.manage` as the default for everyone.
-  const editActions = (
-    <span className={styles.saveBar}>
-      {dirty && <span className={styles.unsaved}>{t("unsaved")}</span>}
-      <Button variant="ghost" size="sm" onClick={discard} disabled={pending}>
-        {t("cancel")}
-      </Button>
-      <Button
-        variant={canSave ? "elevated" : "primary"}
-        size="sm"
-        icon={<Icon icon="lucide:plus" width={14} />}
-        onClick={saveAsView}
-        disabled={pending}
-      >
-        {t("saveAsView")}
-      </Button>
-      {layout.canEditShared &&
-        target.kind !== "view" &&
-        view.scope === "all" && (
-          <Button
-            variant="elevated"
-            size="sm"
-            icon={<Icon icon="lucide:users" width={14} />}
-            onClick={() => (dirty ? save("shared") : setEditing(false))}
-            disabled={pending}
-            title={t("hintShared")}
-          >
-            {t("saveShared")}
-          </Button>
-        )}
-      {canSave && (
-        <Button
-          variant="primary"
-          size="sm"
-          // Nothing changed: just leave — writing the unchanged layout as
-          // one's own would freeze the default for this person.
-          onClick={() => (dirty ? save("personal") : setEditing(false))}
-          disabled={pending}
-          title={target.kind === "view" ? t("hintView") : t("hintPersonal")}
-        >
-          {target.kind === "view" ? t("save") : t("savePersonal")}
-        </Button>
-      )}
-    </span>
-  );
+        ]
+      : []),
+  ];
 
   return (
     <div className={styles.page} data-editing={editing || undefined}>
       <div className={styles.toolbar}>
         {editing ? (
-          <>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Icon icon="lucide:plus" width={15} />}
-              onClick={openGallery}
-            >
-              {t("add")}
-            </Button>
-            <span className={styles.hint}>{t("hintEdit")}</span>
-            <span className={styles.spacer} />
-            {/* One way back: one's own layout to the default, or — with
-                nothing of one's own — the default to the built-in one. */}
-            {!dirty && resetLevel && (
-              <Button
-                variant="text"
-                size="sm"
-                className={styles.reset}
-                icon={<Icon icon="lucide:rotate-ccw" width={14} />}
-                onClick={() => reset(resetLevel)}
-                disabled={pending}
-                title={t(
-                  resetLevel === "shared" ? "resetShared" : "resetPersonal",
-                )}
-              >
-                {t("reset")}
-              </Button>
-            )}
-            {editActions}
-          </>
+          <EditBar
+            add={{
+              label: t("add"),
+              shortLabel: t("addShort"),
+              run: openGallery,
+            }}
+            mode={
+              isPhone ? undefined : (
+                <SegmentedControl
+                  variant="surface"
+                  value={compact ? "compact" : "wide"}
+                  onChange={(next) => setCompact(next === "compact")}
+                  items={[
+                    {
+                      value: "wide",
+                      label: t("screenWide"),
+                      icon: <Icon icon="lucide:monitor" width={14} />,
+                    },
+                    {
+                      value: "compact",
+                      label: t("screenCompact"),
+                      icon: <Icon icon="lucide:smartphone" width={14} />,
+                    },
+                  ]}
+                />
+              )
+            }
+            history={{
+              canUndo: history.canUndo,
+              canRedo: history.canRedo,
+              undo: () => stepTo("undo"),
+              redo: () => stepTo("redo"),
+              undoLabel: t("undo"),
+              redoLabel: t("redo"),
+            }}
+            dirty={dirty}
+            unsavedLabel={t("unsaved")}
+            pending={pending}
+            cancelLabel={t("cancel")}
+            onCancel={discard}
+            shortcuts={!hasOpenModal}
+            save={{
+              label: canSave
+                ? target.kind === "view"
+                  ? t("save")
+                  : t("savePersonal")
+                : t("saveAsView"),
+              phoneLabel: canSave ? t("save") : t("saveAsView"),
+              onClick: saveMain,
+              items: saveItems,
+              menuLabel: t("saveOptions"),
+              onPick: (value) => {
+                if (value === "view") saveAsView();
+                else if (value === "shared")
+                  dirty ? save("shared") : setEditing(false);
+              },
+            }}
+            more={{
+              label: t("more"),
+              items: moreItems,
+              onPick: async (value) => {
+                if (
+                  value === "reset" &&
+                  resetLevel &&
+                  (await confirm({
+                    title: t("resetTitle"),
+                    description: t("resetBody"),
+                    confirmLabel: t("reset"),
+                    cancelLabel: t("keepEditing"),
+                    danger: true,
+                  }))
+                )
+                  reset(resetLevel);
+              },
+            }}
+          />
         ) : (
           <>
             <span className={styles.range}>
@@ -554,7 +522,10 @@ export function Dashboard({
       </div>
 
       <NoteContext.Provider value={noteContext}>
-        <div className={styles.frame}>
+        <div
+          className={styles.frame}
+          data-compact={(editing && compact) || undefined}
+        >
           <ul className={styles.grid} {...hold}>
             {widgets.map((widget, index) => (
               <li
@@ -672,7 +643,6 @@ export function Dashboard({
           )}
         </div>
       </NoteContext.Provider>
-      {phoneBar}
     </div>
   );
 }

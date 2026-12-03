@@ -57,9 +57,14 @@ Klicke oben rechts auf **Anpassen** oder halte ein Widget etwa eine Sekunde gedr
 - Seine **Größe** mit den kleinen Schaltflächen darunter ändern: **S**, **M**, **L**, **T** (hoch), **XL** oder **W** (volle Breite).
 - Ein Widget anklicken und unter **Farben** den **Akzent** wählen, er färbt das ganze Widget. Danach lassen sich **Hintergrund** (außer bei **Standard** ohne Fläche), **Titel**, **Symbol** und **Text** einzeln färben; ein neuer Akzent setzt sie zurück. Die Palette bietet außerdem **On surface**, die neutrale Textfarbe. Ein Verlauf hat einen dünnen Rahmen und eine **Startfarbe** und **Endfarbe** mit jeweils eigener **Deckkraft**. Der Deckkraft-Regler steht unter den Farben des Reiters **Hintergrund** bzw. **Startfarbe**/**Endfarbe**; die der Endfarbe erscheint, sobald sie eine Farbe hat. Ein zweiter Klick auf die Farbe eines Teils nimmt sie wieder zurück.
 - Es mit dem **×** in der Ecke **entfernen**.
-- Mit _Widget hinzufügen_ weitere **hinzufügen**.
+- Mit _Widget hinzufügen_ weitere **hinzufügen**. Auf Tablet und Handy ist das der schwebende Plus-Knopf.
+- Mit **↶** und **↷** in der Mitte der Leiste Schritte **zurücknehmen** und **wiederholen**, auch mit `⌘Z` und `⇧⌘Z`.
+- Mit **Breit** und **Kompakt** prüfen, wie die Anordnung auf einem schmalen Bildschirm aussieht. Es ist dieselbe Anordnung, nur in der Breite eines Handys gezeigt.
 
-Wenn du fertig bist, wählst du, wie gespeichert wird:
+> [!NOTE]
+> Auf dem Handy fehlen ×, Pfeile und Größenwahl am Widget. Tippe stattdessen auf das Widget: Die Einstellungen haben **Größe**, die Pfeile zum Verschieben und **Entfernen**.
+
+Wenn du fertig bist, wählst du, wie gespeichert wird. Der Knopf zeigt den häufigsten Weg, die anderen liegen hinter dem Pfeil daneben; ein Punkt **Ungespeichert** zeigt, dass etwas offen ist:
 
 | Schaltfläche | Was sie bewirkt |
 | --- | --- |

@@ -2,10 +2,10 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
-import { Switch } from "@/components/ui/atoms/Switch/Switch";
+import { EditBar } from "@/components/ui/layout/EditBar/EditBar";
 import {
   DEFAULT_ISSUE_LAYOUT,
   ISSUE_LAYOUT_VARIANTS,
@@ -22,7 +22,7 @@ import {
 import { issueCustomKind } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
-import { useModal } from "@/lib/context";
+import { useHasOpenModal, useModal } from "@/lib/context";
 import { useUI } from "@/lib/ui-store";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
@@ -60,6 +60,13 @@ export function useIssueLayout(
   const [failed, setFailed] = useState<string>();
   /** Unsaved changes, one per project and version (`draftKey`). */
   const [drafts, setDrafts] = useState<Record<string, IssueLayout>>({});
+  /** The same for each, kept apart from `drafts` for undo and redo. Always
+   *  the latest, so changes made in one tick build on each other. */
+  const latest = useRef(drafts);
+  const [steps, setSteps] = useState<
+    Record<string, { past: IssueLayout[]; future: IssueLayout[] }>
+  >({});
+  const lastChange = useRef(0);
   /** Widgets without content show examples while arranging. */
   const [examples, setExamples] = useState(true);
   const [pending, startTransition] = useTransition();
@@ -106,12 +113,33 @@ export function useIssueLayout(
     const draft = drafts[draftKey(each)];
     return draft && saved && !sameIssueLayout(draft, saved.layouts[each]);
   });
-  const dropDrafts = () =>
-    setDrafts((current) => {
-      const next = { ...current };
-      for (const each of ISSUE_LAYOUT_VARIANTS) delete next[draftKey(each)];
-      return next;
+  const dropDrafts = () => {
+    const next = { ...latest.current };
+    for (const each of ISSUE_LAYOUT_VARIANTS) delete next[draftKey(each)];
+    latest.current = next;
+    setDrafts(next);
+    setSteps({});
+    lastChange.current = 0;
+  };
+  /** What a step goes back to or forward from when nothing is drafted yet. */
+  const base = savedLayout && withDiscussionGroup(savedLayout);
+  const current = steps[draftKey(variant)];
+  const step = (back: boolean) => {
+    const key = draftKey(variant);
+    const own = steps[key];
+    const from = latest.current[key] ?? base;
+    const target = back ? own?.past.at(-1) : own?.future[0];
+    if (!own || !from || !target) return;
+    latest.current = { ...latest.current, [key]: target };
+    setDrafts(latest.current);
+    lastChange.current = 0;
+    setSteps({
+      ...steps,
+      [key]: back
+        ? { past: own.past.slice(0, -1), future: [from, ...own.future] }
+        : { past: [...own.past, from], future: own.future.slice(1) },
     });
+  };
   const stop = () => {
     setEditSession(undefined);
     dropDrafts();
@@ -141,17 +169,37 @@ export function useIssueLayout(
     cancel: stop,
     permissions: saved?.permissions,
     dirty: changed.length > 0,
+    canUndo: !!current?.past.length,
+    canRedo: !!current?.future.length,
+    undo: () => step(true),
+    redo: () => step(false),
     change: (update: (draft: IssueLayout) => IssueLayout) => {
       if (!savedLayout || pending) return;
       const key = draftKey(variant);
-      setDrafts((current) => ({
-        ...current,
-        // Every change passes through here, so removing the last member of
-        // a property group (or any other edit) can't leave a broken group.
-        [key]: normalizeIssuePropertyGroups(
-          update(current[key] ?? withDiscussionGroup(savedLayout)),
-        ),
-      }));
+      const before = latest.current[key] ?? withDiscussionGroup(savedLayout);
+      // Every change passes through here, so removing the last member of
+      // a property group (or any other edit) can't leave a broken group.
+      const after = normalizeIssuePropertyGroups(update(before));
+      if (after === before) return;
+      latest.current = { ...latest.current, [key]: after };
+      setDrafts(latest.current);
+      // Changes close together (typing, a slider) are one step.
+      const now = Date.now();
+      const merge = now - lastChange.current < 600;
+      lastChange.current = now;
+      setSteps((all) => {
+        const own = all[key] ?? { past: [], future: [] };
+        return {
+          ...all,
+          [key]: {
+            past:
+              merge && own.past.length > 0
+                ? own.past
+                : [...own.past, before].slice(-50),
+            future: [],
+          },
+        };
+      });
     },
     save: (scope: "personal" | "project" | "workspace") => {
       if (!layout || !saved) return;
@@ -218,7 +266,8 @@ export function IssueLayoutEditButton({
   );
 }
 
-/** Edit mode's own bar: add a widget, cancel, save. */
+/** Edit mode's own bar: add a widget, step back, cancel, save — the same
+ *  `EditBar` as the dashboard's. */
 export function IssueLayoutEditBar({
   controls,
   visibleFields,
@@ -231,167 +280,165 @@ export function IssueLayoutEditBar({
   data: IssueComposerData;
 }) {
   const t = useTranslations();
+  const openAdd = useOpenAddWidget(controls, visibleFields, issue, data);
+  const hasOpenModal = useHasOpenModal();
   if (!controls.editing) return null;
+  const items = [
+    ...(controls.permissions?.project
+      ? [
+          {
+            value: "project",
+            label: t("issueLayout.saveProject"),
+            icon: <Icon icon="lucide:folder" width={15} />,
+          },
+        ]
+      : []),
+    ...(controls.permissions?.workspace
+      ? [
+          {
+            value: "workspace",
+            label: t("issueLayout.saveWorkspace"),
+            icon: <Icon icon="lucide:users" width={15} />,
+          },
+        ]
+      : []),
+  ];
+  const moreItems = [
+    {
+      value: "examples",
+      label: t("issueLayout.examples"),
+      icon: (
+        <Icon
+          icon={controls.examples ? "lucide:square-check" : "lucide:square"}
+          width={15}
+        />
+      ),
+    },
+    {
+      value: "reset",
+      label: t("issueLayout.reset"),
+      icon: <Icon icon="lucide:rotate-ccw" width={15} />,
+    },
+  ];
   return (
     <div className={styles.issueLayoutBar}>
-      {/* Which of the two versions is being arranged: a wide screen picks,
-          the side panel and a phone only have their own. */}
-      <div className={styles.issueLayoutVariant}>
-        {controls.canPreview ? (
-          <SegmentedControl
-            variant="surface"
-            value={controls.variant}
-            onChange={(next) =>
-              controls.show(next === "compact" ? "compact" : "wide")
-            }
-            items={[
-              {
-                value: "wide",
-                label: t("issueLayout.screenWide"),
-                icon: <Icon icon="lucide:monitor" width={14} />,
-              },
-              {
-                value: "compact",
-                label: t("issueLayout.screenCompact"),
-                icon: <Icon icon="lucide:smartphone" width={14} />,
-              },
-            ]}
-          />
-        ) : (
-          <>
-            <Icon icon="lucide:smartphone" width={14} aria-hidden="true" />
-            {t("issueLayout.variant_compact")}
-          </>
-        )}
-      </div>
-      <IssueLayoutAddButton
-        controls={controls}
-        visibleFields={visibleFields}
-        issue={issue}
-        data={data}
+      <EditBar
+        add={{
+          label: t("issueLayout.restore"),
+          shortLabel: t("issueLayout.addShort"),
+          run: openAdd,
+        }}
+        // Which of the two versions is being arranged: a wide screen picks,
+        // the side panel and a phone only have their own.
+        mode={
+          controls.canPreview ? (
+            <SegmentedControl
+              variant="surface"
+              value={controls.variant}
+              onChange={(next) =>
+                controls.show(next === "compact" ? "compact" : "wide")
+              }
+              items={[
+                {
+                  value: "wide",
+                  label: t("issueLayout.screenWide"),
+                  icon: <Icon icon="lucide:monitor" width={14} />,
+                },
+                {
+                  value: "compact",
+                  label: t("issueLayout.screenCompact"),
+                  icon: <Icon icon="lucide:smartphone" width={14} />,
+                },
+              ]}
+            />
+          ) : undefined
+        }
+        history={{
+          canUndo: controls.canUndo,
+          canRedo: controls.canRedo,
+          undo: controls.undo,
+          redo: controls.redo,
+          undoLabel: t("issueLayout.undo"),
+          redoLabel: t("issueLayout.redo"),
+        }}
+        dirty={controls.dirty}
+        unsavedLabel={t("views.unsaved")}
+        pending={controls.pending}
+        cancelLabel={t("actions.cancel")}
+        onCancel={controls.cancel}
+        shortcuts={!hasOpenModal}
+        save={{
+          label: t("issueLayout.saveMine"),
+          phoneLabel: t("widgets.save"),
+          onClick: () => controls.save("personal"),
+          items,
+          menuLabel: t("widgets.saveOptions"),
+          onPick: (value) => {
+            if (value === "project" || value === "workspace")
+              controls.save(value);
+          },
+        }}
+        more={{
+          label: t("issueLayout.more"),
+          items: moreItems,
+          onPick: (value) => {
+            if (value === "examples") controls.setExamples(!controls.examples);
+            else if (value === "reset")
+              controls.change(() => DEFAULT_ISSUE_LAYOUT);
+          },
+        }}
       />
-      <span className={styles.issueLayoutHint}>
-        {t("issueLayout.hintEdit")}
-      </span>
-      <span className={styles.issueLayoutSpacer} />
-      <span title={t("issueLayout.examplesHint")}>
-        <Switch
-          checked={controls.examples}
-          onChange={controls.setExamples}
-          label={t("issueLayout.examples")}
-        />
-      </span>
-      {controls.dirty && (
-        <span className={styles.issueLayoutBadge} role="status">
-          {t("views.unsaved")}
-        </span>
-      )}
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={controls.pending}
-        onClick={controls.cancel}
-      >
-        {t("actions.cancel")}
-      </Button>
-      {controls.permissions?.project && (
-        <Button
-          variant="elevated"
-          size="sm"
-          icon={<Icon icon="lucide:folder" width={14} />}
-          disabled={controls.pending}
-          onClick={() => controls.save("project")}
-        >
-          {t("issueLayout.saveProject")}
-        </Button>
-      )}
-      {controls.permissions?.workspace && (
-        <Button
-          variant="elevated"
-          size="sm"
-          icon={<Icon icon="lucide:users" width={14} />}
-          disabled={controls.pending}
-          onClick={() => controls.save("workspace")}
-        >
-          {t("issueLayout.saveWorkspace")}
-        </Button>
-      )}
-      <Button
-        variant="primary"
-        size="sm"
-        disabled={controls.pending}
-        onClick={() => controls.save("personal")}
-      >
-        {t("issueLayout.saveMine")}
-      </Button>
     </div>
   );
 }
 
 /** Opens the window that adds widgets, see `IssueAddWidget`. */
-function IssueLayoutAddButton({
-  controls,
-  visibleFields,
-  issue,
-  data,
-}: {
-  controls: IssueLayoutControls;
-  visibleFields: Set<DetailFieldKey>;
-  issue: IssueDetail;
-  data: IssueComposerData;
-}) {
-  const t = useTranslations("issueLayout");
+function useOpenAddWidget(
+  controls: IssueLayoutControls,
+  visibleFields: Set<DetailFieldKey>,
+  issue: IssueDetail,
+  data: IssueComposerData,
+) {
   const { openModal } = useModal();
   const isPhone = useMediaQuery(PHONE_QUERY);
-  const layout = controls.layout;
-  if (!layout) return null;
-  return (
-    <Button
-      variant="primary"
-      size="sm"
-      className={styles.issueLayoutAdd}
-      disabled={controls.pending}
-      icon={<Icon icon="lucide:plus" width={14} />}
-      onClick={() =>
-        openModal(
-          ({ close }) => (
-            <IssueAddWidget
-              layout={layout}
-              saved={controls.savedLayout}
-              visibleFields={visibleFields}
-              issue={issue}
-              data={data}
-              sheet={isPhone}
-              onAdd={(update, added) => {
-                controls.change(update);
-                // The new widget may sit further down than the screen. One
-                // that is nothing without content (a note, links, a page to
-                // embed) opens its settings right away: saved empty, it
-                // would not show at all.
-                setTimeout(() => {
-                  const widget = [
-                    ...document.querySelectorAll<HTMLElement>(
-                      `[data-layout-field="${added}"]`,
-                    ),
-                  ].at(-1);
-                  widget?.scrollIntoView({ block: "nearest" });
-                  if (
-                    issueCustomKind(added) &&
-                    widget?.querySelector("[data-widget-empty]")
-                  )
-                    widget
-                      .querySelector<HTMLElement>("[data-layout-cover]")
-                      ?.click();
-                }, 50);
-              }}
-              close={close}
-            />
-          ),
-          isPhone ? { placement: "bottom" } : { width: 1180, centered: true },
-        )
-      }
-    >
-      {t("restore")}
-    </Button>
-  );
+  return () => {
+    const layout = controls.layout;
+    if (!layout) return;
+    openModal(
+      ({ close }) => (
+        <IssueAddWidget
+          layout={layout}
+          saved={controls.savedLayout}
+          visibleFields={visibleFields}
+          issue={issue}
+          data={data}
+          sheet={isPhone}
+          onAdd={(update, added) => {
+            controls.change(update);
+            // The new widget may sit further down than the screen. One
+            // that is nothing without content (a note, links, a page to
+            // embed) opens its settings right away: saved empty, it
+            // would not show at all.
+            setTimeout(() => {
+              const widget = [
+                ...document.querySelectorAll<HTMLElement>(
+                  `[data-layout-field="${added}"]`,
+                ),
+              ].at(-1);
+              widget?.scrollIntoView({ block: "nearest" });
+              if (
+                issueCustomKind(added) &&
+                widget?.querySelector("[data-widget-empty]")
+              )
+                widget
+                  .querySelector<HTMLElement>("[data-layout-cover]")
+                  ?.click();
+            }, 50);
+          }}
+          close={close}
+        />
+      ),
+      isPhone ? { placement: "bottom" } : { width: 1180, centered: true },
+    );
+  };
 }
