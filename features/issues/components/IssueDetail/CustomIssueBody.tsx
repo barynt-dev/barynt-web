@@ -30,6 +30,7 @@ import {
   addIssueLayoutTab,
   addIssuePropertyToGroup,
   canGroupIssueLayoutField,
+  dissolveIssueTabGroup,
   groupIssueLayoutFields,
   groupIssueLayoutProperties,
   ISSUE_LAYOUT_PROPERTY_FIELDS,
@@ -64,6 +65,7 @@ import {
   moveIssueTabGroup,
   moveIssueTabToGroup,
   nextIssueLayoutTab,
+  removeIssueLayoutField,
   removeIssuePropertyFromGroup,
   renameIssueLayoutTab,
   setIssueLayoutTabIcon,
@@ -250,6 +252,7 @@ export function CustomIssueBody({
           issue={issue}
           data={data}
           onRefresh={onRefresh}
+          examples={controls.editing && controls.examples}
         />
       );
     }
@@ -614,10 +617,7 @@ export function CustomIssueBody({
       ),
     );
   const removeField = (field: IssueLayoutField) =>
-    controls.change((draft) => ({
-      ...draft,
-      fields: draft.fields.filter((entry) => entry.field !== field),
-    }));
+    controls.change((draft) => removeIssueLayoutField(draft, field));
 
   function openFieldSettings(field: IssueLayoutField) {
     const entry = fields.find((entry) => entry.field === field);
@@ -647,7 +647,7 @@ export function CustomIssueBody({
             isIssueDivider(field)
               ? { kind: "divider", value: entry.config }
               : isIssueAddedField(field)
-                ? { kind: issueAddedKind(field), value: entry.config }
+                ? { kind: issueAddedKind(field), value: entry.config, data }
                 : // In a group, the group is the frame: no card of its own —
                   // but a single value still takes its own colour there.
                   field === "title" ||
@@ -2313,12 +2313,6 @@ export function CustomIssueBody({
               aria-label={t("issueLayout.groupSettings")}
               onClick={() => openGroupSettings(id)}
             >
-              <span
-                className={styles.issuePropertyGroupGrip}
-                aria-hidden="true"
-              >
-                <Icon icon="lucide:grip-horizontal" width={14} />
-              </span>
               {config.icon && (
                 <Icon
                   icon={config.icon}
@@ -2330,18 +2324,17 @@ export function CustomIssueBody({
               <span className={styles.issuePropertyGroupName}>{name}</span>
             </button>
             <Button
-              variant="ghost"
+              variant="elevated"
               size="sm"
               disabled={controls.pending}
+              className={styles.issueLayoutRemove}
               icon={<Icon icon="lucide:ungroup" width={14} />}
               aria-label={t("issueLayout.ungroup")}
               title={t("issueLayout.ungroup")}
               onClick={() =>
                 controls.change((draft) => ungroupIssueProperties(draft, id))
               }
-            >
-              {t("issueLayout.ungroupShort")}
-            </Button>
+            />
           </header>
         )}
         {/* The card heads itself with what was given and nothing else: no
@@ -2462,6 +2455,22 @@ export function CustomIssueBody({
             aria-label={t("issueLayout.tabGroupSettings")}
             disabled={controls.pending}
             onClick={() => openTabSettings(group)}
+          />
+        )}
+        {hasBar && editing && !drag && !tabDrag && (
+          <Button
+            variant="elevated"
+            size="sm"
+            disabled={controls.pending}
+            className={styles.issueLayoutRemove}
+            icon={<Icon icon="lucide:ungroup" width={14} />}
+            aria-label={t("issueLayout.ungroupTabs")}
+            title={t("issueLayout.ungroupTabs")}
+            onClick={() =>
+              controls.change((draft) =>
+                dissolveIssueTabGroup(draft, group.id as IssueLayoutTab),
+              )
+            }
           />
         )}
         {hasBar && (

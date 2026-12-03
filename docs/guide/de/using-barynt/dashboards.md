@@ -37,7 +37,7 @@ Zwei Schalter oben steuern alles auf der Seite:
 
 ## Weitere Widgets
 
-Klicke auf **Bearbeiten**, dann auf **Widget hinzufügen**, um die Galerie zu öffnen. Du kannst sie durchsuchen, und jeder Eintrag zeigt eine Live-Vorschau mit deinen eigenen Zahlen.
+Klicke auf **Anpassen**, dann auf **Widget hinzufügen**, um die Galerie zu öffnen. Du kannst sie durchsuchen, und jeder Eintrag zeigt eine Live-Vorschau mit deinen eigenen Zahlen.
 
 | Gruppe | Widgets |
 | --- | --- |
@@ -51,7 +51,7 @@ Die meisten Widgets können einen **eigenen Filter** zusätzlich zu dem des Dash
 
 ## Mach es zu deinem
 
-Klicke oben rechts auf **Bearbeiten** oder halte ein Widget etwa eine Sekunde gedrückt. Jetzt kannst du:
+Klicke oben rechts auf **Anpassen** oder halte ein Widget etwa eine Sekunde gedrückt. Jetzt kannst du:
 
 - Ein Widget an eine neue Stelle **ziehen**.
 - Seine **Größe** mit den kleinen Schaltflächen darunter ändern: **S**, **M**, **L**, **T** (hoch), **XL** oder **W** (volle Breite).

@@ -2516,20 +2516,44 @@
   }
 }
 
+/* The same bar as the dashboard's: the primary's tint across the width, the
+   way to new widgets first, the hint, then cancel and the ways to save. */
 .issueLayoutBar {
-  justify-content: flex-end;
   display: flex;
   flex: none;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.375rem;
-  padding: 0.375rem var(--detail-pad-x);
-  border-bottom: 1px solid var(--outline-variant);
-  background: var(--surface-container);
+  gap: 0.5rem 0.625rem;
+  padding: 0.5rem var(--detail-pad-x);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--primary) 22%, var(--surface));
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+}
+
+.issueLayoutSpacer {
+  flex: 1;
+}
+
+.issueLayoutHint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+
+  @include bp.phone {
+    flex: 1 1 100%;
+    order: 9;
+  }
 }
 
 .issueLayoutBadge {
-  padding: 0.125rem 0.5625rem;
+  display: inline-flex;
+  align-items: center;
+  height: 1.625rem;
+  padding: 0 0.625rem;
   border-radius: var(--radius-pill);
   background: var(--secondary-container);
   color: var(--on-secondary-container);
@@ -2590,7 +2614,7 @@
 .issuePropertyGroup,
 .issueTabGroup {
   padding: 0.75rem 0.875rem;
-  border-radius: 1.125rem;
+  border-radius: 1.375rem;
   background: var(--widget-fill);
 
   &[data-bg="tint"] {
@@ -2779,18 +2803,16 @@
    clicks, ✕ removes, the switch at the bottom picks the size. */
 @keyframes issueJiggle {
   from {
-    rotate: calc(-1 * var(--jiggle, 0.12deg));
+    rotate: calc(-1 * var(--jiggle, 0.22deg));
   }
 
   to {
-    rotate: var(--jiggle, 0.12deg);
+    rotate: var(--jiggle, 0.22deg);
   }
 }
 
 [data-editing] .issueLayoutRegion > .issueLayoutField,
 [data-editing] .issueLayoutRegion > .issuePropertyGroup {
-  outline: 1px dashed var(--outline-variant);
-  outline-offset: 1px;
   animation: issueJiggle 0.28s ease-in-out infinite alternate;
 
   &:nth-child(2n) {
@@ -2798,36 +2820,22 @@
     animation-direction: alternate-reverse;
   }
 
-  /* Small widgets can wiggle more: their corners travel less. */
-  &:is([data-size="S"], [data-size="M"]) {
-    --jiggle: 0.35deg;
+  /* As on the dashboard: big widgets wiggle less, the same angle moves their
+     corners further. */
+  &:is([data-size="L"], [data-size="XL"], [data-size="T"]) {
+    --jiggle: 0.1deg;
   }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+    outline: 1px dashed var(--outline);
+    outline-offset: 3px;
   }
 }
 
-/* Bare widgets get their room back while arranging: ✕ sits on the corner and
-   would cover the header otherwise. */
-[data-editing] .issueLayoutRegion .issueLayoutField[data-widget-framed] {
-  padding-inline: 0.875rem;
-  padding-block-start: 0.75rem;
-}
-
-[data-editing]
-  .issueLayoutRegion
-  .issueLayoutField[data-widget-framed]
-  :is(.labelsHead, .relationsWrap > .section:first-child > .sectionHead) {
-  inset-block-start: 0.625rem;
-  inset-inline-end: 0.625rem;
-}
-
-/* `.issueLayoutRegion` for weight: it has to beat the padding of every kind
-   of widget, bare ones included. */
-[data-editing] .issueLayoutRegion .issueLayoutField:has(> .issueWidgetSizes) {
-  padding-block-end: 2.75rem;
-}
+/* Arranging takes no room: a widget is as large as it is on the page. The
+   outline lies outside it, ✕ hangs on the corner, and the size switch sits on
+   the bottom edge, like on the dashboard. */
 
 .issueWidgetCover {
   position: absolute;
@@ -2854,16 +2862,12 @@
   }
 }
 
-.issueLayoutField > .issueLayoutRemove {
+:is(.issueLayoutField, .issuePropertyGroup, .issueTabGroup)
+  > .issueLayoutRemove,
+.issuePropertyGroupBar > .issueLayoutRemove {
   position: absolute;
   z-index: 3;
   inset: -0.5rem auto auto -0.5rem;
-  width: 1.625rem;
-  height: 1.625rem;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border-radius: 50%;
 
   &:hover {
     color: var(--red);
@@ -2873,7 +2877,7 @@
 .issueWidgetSizes {
   position: absolute;
   inset-inline-start: 50%;
-  inset-block-end: 0.375rem;
+  inset-block-end: -0.9375rem;
   z-index: 3;
   translate: -50% 0;
   margin: 0;
@@ -2881,16 +2885,27 @@
   border: 0;
   border-radius: var(--radius-sm);
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
 
-  > * {
-    --control-h: 1.625rem;
-
-    background: var(--surface-container);
+  /* Widgets here have no spare room like dashboard cells, so the switch sits
+     on the bottom edge and shows for the one under the pointer or focus
+     (always without a pointer). */
+  :is(.issueLayoutField, .issuePropertyGroup):is(:hover, :focus-within) > & {
+    opacity: 1;
+    pointer-events: auto;
   }
 
-  button {
-    min-width: 0;
-    padding-inline: 0.5rem;
+  @include bp.no-hover {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  > * {
+    --control-h: 1.875rem;
+
+    background: var(--surface-container);
   }
 }
 
@@ -3091,7 +3106,6 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  margin-inline-end: auto;
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--on-surface-variant);
@@ -3120,11 +3134,6 @@
   border-radius: 1.75rem;
   background: var(--detail-bg);
   box-shadow: var(--shadow-pop);
-}
-
-/* The way to new widgets stands apart from the saving buttons. */
-.issueLayoutAdd {
-  margin-inline-end: auto;
 }
 
 .issueLayoutTab[data-layout-sortable] {
@@ -3301,8 +3310,6 @@
 }
 
 [data-editing] .issueLayoutField[data-layout-placement="group"] {
-  outline: 1px dashed var(--outline-variant);
-  outline-offset: 2px;
 }
 
 /* Horizontal: equal columns that wrap when the card gets narrow. */
@@ -3478,7 +3485,7 @@
 /* While arranging it is a widget like the others, corners included. */
 [data-editing] .issueTabGroup.issueTabGroup[data-bg="none"],
 [data-editing].issueTabGroup.issueTabGroup.issueTabGroup:not([data-bg]) {
-  border-radius: var(--radius-sm);
+  border-radius: 1.375rem;
 }
 
 /* In a card, the card's own edge takes the divider's place. */
@@ -3501,8 +3508,6 @@
 [data-editing] .issueTabGroup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  outline: 1px dashed var(--outline-variant);
-  outline-offset: 1px;
 
   > nav {
     grid-area: 1 / 1;
@@ -3527,7 +3532,7 @@
 .issueTabGroupCover {
   grid-area: 1 / 1;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 1.375rem;
   background: transparent;
   cursor: pointer;
 
@@ -3971,15 +3976,15 @@
   min-height: 3rem;
   border: 1px dashed var(--outline-variant);
   border-radius: var(--radius-lg);
-  /* The elevated button's surface, so it stands off a tinted widget. */
-  background: var(--surface-container);
+  /* No ground of its own: the dashed edge is enough, a hover shows a wash. */
+  background: none;
   color: var(--on-surface-variant);
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
 
   &:hover {
-    background: var(--surface-container-high);
+    background: #{parts.ground(1)};
     color: var(--on-surface);
   }
 
@@ -4721,7 +4726,8 @@
 /* "Nothing here" in a tab keeps off the edge, bare widgets included. */
 .issueLayoutField[data-layout-in-tab]:is(
     [data-layout-field="blockers"],
-    [data-layout-field="parent"]
+    [data-layout-field="parent"],
+    [data-layout-field^="notice-"]
   )
   [data-widget-empty] {
   padding: 0.25rem 0.875rem;
@@ -4807,12 +4813,6 @@
 ) {
   /* Room for the tallest: the name above a large value. */
   height: 5rem;
-
-  /* Arranging, the size switch takes room below: on top of the height,
-     not out of the content. */
-  [data-editing] .issueLayoutRegion &:has(> .issueWidgetSizes) {
-    height: calc(5rem + 2.75rem);
-  }
 
   /* A card is the frame itself: it fills the height. Its width decides
      how much room the tile and the padding take (below). */
@@ -5275,4 +5275,25 @@
       font-size: var(--text-sm);
     }
   }
+}
+
+/* Arranging: every widget wears the dashboard's radius, whatever it is on the
+   page (a bare tab bar or divider has none there). The layer on top and the
+   hover tint follow it. */
+[data-editing]
+  .issueLayoutRegion
+  > :is(.issueLayoutField, .issuePropertyGroup, .issueTabGroup):is(
+    [class],
+    [data-layout-field]
+  ) {
+  border-radius: 1.375rem;
+}
+
+[data-editing] .issueLayoutRegion > .issueLayoutField > .issueWidgetCover {
+  border-radius: 1.375rem;
+}
+
+/* A tab group sits inside its region's wrapper, so it is named on its own. */
+[data-editing] .issueTabGroup.issueTabGroup.issueTabGroup {
+  border-radius: 1.375rem;
 }

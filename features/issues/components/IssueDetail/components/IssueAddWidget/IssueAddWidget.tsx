@@ -47,16 +47,19 @@ import {
   updateIssueWidget,
 } from "@/features/issues/issue-layout";
 import {
+  defaultIssueRowView,
   ISSUE_BANNER_WARNINGS,
   ISSUE_BLOCKER_VIEWS,
   ISSUE_CUSTOM_KINDS,
   ISSUE_INSIGHTS,
   ISSUE_LIST_STYLES,
+  ISSUE_RETIRED_KINDS,
   type IssueBannerWarning,
   type IssueBlockerView,
   type IssueListStyle,
   type IssueWidgetConfig,
   isIssueAddedField,
+  isIssueNoticeField,
   isIssueRowWidget,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
@@ -130,15 +133,11 @@ export function IssueAddWidget({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("divider");
   const [size, setSize] = useState<IssueWidgetSize>("W");
-  const [view, setView] = useState<IssueBlockerView>("card");
+  // Left unchosen, a row widget has its own default view (a notice a banner).
+  const [chosenView, setView] = useState<IssueBlockerView>();
   const [warn, setWarn] = useState<IssueBannerWarning>("both");
   const [listStyle, setListStyle] = useState<IssueListStyle>("modern");
   const [chosenBackground, setBackground] = useState<IssueWidgetBackground>();
-  // The card starts with its gradient, the banner with a quiet tint, the
-  // list like any widget.
-  const background =
-    chosenBackground ??
-    ({ card: "gradient", banner: "tint", list: "none" } as const)[view];
   /** In the order they were picked: that is the order they appear in. */
   const [picked, setPicked] = useState<IssueLayoutField[]>([]);
   const [sample] = useState(() =>
@@ -200,7 +199,9 @@ export function IssueAddWidget({
         taken: present.has(field),
       }),
     ),
-    ...ISSUE_CUSTOM_KINDS.map((kind) => {
+    ...ISSUE_CUSTOM_KINDS.filter(
+      (kind) => !ISSUE_RETIRED_KINDS.includes(kind),
+    ).map((kind) => {
       const field = nextIssueCustomField(layout, kind);
       return widget(kind, "own", field ?? `${kind}-1`, {
         icon: ADDED_ICONS[kind],
@@ -232,9 +233,18 @@ export function IssueAddWidget({
     setSelected(next.id);
     setSize(next.initialSize);
     setPicked([]);
+    setView(undefined);
+    setBackground(undefined);
   };
 
   const { composed, field } = entry;
+  const view = chosenView ?? defaultIssueRowView(field ?? "");
+  const notice = !!field && isIssueNoticeField(field);
+  // The card starts with its gradient, the banner with a quiet tint, the
+  // list like any widget.
+  const background =
+    chosenBackground ??
+    ({ card: "gradient", banner: "tint", list: "none" } as const)[view];
   const ready = composed
     ? picked.length >= COMPOSED[composed].min
     : !entry.taken;
@@ -285,8 +295,9 @@ export function IssueAddWidget({
                 : draft;
         // What differs from the defaults: the card and the modern list.
         const content: IssueWidgetConfig = {
-          ...(view !== "card" && { view }),
+          ...(view !== defaultIssueRowView(field) && { view }),
           ...(listStyle === "classic" &&
+            !notice &&
             view !== "banner" && { list: listStyle }),
           ...(field === "blockers" &&
             view === "banner" &&
@@ -459,12 +470,15 @@ export function IssueAddWidget({
                 }
                 items={ISSUE_BLOCKER_VIEWS.map((value) => ({
                   value,
-                  label: t(`issueWidgets.view_${value}`),
+                  label:
+                    notice && value === "list"
+                      ? t("issueWidgets.noticeView_list")
+                      : t(`issueWidgets.view_${value}`),
                 }))}
               />
             </fieldset>
           )}
-          {field && isIssueRowWidget(field) && view !== "banner" && (
+          {field && isIssueRowWidget(field) && !notice && view !== "banner" && (
             <fieldset className={styles.picks}>
               <legend>{t("issueWidgets.listView")}</legend>
               <SegmentedControl

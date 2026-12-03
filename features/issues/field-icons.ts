@@ -42,6 +42,7 @@ export const ADDED_ICONS: Record<IssueInsight | IssueCustomKind, string> = {
   statusTime: "lucide:timer",
   people: "lucide:users",
   family: "lucide:git-fork",
+  notice: "lucide:message-square-warning",
   note: "lucide:sticky-note",
   issues: "lucide:list",
   links: "lucide:link-2",

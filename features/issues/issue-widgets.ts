@@ -25,6 +25,7 @@ export type IssueInsight = (typeof ISSUE_INSIGHTS)[number];
 
 /** With content of their own, so a layout can hold several. */
 export const ISSUE_CUSTOM_KINDS = [
+  "notice",
   "note",
   "issues",
   "links",
@@ -34,6 +35,10 @@ export const ISSUE_CUSTOM_KINDS = [
 export type IssueCustomKind = (typeof ISSUE_CUSTOM_KINDS)[number];
 export type IssueCustomField = `${IssueCustomKind}-${number}`;
 export type IssueAddedField = IssueInsight | IssueCustomField;
+
+/** Kinds that stay readable and editable where a layout holds them, but are
+ *  no longer offered: the note became the notice. */
+export const ISSUE_RETIRED_KINDS: readonly IssueCustomKind[] = ["note"];
 
 /** How many of one custom kind a layout takes. */
 export const ISSUE_CUSTOM_MAX = 12;
@@ -193,12 +198,32 @@ export const ISSUE_DIVIDER_LINES = [
   "none",
 ] as const;
 
-/** The widgets that list issues as a card, a banner or a list: the blockers,
- *  and the issue this one belongs to. */
-export function isIssueRowWidget(
+/** The widgets that show as a card, a banner or a list: the blockers, the
+ *  issue this one belongs to, and the notices. */
+export function isIssueRowWidget(field: string): boolean {
+  return (
+    field === "blockers" || field === "parent" || isIssueNoticeField(field)
+  );
+}
+
+export function isIssueNoticeField(field: string): boolean {
+  return issueCustomKind(field) === "notice";
+}
+
+/** The view a row widget has while none is stored: the blockers' and the
+ *  parent's card; a notice is a banner, like the blockers' warning. */
+export function defaultIssueRowView(field: string): IssueBlockerView {
+  return isIssueNoticeField(field) ? "banner" : "card";
+}
+
+export function issueRowView(
   field: string,
-): field is "blockers" | "parent" {
-  return field === "blockers" || field === "parent";
+  config: IssueWidgetConfig | undefined,
+): IssueBlockerView {
+  return (
+    ISSUE_BLOCKER_VIEWS.find((view) => view === config?.view) ??
+    defaultIssueRowView(field)
+  );
 }
 
 /** The two looks every widget offers, apart from the title and dividers
@@ -310,7 +335,94 @@ export const ISSUE_NOTE_ICONS = [
   "lucide:pin",
   "lucide:book-open",
 ] as const;
-export const ISSUE_LINKS_MAX = 8;
+export const ISSUE_LINKS_MAX = 12;
+
+/** How the links list: tiles in a grid, rows under each other, or small
+ *  chips in one flowing line. */
+export const ISSUE_LINK_STYLES = ["tiles", "list", "chips"] as const;
+export type IssueLinkStyle = (typeof ISSUE_LINK_STYLES)[number];
+
+/** The symbols a notice can carry: a hint's, and one for each tone. */
+export const ISSUE_NOTICE_ICONS = [
+  ...ISSUE_NOTE_ICONS,
+  "lucide:octagon-alert",
+  "lucide:sticky-note",
+  "lucide:megaphone",
+  "lucide:clock",
+] as const;
+
+/** What a notice says: the tone gives it its colour and symbol. */
+export const ISSUE_NOTICE_TONES = [
+  "info",
+  "warning",
+  "danger",
+  "success",
+  "neutral",
+] as const;
+export type IssueNoticeTone = (typeof ISSUE_NOTICE_TONES)[number];
+
+/** What each tone leads with when no symbol is chosen. */
+export const NOTICE_TONE_ICONS: Record<
+  IssueNoticeTone,
+  (typeof ISSUE_NOTICE_ICONS)[number]
+> = {
+  info: "lucide:info",
+  warning: "lucide:triangle-alert",
+  danger: "lucide:octagon-alert",
+  success: "lucide:circle-check",
+  neutral: "lucide:sticky-note",
+};
+
+export const ISSUE_NOTICE_HEADLINE_MAX = 80;
+export const ISSUE_NOTICE_BUTTON_MAX = 40;
+
+/** What a notice can ask of an issue before it shows. The first group takes
+ *  values (any of them is enough), the second are plain yes-or-no facts. */
+export const ISSUE_NOTICE_VALUE_RULES = [
+  "status",
+  "priority",
+  "type",
+  "assignee",
+  "reporter",
+  "label",
+] as const;
+export const ISSUE_NOTICE_FLAG_RULES = [
+  "overdue",
+  "dueSoon",
+  "noDueDate",
+  "unassigned",
+  "blocked",
+  "isSubIssue",
+  "hasSubIssues",
+  "noDescription",
+  "noEstimate",
+] as const;
+export const ISSUE_NOTICE_RULES = [
+  ...ISSUE_NOTICE_VALUE_RULES,
+  ...ISSUE_NOTICE_FLAG_RULES,
+] as const;
+export type IssueNoticeRuleKind = (typeof ISSUE_NOTICE_RULES)[number];
+export const ISSUE_NOTICE_RULES_MAX = 6;
+export const ISSUE_NOTICE_VALUES_MAX = 20;
+
+export function isIssueNoticeValueRule(
+  kind: IssueNoticeRuleKind,
+): kind is (typeof ISSUE_NOTICE_VALUE_RULES)[number] {
+  return (ISSUE_NOTICE_VALUE_RULES as readonly string[]).includes(kind);
+}
+
+export const issueNoticeRuleSchema = z.object({
+  field: z.enum(ISSUE_NOTICE_RULES),
+  /** Ids (priorities as their number); `none` stands for nobody. */
+  values: z
+    .array(z.string().max(60))
+    .max(ISSUE_NOTICE_VALUES_MAX)
+    .optional()
+    .catch(undefined),
+  /** The rule holds where the issue does *not* match. */
+  not: z.literal(true).optional().catch(undefined),
+});
+export type IssueNoticeRule = z.infer<typeof issueNoticeRuleSchema>;
 
 /** The content of a custom widget; each kind reads its own keys. */
 export const issueWidgetConfigSchema = z.object({
@@ -319,7 +431,46 @@ export const issueWidgetConfigSchema = z.object({
    *  unless chosen) and a hint's symbol (the first unless chosen). */
   noteStyle: z.enum(["callout", "quote"]).optional().catch(undefined),
   noteSize: z.enum(["small", "large"]).optional().catch(undefined),
-  noteIcon: z.enum(ISSUE_NOTE_ICONS).optional().catch(undefined),
+  noteIcon: z.enum(ISSUE_NOTICE_ICONS).optional().catch(undefined),
+  /** A notice: its headline, tone, when it shows, whether a person can
+   *  close it, until when, and a button with an address. */
+  headline: z
+    .string()
+    .max(ISSUE_NOTICE_HEADLINE_MAX)
+    .optional()
+    .catch(undefined),
+  tone: z.enum(ISSUE_NOTICE_TONES).optional().catch(undefined),
+  /** Always unless rules are set; `matchAny` lets one of them be enough. */
+  rules: z
+    .array(issueNoticeRuleSchema)
+    .max(ISSUE_NOTICE_RULES_MAX)
+    .optional()
+    .catch(undefined),
+  matchAny: z.literal(true).optional().catch(undefined),
+  dismissible: z.literal(true).optional().catch(undefined),
+  /** Not on closed issues. */
+  openOnly: z.literal(true).optional().catch(undefined),
+  /** Not after this day (YYYY-MM-DD, the viewer's day). */
+  until: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .catch(undefined),
+  button: z
+    .object({
+      label: z.string().max(ISSUE_NOTICE_BUTTON_MAX),
+      url: z
+        .string()
+        .max(2000)
+        .refine((url) => normalizeLinkUrl(url) === url),
+    })
+    .optional()
+    .catch(undefined),
+  /** The links' look (`tiles` unless chosen), without the sites' icons, and
+   *  with the address under the name. */
+  linkStyle: z.enum(["list", "chips"]).optional().catch(undefined),
+  noFavicon: z.literal(true).optional().catch(undefined),
+  linkHost: z.literal(true).optional().catch(undefined),
   links: z
     .array(
       z.object({

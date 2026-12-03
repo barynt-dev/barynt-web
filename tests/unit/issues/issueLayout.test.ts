@@ -8,6 +8,7 @@ import {
   createIssuePropertyGroup,
   createIssueTabs,
   DEFAULT_ISSUE_LAYOUT,
+  dissolveIssueTabGroup,
   groupIssueLayoutFields,
   groupIssueLayoutProperties,
   ISSUE_DIVIDER_MAX,
@@ -36,6 +37,7 @@ import {
   moveIssueTabToGroup,
   nextIssueCustomField,
   nextIssueLayoutTab,
+  removeIssueLayoutField,
   removeIssuePropertyFromGroup,
   renameIssueLayoutTab,
   restoreIssueLayoutField,
@@ -47,6 +49,7 @@ import {
   updateIssuePropertyGroup,
   updateIssueTabGroup,
   updateIssueWidget,
+  withDiscussionGroup,
 } from "@/features/issues/issue-layout";
 import {
   cleanIssueWidgetConfig,
@@ -221,7 +224,7 @@ it("restores required fields in existing layouts and keeps their saved placement
   const moved = moveIssueLayoutField(layout, "activity", "sidebar", "status");
   expect(issueLayoutSchema.parse(moved)).toEqual(moved);
   for (const field of ["title", "comments", "activity"] as const) {
-    expect(isProtectedIssueLayoutField(field)).toBe(true);
+    expect(isProtectedIssueLayoutField(field)).toBe(field === "title");
     expect(isIssueLayoutFieldVisible(field, new Set())).toBe(true);
   }
 });
@@ -1486,5 +1489,77 @@ describe("the issue list's sources", () => {
     expect(issueListSources({ sources: ["labels", "project"] })).toEqual([
       "project",
     ]);
+  });
+});
+
+describe("the discussion while arranging", () => {
+  it("becomes a group of its own and is the same layout as before", () => {
+    const layout = withDiscussionGroup(DEFAULT_ISSUE_LAYOUT);
+    expect(layout.tabGroups?.comments).toEqual(["comments", "activity"]);
+    expect(sameIssueLayout(layout, DEFAULT_ISSUE_LAYOUT)).toBe(true);
+    // Idempotent.
+    expect(withDiscussionGroup(layout)).toEqual(layout);
+  });
+
+  it("keeps the look it had and its place last", () => {
+    const layout = withDiscussionGroup({
+      ...DEFAULT_ISSUE_LAYOUT,
+      tabLooks: { discussion: { style: "segmented" } },
+    });
+    expect(layout.tabLooks).toEqual({ comments: { style: "segmented" } });
+    expect(layout.fields.at(-1)?.region).toBe("activity");
+  });
+
+  it("can be dissolved into the main column, in order, where it stood", () => {
+    const layout = dissolveIssueTabGroup(
+      withDiscussionGroup(DEFAULT_ISSUE_LAYOUT),
+      "comments",
+    );
+    const tail = layout.fields.slice(-2);
+    expect(tail.map(({ field }) => field)).toEqual(["comments", "activity"]);
+    expect(tail.every(({ region }) => region === "main")).toBe(true);
+    expect(layout.tabGroups?.comments).toBeUndefined();
+    expect(issueLayoutTabs(layout)).toEqual([]);
+  });
+});
+
+describe("taking comments and activity off", () => {
+  it("is allowed, and only the title stays", () => {
+    expect(isProtectedIssueLayoutField("title")).toBe(true);
+    expect(isProtectedIssueLayoutField("comments")).toBe(false);
+    expect(isProtectedIssueLayoutField("activity")).toBe(false);
+  });
+
+  it("is remembered, so loading doesn't bring them back", () => {
+    const removed = removeIssueLayoutField(
+      withDiscussionGroup(DEFAULT_ISSUE_LAYOUT),
+      "activity",
+    );
+    expect(removed.fields.some(({ field }) => field === "activity")).toBe(
+      false,
+    );
+    // The comments are alone now: no bar, no group, in the main column.
+    expect(
+      removed.fields.find(({ field }) => field === "comments")?.region,
+    ).toBe("main");
+    const loaded = issueLayoutSchema.parse(JSON.parse(JSON.stringify(removed)));
+    expect(loaded.fields.some(({ field }) => field === "activity")).toBe(false);
+    expect(loaded.noDiscussion).toEqual(["activity"]);
+  });
+
+  it("returns when the widget is added again", () => {
+    const removed = removeIssueLayoutField(DEFAULT_ISSUE_LAYOUT, "comments");
+    const back = issueLayoutSchema.parse({
+      ...removed,
+      fields: [...removed.fields, { field: "comments", region: "main" }],
+    });
+    expect(back.fields.some(({ field }) => field === "comments")).toBe(true);
+    expect(back.noDiscussion).toBeUndefined();
+  });
+
+  it("can never take the title", () => {
+    expect(removeIssueLayoutField(DEFAULT_ISSUE_LAYOUT, "title")).toBe(
+      DEFAULT_ISSUE_LAYOUT,
+    );
   });
 });

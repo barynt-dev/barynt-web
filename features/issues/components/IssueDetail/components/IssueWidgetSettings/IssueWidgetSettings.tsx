@@ -36,6 +36,7 @@ import {
   issueShownAccent,
 } from "@/features/issues/issue-layout";
 import type { IssueWidgetConfig } from "@/features/issues/issue-widgets";
+import type { IssueComposerData } from "@/features/issues/types";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import { IssueTabManager, type TabsManager } from "./IssueTabManager";
 import {
@@ -67,6 +68,7 @@ interface Props {
     /** See `IssueWidgetContent`: what doesn't apply there is left out. */
     grouped?: boolean;
     summary?: boolean;
+    data?: IssueComposerData;
   };
   /** The colour of a card or banner without a chosen one, for the content
    *  settings as they are now; `undefined` while it draws none. */
@@ -243,6 +245,7 @@ export function IssueWidgetSettings({
             value={content.value}
             grouped={content.grouped}
             summary={content.summary}
+            data={content.data}
             onChange={changeConfig}
           />
         )}

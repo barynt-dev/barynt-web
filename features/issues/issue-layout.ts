@@ -196,6 +196,7 @@ const WIDE_WIDGETS: readonly (IssueInsight | IssueCustomKind)[] = [
   "parent",
   "family",
   "embed",
+  "notice",
 ];
 
 /** The sizes a field offers: a divider is always a whole row. */
@@ -464,10 +465,36 @@ export function isDiscussionField(field: string): field is DiscussionField {
   return field === "comments" || field === "activity";
 }
 
+/** Only the title has to stay; comments and activity are widgets like any. */
 export function isProtectedIssueLayoutField(
   field: IssueLayoutField,
-): field is "title" | DiscussionField {
-  return field === "title" || isDiscussionField(field);
+): field is "title" {
+  return field === "title";
+}
+
+/** Takes a widget off the layout. Comments and activity are remembered as
+ * taken away, so loading the layout doesn't bring them back. */
+export function removeIssueLayoutField(
+  layout: IssueLayout,
+  field: IssueLayoutField,
+): IssueLayout {
+  const entry = layout.fields.find((each) => each.field === field);
+  if (!entry || isProtectedIssueLayoutField(field)) return layout;
+  const source = isIssueLayoutTab(entry.region)
+    ? issueLayoutTabGroups(layout).find(({ tabs }) =>
+        tabs.includes(entry.region as IssueLayoutTab),
+      )
+    : undefined;
+  const next: IssueLayout = {
+    ...layout,
+    fields: layout.fields.filter((each) => each.field !== field),
+    ...(isDiscussionField(field) && {
+      noDiscussion: [...new Set([...(layout.noDiscussion ?? []), field])],
+    }),
+  };
+  return source && source.id !== "discussion"
+    ? dissolveLoneTab(next, { id: source.id, tabs: source.tabs })
+    : next;
 }
 
 export function isIssueLayoutTab(
@@ -745,6 +772,11 @@ export const issueLayoutSchema = z.preprocess(
         .partialRecord(z.custom<IssueLayoutTab>(isTabId), z.string().max(64))
         .optional()
         .catch(undefined),
+      noDiscussion: z
+        .array(z.enum(DISCUSSION_FIELDS))
+        .max(DISCUSSION_FIELDS.length)
+        .optional()
+        .catch(undefined),
     })
     .refine(
       ({ fields }) =>
@@ -759,6 +791,7 @@ export const issueLayoutSchema = z.preprocess(
         tabIcons,
         propertyGroups,
         tabLooks,
+        noDiscussion,
       }): IssueLayout => {
         const all = [
           ...(!fields.some(({ field }) => field === "title")
@@ -776,10 +809,18 @@ export const issueLayoutSchema = z.preprocess(
             ),
           })),
           ...DEFAULT_DISCUSSION_FIELDS.filter(
-            (entry) => !fields.some(({ field }) => field === entry.field),
+            (entry) =>
+              !noDiscussion?.includes(entry.field) &&
+              !fields.some(({ field }) => field === entry.field),
           ),
         ];
         return normalizeIssuePropertyGroups({
+          ...(() => {
+            const gone = [...new Set(noDiscussion)].filter(
+              (field) => !fields.some((entry) => entry.field === field),
+            );
+            return gone.length ? { noDiscussion: gone } : {};
+          })(),
           ...(tabLooks && {
             tabLooks: Object.fromEntries(
               Object.entries(tabLooks).flatMap(([id, look]) => {
@@ -830,6 +871,9 @@ export type IssueLayout = {
   tabIcons?: Partial<Record<IssueLayoutTab, IssueGroupIcon>>;
   propertyGroups?: Record<string, IssuePropertyGroup>;
   tabLooks?: Record<string, IssueTabGroupLook>;
+  /** Comments and activity the layout has taken away; every other layout
+   *  has them. */
+  noDiscussion?: DiscussionField[];
 };
 
 export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
@@ -886,7 +930,8 @@ export function isIssueLayoutFieldVisible(
   return (
     isIssueDivider(field) ||
     isIssueMetaField(field) ||
-    isProtectedIssueLayoutField(field) ||
+    field === "title" ||
+    isDiscussionField(field) ||
     visibleFields.has(field === "subIssues" ? "relations" : field)
   );
 }
@@ -1175,6 +1220,77 @@ export function moveIssueTabToGroup(
   return dissolveLoneTab(next, left);
 }
 
+/**
+ * The discussion (comments, activity and the tabs added to them) is an
+ * implicit group below the grid. While arranging it is a group like any other:
+ * it stands where its widgets are, last as before, and keeps its look.
+ * Nothing is written until the layout is saved.
+ */
+export function withDiscussionGroup(layout: IssueLayout): IssueLayout {
+  const discussion = issueLayoutTabGroups(layout).find(
+    ({ id }) => id === "discussion",
+  );
+  if (!discussion || discussion.tabs.length < 2) return layout;
+  const id = discussion.tabs[0];
+  const inGroup = ({ region }: IssueLayout["fields"][number]) =>
+    isIssueLayoutTab(region) && discussion.tabs.includes(region);
+  const { discussion: look, ...tabLooks } = layout.tabLooks ?? {};
+  return {
+    ...layout,
+    fields: [
+      ...layout.fields.filter((entry) => !inGroup(entry)),
+      ...layout.fields.filter(inGroup),
+    ],
+    tabGroups: { ...compactIssueTabGroups(layout), [id]: discussion.tabs },
+    ...((look || Object.keys(tabLooks).length) && {
+      tabLooks: look ? { ...tabLooks, [id]: look } : tabLooks,
+    }),
+  };
+}
+
+/** Breaks a tab group up: the widgets of its tabs land in the main column
+ * where the group stood, in tab order. */
+export function dissolveIssueTabGroup(
+  layout: IssueLayout,
+  groupId: IssueLayoutTab,
+): IssueLayout {
+  const group = issueLayoutTabGroups(layout).find(({ id }) => id === groupId);
+  if (!group) return layout;
+  const members = group.tabs.flatMap((tab) =>
+    layout.fields.filter(({ region }) => region === tab),
+  );
+  const first = layout.fields.findIndex((entry) => members.includes(entry));
+  const fields = layout.fields.filter((entry) => !members.includes(entry));
+  fields.splice(
+    first < 0 ? fields.length : first,
+    0,
+    ...members.map((entry) => ({ ...entry, region: "main" as const })),
+  );
+  const without = <T>(record: Record<string, T> | undefined, keys: string[]) =>
+    record
+      ? Object.fromEntries(
+          Object.entries(record).filter(([key]) => !keys.includes(key)),
+        )
+      : undefined;
+  const { tabGroups, tabLooks, tabNames, tabIcons, tabOrder, ...base } = layout;
+  const gone = [groupId, ...group.tabs];
+  const nextGroups = without(tabGroups, [groupId]);
+  const nextLooks = without(tabLooks, [groupId]);
+  const nextNames = without(tabNames, gone);
+  const nextIcons = without(tabIcons, gone);
+  return normalizeIssuePropertyGroups({
+    ...base,
+    fields,
+    ...(nextGroups && { tabGroups: nextGroups }),
+    ...(nextLooks && Object.keys(nextLooks).length && { tabLooks: nextLooks }),
+    ...(nextNames && Object.keys(nextNames).length && { tabNames: nextNames }),
+    ...(nextIcons && Object.keys(nextIcons).length && { tabIcons: nextIcons }),
+    ...(tabOrder && {
+      tabOrder: tabOrder.filter((tab) => !gone.includes(tab)),
+    }),
+  });
+}
+
 export function moveIssueLayoutTab(
   layout: IssueLayout,
   tab: IssueLayoutTab,
@@ -1266,6 +1382,9 @@ function placeRestoredField(
 }
 
 export function sameIssueLayout(a: IssueLayout, b: IssueLayout): boolean {
+  // The discussion counts as the group it becomes while arranging.
+  a = withDiscussionGroup(a);
+  b = withDiscussionGroup(b);
   const aTabs = issueLayoutTabs(a);
   const groups = (layout: IssueLayout) =>
     issueLayoutTabGroups(layout)

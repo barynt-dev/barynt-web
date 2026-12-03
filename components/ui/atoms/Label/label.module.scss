@@ -109,6 +109,13 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+
+  /* An icon in front of the name (the relation kinds) keeps the chip's gap. */
+  &:has(> svg) {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+  }
 }
 
 /* The dot is the same size everywhere: it carries the label's color, not a

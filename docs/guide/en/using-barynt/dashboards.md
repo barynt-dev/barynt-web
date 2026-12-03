@@ -37,7 +37,7 @@ Two switches at the top control everything on the page:
 
 ## More widgets
 
-Click **Edit**, then **Add widget** to open the gallery. You can search it, and every entry shows a live preview with your own numbers.
+Click **Customize**, then **Add widget** to open the gallery. You can search it, and every entry shows a live preview with your own numbers.
 
 | Group | Widgets |
 | --- | --- |
@@ -51,7 +51,7 @@ Most widgets can have their **own filter** on top of the dashboard's, so one til
 
 ## Making it yours
 
-Click **Edit** at the top right, or press and hold a widget for about a second. You can now:
+Click **Customize** at the top right, or press and hold a widget for about a second. You can now:
 
 - **Drag** a widget to a new place.
 - Change its **size** with the small buttons beneath it: **S**, **M**, **L**, **T** (tall), **XL** or **W** (full width).

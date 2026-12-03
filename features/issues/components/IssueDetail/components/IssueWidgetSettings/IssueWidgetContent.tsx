@@ -29,6 +29,7 @@ import {
   ISSUE_LABEL_SHAPES,
   ISSUE_LABEL_SIZES,
   ISSUE_LABEL_SYMBOLS,
+  ISSUE_LINK_STYLES,
   ISSUE_LINKS_MAX,
   ISSUE_LIST_MATCHES,
   ISSUE_LIST_SIZES,
@@ -50,8 +51,11 @@ import {
   issueListSources,
   issueListStyle,
 } from "@/features/issues/issue-widgets";
+import type { IssueComposerData } from "@/features/issues/types";
+import { hostOf } from "@/lib/richtext/link";
 import issueStyles from "../../issueDetail.module.scss";
 import styles from "./issueWidgetSettings.module.scss";
+import { NoticeSettings } from "./NoticeSettings";
 
 /** What each of `ISSUE_NOTE_ICONS` is called, in the same order. */
 const NOTE_ICON_NAMES = [
@@ -87,6 +91,8 @@ interface Props {
   grouped?: boolean;
   /** Labels shown as a summary (half width, in a group): small chips. */
   summary?: boolean;
+  /** The workspace's statuses, people and labels, for a notice's rules. */
+  data?: IssueComposerData;
 }
 
 /** The part of a widget's settings that is its content. */
@@ -96,6 +102,7 @@ export function IssueWidgetContent({
   onChange,
   grouped = false,
   summary = false,
+  data,
 }: Props) {
   const t = useTranslations("issueWidgets");
   // The modal keeps its own copy, as the settings around it do.
@@ -110,7 +117,9 @@ export function IssueWidgetContent({
   );
 
   /** A new note is there to be written: straight into its text, once. */
-  const emptyNote = useRef(kind === "note" && !value?.text);
+  const emptyNote = useRef(
+    (kind === "note" || kind === "notice") && !value?.text,
+  );
   const focusEmptyNote = (element: HTMLTextAreaElement | null) => {
     if (!element || !emptyNote.current) return;
     emptyNote.current = false;
@@ -522,6 +531,15 @@ export function IssueWidgetContent({
         </>
       );
     }
+    case "notice":
+      return (
+        <NoticeSettings
+          config={config}
+          set={set}
+          data={data}
+          focusText={focusEmptyNote}
+        />
+      );
     case "note": {
       const noteStyle = config.noteStyle ?? "plain";
       const length = config.text?.length ?? 0;
@@ -589,48 +607,116 @@ export function IssueWidgetContent({
         </>
       );
     }
-    case "links":
+    case "links": {
+      const seen = new Set<string>();
+      const state = links.map((link) => {
+        const normalized = normalizeLinkUrl(link.url);
+        const double = !!normalized && seen.has(normalized);
+        if (normalized) seen.add(normalized);
+        return { link, normalized, double };
+      });
+      const move = (index: number, by: -1 | 1) => {
+        const next = [...links];
+        const [item] = next.splice(index, 1);
+        next.splice(index + by, 0, item);
+        editLinks(next);
+      };
       return (
         <>
           {viewChoice}
+          {choice(
+            t("linkStyle"),
+            config.linkStyle ?? "tiles",
+            ISSUE_LINK_STYLES,
+            (option) => t(`linkStyle_${option}`),
+            // Tiles are the default, so they aren't stored.
+            (style) =>
+              set({ linkStyle: style === "tiles" ? undefined : style }),
+          )}
           <fieldset className={styles.group}>
             <legend className={styles.label}>{t("name_links")}</legend>
-            {links.map((link) => {
+            {state.map(({ link, normalized, double }, index) => {
               const change = (patch: Partial<typeof link>) =>
                 editLinks(
                   links.map((other) =>
                     other.id === link.id ? { ...other, ...patch } : other,
                   ),
                 );
+              const typed = !!link.url.trim();
               return (
-                <div key={link.id} className={styles.link}>
-                  <input
-                    className={styles.input}
-                    value={link.label}
-                    maxLength={60}
-                    placeholder={t("linkLabel")}
-                    aria-label={t("linkLabel")}
-                    onChange={(event) => change({ label: event.target.value })}
-                  />
-                  <input
-                    className={styles.input}
-                    value={link.url}
-                    inputMode="url"
-                    placeholder={t("linkUrl")}
-                    aria-label={t("linkUrl")}
-                    aria-invalid={!!link.url && !normalizeLinkUrl(link.url)}
-                    onChange={(event) => change({ url: event.target.value })}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<Icon icon="lucide:x" width={14} />}
-                    aria-label={t("removeLink")}
-                    title={t("removeLink")}
-                    onClick={() =>
-                      editLinks(links.filter((other) => other.id !== link.id))
-                    }
-                  />
+                <div key={link.id} className={styles.linkRow}>
+                  <div className={styles.link}>
+                    <input
+                      className={styles.input}
+                      value={link.label}
+                      maxLength={60}
+                      placeholder={t("linkLabel")}
+                      aria-label={t("linkLabel")}
+                      onChange={(event) =>
+                        change({ label: event.target.value })
+                      }
+                    />
+                    <input
+                      className={styles.input}
+                      value={link.url}
+                      inputMode="url"
+                      placeholder={t("linkUrl")}
+                      aria-label={t("linkUrl")}
+                      aria-invalid={(typed && !normalized) || double}
+                      onChange={(event) => change({ url: event.target.value })}
+                      // "figma.com" becomes the address that is stored.
+                      onBlur={() => normalized && change({ url: normalized })}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<Icon icon="lucide:x" width={14} />}
+                      aria-label={t("removeLink")}
+                      title={t("removeLink")}
+                      onClick={() =>
+                        editLinks(links.filter((other) => other.id !== link.id))
+                      }
+                    />
+                  </div>
+                  <div className={styles.linkCheck}>
+                    {typed ? (
+                      normalized && !double ? (
+                        <span data-ok>
+                          <Icon icon="lucide:circle-check" width={13} />
+                          {t("linkOk", { host: hostOf(normalized) })}
+                        </span>
+                      ) : (
+                        <span data-bad>
+                          <Icon icon="lucide:circle-alert" width={13} />
+                          {t(normalized ? "linkDouble" : "linkBad")}
+                        </span>
+                      )
+                    ) : (
+                      <span>{t("linkNoLabel")}</span>
+                    )}
+                    {links.length > 1 && (
+                      <span className={styles.linkMove}>
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          aria-label={t("linkUp")}
+                          title={t("linkUp")}
+                          onClick={() => move(index, -1)}
+                        >
+                          <Icon icon="lucide:chevron-up" width={14} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === links.length - 1}
+                          aria-label={t("linkDown")}
+                          title={t("linkDown")}
+                          onClick={() => move(index, 1)}
+                        >
+                          <Icon icon="lucide:chevron-down" width={14} />
+                        </button>
+                      </span>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -654,8 +740,25 @@ export function IssueWidgetContent({
               </Button>
             )}
           </fieldset>
+          <fieldset className={styles.group}>
+            <Switch
+              checked={!config.noFavicon}
+              // On is the default, so only off is stored.
+              onChange={(on) => set({ noFavicon: on ? undefined : true })}
+              label={t("linkFavicon")}
+            />
+            {!config.noFavicon && (
+              <p className={styles.noticeHint}>{t("linkFaviconHint")}</p>
+            )}
+            <Switch
+              checked={config.linkHost ?? false}
+              onChange={(on) => set({ linkHost: on || undefined })}
+              label={t("linkHost")}
+            />
+          </fieldset>
         </>
       );
+    }
     case "embed":
       return (
         <>

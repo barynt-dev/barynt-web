@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
+import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import {
   DEFAULT_ISSUE_LAYOUT,
   ISSUE_LAYOUT_VARIANTS,
@@ -12,6 +13,7 @@ import {
   type IssueLayoutVariant,
   normalizeIssuePropertyGroups,
   sameIssueLayout,
+  withDiscussionGroup,
 } from "@/features/issues/issue-layout";
 import {
   loadIssueLayout,
@@ -58,6 +60,8 @@ export function useIssueLayout(
   const [failed, setFailed] = useState<string>();
   /** Unsaved changes, one per project and version (`draftKey`). */
   const [drafts, setDrafts] = useState<Record<string, IssueLayout>>({});
+  /** Widgets without content show examples while arranging. */
+  const [examples, setExamples] = useState(true);
   const [pending, startTransition] = useTransition();
   /** Edit mode, as on the dashboard: only there widgets move and change. It
    *  belongs to the screen it was started on; `preview` is the other version,
@@ -94,7 +98,9 @@ export function useIssueLayout(
       ? stored.result
       : (initial ?? layoutCache.get(projectId) ?? null);
   const savedLayout = saved?.layouts[variant];
-  const layout = drafts[draftKey(variant)] ?? savedLayout;
+  const layout =
+    drafts[draftKey(variant)] ??
+    (session && savedLayout ? withDiscussionGroup(savedLayout) : savedLayout);
   /** The versions with changes of their own, whichever is on screen. */
   const changed = ISSUE_LAYOUT_VARIANTS.filter((each) => {
     const draft = drafts[draftKey(each)];
@@ -128,6 +134,8 @@ export function useIssueLayout(
     loading: !saved && failed !== projectId,
     pending,
     editing: !!layout && !!session,
+    examples,
+    setExamples,
     start: () => setEditSession({ key: draftKey(screen) }),
     /** Leaves edit mode and throws unsaved changes away. */
     cancel: stop,
@@ -141,7 +149,7 @@ export function useIssueLayout(
         // Every change passes through here, so removing the last member of
         // a property group (or any other edit) can't leave a broken group.
         [key]: normalizeIssuePropertyGroups(
-          update(current[key] ?? savedLayout),
+          update(current[key] ?? withDiscussionGroup(savedLayout)),
         ),
       }));
     },
@@ -262,6 +270,17 @@ export function IssueLayoutEditBar({
         issue={issue}
         data={data}
       />
+      <span className={styles.issueLayoutHint}>
+        {t("issueLayout.hintEdit")}
+      </span>
+      <span className={styles.issueLayoutSpacer} />
+      <span title={t("issueLayout.examplesHint")}>
+        <Switch
+          checked={controls.examples}
+          onChange={controls.setExamples}
+          label={t("issueLayout.examples")}
+        />
+      </span>
       {controls.dirty && (
         <span className={styles.issueLayoutBadge} role="status">
           {t("views.unsaved")}
@@ -277,8 +296,9 @@ export function IssueLayoutEditBar({
       </Button>
       {controls.permissions?.project && (
         <Button
-          variant="outline"
+          variant="elevated"
           size="sm"
+          icon={<Icon icon="lucide:folder" width={14} />}
           disabled={controls.pending}
           onClick={() => controls.save("project")}
         >
@@ -287,8 +307,9 @@ export function IssueLayoutEditBar({
       )}
       {controls.permissions?.workspace && (
         <Button
-          variant="outline"
+          variant="elevated"
           size="sm"
+          icon={<Icon icon="lucide:users" width={14} />}
           disabled={controls.pending}
           onClick={() => controls.save("workspace")}
         >
@@ -326,7 +347,7 @@ function IssueLayoutAddButton({
   if (!layout) return null;
   return (
     <Button
-      variant="outline"
+      variant="primary"
       size="sm"
       className={styles.issueLayoutAdd}
       disabled={controls.pending}

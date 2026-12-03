@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { RichText } from "@/components/ui/atoms/RichText/RichText";
 import { setIssueParent } from "@/features/issues/actions";
@@ -12,6 +12,10 @@ import {
   TypeIcon,
 } from "@/features/issues/components/IssueIcons/IssueIcons";
 import { useIssueOpen } from "@/features/issues/issue-links";
+import {
+  noticeFingerprint,
+  noticeVerdict,
+} from "@/features/issues/issue-notice";
 import {
   type IssueListRow,
   loadIssueWidgetList,
@@ -29,14 +33,18 @@ import {
   issueAddedKind,
   issueListSources,
   issueListStyle,
+  issueRowView,
+  NOTICE_TONE_ICONS,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import { Link } from "@/i18n/navigation";
 import { fromMarkdown } from "@/lib/richtext";
+import { faviconOf, hostOf } from "@/lib/richtext/link";
 import { isClosedCategory } from "@/lib/status-category";
 import { useUI } from "@/lib/ui-store";
 import { fullName } from "@/lib/utils/string";
 import type { IssueDetail, LinkedIssue } from "@/types";
+import { sampleIssue } from "../IssueAddWidget/sampleIssue";
 import { useCardCollapse } from "../useCardCollapse";
 import styles from "./issueExtraWidget.module.scss";
 
@@ -47,6 +55,9 @@ interface Props {
   data: IssueComposerData;
   /** Brings the issue up to date after the widget changed it. */
   onRefresh?: () => void | Promise<void>;
+  /** Arranging: a widget with nothing to show shows an example instead, so
+   *  it can be sized and coloured. */
+  examples?: boolean;
   /** In the widget gallery: shown instead of asking the server. */
   preview?: {
     list: { rows: IssueListRow[]; total: number };
@@ -68,8 +79,42 @@ export function IssueExtraWidget({
   data,
   onRefresh,
   preview,
+  examples,
 }: Props) {
+  const t = useTranslations("issueWidgets");
+  const tw = useTranslations("widgets");
   const kind = issueAddedKind(field);
+  if (examples && hasNothingToShow(kind, issue, data, config)) {
+    const sample = sampleIssue(
+      issue,
+      data,
+      ([0, 1, 2, 3, 4, 5] as const).map((i) => tw(`sampleTitle_${i}`)),
+    );
+    const sampleConfig =
+      kind === "links"
+        ? {
+            ...config,
+            links: [
+              { label: t("sampleLink_1"), url: "https://example.com/" },
+              { label: t("sampleLink_2"), url: "https://example.com/" },
+            ],
+          }
+        : config;
+    return (
+      <div className={styles.example}>
+        <IssueExtraWidget
+          field={field}
+          config={sampleConfig}
+          issue={sample}
+          data={data}
+        />
+        <p className={styles.exampleWhy}>
+          <span>{t("exampleBadge")}</span>
+          {t(`exampleWhy_${kind}` as "exampleWhy_links")}
+        </p>
+      </div>
+    );
+  }
   switch (kind) {
     case "progress":
       return <Progress issue={issue} data={data} config={config} />;
@@ -101,10 +146,20 @@ export function IssueExtraWidget({
       return <People issue={issue} data={data} config={config} />;
     case "family":
       return <Family issue={issue} data={data} />;
+    case "notice":
+      return (
+        <Notice
+          field={field}
+          config={config}
+          issue={issue}
+          data={data}
+          preview={!!preview}
+        />
+      );
     case "note":
       return <Note config={config} />;
     case "links":
-      return <Links links={config?.links} />;
+      return <Links config={config} />;
     case "embed":
       return <Embed config={config} />;
     case "issues":
@@ -128,6 +183,32 @@ export function IssueExtraWidget({
 }
 
 type IssueProps = Pick<Props, "issue" | "data">;
+
+/** Whether the widget would be left out of the page for want of content. */
+function hasNothingToShow(
+  kind: ReturnType<typeof issueAddedKind>,
+  issue: IssueDetail,
+  data: IssueComposerData,
+  config: IssueWidgetConfig | undefined,
+): boolean {
+  switch (kind) {
+    case "blockers":
+      return !issue.relations.some(
+        (relation) =>
+          relation.type === "BLOCKS" && !isClosed(data, relation.issue.status),
+      );
+    case "parent":
+      return !issue.parent;
+    case "links":
+      return !config?.links?.length;
+    case "progress":
+      return issue.children.length === 0;
+    case "countdown":
+      return issue.dueDate === null;
+    default:
+      return false;
+  }
+}
 
 function Empty({ children }: { children: string }) {
   return (
@@ -1141,21 +1222,216 @@ function Note({ config }: { config: IssueWidgetConfig | undefined }) {
   );
 }
 
-function Links({ links }: { links: IssueWidgetConfig["links"] }) {
+/**
+ * A notice every issue of the layout can carry — a banner like the blockers',
+ * a card, or plain text — shown only where its rules hold, until its date,
+ * and unless someone closed it. Whatever hides it stays in view while the
+ * layout is arranged, with the reason (`noticeWhy` is for that only).
+ */
+function Notice({
+  field,
+  config,
+  issue,
+  data,
+  preview,
+}: IssueProps & {
+  field: IssueAddedField;
+  config: IssueWidgetConfig | undefined;
+  preview?: boolean;
+}) {
   const t = useTranslations("issueWidgets");
-  if (!links?.length) return <Empty>{t("setUp")}</Empty>;
+  const fold = useCardCollapse();
+  const key = `barynt:notice:${issue.id}:${field}:${noticeFingerprint(config)}`;
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    try {
+      setDismissed(localStorage.getItem(key) === "1");
+    } catch {
+      // Storage can be blocked: the notice just stays.
+    }
+  }, [key]);
+  const remember = (on: boolean) => {
+    setDismissed(on);
+    try {
+      if (on) localStorage.setItem(key, "1");
+      else localStorage.removeItem(key);
+    } catch {
+      // As above.
+    }
+  };
+
+  const text = config?.text?.trim();
+  const headline = config?.headline?.trim();
+  if (!text && !headline) return <Empty>{t("noticeEmpty")}</Empty>;
+
+  const tone = config?.tone ?? "info";
+  const view = issueRowView(field, config);
+  const icon = config?.noteIcon ?? NOTICE_TONE_ICONS[tone];
+  const verdict = noticeVerdict(
+    config,
+    issue,
+    {
+      categories: new Map(data.statuses.map((s) => [s.id, s.category])),
+      now: Date.now(),
+    },
+    new Date().toLocaleDateString("sv-SE"),
+  );
+  const why = preview
+    ? undefined
+    : dismissed
+      ? "noticeHiddenDismissed"
+      : (
+          {
+            show: undefined,
+            rules: "noticeHidden",
+            until: "noticeHiddenUntil",
+            closed: "noticeHiddenClosed",
+          } as const
+        )[verdict];
+
+  const body = text && (
+    <RichText value={fromMarkdown(text)} className={styles.noticeText} />
+  );
+  const button = config?.button?.label.trim() && (
+    <a
+      className={styles.bannerAction}
+      href={config.button.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {config.button.label}
+    </a>
+  );
+  const close = config?.dismissible && !preview && (
+    <button
+      type="button"
+      className={styles.unlink}
+      aria-label={t("noticeDismiss")}
+      title={t("noticeDismiss")}
+      onClick={() => remember(true)}
+    >
+      <Icon icon="lucide:x" width={14} aria-hidden="true" />
+    </button>
+  );
+
+  const notice =
+    view === "card" ? (
+      <section
+        className={styles.blockerCard}
+        data-tone={tone}
+        {...fold.section}
+      >
+        <header {...fold.head}>
+          <span className={styles.blockerTile} aria-hidden="true">
+            <Icon icon={icon} width={20} />
+          </span>
+          <div>
+            <h4>{headline || t(`tone_${tone}`)}</h4>
+          </div>
+          {close}
+          {fold.toggle}
+        </header>
+        {(body || button) && (
+          <div className={styles.noticeBody}>
+            {body}
+            {button}
+          </div>
+        )}
+      </section>
+    ) : view === "banner" ? (
+      <div className={styles.blockerBanner} data-tone={tone}>
+        <div className={styles.bannerLine} data-notice>
+          <Icon icon={icon} width={18} aria-hidden="true" />
+          <div className={styles.noticeBody}>
+            {headline && <b className={styles.noticeHeadline}>{headline}</b>}
+            {body}
+          </div>
+          {button}
+          {close}
+        </div>
+      </div>
+    ) : (
+      <div className={styles.noticeStandard} data-tone={tone}>
+        <Icon icon={icon} width={18} aria-hidden="true" />
+        <div className={styles.noticeBody}>
+          {headline && <b className={styles.noticeHeadline}>{headline}</b>}
+          {body}
+          {button}
+        </div>
+        {close}
+      </div>
+    );
+
+  if (!why) return notice;
   return (
-    <ul className={styles.links}>
-      {links.map((link, index) => (
-        // Two links may well share an address.
-        // biome-ignore lint/suspicious/noArrayIndexKey: a static list
-        <li key={index}>
-          <a href={link.url} target="_blank" rel="noopener noreferrer">
-            <span>{link.label || new URL(link.url).hostname}</span>
-            <Icon icon="lucide:external-link" width={13} aria-hidden="true" />
-          </a>
-        </li>
-      ))}
+    <>
+      <div className={styles.noticeOff} data-notice-off>
+        {notice}
+      </div>
+      <p className={styles.noticeWhy} data-widget-empty>
+        {t(why)}
+        {dismissed && (
+          <button type="button" onClick={() => remember(false)}>
+            {t("noticeRestore")}
+          </button>
+        )}
+      </p>
+    </>
+  );
+}
+
+/**
+ * The layout's links: tiles, rows or chips, each with its site's icon (the
+ * site's own `/favicon.ico`, with a globe where it has none) and, if asked,
+ * its address under the name. Only plain web addresses get here — the
+ * schema drops anything else — and every one opens in a tab of its own.
+ */
+function Links({ config }: { config: IssueWidgetConfig | undefined }) {
+  const t = useTranslations("issueWidgets");
+  const links = config?.links;
+  if (!links?.length) return <Empty>{t("setUp")}</Empty>;
+  const style = config?.linkStyle ?? "tiles";
+  return (
+    <ul className={styles.links} data-style={style}>
+      {links.map((link, index) => {
+        const host = hostOf(link.url);
+        const favicon = config?.noFavicon ? null : faviconOf(link.url);
+        return (
+          // Two links may well share an address.
+          // biome-ignore lint/suspicious/noArrayIndexKey: a static list
+          <li key={index}>
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t("linkOpens", { host })}
+            >
+              {!config?.noFavicon && (
+                <span
+                  className={styles.linkIcon}
+                  // The favicon lies over the globe: where a site has none
+                  // the globe stays.
+                  style={
+                    favicon
+                      ? ({ "--favicon": `url("${favicon}")` } as CSSProperties)
+                      : undefined
+                  }
+                  aria-hidden="true"
+                />
+              )}
+              <span className={styles.linkText}>
+                <b>{link.label || host}</b>
+                {config?.linkHost && link.label && <small>{host}</small>}
+              </span>
+              <Icon
+                icon="lucide:arrow-up-right"
+                width={14}
+                aria-hidden="true"
+              />
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }

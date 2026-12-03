@@ -177,7 +177,12 @@ export function IssueWidgetPreview({
       view,
       warn,
       ...(listStyle === "classic" && view !== "banner" && { list: listStyle }),
-      text: t("issueWidgets.sampleNote"),
+      ...(kind === "notice"
+        ? {
+            headline: t("issueWidgets.sampleNoticeHeadline"),
+            text: t("issueWidgets.sampleNoticeText"),
+          }
+        : { text: t("issueWidgets.sampleNote") }),
       links: ["sampleLink_1", "sampleLink_2"].map((key) => ({
         label: t(`issueWidgets.${key as "sampleLink_1"}`),
         url: "https://example.com/",
