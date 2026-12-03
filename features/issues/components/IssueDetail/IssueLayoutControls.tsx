@@ -10,6 +10,7 @@ import {
   DEFAULT_ISSUE_LAYOUT,
   ISSUE_LAYOUT_VARIANTS,
   type IssueLayout,
+  type IssueLayoutField,
   type IssueLayoutVariant,
   normalizeIssuePropertyGroups,
   sameIssueLayout,
@@ -26,7 +27,7 @@ import { useHasOpenModal, useModal } from "@/lib/context";
 import { useUI } from "@/lib/ui-store";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
-import { IssueAddWidget } from "./components/IssueAddWidget/IssueAddWidget";
+import { IssueWidgetPanel } from "./components/IssueAddWidget/IssueWidgetPanel";
 import styles from "./issueDetail.module.scss";
 
 type LoadedIssueLayout = NonNullable<
@@ -283,7 +284,7 @@ export function IssueLayoutEditBar({
   data: IssueComposerData;
 }) {
   const t = useTranslations();
-  const openAdd = useOpenAddWidget(controls, visibleFields, issue, data);
+  const [panelOpen, setPanelOpen] = useState(false);
   const hasOpenModal = useHasOpenModal();
   if (!controls.editing) return null;
   const items = [
@@ -325,12 +326,27 @@ export function IssueLayoutEditBar({
   ];
   return (
     <div className={styles.issueLayoutBar}>
+      {controls.layout && (
+        <IssueWidgetPanel
+          open={panelOpen}
+          onClose={() => setPanelOpen(false)}
+          layout={controls.layout}
+          saved={controls.savedLayout}
+          visibleFields={visibleFields}
+          issue={issue}
+          data={data}
+          onAdd={(update, added) => {
+            controls.change(update);
+            revealAddedWidget(added);
+          }}
+        />
+      )}
       <EditBar
         compact={compact}
         add={{
           label: t("issueLayout.restore"),
           shortLabel: t("issueLayout.addShort"),
-          run: openAdd,
+          run: () => setPanelOpen(true),
         }}
         // Which of the two versions is being arranged: a wide screen picks,
         // the side panel and a phone only have their own.
@@ -396,53 +412,18 @@ export function IssueLayoutEditBar({
   );
 }
 
-/** Opens the window that adds widgets, see `IssueAddWidget`. */
-function useOpenAddWidget(
-  controls: IssueLayoutControls,
-  visibleFields: Set<DetailFieldKey>,
-  issue: IssueDetail,
-  data: IssueComposerData,
-) {
-  const { openModal } = useModal();
-  const isPhone = useMediaQuery(PHONE_QUERY);
-  return () => {
-    const layout = controls.layout;
-    if (!layout) return;
-    openModal(
-      ({ close }) => (
-        <IssueAddWidget
-          layout={layout}
-          saved={controls.savedLayout}
-          visibleFields={visibleFields}
-          issue={issue}
-          data={data}
-          sheet={isPhone}
-          onAdd={(update, added) => {
-            controls.change(update);
-            // The new widget may sit further down than the screen. One
-            // that is nothing without content (a note, links, a page to
-            // embed) opens its settings right away: saved empty, it
-            // would not show at all.
-            setTimeout(() => {
-              const widget = [
-                ...document.querySelectorAll<HTMLElement>(
-                  `[data-layout-field="${added}"]`,
-                ),
-              ].at(-1);
-              widget?.scrollIntoView({ block: "nearest" });
-              if (
-                issueCustomKind(added) &&
-                widget?.querySelector("[data-widget-empty]")
-              )
-                widget
-                  .querySelector<HTMLElement>("[data-layout-cover]")
-                  ?.click();
-            }, 50);
-          }}
-          close={close}
-        />
+/** Brings a freshly added widget into view. One that is nothing without
+ *  content (a note, links, a page to embed) opens its settings right away:
+ *  saved empty, it would not show at all. */
+function revealAddedWidget(added: IssueLayoutField) {
+  setTimeout(() => {
+    const widget = [
+      ...document.querySelectorAll<HTMLElement>(
+        `[data-layout-field="${added}"]`,
       ),
-      isPhone ? { placement: "bottom" } : { width: 1180, centered: true },
-    );
-  };
+    ].at(-1);
+    widget?.scrollIntoView({ block: "nearest" });
+    if (issueCustomKind(added) && widget?.querySelector("[data-widget-empty]"))
+      widget.querySelector<HTMLElement>("[data-layout-cover]")?.click();
+  }, 50);
 }

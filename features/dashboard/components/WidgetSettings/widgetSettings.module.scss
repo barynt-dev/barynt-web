@@ -15,6 +15,12 @@
   border: 0;
 }
 
+/* A fieldset's legend isn't a flex item, so the gap doesn't reach it: it
+   gets its own space above what it names (and the ring of a picked choice). */
+fieldset.field > legend {
+  margin-bottom: 0.625rem;
+}
+
 .label {
   padding: 0;
   font-size: var(--text-xs);
@@ -318,16 +324,6 @@
   color: var(--neutral-ink);
 }
 
-/* Up to six parts: they wrap instead of scrolling out of the panel. */
-.colorParts [role="radiogroup"] {
-  flex-wrap: wrap;
-  height: auto;
-
-  > * {
-    min-height: calc(var(--control-h) - 0.5rem);
-  }
-}
-
 .opacity {
   margin-block-start: 0.75rem;
   display: grid;
@@ -350,4 +346,37 @@
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* "More options": the settings the add panel folds away. */
+.more {
+  border-top: 1px solid var(--outline-variant);
+  padding-top: 0.75rem;
+
+  > summary {
+    cursor: pointer;
+    list-style: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--on-surface-variant);
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::before {
+      content: "▸ ";
+    }
+  }
+
+  &[open] > summary::before {
+    content: "▾ ";
+  }
+}
+
+.moreBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0.75rem;
 }

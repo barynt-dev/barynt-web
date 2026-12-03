@@ -2657,16 +2657,17 @@
 }
 
 /* Room for the buttons that move up into the header line. */
-.issueLayoutField[data-widget-headed][data-layout-field="labels"]:not(
-    [data-layout-placement="group"]
-  )
+.issueLayoutField[data-widget-headed]:is(
+    [data-layout-field="labels"],
+    [data-layout-as="labels"]
+  ):not([data-layout-placement="group"])
   > .issueWidgetHead {
   padding-inline-end: 1.75rem;
 }
 
 .issueLayoutField[data-widget-headed]:is(
-    [data-layout-field="subIssues"],
-    [data-layout-field="relations"]
+    :is([data-layout-field="subIssues"], [data-layout-as="subIssues"]),
+    :is([data-layout-field="relations"], [data-layout-as="relations"])
   )
   > .issueWidgetHead {
   padding-inline-end: 5.5rem;
@@ -2910,13 +2911,13 @@
     [data-layout-tab-labeled],
     [data-widget-headed],
     [data-widget-card]
-  ):not([data-layout-field="relations"])
+  ):not(:is([data-layout-field="relations"], [data-layout-as="relations"]))
   .sectionHead
   > .sectionTitle,
-.issueLayoutField[data-layout-field="relations"]:is(
-    [data-layout-tab-labeled],
-    [data-widget-headed]
-  )
+.issueLayoutField:is(
+    [data-layout-field="relations"],
+    [data-layout-as="relations"]
+  ):is([data-layout-tab-labeled], [data-widget-headed])
   .sectionHead
   > [data-layout-relationship-title] {
   @include bp.sr-only;
@@ -2926,13 +2927,13 @@
     [data-layout-tab-labeled],
     [data-widget-headed],
     [data-widget-card]
-  ):not([data-layout-field="relations"])
+  ):not(:is([data-layout-field="relations"], [data-layout-as="relations"]))
   .sectionHead
   > svg[aria-hidden="true"],
-.issueLayoutField[data-layout-field="relations"]:is(
-    [data-layout-tab-labeled],
-    [data-widget-headed]
-  )
+.issueLayoutField:is(
+    [data-layout-field="relations"],
+    [data-layout-as="relations"]
+  ):is([data-layout-tab-labeled], [data-widget-headed])
   .sectionHead:has(> [data-layout-relationship-title])
   > svg[aria-hidden="true"] {
   display: none;
@@ -2948,10 +2949,10 @@
     [data-widget-headed],
     [data-widget-card]
   ):is(
-    [data-layout-field="description"],
-    [data-layout-field="attachments"],
-    [data-layout-field="comments"],
-    [data-layout-field="activity"]
+    :is([data-layout-field="description"], [data-layout-as="description"]),
+    :is([data-layout-field="attachments"], [data-layout-as="attachments"]),
+    :is([data-layout-field="comments"], [data-layout-as="comments"]),
+    :is([data-layout-field="activity"], [data-layout-as="activity"])
   )
   .sectionHead:not(:has(button)) {
   position: absolute;
@@ -3715,7 +3716,7 @@
   [data-layout-placement="sidebar"],
   [data-widget-card],
   [data-layout-field="details"],
-  [data-layout-field="labels"]
+  :is([data-layout-field="labels"], [data-layout-as="labels"])
 ) {
   .row :is(.valueBtn, .value) {
     gap: 0.625rem;
@@ -3727,7 +3728,10 @@
     }
   }
 
-  &:is([data-layout-field="storyPoints"], [data-layout-field="estimateHours"])
+  &:is(
+      :is([data-layout-field="storyPoints"], [data-layout-as="storyPoints"]),
+      :is([data-layout-field="estimateHours"], [data-layout-as="estimateHours"])
+    )
     .row
     .valueText:not([data-empty]) {
     font-size: var(--text-2xl);
@@ -3740,7 +3744,7 @@
 .issueLayoutRegion
   > .issueLayoutField[data-size="W"][data-layout-kind="property"][data-widget-headed]:not(
     [data-layout-field="details"],
-    [data-layout-field="labels"]
+    :is([data-layout-field="labels"], [data-layout-as="labels"])
   ) {
   display: grid;
   grid-template-columns: min(35%, 12rem) minmax(0, 1fr);
@@ -3786,7 +3790,7 @@
 .issueLayoutRegion
   > .issueLayoutField[data-layout-kind="property"][data-widget-headed]:not(
     [data-layout-field="details"],
-    [data-layout-field="labels"],
+    :is([data-layout-field="labels"], [data-layout-as="labels"]),
     [data-layout-placement="group"]
   ):has(button[data-field-nav]) {
   cursor: pointer;
@@ -3827,9 +3831,10 @@
 
 /* Labels: the add button follows the last chip. */
 .issueLayoutRegion
-  .issueLayoutField[data-widget-headed][data-layout-field="labels"]:not(
-    [data-layout-placement="group"]
-  ) {
+  .issueLayoutField[data-widget-headed]:is(
+    [data-layout-field="labels"],
+    [data-layout-as="labels"]
+  ):not([data-layout-placement="group"]) {
   > .issueWidgetHead {
     padding-inline-end: 0;
   }
@@ -4055,7 +4060,7 @@
 .issueLayoutRegion
   > .issueLayoutField[data-size="W"][data-layout-kind="property"]:not(
     [data-layout-field="details"],
-    [data-layout-field="labels"]
+    :is([data-layout-field="labels"], [data-layout-as="labels"])
   )
   > .issueWidgetHead {
   min-height: 1.25rem;
@@ -4683,7 +4688,9 @@
 /* "Nothing here" in a tab keeps off the edge, bare widgets included. */
 .issueLayoutField[data-layout-in-tab]:is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )
   [data-widget-empty] {
@@ -4781,9 +4788,10 @@
 
 /* Half width, the labels' chips stay on one line at that height and scroll
    sideways; full width, they wrap. */
-.issueLayoutField[data-size="M"][data-layout-field="labels"]:not(
-    [data-layout-placement="group"]
-  )
+.issueLayoutField[data-size="M"]:is(
+    [data-layout-field="labels"],
+    [data-layout-as="labels"]
+  ):not([data-layout-placement="group"])
   .labelsList {
   flex-wrap: nowrap;
   /* Room at the end for the fade, so nothing fades while all fit. */
@@ -4946,9 +4954,10 @@
 
 /* A plain half-width widget packs itself tighter, so two rows of chips fit
    under its header within the fixed height: 7 + 22 + 2 + 2 × 20 + 2 + 7. */
-.issueLayoutField.issueLayoutField[data-size="M"][data-layout-field="labels"][data-widget-headed]:has(
-  .labelsSummary
-) {
+.issueLayoutField.issueLayoutField[data-size="M"]:is(
+  [data-layout-field="labels"],
+  [data-layout-as="labels"]
+)[data-widget-headed]:has(.labelsSummary) {
   padding-block: 0.4375rem;
 
   > .issueWidgetHead {
@@ -5101,10 +5110,10 @@
 /* The priority's symbols are one tone on their own (amber for urgent); with
    its colour chosen they take it, in the value and in a card's tile. Not on
    a full colour, where they would vanish into their own ground. */
-.issueLayoutField[data-value-color][data-layout-field="priority"]:not(
-    [data-bg="fill"],
-    [data-card-bg="fill"]
-  )
+.issueLayoutField[data-value-color]:is(
+    [data-layout-field="priority"],
+    [data-layout-as="priority"]
+  ):not([data-bg="fill"], [data-card-bg="fill"])
   :is(.valueBtn, .value, .relationCardTile)
   svg {
   color: var(--accent);
@@ -5316,5 +5325,25 @@
     .issueWidgetSizes {
       display: none;
     }
+  }
+}
+
+/* While arranging, a widget with a rule for when it shows says so. */
+[data-editing] .issueLayoutField[data-show] {
+  position: relative;
+
+  &::after {
+    content: attr(data-show-label);
+    position: absolute;
+    right: 0.625rem;
+    bottom: -0.5rem;
+    z-index: 2;
+    padding: 0.0625rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    pointer-events: none;
   }
 }

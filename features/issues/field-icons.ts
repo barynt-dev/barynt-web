@@ -55,7 +55,12 @@ export function issueFieldIcon(field: IssueLayoutField): string {
   if (isIssueAddedField(field)) return ADDED_ICONS[issueAddedKind(field)];
   // Whatever else has no icon of its own was added as a divider.
   const own: Partial<Record<IssueLayoutField, string>> = FIELD_ICONS;
-  return own[field] ?? DIVIDER_ICON;
+  // A further description is `description-2`: the icon of the first.
+  return (
+    own[field] ??
+    own[field.replace(/-([2-9]|[1-9]\d)$/, "") as IssueLayoutField] ??
+    DIVIDER_ICON
+  );
 }
 
 /** What a property group can carry in front of its title — a fixed set, so

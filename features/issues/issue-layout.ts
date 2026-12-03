@@ -65,12 +65,31 @@ export const ISSUE_LAYOUT_FIELDS = [
 export type IssueBuiltinField = (typeof ISSUE_LAYOUT_FIELDS)[number];
 
 /** Dividers are the one widget a layout can hold several of. */
-export const ISSUE_DIVIDER_MAX = 12;
+export const ISSUE_DIVIDER_MAX = 99;
 export type IssueDividerField = `divider-${number}`;
+/** Every field but the title can be taken again, as often as you like: the
+ *  second description is `description-2`, and so on. It is the same value,
+ *  shown once more — with its own look. */
+export type IssueNumberedField =
+  `${Exclude<IssueBuiltinField, "title">}-${number}`;
 export type IssueLayoutField =
   | IssueBuiltinField
+  | IssueNumberedField
   | IssueDividerField
   | IssueAddedField;
+
+/** What a field stands for: `description` for `description-2`; anything else
+ *  is its own. */
+export function issueBaseField(
+  field: string,
+): Exclude<IssueLayoutField, IssueNumberedField> {
+  const match = /^(.+)-([2-9]|[1-9]\d)$/.exec(field);
+  const base = match?.[1];
+  const known = ISSUE_LAYOUT_FIELDS.find(
+    (each) => each !== "title" && each === base,
+  );
+  return (known ?? field) as Exclude<IssueLayoutField, IssueNumberedField>;
+}
 
 export function isIssueDivider(field: string): field is IssueDividerField {
   const match = /^divider-([1-9]\d?)$/.exec(field);
@@ -82,15 +101,14 @@ function isIssueLayoutField(value: unknown): value is IssueLayoutField {
     typeof value === "string" &&
     (isIssueDivider(value) ||
       isIssueAddedField(value) ||
-      ISSUE_LAYOUT_FIELDS.some((field) => field === value))
+      ISSUE_LAYOUT_FIELDS.some((field) => field === issueBaseField(value)))
   );
 }
 
 /** The most entries a layout can hold: every field and every added widget. */
 const ISSUE_FIELD_LIMIT =
-  ISSUE_LAYOUT_FIELDS.length +
-  ISSUE_INSIGHTS.length +
-  ISSUE_CUSTOM_KINDS.length * ISSUE_CUSTOM_MAX +
+  ISSUE_LAYOUT_FIELDS.length * ISSUE_CUSTOM_MAX +
+  (ISSUE_INSIGHTS.length + ISSUE_CUSTOM_KINDS.length) * ISSUE_CUSTOM_MAX +
   ISSUE_DIVIDER_MAX;
 
 /**
@@ -118,7 +136,9 @@ export function issueLayoutFieldKind(
   field: IssueLayoutField,
 ): IssueLayoutFieldKind {
   if (isIssueDivider(field)) return "structure";
-  return (ISSUE_LAYOUT_PROPERTY_FIELDS as readonly string[]).includes(field)
+  return (ISSUE_LAYOUT_PROPERTY_FIELDS as readonly string[]).includes(
+    issueBaseField(field),
+  )
     ? "property"
     : "content";
 }
@@ -223,7 +243,8 @@ export function defaultIssueWidgetSize(
     return WIDE_WIDGETS.includes(issueAddedKind(field)) ? "W" : "M";
   if (issueLayoutFieldKind(field) !== "property") return "W";
   // Half the sidebar each, two to a line; these three need the whole line.
-  return field === "dueDate" || field === "labels" ? "W" : "M";
+  const base = issueBaseField(field);
+  return base === "dueDate" || base === "labels" ? "W" : "M";
 }
 
 export function issueWidgetSize(entry: {
@@ -951,12 +972,15 @@ export function isIssueLayoutFieldVisible(
     const needs = INSIGHT_NEEDS[issueAddedKind(field)];
     return !needs || visibleFields.has(needs);
   }
+  const base = issueBaseField(field);
   return (
     isIssueDivider(field) ||
-    isIssueMetaField(field) ||
-    field === "title" ||
-    isDiscussionField(field) ||
-    visibleFields.has(field === "subIssues" ? "relations" : field)
+    isIssueMetaField(base) ||
+    base === "title" ||
+    isDiscussionField(base) ||
+    visibleFields.has(
+      (base === "subIssues" ? "relations" : base) as DetailFieldKey,
+    )
   );
 }
 
@@ -964,12 +988,13 @@ export function issueLayoutFieldMessage(field: IssueLayoutField) {
   if (isIssueDivider(field)) return "issueLayout.divider" as const;
   if (isIssueAddedField(field))
     return `issueWidgets.name_${issueAddedKind(field)}` as const;
-  if (field === "comments") return "comments.title";
-  if (field === "activity") return "issueActivity.title";
-  if (field === "subIssues") return "relations.subIssues";
-  if (field === "relations" || field === "attachments")
-    return `${field}.title` as const;
-  return `fields.${field}` as const;
+  const base = issueBaseField(field) as IssueBuiltinField;
+  if (base === "comments") return "comments.title";
+  if (base === "activity") return "issueActivity.title";
+  if (base === "subIssues") return "relations.subIssues";
+  if (base === "relations" || base === "attachments")
+    return `${base}.title` as const;
+  return `fields.${base}` as const;
 }
 
 /**
@@ -1929,14 +1954,28 @@ export function createIssueTabs(
   return next;
 }
 
-/** The id the next custom widget of a kind takes; `undefined` once full. */
+/** The id the next added widget of a kind takes: `notice-1`, `notice-2` …;
+ *  for an insight or one of the issue's own fields the first has no number —
+ *  `blockers`, `blockers-2` …, `description`, `description-2` …; `undefined`
+ *  once the numbers are used up. */
 export function nextIssueCustomField(
   layout: IssueLayout,
-  kind: IssueCustomKind,
-): IssueAddedField | undefined {
+  kind: IssueCustomKind | IssueInsight,
+): IssueAddedField | undefined;
+export function nextIssueCustomField(
+  layout: IssueLayout,
+  kind: IssueBuiltinField,
+): IssueLayoutField | undefined;
+export function nextIssueCustomField(
+  layout: IssueLayout,
+  kind: IssueCustomKind | IssueInsight | IssueBuiltinField,
+): IssueLayoutField | undefined {
   const taken = new Set<string>(layout.fields.map(({ field }) => field));
+  const unnumbered = !(ISSUE_CUSTOM_KINDS as readonly string[]).includes(kind);
   for (let index = 1; index <= ISSUE_CUSTOM_MAX; index += 1) {
-    const field = `${kind}-${index}` as const;
+    const field = (
+      unnumbered && index === 1 ? kind : `${kind}-${index}`
+    ) as IssueLayoutField;
     if (!taken.has(field)) return field;
   }
 }
@@ -1944,7 +1983,7 @@ export function nextIssueCustomField(
 /** An added widget at the end of the main column, unless it is there. */
 export function addIssueWidget(
   layout: IssueLayout,
-  field: IssueAddedField,
+  field: IssueLayoutField,
 ): IssueLayout {
   return layout.fields.some((entry) => entry.field === field)
     ? layout

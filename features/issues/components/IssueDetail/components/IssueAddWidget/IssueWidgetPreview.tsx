@@ -3,12 +3,14 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
+import { backgroundProps, type PartColor } from "@/features/dashboard/widgets";
 import { issueFieldIcon } from "@/features/issues/field-icons";
 import {
   type IssueLayoutField,
   type IssueWidgetBackground,
   type IssueWidgetSize,
   isIssueDivider,
+  issueBaseField,
   issueLayoutFieldKind,
   issueLayoutFieldMessage,
 } from "@/features/issues/issue-layout";
@@ -22,6 +24,7 @@ import {
   issueAddedKind,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
+import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import { ShortcutsPausedContext } from "@/lib/shortcuts/useShortcut";
 import type { IssueDetail } from "@/types";
 import issueStyles from "../../issueDetail.module.scss";
@@ -51,7 +54,23 @@ interface Props {
   warn?: IssueBannerWarning;
   listStyle?: IssueListStyle;
   background?: IssueWidgetBackground;
+  /** The name and colours picked in the add panel. */
+  title?: string;
+  look?: PreviewLook;
 }
+
+/** The colours of a widget, as the add panel lets you pick them. */
+export type PreviewLook = Partial<
+  Record<
+    | "accent"
+    | "backgroundColor"
+    | "gradientColor"
+    | "titleColor"
+    | "iconColor"
+    | "textColor",
+    PartColor
+  >
+>;
 
 const nothing = () => {};
 const done = async () => {};
@@ -69,6 +88,8 @@ export function IssueWidgetPreview({
   warn,
   listStyle,
   background,
+  title,
+  look,
 }: Props) {
   const t = useTranslations();
   const name = t(issueLayoutFieldMessage(field));
@@ -83,11 +104,12 @@ export function IssueWidgetPreview({
     if (divider)
       return (
         <div className={issueStyles.issueDivider}>
-          <h4>{t("issueWidgets.sampleHeading")}</h4>
+          <h4>{title || t("issueWidgets.sampleHeading")}</h4>
         </div>
       );
     if (isIssueAddedField(field)) return added();
-    switch (field) {
+    const base = issueBaseField(field);
+    switch (base) {
       case "description":
         return (
           <IssueDescription
@@ -106,7 +128,7 @@ export function IssueWidgetPreview({
             issue={sample}
             data={data}
             onRefresh={done}
-            section={field}
+            section={base}
             name={inTab ? undefined : name}
             inTab={inTab}
           />
@@ -135,7 +157,7 @@ export function IssueWidgetPreview({
       case "updated":
       case "updatedBy":
         return (
-          <IssueMeta issue={issue} data={data} layout="aside" only={field} />
+          <IssueMeta issue={issue} data={data} layout="aside" only={base} />
         );
       case "dueDate":
       case "storyPoints":
@@ -144,7 +166,7 @@ export function IssueWidgetPreview({
           <IssuePlanning
             issue={issue}
             layout="aside"
-            visibleFields={new Set([field])}
+            visibleFields={new Set([base as DetailFieldKey])}
             onPatch={nothing}
           />
         );
@@ -157,7 +179,7 @@ export function IssueWidgetPreview({
             issue={issue}
             data={data}
             layout="aside"
-            visibleFields={new Set([field])}
+            visibleFields={new Set([base as DetailFieldKey])}
             onPatch={nothing}
           />
         );
@@ -206,7 +228,15 @@ export function IssueWidgetPreview({
   return (
     <div
       className={`${issueStyles.issueLayoutField} ${widgetStyles.accent}`}
+      data-accent={look?.accent}
+      data-title-color={look?.titleColor}
+      data-icon-color={look?.iconColor}
+      data-text-color={look?.textColor}
+      {...backgroundProps(look, painted)}
       data-layout-field={field}
+      data-layout-as={
+        issueBaseField(field) !== field ? issueBaseField(field) : undefined
+      }
       data-layout-kind={issueLayoutFieldKind(field)}
       data-size={size}
       data-bg={bare ? undefined : painted}
@@ -222,7 +252,7 @@ export function IssueWidgetPreview({
       {!divider && !ownHead && !inTab && !bare && (
         <header className={issueStyles.issueWidgetHead}>
           <Icon icon={issueFieldIcon(field)} width={13} />
-          <span>{name}</span>
+          <span>{title || name}</span>
         </header>
       )}
       <div className={issueStyles.issueWidgetBody}>

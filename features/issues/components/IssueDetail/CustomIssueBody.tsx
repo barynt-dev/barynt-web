@@ -36,6 +36,7 @@ import {
   ISSUE_LAYOUT_PROPERTY_FIELDS,
   ISSUE_PROPERTY_GROUP_SIZES,
   ISSUE_TAB_GROUP_SIZES,
+  type IssueBuiltinField,
   type IssueLayout,
   type IssueLayoutField,
   type IssueLayoutRegion,
@@ -46,6 +47,7 @@ import {
   isIssueLayoutRegion,
   isIssueLayoutTab,
   isProtectedIssueLayoutField,
+  issueBaseField,
   issueLayoutFieldKind,
   issueLayoutFieldMessage,
   issueLayoutTabField,
@@ -77,6 +79,10 @@ import {
   updateIssueWidget,
 } from "@/features/issues/issue-layout";
 import {
+  issueFieldPresent,
+  issueWidgetShown,
+} from "@/features/issues/issue-presence";
+import {
   hasIssueValueColor,
   hasIssueValueIcon,
   hasOwnIssueCard,
@@ -86,6 +92,7 @@ import {
   isIssueSingleValueField,
   issueAddedKind,
   issueCommentView,
+  issueInsightOf,
   issueListStyle,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
@@ -257,7 +264,8 @@ export function CustomIssueBody({
         />
       );
     }
-    switch (key) {
+    const base = issueBaseField(key);
+    switch (base) {
       case "title":
         return (
           <IssueTitleBlock
@@ -329,7 +337,7 @@ export function CustomIssueBody({
       case "updated":
       case "updatedBy":
         return (
-          <IssueMeta issue={issue} data={data} layout="aside" only={key} />
+          <IssueMeta issue={issue} data={data} layout="aside" only={base} />
         );
       case "description":
         return (
@@ -358,7 +366,7 @@ export function CustomIssueBody({
             issue={issue}
             data={data}
             onRefresh={onRefresh}
-            section={key}
+            section={base}
             name={heading}
             inTab={inTab}
             card={isIssueCardWidget(
@@ -419,7 +427,7 @@ export function CustomIssueBody({
           <IssuePlanning
             issue={issue}
             layout="aside"
-            visibleFields={new Set([key])}
+            visibleFields={new Set([base])}
             onPatch={onPatch}
           />
         );
@@ -429,7 +437,7 @@ export function CustomIssueBody({
             issue={issue}
             data={data}
             layout="aside"
-            visibleFields={new Set([key])}
+            visibleFields={new Set([base as DetailFieldKey])}
             onPatch={onPatch}
           />
         );
@@ -459,7 +467,7 @@ export function CustomIssueBody({
   /** The colour of a single value, for a widget that takes it on: the
    *  status', priority's or type's own, red for a passed due date. */
   function valueColor(field: IssueLayoutField): string | undefined {
-    switch (field) {
+    switch (issueBaseField(field)) {
       case "status":
         return data.statuses.find(({ id }) => id === issue.status)?.color;
       case "priority":
@@ -488,7 +496,7 @@ export function CustomIssueBody({
   /** A value as text, for a card's tooltip: only the names, which can be
    *  longer than the card is wide. Dates and numbers always fit. */
   function valueName(field: IssueLayoutField): string | undefined {
-    switch (field) {
+    switch (issueBaseField(field)) {
       case "type":
         return data.issueTypes.find(({ id }) => id === issue.type)?.name;
       case "status":
@@ -504,7 +512,7 @@ export function CustomIssueBody({
 
   /** A value's own symbol, large, for a card's tile. */
   function valueHero(field: IssueLayoutField) {
-    switch (field) {
+    switch (issueBaseField(field)) {
       case "type":
         return (
           <TypeIcon
@@ -637,17 +645,22 @@ export function CustomIssueBody({
           nameable={field !== "title"}
           value={{ ...entry, size: issueWidgetSize(entry) }}
           sizes={entry.group ? [] : issueWidgetSizes(field)}
+          presence={
+            field === "title" || isIssueDivider(field) || entry.group
+              ? undefined
+              : { value: entry.config?.show }
+          }
           colorParts={issueWidgetColorParts(field)}
           backgrounds={!isIssueDivider(field)}
           plain={isIssueDivider(field)}
           cardAccent={(config) =>
             !isIssueCardWidget(field, config)
               ? undefined
-              : field === "blockers"
+              : issueInsightOf(field) === "blockers"
                 ? "orange"
-                : field === "parent"
+                : issueInsightOf(field) === "parent"
                   ? "teal"
-                  : field === "subIssues"
+                  : issueBaseField(field) === "subIssues"
                     ? "teal"
                     : "blue"
           }
@@ -663,10 +676,11 @@ export function CustomIssueBody({
                     hasOwnIssueCard(field) ||
                     isIssueSingleValueField(field)
                   ? {
-                      kind: field,
+                      kind: issueBaseField(field) as IssueBuiltinField,
                       value: entry.config,
                       grouped: inPropertyGroup(field),
-                      summary: field === "labels" && narrow(field),
+                      summary:
+                        issueBaseField(field) === "labels" && narrow(field),
                     }
                   : undefined
           }
@@ -978,7 +992,7 @@ export function CustomIssueBody({
         "[data-layout-tab-group] > nav",
         "[data-property-card] button",
         "[data-labels-summary]",
-        '[data-layout-kind="property"][data-widget-headed]:not([data-layout-field="labels"], [data-layout-placement="group"]) button[data-field-nav]',
+        '[data-layout-kind="property"][data-widget-headed]:not([data-layout-field="labels"], [data-layout-as="labels"], [data-layout-placement="group"]) button[data-field-nav]',
       ].join(", "),
     },
   );
@@ -1741,7 +1755,15 @@ export function CustomIssueBody({
     // mount only in the active group so their shortcuts target visible UI.
     const entries = fields.filter(
       (entry) =>
-        entry.region === region && (active || entry.field === "comments"),
+        entry.region === region &&
+        (active || entry.field === "comments") &&
+        // A widget that shows only with something to show — or only without
+        // — stays in sight while arranging.
+        (editing ||
+          issueWidgetShown(
+            entry.config?.show,
+            issueFieldPresent(entry.field, issue, data, entry.config),
+          )),
     );
     const inline =
       region === "main"
@@ -1855,8 +1877,10 @@ export function CustomIssueBody({
       // Without anything to list or add there is no such line.
       const ownHead =
         named &&
-        ((field === "subIssues" && (!readOnly || issue.children.length > 0)) ||
-          (field === "relations" && (!readOnly || issue.relations.length > 0)));
+        ((issueBaseField(field) === "subIssues" &&
+          (!readOnly || issue.children.length > 0)) ||
+          (issueBaseField(field) === "relations" &&
+            (!readOnly || issue.relations.length > 0)));
       const headed = named && !ownHead;
       // A standard widget folds away behind its header, as a card does —
       // not a group's row, and not while arranging. Properties keep one
@@ -1879,6 +1903,17 @@ export function CustomIssueBody({
             key={field}
             className={`${styles.issueLayoutField} ${widgetStyles.accent}`}
             data-layout-field={field}
+            data-show={entry.config?.show}
+            data-show-label={
+              entry.config?.show
+                ? t(`issueLayout.show_badge_${entry.config.show}`)
+                : undefined
+            }
+            data-layout-as={
+              issueBaseField(field) !== field
+                ? issueBaseField(field)
+                : undefined
+            }
             data-layout-kind={kind}
             data-size={size}
             title={

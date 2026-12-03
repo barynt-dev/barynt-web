@@ -11,7 +11,8 @@ import {
   PART_COLORS,
 } from "@/features/dashboard/widgets";
 
-/** Computed from the issue itself; a layout holds each at most once. */
+/** Computed from the issue itself. A layout can hold each as often as it
+ *  likes — with other views, other colours — the second as `blockers-2`. */
 export const ISSUE_INSIGHTS = [
   "blockers",
   "parent",
@@ -34,14 +35,15 @@ export const ISSUE_CUSTOM_KINDS = [
 ] as const;
 export type IssueCustomKind = (typeof ISSUE_CUSTOM_KINDS)[number];
 export type IssueCustomField = `${IssueCustomKind}-${number}`;
-export type IssueAddedField = IssueInsight | IssueCustomField;
+export type IssueInsightField = IssueInsight | `${IssueInsight}-${number}`;
+export type IssueAddedField = IssueInsightField | IssueCustomField;
 
 /** Kinds that stay readable and editable where a layout holds them, but are
  *  no longer offered: the note became the notice. */
 export const ISSUE_RETIRED_KINDS: readonly IssueCustomKind[] = ["note"];
 
-/** How many of one custom kind a layout takes. */
-export const ISSUE_CUSTOM_MAX = 12;
+/** How many of one kind a layout takes: as many as there are numbers. */
+export const ISSUE_CUSTOM_MAX = 99;
 
 export function issueCustomKind(field: string): IssueCustomKind | undefined {
   const match = /^([a-z]+)-([1-9]\d?)$/.exec(field);
@@ -49,8 +51,14 @@ export function issueCustomKind(field: string): IssueCustomKind | undefined {
   return ISSUE_CUSTOM_KINDS.find((kind) => kind === match[1]);
 }
 
-export function isIssueInsight(field: string): field is IssueInsight {
-  return (ISSUE_INSIGHTS as readonly string[]).includes(field);
+/** The insight a field stands for — `blockers`, or a further `blockers-2`. */
+export function issueInsightOf(field: string): IssueInsight | undefined {
+  const match = /^([a-zA-Z]+)(?:-([2-9]|[1-9]\d))?$/.exec(field);
+  return ISSUE_INSIGHTS.find((insight) => insight === match?.[1]);
+}
+
+export function isIssueInsight(field: string): field is IssueInsightField {
+  return !!issueInsightOf(field);
 }
 
 export function isIssueAddedField(field: string): field is IssueAddedField {
@@ -60,7 +68,7 @@ export function isIssueAddedField(field: string): field is IssueAddedField {
 /** What an added field is, whichever number it carries. */
 export function issueAddedKind(field: IssueAddedField) {
   return isIssueInsight(field)
-    ? field
+    ? (issueInsightOf(field) as IssueInsight)
     : (issueCustomKind(field) as IssueCustomKind);
 }
 
@@ -201,8 +209,9 @@ export const ISSUE_DIVIDER_LINES = [
 /** The widgets that show as a card, a banner or a list: the blockers, the
  *  issue this one belongs to, and the notices. */
 export function isIssueRowWidget(field: string): boolean {
+  const insight = issueInsightOf(field);
   return (
-    field === "blockers" || field === "parent" || isIssueNoticeField(field)
+    insight === "blockers" || insight === "parent" || isIssueNoticeField(field)
   );
 }
 
@@ -253,7 +262,9 @@ export type IssueSingleValueField = (typeof ISSUE_SINGLE_VALUE_FIELDS)[number];
 export function isIssueSingleValueField(
   field: string,
 ): field is IssueSingleValueField {
-  return (ISSUE_SINGLE_VALUE_FIELDS as readonly string[]).includes(field);
+  return (ISSUE_SINGLE_VALUE_FIELDS as readonly string[]).includes(
+    field.replace(/-([2-9]|[1-9]\d)$/, ""),
+  );
 }
 
 /** The values with a colour of their own, which the widget can take on; a
@@ -308,8 +319,11 @@ const OWN_CARD_FIELDS = [
   "attachments",
 ];
 
+/** `description-2` is the description once more. */
+const stem = (field: string) => field.replace(/-([2-9]|[1-9]\d)$/, "");
+
 export function hasOwnIssueCard(field: string): boolean {
-  return isIssueRowWidget(field) || OWN_CARD_FIELDS.includes(field);
+  return isIssueRowWidget(field) || OWN_CARD_FIELDS.includes(stem(field));
 }
 
 /** Whether a widget draws a card (or banner), which then takes its
@@ -425,8 +439,14 @@ export const issueNoticeRuleSchema = z.object({
 });
 export type IssueNoticeRule = z.infer<typeof issueNoticeRuleSchema>;
 
+/** When a widget shows: always (unset), only with something to show, or only
+ *  without — as the filter's "is empty" and "is not empty". */
+export const ISSUE_WIDGET_SHOWS = ["filled", "empty"] as const;
+export type IssueWidgetShow = (typeof ISSUE_WIDGET_SHOWS)[number];
+
 /** The content of a custom widget; each kind reads its own keys. */
 export const issueWidgetConfigSchema = z.object({
+  show: z.enum(ISSUE_WIDGET_SHOWS).optional().catch(undefined),
   text: z.string().max(ISSUE_NOTE_MAX).optional().catch(undefined),
   /** The note's look (`plain` unless chosen), its text size (`normal`
    *  unless chosen) and a hint's symbol (the first unless chosen). */

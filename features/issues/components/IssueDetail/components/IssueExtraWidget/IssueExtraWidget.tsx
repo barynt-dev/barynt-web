@@ -16,6 +16,7 @@ import {
   noticeFingerprint,
   noticeVerdict,
 } from "@/features/issues/issue-notice";
+import { hasNothingToShow } from "@/features/issues/issue-presence";
 import {
   type IssueListRow,
   loadIssueWidgetList,
@@ -183,32 +184,6 @@ export function IssueExtraWidget({
 }
 
 type IssueProps = Pick<Props, "issue" | "data">;
-
-/** Whether the widget would be left out of the page for want of content. */
-function hasNothingToShow(
-  kind: ReturnType<typeof issueAddedKind>,
-  issue: IssueDetail,
-  data: IssueComposerData,
-  config: IssueWidgetConfig | undefined,
-): boolean {
-  switch (kind) {
-    case "blockers":
-      return !issue.relations.some(
-        (relation) =>
-          relation.type === "BLOCKS" && !isClosed(data, relation.issue.status),
-      );
-    case "parent":
-      return !issue.parent;
-    case "links":
-      return !config?.links?.length;
-    case "progress":
-      return issue.children.length === 0;
-    case "countdown":
-      return issue.dueDate === null;
-    default:
-      return false;
-  }
-}
 
 function Empty({ children }: { children: string }) {
   return (

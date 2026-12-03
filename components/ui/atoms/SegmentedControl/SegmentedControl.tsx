@@ -44,6 +44,8 @@ interface SegmentedControlProps {
   onConfirm?: () => void;
   /** After the last segment. */
   after?: React.ReactNode;
+  /** The segments share the full width, instead of keeping to their words. */
+  fill?: boolean;
 }
 
 /**
@@ -61,6 +63,7 @@ export function SegmentedControl({
   fieldNav,
   onConfirm,
   after,
+  fill,
 }: SegmentedControlProps) {
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const hasActive = items.some((item) => item.value === value);
@@ -87,67 +90,68 @@ export function SegmentedControl({
 
   return (
     <div
-      ref={setRoot}
-      className={`${styles.root} ${scrollFadeClass}`}
+      className={`${styles.root} ${fill ? styles.fill : ""}`}
       role="radiogroup"
     >
-      {items.map((item, index) => {
-        const isActive = value === item.value;
-        const iconOnly = !!item.icon && !item.label;
-        const tabbable = isActive || (!hasActive && index === 0);
-        if (item.replacement)
-          return <Fragment key={item.value}>{item.replacement}</Fragment>;
-        const extra = item.buttonProps;
-        const button = (
-          // biome-ignore lint/a11y/useSemanticElements: a labeled/iconed segment, not a native radio's appearance — restyling around a real <input type="radio"> would lose the icon-only variant's layout for free
-          <button
-            {...extra}
-            ref={(el) => {
-              buttonRefs.current[index] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={isActive}
-            tabIndex={tabbable ? 0 : -1}
-            className={[
-              styles.item,
-              iconOnly && styles.iconOnly,
-              isActive && styles.active,
-              isActive && variant === "surface" && styles.activeSurface,
-              extra?.className,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            onClick={() => onChange(item.value)}
-            onKeyDown={(e) => {
-              extra?.onKeyDown?.(e);
-              if (e.defaultPrevented) return;
-              if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                e.preventDefault();
-                const dir = e.key === "ArrowRight" ? 1 : -1;
-                const next = (index + dir + items.length) % items.length;
-                onChange(items[next].value);
-                buttonRefs.current[next]?.focus();
-              } else if (e.key === "Enter" || e.key === " ") {
-                onConfirm?.();
-              }
-            }}
-            title={extra?.title ?? item.label}
-            data-field-nav={(fieldNav && isActive) || undefined}
-          >
-            {item.icon}
-            {item.label}
-            {item.trailing}
-          </button>
-        );
-        return (
-          <Fragment key={item.value}>
-            {item.before}
-            {button}
-          </Fragment>
-        );
-      })}
-      {after}
+      <div ref={setRoot} className={`${styles.track} ${scrollFadeClass}`}>
+        {items.map((item, index) => {
+          const isActive = value === item.value;
+          const iconOnly = !!item.icon && !item.label;
+          const tabbable = isActive || (!hasActive && index === 0);
+          if (item.replacement)
+            return <Fragment key={item.value}>{item.replacement}</Fragment>;
+          const extra = item.buttonProps;
+          const button = (
+            // biome-ignore lint/a11y/useSemanticElements: a labeled/iconed segment, not a native radio's appearance — restyling around a real <input type="radio"> would lose the icon-only variant's layout for free
+            <button
+              {...extra}
+              ref={(el) => {
+                buttonRefs.current[index] = el;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={isActive}
+              tabIndex={tabbable ? 0 : -1}
+              className={[
+                styles.item,
+                iconOnly && styles.iconOnly,
+                isActive && styles.active,
+                isActive && variant === "surface" && styles.activeSurface,
+                extra?.className,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              onClick={() => onChange(item.value)}
+              onKeyDown={(e) => {
+                extra?.onKeyDown?.(e);
+                if (e.defaultPrevented) return;
+                if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  const dir = e.key === "ArrowRight" ? 1 : -1;
+                  const next = (index + dir + items.length) % items.length;
+                  onChange(items[next].value);
+                  buttonRefs.current[next]?.focus();
+                } else if (e.key === "Enter" || e.key === " ") {
+                  onConfirm?.();
+                }
+              }}
+              title={extra?.title ?? item.label}
+              data-field-nav={(fieldNav && isActive) || undefined}
+            >
+              {item.icon}
+              {item.label}
+              {item.trailing}
+            </button>
+          );
+          return (
+            <Fragment key={item.value}>
+              {item.before}
+              {button}
+            </Fragment>
+          );
+        })}
+        {after}
+      </div>
     </div>
   );
 }

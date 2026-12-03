@@ -20,7 +20,9 @@ import {
   isIssueLayoutFieldVisible,
   isIssueLayoutTab,
   isProtectedIssueLayoutField,
+  issueBaseField,
   issueLayoutFieldKind,
+  issueLayoutFieldMessage,
   issueLayoutSchema,
   issueLayoutTabGroups,
   issueLayoutTabs,
@@ -58,7 +60,9 @@ import {
   hasIssueWidgetView,
   hasOwnIssueCard,
   type IssueWidgetConfig,
+  isIssueAddedField,
   isIssueCardWidget,
+  issueAddedKind,
   issueCommentView,
   issueListSources,
   issueListStyle,
@@ -1604,5 +1608,73 @@ describe("a property group on the phone", () => {
         propertyGroups: { g1: { ...group, fold: "open" } },
       }),
     ).toBe(false);
+  });
+});
+
+describe("widgets added as often as you like", () => {
+  it("numbers a second insight and reads it back as the same kind", () => {
+    let layout = DEFAULT_ISSUE_LAYOUT;
+    expect(nextIssueCustomField(layout, "blockers")).toBe("blockers");
+    layout = addIssueWidget(layout, "blockers");
+    expect(nextIssueCustomField(layout, "blockers")).toBe("blockers-2");
+    layout = addIssueWidget(layout, "blockers-2");
+    expect(nextIssueCustomField(layout, "blockers")).toBe("blockers-3");
+    expect(issueAddedKind("blockers-2")).toBe("blockers");
+    expect(isIssueAddedField("blockers-2")).toBe(true);
+    // The first has no number: `blockers-1` is nothing.
+    expect(isIssueAddedField("blockers-1")).toBe(false);
+  });
+
+  it("keeps such a layout through the schema", () => {
+    const layout = addIssueWidget(
+      addIssueWidget(DEFAULT_ISSUE_LAYOUT, "blockers"),
+      "blockers-2",
+    );
+    const parsed = issueLayoutSchema.parse(JSON.parse(JSON.stringify(layout)));
+    expect(parsed.fields.map(({ field }) => field)).toEqual(
+      expect.arrayContaining(["blockers", "blockers-2"]),
+    );
+  });
+
+  it("takes up to 99 of a kind", () => {
+    let layout = DEFAULT_ISSUE_LAYOUT;
+    for (let index = 0; index < 99; index += 1) {
+      const field = nextIssueCustomField(layout, "notice");
+      if (!field) throw new Error(`stopped at ${index}`);
+      layout = addIssueWidget(layout, field);
+    }
+    expect(nextIssueCustomField(layout, "notice")).toBeUndefined();
+  });
+});
+
+describe("the issue's own fields, taken again", () => {
+  it("names the field a numbered one stands for", () => {
+    expect(issueBaseField("description-2")).toBe("description");
+    expect(issueBaseField("status-17")).toBe("status");
+    expect(issueBaseField("description")).toBe("description");
+    // Not a second title, and `-1` is the field itself.
+    expect(issueBaseField("title-2") as string).toBe("title-2");
+    expect(issueBaseField("description-1") as string).toBe("description-1");
+  });
+
+  it("treats it like the field: kind, message and visibility", () => {
+    expect(issueLayoutFieldKind("status-2")).toBe("property");
+    expect(issueLayoutFieldKind("description-2")).toBe("content");
+    expect(issueLayoutFieldMessage("description-2")).toBe(
+      issueLayoutFieldMessage("description"),
+    );
+    expect(isIssueLayoutFieldVisible("estimateHours-2", new Set())).toBe(false);
+    expect(
+      isIssueLayoutFieldVisible("estimateHours-2", new Set(["estimateHours"])),
+    ).toBe(true);
+  });
+
+  it("numbers the next one and keeps it through the schema", () => {
+    let layout = DEFAULT_ISSUE_LAYOUT;
+    expect(nextIssueCustomField(layout, "description")).toBe("description-2");
+    layout = addIssueWidget(layout, "description-2");
+    expect(nextIssueCustomField(layout, "description")).toBe("description-3");
+    const parsed = issueLayoutSchema.parse(JSON.parse(JSON.stringify(layout)));
+    expect(parsed.fields.map(({ field }) => field)).toContain("description-2");
   });
 });

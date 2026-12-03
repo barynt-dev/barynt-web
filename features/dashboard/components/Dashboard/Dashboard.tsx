@@ -19,6 +19,7 @@ import {
 import type { DashboardScope } from "@/features/dashboard/scope";
 import type { DashboardView, WidgetDataMap } from "@/features/dashboard/types";
 import {
+  type CustomWidgetEntry,
   moveWidgetTo,
   type NotePage,
   WIDGETS,
@@ -35,7 +36,7 @@ import { useHoldToEdit } from "@/lib/utils/useHoldToEdit";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { NoteContext } from "../NoteContext/NoteContext";
 import { useWidgetTitle, Widget } from "../Widget/Widget";
-import { WidgetGallery } from "../WidgetGallery/WidgetGallery";
+import { DashboardWidgetPanel } from "../WidgetPanel/DashboardWidgetPanel";
 import { WidgetSettings } from "../WidgetSettings/WidgetSettings";
 import styles from "./dashboard.module.scss";
 
@@ -121,10 +122,13 @@ export function Dashboard({
   const setDraft = history.set;
   /** Edit mode shows the dashboard at a phone's width, to arrange for it. */
   const [compact, setCompact] = useState(false);
+  /** The "add widget" panel, which stays open while arranging. */
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [customs, setCustoms] = useState<CustomWidgetEntry[]>(
+    view.customWidgets,
+  );
   const [data, setData] = useState<WidgetDataMap>(view.data);
   const [pending, startTransition] = useTransition();
-  /** A widget just added: scrolled to and focused once it's on screen. */
-  const [focusId, setFocusId] = useState<string | null>(null);
   /** Marks the new widget for a short highlight. */
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const dragId = useRef<string | null>(null);
@@ -223,7 +227,7 @@ export function Dashboard({
         return;
       discard();
     },
-    { enabled: editing && !hasOpenModal },
+    { enabled: editing && !hasOpenModal && !panelOpen },
   );
 
   const save = (level: "personal" | "shared") =>
@@ -274,52 +278,27 @@ export function Dashboard({
       isPhone ? { placement: "bottom" } : { placement: "left" },
     );
 
-  const openGallery = () =>
-    openModal(
-      ({ close }) => (
-        <WidgetGallery
-          unit={view.unit}
-          issueBase={issueBase}
-          workspaceSlug={workspaceSlug}
-          kind={target.kind}
-          sheet={isPhone}
-          workspaceId={newView.workspaceId}
-          customWidgets={view.customWidgets}
-          load={(list) => loadWidgetData(target, list, view.range, view.scope)}
-          lookups={lookups}
-          area={area}
-          onAdd={(widget) => {
-            setDraft((list) => [...list, widget]);
-            fetchData([widget]);
-            close();
-            setFocusId(widget.id);
-            setJustAdded(widget.id);
-          }}
-          close={close}
-        />
-      ),
-      isPhone ? { placement: "bottom" } : { width: 1180, centered: true },
-    );
+  const openGallery = () => setPanelOpen(true);
 
-  // After the gallery closes (and hands focus back to its trigger), move
-  // focus to the new widget and bring it into view. A frame later, so the
-  // dialog's own focus restore has run first.
+  // Leaving edit mode takes the panel with it.
   useEffect(() => {
-    if (!focusId) return;
-    const frame = requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const cell = document.querySelector<HTMLElement>(
-          `[data-widget-id="${focusId}"]`,
-        );
-        cell?.scrollIntoView({ block: "center", behavior: "smooth" });
-        cell
-          ?.querySelector<HTMLElement>("button")
-          ?.focus({ preventScroll: true });
-        setFocusId(null);
-      }),
+    if (!editing) setPanelOpen(false);
+  }, [editing]);
+
+  /** A card of the panel: the widget goes to the end, into view — the panel
+   *  keeps the focus, so the next one is one key away. */
+  const addFromPanel = (widget: WidgetModel) => {
+    setDraft((list) => [...list, widget]);
+    fetchData([widget]);
+    setJustAdded(widget.id);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>(`[data-widget-id="${widget.id}"]`)
+          ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      ),
     );
-    return () => cancelAnimationFrame(frame);
-  }, [focusId]);
+  };
 
   // The highlight ends; the widget wiggles along with the rest again.
   useEffect(() => {
@@ -387,6 +366,21 @@ export function Dashboard({
 
   return (
     <div className={styles.page} data-editing={editing || undefined}>
+      <DashboardWidgetPanel
+        open={editing && panelOpen}
+        onClose={() => setPanelOpen(false)}
+        unit={view.unit}
+        issueBase={issueBase}
+        workspaceSlug={workspaceSlug}
+        kind={target.kind}
+        workspaceId={newView.workspaceId}
+        customWidgets={customs}
+        onCustoms={setCustoms}
+        load={(list) => loadWidgetData(target, list, view.range, view.scope)}
+        lookups={lookups}
+        area={area}
+        onAdd={addFromPanel}
+      />
       <div className={styles.toolbar}>
         {editing ? (
           <EditBar

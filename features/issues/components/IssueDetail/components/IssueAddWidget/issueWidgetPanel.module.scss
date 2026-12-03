@@ -1,0 +1,173 @@
+/* An issue's widgets have no fixed height, so a card shows them the way the
+   add window does: at their real width, zoomed out, cropped below. */
+.frame {
+  --widget-fill: color-mix(in oklab, var(--on-surface) 4%, transparent);
+  --width: 32rem;
+  --k: 0.3;
+
+  zoom: var(--k);
+  display: block;
+  box-sizing: border-box;
+  width: var(--width);
+  max-height: 26rem;
+  padding: 0.5rem 0.625rem;
+  overflow: hidden;
+  border-radius: 1.125rem;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  font-weight: 400;
+  text-align: left;
+  pointer-events: none;
+
+  /* Properties live in the narrow side column. */
+  &[data-narrow] {
+    --width: 20rem;
+    --k: 0.46;
+
+    &[data-size="M"] {
+      --width: 10rem;
+    }
+  }
+
+  &[data-size="M"]:not([data-narrow]) {
+    --width: 16rem;
+  }
+}
+
+/* What needs picking first (a group, tabs) has no preview of its own. */
+.tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+  background: var(--surface-container);
+  color: var(--primary);
+}
+
+/* In a detail the previews are bigger: they are what you choose between. */
+.frame[data-detail] {
+  --k: 0.4;
+
+  &[data-narrow] {
+    --k: 0.6;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.nothing {
+  display: grid;
+  place-items: center;
+  min-height: 5rem;
+  padding: 1rem;
+  border: 1px dashed var(--outline-variant);
+  border-radius: 1.125rem;
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.75rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  cursor: pointer;
+
+  &:has(:checked) {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    font-weight: 600;
+  }
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+
+  > input {
+    accent-color: var(--primary);
+  }
+}
+
+/* The picked size, big, at the top of a detail. */
+.stage {
+  display: grid;
+  justify-items: center;
+  padding: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.frame[data-big] {
+  --k: 0.66;
+
+  &[data-narrow] {
+    --k: 1;
+  }
+}
+
+/* "More options": what is rarely needed, folded away. */
+.more {
+  border-top: 1px solid var(--outline-variant);
+  padding-top: 0.75rem;
+
+  > summary {
+    cursor: pointer;
+    list-style: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--on-surface-variant);
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::before {
+      content: "▸ ";
+    }
+  }
+
+  &[open] > summary::before {
+    content: "▾ ";
+  }
+}
+
+.moreBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+/* "When it shows", first in a detail. */
+.showControl {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.showLegend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}

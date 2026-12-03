@@ -230,7 +230,9 @@
 
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )[data-accent]
   :is(.blockerCard, .blockerBanner)[data-tone] {
@@ -311,7 +313,9 @@
 
 :is(
   [data-layout-field="blockers"],
+  [data-layout-field^="blockers-"],
   [data-layout-field="parent"],
+  [data-layout-field^="parent-"],
   [data-layout-field^="notice-"]
 )[data-card-bg] {
   .blockerCard {
@@ -325,7 +329,9 @@
 
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )[data-card-bg="tint"]
   :is(.blockerCard, .blockerBanner) {
@@ -338,7 +344,9 @@
 
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )[data-card-bg="gradient"]
   :is(.blockerCard, .blockerBanner) {
@@ -351,7 +359,9 @@
 /* Full colour: dark ink on the tone, as every filled widget. */
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )[data-card-bg="fill"]
   :is(.blockerCard, .blockerBanner) {
@@ -876,7 +886,9 @@
 
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )[data-bg="fill"]
   .blockerList
@@ -944,7 +956,9 @@
    background shows through. */
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   ):is([data-bg="tint"], [data-bg="gradient"], [data-bg="fill"])
   .rows[data-classic]:not([data-named]) {
@@ -962,7 +976,9 @@
    for the accent — their own hue, darkened. */
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   ):is([data-bg="fill"], [data-card-bg="fill"])
   .status
@@ -973,7 +989,9 @@
 /* The text colour: what the card says, and the issues it names. */
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )[data-text-color]
   :is(.blockerCard > header p, .name) {
@@ -982,7 +1000,9 @@
 
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )[data-card-bg="fill"]:is(
     [data-bg-color="onSurface"],
@@ -994,7 +1014,9 @@
 
 :is(
     [data-layout-field="blockers"],
+    [data-layout-field^="blockers-"],
     [data-layout-field="parent"],
+    [data-layout-field^="parent-"],
     [data-layout-field^="notice-"]
   )[data-card-bg="fill"][data-bg-faint][data-bg-faint][data-bg-faint]
   :is(.blockerCard, .blockerBanner) {

@@ -137,29 +137,29 @@ export function EditBar({
           >
             {add.label}
           </Button>
-          {mode && <div className={styles.mode}>{mode}</div>}
+          <div className={styles.history}>
+            <button
+              type="button"
+              aria-label={history.undoLabel}
+              title={history.undoLabel}
+              disabled={!history.canUndo || pending}
+              onClick={history.undo}
+            >
+              <Icon icon="lucide:undo-2" width={17} />
+            </button>
+            <button
+              type="button"
+              aria-label={history.redoLabel}
+              title={history.redoLabel}
+              disabled={!history.canRedo || pending}
+              onClick={history.redo}
+            >
+              <Icon icon="lucide:redo-2" width={17} />
+            </button>
+          </div>
         </div>
 
-        <div className={styles.history}>
-          <button
-            type="button"
-            aria-label={history.undoLabel}
-            title={history.undoLabel}
-            disabled={!history.canUndo || pending}
-            onClick={history.undo}
-          >
-            <Icon icon="lucide:undo-2" width={17} />
-          </button>
-          <button
-            type="button"
-            aria-label={history.redoLabel}
-            title={history.redoLabel}
-            disabled={!history.canRedo || pending}
-            onClick={history.redo}
-          >
-            <Icon icon="lucide:redo-2" width={17} />
-          </button>
-        </div>
+        <div className={styles.mode}>{mode}</div>
 
         <div className={styles.end}>
           {dirty && (

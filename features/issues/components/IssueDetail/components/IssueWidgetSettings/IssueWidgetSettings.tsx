@@ -35,9 +35,13 @@ import {
   type IssueWidgetSize,
   issueShownAccent,
 } from "@/features/issues/issue-layout";
-import type { IssueWidgetConfig } from "@/features/issues/issue-widgets";
+import type {
+  IssueWidgetConfig,
+  IssueWidgetShow,
+} from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
+import { IssueShowControl } from "../IssueShowControl";
 import { IssueTabManager, type TabsManager } from "./IssueTabManager";
 import {
   IssueWidgetContent,
@@ -59,6 +63,9 @@ interface Props {
   nameable?: boolean;
   value: IssueWidgetSettingsValue;
   sizes: IssueWidgetSize[];
+  /** When the widget shows; unset for one that has no such rule (the title, a
+   *  divider, a member of a group). */
+  presence?: { value: IssueWidgetShow | undefined };
   /** The parts that take a colour of their own, besides the accent. */
   colorParts: readonly IssueWidgetColorPart[];
   /** A custom widget's own content, with the kind it is. */
@@ -128,6 +135,7 @@ export function IssueWidgetSettings({
   value: initial,
   sizes,
   colorParts,
+  presence,
   backgrounds = true,
   cardAccent,
   plain = false,
@@ -155,6 +163,7 @@ export function IssueWidgetSettings({
   const swipe = useSwipeToClose(close, bodyRef);
   // The modal is rendered outside the issue, so it keeps its own copy.
   const [value, setValue] = useState(initial);
+  const [show, setShow] = useState(presence?.value);
 
   const set = (patch: Partial<IssueWidgetSettingsValue>) => {
     setValue((current) => ({ ...current, ...patch }));
@@ -226,6 +235,18 @@ export function IssueWidgetSettings({
       )}
 
       <ModalBody ref={bodyRef} className={styles.body}>
+        {presence && (
+          <IssueShowControl
+            className={styles.group}
+            legendClassName={styles.label}
+            value={show}
+            onChange={(next) => {
+              setShow(next);
+              onChange({ config: { show: next } });
+            }}
+          />
+        )}
+
         {nameable && (
           <label className={styles.group}>
             <span className={styles.label}>{t("title")}</span>
