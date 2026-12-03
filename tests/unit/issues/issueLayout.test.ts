@@ -1563,3 +1563,39 @@ describe("taking comments and activity off", () => {
     );
   });
 });
+
+describe("a property group on the phone", () => {
+  const group = {
+    orientation: "horizontal" as const,
+    fold: "closed" as const,
+    pin: true as const,
+  };
+  const layout = {
+    ...DEFAULT_ISSUE_LAYOUT,
+    fields: DEFAULT_ISSUE_LAYOUT.fields.map((entry) =>
+      entry.field === "status" ? { ...entry, group: "g1" } : entry,
+    ),
+    propertyGroups: { g1: group },
+  };
+
+  it("keeps whether it folds and whether it is pinned", () => {
+    const parsed = issueLayoutSchema.parse(JSON.parse(JSON.stringify(layout)));
+    expect(parsed.propertyGroups?.g1.fold).toBe("closed");
+    expect(parsed.propertyGroups?.g1.pin).toBe(true);
+  });
+
+  it("drops what it doesn't know and tells the settings apart", () => {
+    const odd = issueLayoutSchema.parse({
+      ...layout,
+      propertyGroups: { g1: { ...group, fold: "sideways", pin: false } },
+    });
+    expect(odd.propertyGroups?.g1.fold).toBeUndefined();
+    expect(odd.propertyGroups?.g1.pin).toBeUndefined();
+    expect(
+      sameIssueLayout(layout, {
+        ...layout,
+        propertyGroups: { g1: { ...group, fold: "open" } },
+      }),
+    ).toBe(false);
+  });
+});

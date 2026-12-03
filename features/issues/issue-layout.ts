@@ -294,6 +294,8 @@ function cleanGroup({
   dividers,
   icon,
   density,
+  fold,
+  pin,
   ...look
 }: IssuePropertyGroup): IssuePropertyGroup {
   return {
@@ -304,6 +306,8 @@ function cleanGroup({
     ...(dividers && { dividers }),
     ...(icon && { icon }),
     ...(density && { density }),
+    ...(fold && { fold }),
+    ...(pin && { pin }),
     ...cleanLook(look, ISSUE_PROPERTY_GROUP_SIZES, "W"),
   };
 }
@@ -338,6 +342,8 @@ function groupSignature(group: IssuePropertyGroup | undefined) {
     group?.dividers,
     group?.icon,
     group?.density,
+    group?.fold,
+    group?.pin,
     lookSignature(group),
   ].join(":");
 }
@@ -396,6 +402,12 @@ export type IssuePropertyGroupLayout = {
   icon?: IssueGroupIcon;
   /** How tall a vertical group's rows are; `normal` unless chosen. */
   density?: Exclude<IssuePropertyGroupDensity, "normal">;
+  /** Without a side column (phone, tablet, side panel): the head folds the
+   *  group away, open or closed to start with. */
+  fold?: "open" | "closed";
+  /** Without a side column: once the group has scrolled away, a one-line
+   *  copy of its type, status, priority and assignee stays under the header. */
+  pin?: true;
 };
 /** A vertical group's rows: close together, as they are, or with room. */
 export const ISSUE_PROPERTY_GROUP_DENSITIES = [
@@ -755,6 +767,8 @@ export const issueLayoutSchema = z.preprocess(
               .enum(["compact", "spacious"])
               .optional()
               .catch(undefined),
+            fold: z.enum(["open", "closed"]).optional().catch(undefined),
+            pin: z.literal(true).optional().catch(undefined),
             ...widgetLookShape,
           }),
         )

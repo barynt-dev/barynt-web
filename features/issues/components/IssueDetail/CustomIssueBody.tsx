@@ -119,6 +119,7 @@ import { IssueTitleBlock } from "./components/IssueTitleBlock/IssueTitleBlock";
 import type { TabsManager } from "./components/IssueWidgetSettings/IssueTabManager";
 import { IssueWidgetSettings } from "./components/IssueWidgetSettings/IssueWidgetSettings";
 import type { IssueLayoutControls } from "./IssueLayoutControls";
+import { useScrolledPast } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
 
 interface LayoutDrop {
@@ -551,6 +552,12 @@ export function CustomIssueBody({
   const [folded, setFolded] = useState<ReadonlySet<IssueLayoutField>>(
     () => new Set(),
   );
+  /** Property groups folded on request, by id; unset follows the layout. */
+  const [groupFolds, setGroupFolds] = useState<Record<string, boolean>>({});
+  // Elements, not refs: the observer starts over once either exists.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const [pinTarget, setPinTarget] = useState<HTMLElement | null>(null);
+  const pinned = useScrolledPast(scroller, pinTarget);
   const toggleFolded = (field: IssueLayoutField) =>
     setFolded((current) => {
       const next = new Set(current);
@@ -2260,6 +2267,28 @@ export function CustomIssueBody({
     );
   }
 
+  // The group whose attributes stay under the header once it has scrolled
+  // away: the first one that asks, and that has something to show there.
+  const PINNABLE = ["type", "status", "priority", "assignee"] as const;
+  const pinnedGroup = (() => {
+    if (!stacked || editing) return undefined;
+    for (const [id, config] of Object.entries(layout.propertyGroups ?? {})) {
+      if (!config.pin) continue;
+      const only = new Set(
+        fields
+          .filter((entry) => entry.group === id)
+          .map(({ field }) => field)
+          .filter(
+            (field) =>
+              PINNABLE.some((key) => key === field) &&
+              visibleFields.has(field as DetailFieldKey),
+          ),
+      ) as ReadonlySet<DetailFieldKey>;
+      if (only.size) return { id, only };
+    }
+    return undefined;
+  })();
+
   function renderPropertyGroup(
     id: string,
     region: IssueLayoutRegion,
@@ -2274,6 +2303,9 @@ export function CustomIssueBody({
     const title = config.title;
     const horizontal = config.orientation === "horizontal";
     const name = title ?? t("issueLayout.propertyGroup");
+    // Without a side column the head can fold the group away.
+    const foldable = stacked && !editing && !!config.fold;
+    const closed = foldable && (groupFolds[id] ?? config.fold === "closed");
     const inside = over && members.some(({ field }) => field === over.before);
     return (
       <div
@@ -2286,7 +2318,9 @@ export function CustomIssueBody({
         data-title-color={config.titleColor}
         data-icon-color={config.iconColor}
         data-text-color={config.textColor}
+        ref={id === pinnedGroup?.id ? setPinTarget : undefined}
         data-layout-property-group={id}
+        data-collapsed={closed || undefined}
         data-layout-property-group-anchor={anchor}
         data-layout-placement={placement}
         data-view={config.view}
@@ -2340,18 +2374,15 @@ export function CustomIssueBody({
         {/* The card heads itself with what was given and nothing else: no
             title and no icon, no head. While arranging, the line above the
             group names it already. */}
-        {config.view === "card" && !editing && (title || config.icon) && (
-          <header className={styles.propertyCardHead}>
-            {config.icon && (
-              <span className={styles.relationCardTile} aria-hidden="true">
-                <Icon icon={config.icon} width={16} />
-              </span>
-            )}
-            {title && <h3>{title}</h3>}
-          </header>
-        )}
-        {config.view !== "card" && !editing && (title || config.icon) && (
-          <header className={styles.issuePropertyGroupHead}>
+        {foldable && (
+          <button
+            type="button"
+            className={styles.issuePropertyGroupFold}
+            aria-expanded={!closed}
+            onClick={() =>
+              setGroupFolds((current) => ({ ...current, [id]: !closed }))
+            }
+          >
             {config.icon && (
               <Icon
                 icon={config.icon}
@@ -2360,13 +2391,51 @@ export function CustomIssueBody({
                 aria-hidden="true"
               />
             )}
-            {title && (
-              <h4 className={styles.issuePropertyGroupTitle}>{title}</h4>
-            )}
-          </header>
+            <span className={styles.issuePropertyGroupTitle}>
+              {title ?? t("issues.detailProperties")}
+            </span>
+            <Icon
+              icon="lucide:chevron-down"
+              width={16}
+              className={styles.issuePropertyGroupChevron}
+              aria-hidden="true"
+            />
+          </button>
         )}
+        {!foldable &&
+          config.view === "card" &&
+          !editing &&
+          (title || config.icon) && (
+            <header className={styles.propertyCardHead}>
+              {config.icon && (
+                <span className={styles.relationCardTile} aria-hidden="true">
+                  <Icon icon={config.icon} width={16} />
+                </span>
+              )}
+              {title && <h3>{title}</h3>}
+            </header>
+          )}
+        {!foldable &&
+          config.view !== "card" &&
+          !editing &&
+          (title || config.icon) && (
+            <header className={styles.issuePropertyGroupHead}>
+              {config.icon && (
+                <Icon
+                  icon={config.icon}
+                  width={15}
+                  className={styles.issuePropertyGroupIcon}
+                  aria-hidden="true"
+                />
+              )}
+              {title && (
+                <h4 className={styles.issuePropertyGroupTitle}>{title}</h4>
+              )}
+            </header>
+          )}
         <div
           className={styles.issuePropertyGroupList}
+          hidden={closed || undefined}
           data-layout-property-group-list={id}
           data-layout-group-region={region}
         >
@@ -2569,7 +2638,26 @@ export function CustomIssueBody({
       data-editing={editing || undefined}
       {...hold}
     >
-      <div className={styles.body}>{main}</div>
+      {pinnedGroup && (
+        <div
+          className={styles.pinnedProps}
+          data-shown={pinned || undefined}
+          inert={!pinned}
+        >
+          <IssueProperties
+            issue={issue}
+            data={data}
+            layout="column"
+            visibleFields={visibleFields}
+            onPatch={onPatch}
+            only={pinnedGroup.only}
+            compact
+          />
+        </div>
+      )}
+      <div ref={setScroller} className={styles.body}>
+        {main}
+      </div>
     </div>
   ) : (
     <div

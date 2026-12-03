@@ -473,6 +473,30 @@ export function IssueWidgetSettings({
                     ),
                   }),
               )}
+            {/* Without a side column: fold from the head, and keep the
+                attributes in reach while reading on. */}
+            {choice(
+              t("phoneFold"),
+              value.fold ?? "off",
+              [
+                ["off", t("phoneFold_off")],
+                ["open", t("phoneFold_open")],
+                ["closed", t("phoneFold_closed")],
+              ],
+              (next) =>
+                set({
+                  fold: next === "open" || next === "closed" ? next : undefined,
+                }),
+            )}
+            {choice(
+              t("phonePin"),
+              value.pin ? "on" : "off",
+              [
+                ["off", t("phonePin_off")],
+                ["on", t("phonePin_on")],
+              ],
+              (next) => set({ pin: next === "on" ? true : undefined }),
+            )}
             {choice(
               t("labelsSetting"),
               value.labels ?? "shown",
