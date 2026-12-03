@@ -251,7 +251,7 @@ export function Dashboard({
           close={close}
         />
       ),
-      isPhone ? { placement: "bottom" } : { placement: "right" },
+      isPhone ? { placement: "bottom" } : { placement: "left" },
     );
 
   const openGallery = () =>

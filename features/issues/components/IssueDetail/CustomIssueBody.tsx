@@ -691,7 +691,7 @@ export function CustomIssueBody({
           close={close}
         />
       ),
-      isPhone ? { placement: "bottom" } : { placement: "right" },
+      isPhone ? { placement: "bottom" } : { placement: "left" },
     );
   }
 
@@ -786,7 +786,7 @@ export function CustomIssueBody({
           close={close}
         />
       ),
-      isPhone ? { placement: "bottom" } : { placement: "right" },
+      isPhone ? { placement: "bottom" } : { placement: "left" },
     );
   }
 
@@ -951,7 +951,7 @@ export function CustomIssueBody({
           close={close}
         />
       ),
-      isPhone ? { placement: "bottom" } : { placement: "right" },
+      isPhone ? { placement: "bottom" } : { placement: "left" },
     );
   }
 

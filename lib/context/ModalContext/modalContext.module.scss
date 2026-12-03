@@ -14,7 +14,7 @@
 /* Phone: a dialog fills the screen — no offset, no gaps, and it rises above
    the keyboard (`--kb-inset`, set by `useKeyboardInset`). The side panel and
    the bottom sheet keep their own placement. */
-.overlay:not(.right):not(.bottom) {
+.overlay:not(.right):not(.left):not(.bottom) {
   @include bp.phone {
     inset: 0 0 var(--kb-inset, 0px) 0;
     padding: 0;
@@ -22,7 +22,7 @@
   }
 }
 
-.comp:not(.right):not(.bottom) {
+.comp:not(.right):not(.left):not(.bottom) {
   @include bp.phone {
     display: flex;
     align-items: center;
@@ -37,13 +37,13 @@
    create-issue dialog) sits at the bottom instead of filling the screen. The
    frame around it must let taps beside and above it through to the backdrop,
    same as the bottom placement above. */
-.overlay:not(.right):not(.bottom):has(:global([data-sheet])) {
+.overlay:not(.right):not(.left):not(.bottom):has(:global([data-sheet])) {
   @include bp.phone {
     align-items: flex-end;
   }
 }
 
-.comp:not(.right):not(.bottom):has(:global([data-sheet])) {
+.comp:not(.right):not(.left):not(.bottom):has(:global([data-sheet])) {
   @include bp.phone {
     align-items: flex-end;
     pointer-events: none;
@@ -102,6 +102,72 @@
   animation: slideIn 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
+/* ---------- Placement: left side panel ---------- */
+
+/* Mirror of the right one: over the sidebar, inner edge on the right. */
+.overlay.left {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding-top: 0;
+}
+
+.comp.left {
+  display: flex;
+  animation: slideInLeft 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  & > :global([data-panel]) {
+    border-left: none;
+    border-right: 1px solid var(--outline-variant);
+  }
+}
+
+/* ---------- Resizing a side panel ---------- */
+
+/* A strip on the inner edge; the panel itself then follows the dragged width. */
+.resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.5rem;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: 2px;
+    translate: -50% 0;
+    background: var(--primary);
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+
+  &:hover::after,
+  &:focus-visible::after,
+  &:active::after {
+    opacity: 0.6;
+  }
+
+  @include bp.phone {
+    display: none;
+  }
+}
+
+.comp.left > .resize {
+  right: -0.25rem;
+}
+
+.comp.right > .resize {
+  left: -0.25rem;
+}
+
+.comp[data-resized] > :global([data-panel]) {
+  width: 100% !important;
+  max-width: 100%;
+}
+
 /* ---------- Placement: bottom sheet ---------- */
 
 /* Sticks to the bottom edge; the content (`Modal variant="sheet"`) decides
@@ -145,6 +211,12 @@
   from {
     opacity: 0.4;
     transform: translateX(24px);
+  }
+}
+@keyframes slideInLeft {
+  from {
+    opacity: 0.4;
+    transform: translateX(-24px);
   }
 }
 @keyframes slideUp {

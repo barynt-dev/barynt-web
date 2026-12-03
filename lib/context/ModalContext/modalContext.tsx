@@ -25,10 +25,11 @@ export interface ModalRenderProps {
 
 /**
  * Where the modal sits: `center` as a dialog over the page, `right` as a
- * side panel that sticks to the right edge and runs the full height, `bottom`
+ * side panel that sticks to the right edge and runs the full height, `left` the
+ * same on the left edge (over the sidebar), `bottom`
  * as a sheet that slides up from the bottom edge (for a phone).
  */
-export type ModalPlacement = "center" | "right" | "bottom";
+export type ModalPlacement = "center" | "right" | "left" | "bottom";
 
 export interface ModalOptions {
   /** Panel width, e.g. 600 or "80vw". Default: content's base width. */
@@ -235,6 +236,17 @@ function ModalFrame({
   const placement = modal.options.placement ?? "center";
   const centered = modal.options.centered === true;
   const cx = (...names: (string | false)[]) => names.filter(Boolean).join(" ");
+  // A side panel can be dragged wider or narrower at its inner edge.
+  const side = placement === "left" || placement === "right";
+  const [dragW, setDragW] = useState<number | null>(null);
+  const clampW = (w: number) =>
+    Math.round(
+      Math.min(Math.max(w, 320), Math.min(960, window.innerWidth - 64)),
+    );
+  const dragTo = (clientX: number) =>
+    setDragW(
+      clampW(placement === "left" ? clientX : window.innerWidth - clientX),
+    );
 
   useEffect(() => {
     // Only step in if the content hasn't already focused something itself
@@ -254,6 +266,7 @@ function ModalFrame({
       className={cx(
         styles.overlay,
         placement === "right" && styles.right,
+        placement === "left" && styles.left,
         placement === "bottom" && styles.bottom,
         centered && styles.centered,
       )}
@@ -270,17 +283,54 @@ function ModalFrame({
         className={cx(
           styles.comp,
           placement === "right" && styles.right,
+          placement === "left" && styles.left,
           placement === "bottom" && styles.bottom,
         )}
         role="dialog"
         aria-modal="true"
         aria-label={modal.options.label}
         tabIndex={-1}
-        style={modal.options.width ? { width: modal.options.width } : undefined}
+        data-resized={dragW !== null || undefined}
+        style={
+          dragW !== null
+            ? { width: dragW }
+            : modal.options.width
+              ? { width: modal.options.width }
+              : undefined
+        }
       >
         {typeof modal.content === "function"
           ? modal.content({ close: onClose, setOptions: onSetOptions })
           : modal.content}
+        {side && (
+          // biome-ignore lint/a11y/useSemanticElements: a draggable separator
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize"
+            aria-valuenow={dragW ?? undefined}
+            aria-valuemin={320}
+            aria-valuemax={960}
+            tabIndex={0}
+            className={styles.resize}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                dragTo(event.clientX);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                return;
+              event.preventDefault();
+              const w = panelRef.current?.offsetWidth ?? 0;
+              const grow =
+                (event.key === "ArrowRight") === (placement === "left");
+              setDragW(clampW(w + (grow ? 24 : -24)));
+            }}
+          />
+        )}
       </div>
     </div>
   );
