@@ -202,14 +202,20 @@ export function WidgetForm({
         : undefined,
     );
 
+  // Named like the other fields of the panel, not as a form's input.
   const titleField = !hideTitle && (
-    <Input
-      label={t("title")}
-      value={config.title ?? ""}
-      placeholder={title}
-      maxLength={80}
-      onChange={(e) => set({ title: e.target.value || undefined })}
-    />
+    <div className={styles.field}>
+      <span className={styles.label} aria-hidden="true">
+        {t("title")}
+      </span>
+      <Input
+        aria-label={t("title")}
+        value={config.title ?? ""}
+        placeholder={title}
+        maxLength={80}
+        onChange={(e) => set({ title: e.target.value || undefined })}
+      />
+    </div>
   );
 
   const sizeField = !hideSize && def.sizes.length > 1 && (

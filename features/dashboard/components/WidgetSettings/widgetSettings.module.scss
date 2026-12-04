@@ -380,3 +380,8 @@ fieldset.field > legend {
   gap: 1rem;
   margin-top: 0.75rem;
 }
+
+/* A dropdown under its name: across the panel, like the other fields. */
+.select {
+  width: 100%;
+}
