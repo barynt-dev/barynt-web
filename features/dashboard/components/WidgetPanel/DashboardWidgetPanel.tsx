@@ -357,6 +357,8 @@ function TypeDetail({
         <PanelChoices
           value={draft.size}
           onChange={(size) => setDraft((d) => ({ ...d, size }))}
+          // Each size pulled out onto the dashboard comes in that size.
+          onDrag={drag && ((size, event) => drag(event, { ...draft, size }))}
           options={WIDGETS[type].sizes.map((s) => ({
             value: s,
             label: t(`size_${s}`),

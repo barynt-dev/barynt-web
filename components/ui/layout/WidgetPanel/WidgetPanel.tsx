@@ -667,10 +667,14 @@ export function PanelChoices<T extends string>({
   value,
   onChange,
   options,
+  onDrag,
 }: {
   value: T;
   onChange: (next: T) => void;
   options: { value: T; label: string; node: React.ReactNode }[];
+  /** A press on a choice that may become a drag (`PanelDetailApi.drag`):
+   *  pulled out onto the page, the item comes in that choice. */
+  onDrag?: (choice: T, event: React.PointerEvent<HTMLElement>) => void;
 }) {
   return (
     <div className={styles.choices}>
@@ -681,6 +685,7 @@ export function PanelChoices<T extends string>({
           key={option.value}
           className={styles.choice}
           data-picked={option.value === value || undefined}
+          data-drag-source
         >
           <span className={styles.choiceThumb}>{option.node}</span>
           <span className={styles.choiceLabel}>{option.label}</span>
@@ -689,7 +694,9 @@ export function PanelChoices<T extends string>({
             className={styles.cover}
             aria-pressed={option.value === value}
             aria-label={option.label}
+            data-draggable={!!onDrag || undefined}
             onClick={() => onChange(option.value)}
+            onPointerDown={(event) => onDrag?.(option.value, event)}
           />
         </div>
       ))}

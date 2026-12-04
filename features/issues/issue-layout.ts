@@ -20,6 +20,7 @@ import {
   type IssueWidgetConfig,
   isIssueAddedField,
   issueAddedKind,
+  issueCustomKind,
   issueWidgetConfigSchema,
 } from "./issue-widgets";
 
@@ -1596,15 +1597,24 @@ export function issuePropertyGroupMembers(layout: IssueLayout, id: string) {
 }
 
 /**
- * Puts a property into a group, as its last member: from wherever it is in
- * the layout, or back into the layout if it was removed. Only properties
- * join a group.
+ * Puts a property into a group, as its last member: back into the layout if
+ * it was removed, a copy if it is on the page elsewhere (that one stays).
+ * Only properties join a group.
  */
 export function addIssuePropertyToGroup(
   layout: IssueLayout,
-  field: IssueLayoutField,
+  added: IssueLayoutField,
   id: string,
 ): IssueLayout {
+  if (issueLayoutFieldKind(added) !== "property") return layout;
+  const elsewhere = layout.fields.some(
+    (entry) => entry.field === added && entry.group !== id,
+  );
+  const copied = elsewhere
+    ? copyIssueLayoutFields(layout, [added])
+    : { layout, fields: [added] };
+  layout = copied.layout;
+  const field = copied.fields[0];
   const members = issuePropertyGroupMembers(layout, id);
   const last = members.at(-1);
   if (
@@ -1923,6 +1933,51 @@ export function addIssueDivider(
 }
 
 /** Brings back those of `fields` the layout doesn't show. */
+/**
+ * The fields a new group, tab group or tab takes: one that is on the page
+ * already comes as a version of its own — the next free number of its
+ * kind, in the standard look — so it stays where it is; an own content (a
+ * notice, links …) keeps what it holds. A removed one comes back itself
+ * (`withIssueFields`). New versions start at the end of the main column.
+ */
+export function copyIssueLayoutFields(
+  layout: IssueLayout,
+  fields: readonly IssueLayoutField[],
+): { layout: IssueLayout; fields: IssueLayoutField[] } {
+  let next = layout;
+  const placed: IssueLayoutField[] = [];
+  for (const field of fields) {
+    const entry = next.fields.find((other) => other.field === field);
+    const copy =
+      entry &&
+      (isIssueAddedField(field)
+        ? nextIssueCustomField(next, issueAddedKind(field))
+        : nextIssueCustomField(
+            next,
+            issueBaseField(field) as IssueBuiltinField,
+          ));
+    if (!entry || !copy) {
+      // Removed, or no number left: the field itself.
+      placed.push(field);
+      continue;
+    }
+    next = {
+      ...next,
+      fields: [
+        ...next.fields,
+        {
+          field: copy,
+          region: "main",
+          ...(issueCustomKind(field) &&
+            entry.config && { config: entry.config }),
+        },
+      ],
+    };
+    placed.push(copy);
+  }
+  return { layout: next, fields: placed };
+}
+
 function withIssueFields(
   layout: IssueLayout,
   fields: readonly IssueLayoutField[],

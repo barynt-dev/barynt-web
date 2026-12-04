@@ -13,6 +13,9 @@ export interface IncomingIssueWidget {
   /** The widget — for a new group or tab group, its first member. */
   field: IssueLayoutField;
   composed?: "group" | "tabs";
+  /** A group whose arrangement wasn't picked: it follows where it lands
+   *  (side by side in the main column, as rows in the sidebar). */
+  fit?: boolean;
   size: IssueWidgetSize;
   /** Adds it, as the panel's button would: at its usual place. Left out
    *  for a group or tab group whose members are still to be picked: the

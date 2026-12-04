@@ -5,6 +5,7 @@ import {
   addIssuePropertyToGroup,
   addIssueWidget,
   canGroupIssueLayoutField,
+  copyIssueLayoutFields,
   createIssuePropertyGroup,
   createIssueTabs,
   DEFAULT_ISSUE_LAYOUT,
@@ -1225,16 +1226,19 @@ describe("a property group's members from its settings", () => {
   const members = (layout: IssueLayout) =>
     layout.fields.filter((entry) => entry.group === "g1").map((e) => e.field);
 
-  it("puts a property in as the last member, in the group's region", () => {
+  it("puts a copy in as the last member, in the group's region; the original stays", () => {
     const added = addIssuePropertyToGroup(grouped, "priority", "g1");
-    expect(members(added)).toEqual([...members(grouped), "priority"]);
+    expect(members(added)).toEqual([...members(grouped), "priority-2"]);
     const region = added.fields.find((e) => e.field === "type")?.region;
-    expect(added.fields.find((e) => e.field === "priority")?.region).toBe(
+    expect(added.fields.find((e) => e.field === "priority-2")?.region).toBe(
       region,
+    );
+    expect(added.fields.find((e) => e.field === "priority")).toEqual(
+      grouped.fields.find((e) => e.field === "priority"),
     );
     // Only properties, and nothing twice.
     expect(addIssuePropertyToGroup(grouped, "description", "g1")).toBe(grouped);
-    expect(addIssuePropertyToGroup(added, "priority", "g1")).toBe(added);
+    expect(addIssuePropertyToGroup(added, "priority-2", "g1")).toBe(added);
   });
 
   it("brings a removed property back into the group", () => {
@@ -1248,10 +1252,10 @@ describe("a property group's members from its settings", () => {
 
   it("takes a property out, keeps it after the group, and keeps the last one", () => {
     const three = addIssuePropertyToGroup(grouped, "priority", "g1");
-    const out = removeIssuePropertyFromGroup(three, "priority");
+    const out = removeIssuePropertyFromGroup(three, "priority-2");
     expect(members(out)).toEqual(members(grouped));
     const fields = out.fields.map((e) => e.field);
-    expect(fields.indexOf("priority")).toBe(
+    expect(fields.indexOf("priority-2")).toBe(
       fields.indexOf(members(out).at(-1) as IssueLayoutField) + 1,
     );
     const one = removeIssuePropertyFromGroup(grouped, members(grouped)[0]);
@@ -1718,5 +1722,51 @@ describe("tab groups in the sidebar", () => {
     const back = moveIssueTabGroup(inMain, id, "status", "sidebar");
     expect(issueTabGroupColumn(back, id)).toBe("sidebar");
     expect(back.fields.at(-1)?.field).toBe("status");
+  });
+});
+
+describe("copies for a new group or tab", () => {
+  it("gives what is on the page a version of its own and keeps what was removed", () => {
+    const base: IssueLayout = {
+      fields: [
+        { field: "title", region: "main" },
+        { field: "status", region: "sidebar", group: "g1", accent: "teal" },
+        { field: "type", region: "sidebar", group: "g1" },
+      ],
+      propertyGroups: { g1: { orientation: "vertical" } },
+    };
+    const { layout, fields } = copyIssueLayoutFields(base, [
+      "status",
+      "priority",
+    ]);
+    expect(fields).toEqual(["status-2", "priority"]);
+    // In the standard look: the original's colours stay with it.
+    expect(layout.fields.at(-1)).toEqual({ field: "status-2", region: "main" });
+    // A new group of them leaves the first group as it was.
+    const next = createIssuePropertyGroup(layout, fields);
+    expect(
+      next.fields.filter((e) => e.group === "g1").map((e) => e.field),
+    ).toEqual(["status", "type"]);
+  });
+});
+
+it("a new version of an own content keeps what it holds", () => {
+  const base: IssueLayout = {
+    fields: [
+      { field: "title", region: "main" },
+      {
+        field: "notice-1",
+        region: "main",
+        accent: "red",
+        config: { text: "Hallo" },
+      },
+    ],
+  };
+  const { layout, fields } = copyIssueLayoutFields(base, ["notice-1"]);
+  expect(fields).toEqual(["notice-2"]);
+  expect(layout.fields.at(-1)).toEqual({
+    field: "notice-2",
+    region: "main",
+    config: { text: "Hallo" },
   });
 });

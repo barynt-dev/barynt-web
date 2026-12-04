@@ -720,3 +720,10 @@
     outline-offset: 1px;
   }
 }
+
+/* With a mouse a size can be pulled out onto the page as it is. */
+@media (hover: hover) and (pointer: fine) {
+  .cover[data-draggable] {
+    cursor: grab;
+  }
+}

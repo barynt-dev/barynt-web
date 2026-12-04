@@ -30,6 +30,7 @@ import {
   addIssueLayoutTab,
   addIssuePropertyToGroup,
   canGroupIssueLayoutField,
+  copyIssueLayoutFields,
   dissolveIssueTabGroup,
   groupIssueLayoutFields,
   groupIssueLayoutProperties,
@@ -888,13 +889,16 @@ export function CustomIssueBody({
           );
         }),
       addWidget: (tab, field) =>
-        controls.change((draft) =>
-          moveIssueLayoutField(
-            draft,
+        controls.change((draft) => {
+          const copied = copyIssueLayoutFields(draft, [
             field as IssueLayoutField,
+          ]);
+          return moveIssueLayoutField(
+            copied.layout,
+            copied.fields[0],
             tab as IssueLayoutTab,
-          ),
-        ),
+          );
+        }),
       // Out of the tab into the main column, right after the group.
       removeWidget: (field) =>
         controls.change((draft) => {
@@ -914,16 +918,21 @@ export function CustomIssueBody({
         }),
       openWidget: (field) =>
         latestOpenFieldSettings.current(field as IssueLayoutField),
+      // One on the page elsewhere comes as a copy; that one stays.
       addTab: (field) =>
-        controls.change((draft) =>
-          addIssueLayoutTab(
-            draft,
+        controls.change((draft) => {
+          const copied = copyIssueLayoutFields(draft, [
             field as IssueLayoutField,
-            nextIssueLayoutTab(draft, field as IssueLayoutField),
+          ]);
+          const added = copied.fields[0];
+          return addIssueLayoutTab(
+            copied.layout,
+            added,
+            nextIssueLayoutTab(copied.layout, added),
             undefined,
             id,
-          ),
-        ),
+          );
+        }),
     };
   }
 
@@ -1674,10 +1683,20 @@ export function CustomIssueBody({
       at < 0
         ? undefined
         : order.slice(at).find((e) => !members.has(e.field))?.field;
-    if (composed === "group")
-      return entry?.group
-        ? moveIssuePropertyGroup(next, entry.group, over.region, before)
-        : next;
+    if (composed === "group") {
+      if (!entry?.group) return next;
+      const moved = moveIssuePropertyGroup(
+        next,
+        entry.group,
+        over.region,
+        before,
+      );
+      return incoming.fit
+        ? updateIssuePropertyGroup(moved, entry.group, {
+            orientation: over.region === "sidebar" ? "vertical" : "horizontal",
+          })
+        : moved;
+    }
     const group = issueLayoutTabGroups(next).find(
       ({ tabs }) =>
         !!entry &&

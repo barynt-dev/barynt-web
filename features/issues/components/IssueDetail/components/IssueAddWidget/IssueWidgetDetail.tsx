@@ -21,6 +21,7 @@ import {
   addIssueDivider,
   addIssueWidget,
   canGroupIssueLayoutField,
+  copyIssueLayoutFields,
   createIssuePropertyGroup,
   createIssueTabs,
   DEFAULT_ISSUE_LAYOUT,
@@ -313,14 +314,25 @@ export function IssueWidgetDetail({
   /** What adding it in `chosen` does, with everything set here. */
   function adding(chosen: IssueWidgetSize): IncomingIssueWidget | undefined {
     if (!ready) return;
+    // What is on the page already comes as a copy; the original stays.
+    // `layout` is what the change applies to, so the copies' ids match.
+    const first = copyIssueLayoutFields(layout, picked).fields[0];
     if (composed === "group")
       return {
-        field: picked[0],
+        field: first,
         composed,
+        fit: !groupLook.orientation,
         size: chosen,
         update: (draft) => {
-          const next = createIssuePropertyGroup(draft, picked, saved);
-          const id = next.fields.find((e) => e.field === picked[0])?.group;
+          const copied = copyIssueLayoutFields(draft, picked);
+          const next = createIssuePropertyGroup(
+            copied.layout,
+            copied.fields,
+            saved,
+          );
+          const id = next.fields.find(
+            (e) => e.field === copied.fields[0],
+          )?.group;
           return id
             ? updateIssuePropertyGroup(next, id, {
                 ...defined(groupLook),
@@ -334,23 +346,24 @@ export function IssueWidgetDetail({
       };
     if (composed === "tabs")
       return {
-        field: picked[0],
+        field: first,
         composed,
         size: chosen,
         update: (draft) => {
-          let next = createIssueTabs(draft, picked, saved);
+          const copied = copyIssueLayoutFields(draft, picked);
+          let next = createIssueTabs(copied.layout, copied.fields, saved);
           const tabOf = (member: IssueLayoutField) => {
             const region = next.fields.find((e) => e.field === member)?.region;
             return region && isIssueLayoutTab(region) ? region : undefined;
           };
-          for (const member of picked) {
-            const tab = tabOf(member);
+          picked.forEach((member, index) => {
+            const tab = tabOf(copied.fields[index]);
             if (tab && tabNames[member]?.trim())
               next = renameIssueLayoutTab(next, tab, tabNames[member]);
-          }
-          const first = tabOf(picked[0]);
+          });
+          const firstTab = tabOf(copied.fields[0]);
           const group = issueLayoutTabGroups(next).find(
-            ({ tabs }) => !!first && tabs.includes(first),
+            ({ tabs }) => !!firstTab && tabs.includes(firstTab),
           );
           return group
             ? updateIssueTabGroup(next, group.id, {
@@ -627,6 +640,11 @@ export function IssueWidgetDetail({
         <PanelChoices
           value={size}
           onChange={setSize}
+          // Each size pulled out onto the issue comes in that size.
+          onDrag={(chosen, event) => {
+            const next = adding(chosen);
+            if (drag && onDragOut && next) drag(event, () => onDragOut(next));
+          }}
           options={entry.sizes.map((s) => ({
             value: s,
             label: t(`issueLayout.size_${s}`),
