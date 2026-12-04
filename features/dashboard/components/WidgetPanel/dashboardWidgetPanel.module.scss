@@ -99,3 +99,10 @@
   flex-direction: column;
   gap: 1rem;
 }
+
+/* With a mouse the preview can be pulled out onto the page. */
+@media (hover: hover) and (pointer: fine) {
+  .stage[data-draggable] {
+    cursor: grab;
+  }
+}

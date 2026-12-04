@@ -17,20 +17,34 @@ export function useSideSpace(
     const element = ref.current;
     if (!active || !element) return;
     const root = document.documentElement;
-    const measure = () =>
-      root.style.setProperty("--side-space", `${element.offsetWidth}px`);
-    measure();
+    const holder = {
+      measure: () =>
+        root.style.setProperty("--side-space", `${element.offsetWidth}px`),
+    };
+    sideHolders.push(holder);
+    holder.measure();
     root.dataset.sideSpace = "";
-    // It follows the panel as it is dragged wider or narrower.
-    const observer = new ResizeObserver(measure);
+    // It follows the panel as it is dragged wider or narrower — while it is
+    // the latest one.
+    const observer = new ResizeObserver(() => {
+      if (sideHolders.at(-1) === holder) holder.measure();
+    });
     observer.observe(element);
     return () => {
       observer.disconnect();
+      sideHolders.splice(sideHolders.indexOf(holder), 1);
+      // Another panel still on the left (the add-widget panel when the
+      // settings it gave way to close) keeps the room, at its width.
+      const previous = sideHolders.at(-1);
+      if (previous) return previous.measure();
       delete root.dataset.sideSpace;
       root.style.removeProperty("--side-space");
     };
   }, [ref, active]);
 }
+
+/** Everything holding the room on the left, the latest last. */
+const sideHolders: { measure: () => void }[] = [];
 
 /**
  * The same for a sheet from below (`--bottom-space`, `data-bottom-space`):

@@ -27,6 +27,7 @@ import {
   issueLayoutTabGroups,
   issueLayoutTabs,
   issueShownAccent,
+  issueTabGroupColumn,
   issueTabGroupShowsIcons,
   issueWidgetColorParts,
   issueWidgetSize,
@@ -1676,5 +1677,46 @@ describe("the issue's own fields, taken again", () => {
     expect(nextIssueCustomField(layout, "description")).toBe("description-3");
     const parsed = issueLayoutSchema.parse(JSON.parse(JSON.stringify(layout)));
     expect(parsed.fields.map(({ field }) => field)).toContain("description-2");
+  });
+});
+
+describe("tab groups in the sidebar", () => {
+  const base: IssueLayout = {
+    fields: [
+      { field: "title", region: "main" },
+      { field: "description", region: "main" },
+      { field: "attachments", region: "sidebar" },
+      { field: "relations", region: "sidebar" },
+      { field: "status", region: "sidebar" },
+    ],
+  };
+
+  it("bundles content held over content in the sidebar into a tab group there", () => {
+    const grouped = groupIssueLayoutFields(base, "relations", "attachments");
+    const [group] = issueLayoutTabGroups(grouped).filter(
+      ({ id }) => id !== "discussion",
+    );
+    expect(group.tabs).toHaveLength(2);
+    expect(issueTabGroupColumn(grouped, group.id)).toBe("sidebar");
+    // The column survives a save and load.
+    expect(issueLayoutSchema.parse(grouped).tabLooks).toEqual(grouped.tabLooks);
+    // Taken apart, its widgets stay in the sidebar.
+    expect(
+      regionOf(dissolveIssueTabGroup(grouped, group.id as never), "sidebar"),
+    ).toEqual(["attachments", "relations", "status"]);
+  });
+
+  it("moves a tab group between the columns", () => {
+    const grouped = groupIssueLayoutFields(base, "relations", "attachments");
+    const [group] = issueLayoutTabGroups(grouped).filter(
+      ({ id }) => id !== "discussion",
+    );
+    const id = group.id as Parameters<typeof moveIssueTabGroup>[1];
+    const inMain = moveIssueTabGroup(grouped, id, "description", "main");
+    expect(issueTabGroupColumn(inMain, id)).toBe("main");
+    expect(inMain.tabLooks).toBeUndefined();
+    const back = moveIssueTabGroup(inMain, id, "status", "sidebar");
+    expect(issueTabGroupColumn(back, id)).toBe("sidebar");
+    expect(back.fields.at(-1)?.field).toBe("status");
   });
 });

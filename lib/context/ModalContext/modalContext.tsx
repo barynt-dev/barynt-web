@@ -117,6 +117,12 @@ export function useModalDepth() {
   return useContext(StackCtx)?.length ?? 0;
 }
 
+/** Where the topmost open modal sits, if one is open. */
+export function useTopModalPlacement(): ModalPlacement | undefined {
+  const top = useContext(StackCtx)?.at(-1);
+  return top && (top.options.placement ?? "center");
+}
+
 export function ModalProvider({ children }: { children: React.ReactNode }) {
   const [stack, setStack] = useState<ModalEntry[]>([]);
   // Mirror of the stack: `onClose` handlers are allowed to close further,

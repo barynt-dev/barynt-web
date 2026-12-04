@@ -5377,3 +5377,21 @@
     outline: 2px solid var(--primary);
   }
 }
+
+/* The slot a group or tab group was dropped into, kept while its members
+   are picked in the "add widget" panel. */
+.issueLayoutPlaceholder[data-layout-reserved] {
+  animation: issueLayoutReserved 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes issueLayoutReserved {
+  to {
+    background: color-mix(in oklab, var(--primary) 16%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .issueLayoutPlaceholder[data-layout-reserved] {
+    animation: none;
+  }
+}

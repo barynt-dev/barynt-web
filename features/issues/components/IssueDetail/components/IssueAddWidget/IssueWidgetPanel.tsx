@@ -3,7 +3,10 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { WidgetPanel } from "@/components/ui/layout/WidgetPanel/WidgetPanel";
+import {
+  type PanelDrag,
+  WidgetPanel,
+} from "@/components/ui/layout/WidgetPanel/WidgetPanel";
 import {
   type IssueLayout,
   type IssueLayoutField,
@@ -13,7 +16,12 @@ import { defaultIssueRowView } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import type { IssueDetail } from "@/types";
-import { IssueWidgetDetail } from "./IssueWidgetDetail";
+import type { IncomingIssueWidget } from "../../issueWidgetDrop";
+import {
+  IssueWidgetDetail,
+  issueWidgetAdding,
+  issueWidgetStartBackground,
+} from "./IssueWidgetDetail";
 import { IssueWidgetPreview } from "./IssueWidgetPreview";
 import { GROUPS, issueWidgetEntries } from "./issueWidgetEntries";
 import styles from "./issueWidgetPanel.module.scss";
@@ -28,13 +36,19 @@ interface Props {
   visibleFields: Set<DetailFieldKey>;
   issue: IssueDetail;
   data: IssueComposerData;
-  /** Applies a change; `added` is the widget to bring into view. */
+  /** Applies a change; `added` is the widget to bring into view, and
+   *  `incoming` all of it (for a slot kept by a drop). */
   onAdd: (
     update: (draft: IssueLayout) => IssueLayout,
     added: IssueLayoutField,
+    incoming?: IncomingIssueWidget,
   ) => void;
+  /** A detail was left: a slot kept for it goes. */
+  onLeaveDetail?: () => void;
   /** Takes the last change back (offered after adding on a phone). */
   undo?: { label: string; run: () => void };
+  /** A widget pulled out onto the issue: the issue's side of it. */
+  onDragOut?: (incoming: IncomingIssueWidget) => PanelDrag | null;
 }
 
 /**
@@ -52,6 +66,8 @@ export function IssueWidgetPanel({
   data,
   onAdd,
   undo,
+  onDragOut,
+  onLeaveDetail,
 }: Props) {
   const t = useTranslations();
   const [sample] = useState(() =>
@@ -121,6 +137,31 @@ export function IssueWidgetPanel({
           </span>
         );
       }}
+      dragOut={(item) => {
+        // A card comes as it is. A group or tab group keeps its place on
+        // the page while its members are picked in the detail.
+        const entry = byId.get(item.id);
+        if (!onDragOut || !entry || entry.taken) return;
+        const { composed } = entry;
+        if (composed)
+          return () =>
+            onDragOut({
+              field: "incoming" as IssueLayoutField,
+              composed,
+              size: entry.initialSize,
+            });
+        const field = entry.field;
+        if (!field) return;
+        return () =>
+          onDragOut({
+            field,
+            size: entry.initialSize,
+            update: issueWidgetAdding(field, saved, {
+              size: entry.initialSize,
+              background: issueWidgetStartBackground(field),
+            }),
+          });
+      }}
       renderDetail={(item, api) => {
         const entry = byId.get(item.id);
         if (!entry) return null;
@@ -137,6 +178,8 @@ export function IssueWidgetPanel({
             onAdd={onAdd}
             onDone={api.added}
             back={api.back}
+            drag={api.drag}
+            onDragOut={onDragOut}
           />
         );
       }}
@@ -153,6 +196,7 @@ export function IssueWidgetPanel({
         addedOne: (name) => t("widgets.panelAddedOne", { name }),
       }}
       undo={undo}
+      onDetailLeave={onLeaveDetail}
     />
   );
 }

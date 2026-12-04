@@ -10,6 +10,7 @@ import {
   PanelDesc,
   PanelDetail,
   type PanelDetailApi,
+  type PanelDrag,
   type PanelItem,
   PanelSection,
   WidgetPanel,
@@ -58,6 +59,8 @@ interface Props {
   onAdd: (widget: WidgetModel) => void;
   /** Takes the last change back (offered after adding on a phone). */
   undo?: { label: string; run: () => void };
+  /** A widget pulled out onto the dashboard: the dashboard's side of it. */
+  onDragOut?: (widget: WidgetModel) => PanelDrag | null;
 }
 
 /**
@@ -80,6 +83,7 @@ export function DashboardWidgetPanel({
   area,
   onAdd,
   undo,
+  onDragOut,
 }: Props) {
   const t = useTranslations("widgets");
 
@@ -218,6 +222,16 @@ export function DashboardWidgetPanel({
           WIDGETS[item.id as WidgetType].size,
         );
       }}
+      dragOut={(item) => {
+        // A card comes as it is: the kind in its first size, a custom
+        // widget as saved. A new one is built in the detail first.
+        if (!onDragOut || item.id === NEW_CUSTOM) return;
+        const custom = customOf(item);
+        const widget = custom
+          ? addCopy(custom)
+          : newWidget(item.id as WidgetType, "preview");
+        return () => onDragOut(widget);
+      }}
       renderDetail={(item, api) => {
         if (item.id === NEW_CUSTOM)
           return (
@@ -261,6 +275,10 @@ export function DashboardWidgetPanel({
               api.added();
             }}
             back={api.back}
+            drag={
+              onDragOut &&
+              ((event, widget) => api.drag(event, () => onDragOut(widget)))
+            }
           />
         );
       }}
@@ -292,6 +310,7 @@ function TypeDetail({
   area,
   onAdd,
   back,
+  drag,
 }: {
   type: WidgetType;
   draw: (widget: WidgetModel, mode?: "small" | "big") => React.ReactNode;
@@ -300,6 +319,8 @@ function TypeDetail({
   area: "project" | "my";
   onAdd: (widget: WidgetModel) => void;
   back: () => void;
+  /** Pulls the preview out onto the dashboard (`PanelDetailApi.drag`). */
+  drag?: (event: React.PointerEvent<HTMLElement>, widget: WidgetModel) => void;
 }) {
   const t = useTranslations("widgets");
   const [draft, setDraft] = useState<WidgetModel>(() =>
@@ -323,7 +344,14 @@ function TypeDetail({
         </>
       }
     >
-      <div className={styles.stage}>{draw(draft, "big")}</div>
+      {/* Pulled out onto the dashboard, it goes where it is dropped. */}
+      <div
+        className={styles.stage}
+        data-draggable={!!drag || undefined}
+        onPointerDown={(event) => drag?.(event, draft)}
+      >
+        {draw(draft, "big")}
+      </div>
       <PanelDesc>{t(`desc_${type}`)}</PanelDesc>
       <PanelSection label={t("size")}>
         <PanelChoices

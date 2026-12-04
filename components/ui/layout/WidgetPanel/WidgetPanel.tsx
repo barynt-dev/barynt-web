@@ -9,7 +9,8 @@ import {
   scrollFade,
   scrollFadeClass,
 } from "@/components/ui/atoms/ScrollFade/ScrollFade";
-import { useModalDepth } from "@/lib/context";
+import { useModalDepth, useTopModalPlacement } from "@/lib/context";
+import { startPointerDrag } from "@/lib/utils/pointerDrag";
 import {
   PHONE_QUERY,
   SHEET_QUERY,
@@ -39,12 +40,33 @@ export interface PanelGroup {
   label: string;
 }
 
+/**
+ * A widget pulled out of the panel onto the page, from the moment it
+ * leaves the card: the page shows where it would land and takes it there.
+ */
+export interface PanelDrag {
+  move: (x: number, y: number, target: Element | null) => void;
+  /** Lands it; `false` when nothing there takes it, `"detail"` when the
+   *  page keeps the place while the item's detail is filled in. */
+  drop: (x: number, y: number, target: Element | null) => boolean | "detail";
+  cancel: () => void;
+}
+
 /** What a detail view can do with the panel around it. */
 export interface PanelDetailApi {
   /** Back to the cards. */
   back: () => void;
   /** Something was added: back to the cards, counted (`count` widgets). */
   added: (count?: number) => void;
+  /**
+   * From a press on the detail's preview: pulled out, the widget goes where
+   * it is dropped on the page (`start` hands the page's side of it), and
+   * counts as added. With a mouse or a pen, and beside the page only.
+   */
+  drag: (
+    event: React.PointerEvent<HTMLElement>,
+    start: () => PanelDrag | null,
+  ) => void;
 }
 
 interface Props {
@@ -57,6 +79,9 @@ interface Props {
   /** The choice after a click on a card: the item in detail, with what it
    *  needs (sizes, options) and the buttons that add it. */
   renderDetail: (item: PanelItem, api: PanelDetailApi) => React.ReactNode;
+  /** A card pulled out onto the page: where it lands, it is added as it
+   *  comes. Hands back how to start that, for the cards that can. */
+  dragOut?: (item: PanelItem) => (() => PanelDrag | null) | undefined;
   labels: {
     search: string;
     all: string;
@@ -73,6 +98,8 @@ interface Props {
   /** Takes the last change back — offered after adding on a phone, where
    *  the panel closes so the page shows what came in. */
   undo?: { label: string; run: () => void };
+  /** A detail was left — back to the cards, to another, or closed. */
+  onDetailLeave?: () => void;
 }
 
 const MIN_WIDTH = 320;
@@ -99,8 +126,10 @@ export function WidgetPanel({
   items,
   renderThumb,
   renderDetail,
+  dragOut,
   labels,
   undo,
+  onDetailLeave,
 }: Props) {
   const isPhone = useMediaQuery(PHONE_QUERY);
   // Upright tablet and phone: a sheet from below, the page above it.
@@ -113,6 +142,10 @@ export function WidgetPanel({
   if (open && !wasOpen.current) base.current = depth;
   wasOpen.current = open;
   const hasOpenModal = depth > base.current;
+  // A window on the left opened from here (a widget's settings, right
+  // after adding it) takes the panel's place; closed, the panel is back.
+  const topPlacement = useTopModalPlacement();
+  const replaced = open && !sheet && hasOpenModal && topPlacement === "left";
   const bodyRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -157,6 +190,17 @@ export function WidgetPanel({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, hasOpenModal, onClose, selected]);
 
+  // Leaving a detail, by whatever way, is told once.
+  const shownDetail = open ? selected : null;
+  const lastDetail = useRef<string | null>(null);
+  const leave = useRef(onDetailLeave);
+  leave.current = onDetailLeave;
+  useEffect(() => {
+    if (lastDetail.current && lastDetail.current !== shownDetail)
+      leave.current?.();
+    lastDetail.current = shownDetail;
+  }, [shownDetail]);
+
   useEffect(() => {
     if (!flash) return;
     const timer = setTimeout(() => setFlash(null), 900);
@@ -171,8 +215,52 @@ export function WidgetPanel({
 
   // Beside an expanded issue window or the issue's page instead of over it;
   // as a sheet, the page keeps what it covers free.
-  useSideSpace(panelRef, open && !sheet);
+  useSideSpace(panelRef, open && !sheet && !replaced);
   useBottomSpace(panelRef, open && sheet);
+
+  /**
+   * A press that moves becomes a drag out of the panel: a copy of what was
+   * pressed follows the pointer, the page under it shows the slot. While it
+   * runs the panel lets the pointer through to the page (no dimming, no
+   * click-away). Touch keeps scrolling the cards; a sheet has the page
+   * above, out of reach.
+   */
+  const pull = (
+    event: React.PointerEvent<HTMLElement>,
+    start: () => PanelDrag | null,
+    landed: (result: true | "detail") => void,
+  ) => {
+    if (sheet || event.pointerType === "touch" || event.button !== 0) return;
+    let out: PanelDrag | null = null;
+    const root = document.documentElement;
+    const finish = () => delete root.dataset.widgetDragging;
+    startPointerDrag(event, {
+      // A card's button lies over it: the copy shows the card.
+      source:
+        event.currentTarget.closest<HTMLElement>("[data-drag-source]") ??
+        event.currentTarget,
+      ghostClass: styles.ghost,
+      onStart: () => {
+        out = start();
+        root.dataset.widgetDragging = "";
+      },
+      onMove: (x, y, target) =>
+        out?.move(x, y, panelRef.current?.contains(target) ? null : target),
+      onDrop: (x, y, target) => {
+        finish();
+        if (!out || panelRef.current?.contains(target)) {
+          out?.cancel();
+          return;
+        }
+        const result = out.drop(x, y, target);
+        if (result) landed(result);
+      },
+      onCancel: () => {
+        finish();
+        out?.cancel();
+      },
+    });
+  };
 
   if (!open)
     return notice
@@ -226,6 +314,12 @@ export function WidgetPanel({
             onClose();
           }
         },
+        drag: (event, start) =>
+          pull(event, start, () => {
+            setAdded((total) => total + 1);
+            setFlash(current.id);
+            setSelected(null);
+          }),
       })
     : null;
 
@@ -280,6 +374,7 @@ export function WidgetPanel({
       className={styles.overlay}
       // Editors that listen for Escape themselves leave it to the panel.
       data-widget-panel
+      hidden={replaced}
       // Above the modals that were open when it came (see `useModalDepth`).
       style={
         base.current
@@ -440,6 +535,7 @@ export function WidgetPanel({
                           <div
                             key={item.id}
                             className={styles.card}
+                            data-drag-source
                             data-flash={flash === item.id || undefined}
                             data-disabled={item.disabled || undefined}
                           >
@@ -470,6 +566,20 @@ export function WidgetPanel({
                               disabled={item.disabled}
                               aria-label={labels.open(item.name)}
                               onClick={() => openItem(item)}
+                              onPointerDown={(event) => {
+                                const start = !item.disabled && dragOut?.(item);
+                                if (!start) return;
+                                pull(event, start, (result) => {
+                                  // Its place is kept on the page; what
+                                  // goes in is picked in its detail.
+                                  if (result === "detail") {
+                                    setSelected(item.id);
+                                    return;
+                                  }
+                                  setAdded((total) => total + 1);
+                                  setFlash(item.id);
+                                });
+                              }}
                             />
                           </div>
                         ))}

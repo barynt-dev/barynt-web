@@ -98,6 +98,30 @@
   }
 }
 
+/* A widget pulled out onto the page (`pull`): the pointer goes through to
+   the page, which shows the slot; the dimming steps aside so it is seen. */
+:global(html[data-widget-dragging]) {
+  .overlay,
+  .scrim {
+    pointer-events: none;
+  }
+
+  .scrim {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+}
+
+/* The copy that follows the pointer: the card or preview, lifted. */
+.ghost {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  rotate: 1.5deg;
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.45);
+  opacity: 0.95;
+}
+
 .scrim {
   position: absolute;
   inset: 0;

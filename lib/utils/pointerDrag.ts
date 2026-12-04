@@ -119,8 +119,13 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     if (started) spec.onMove(x, y, under());
   };
 
+  // A link or picture in what is pressed would start the browser's own
+  // drag, which takes the pointer away (`pointercancel`).
+  const noNativeDrag = (ev: DragEvent) => ev.preventDefault();
+
   const cleanup = () => {
     window.removeEventListener("pointermove", move);
+    window.removeEventListener("dragstart", noNativeDrag, true);
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", cancel);
     window.removeEventListener("blur", abort);
@@ -177,6 +182,7 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
   };
 
   window.addEventListener("pointermove", move);
+  window.addEventListener("dragstart", noNativeDrag, true);
   window.addEventListener("pointerup", up);
   window.addEventListener("pointercancel", cancel);
   window.addEventListener("blur", abort);

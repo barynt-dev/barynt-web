@@ -2,13 +2,14 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { RangePicker } from "@/components/ui/charts/RangePicker/RangePicker";
 import { ScopePicker } from "@/components/ui/charts/ScopePicker/ScopePicker";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { EditBar } from "@/components/ui/layout/EditBar/EditBar";
+import type { PanelDrag } from "@/components/ui/layout/WidgetPanel/WidgetPanel";
 import {
   loadWidgetData,
   resetDashboardWidgets,
@@ -31,6 +32,7 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import type { RangeKey } from "@/lib/buckets";
 import { useHasOpenModal, useModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
+import { randomId } from "@/lib/utils/id";
 import { useHistory } from "@/lib/utils/useHistory";
 import { useHoldToEdit } from "@/lib/utils/useHoldToEdit";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
@@ -132,6 +134,13 @@ export function Dashboard({
   /** Marks the new widget for a short highlight. */
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const dragId = useRef<string | null>(null);
+  /** A widget pulled out of the panel: its size, and the widget it would
+   *  go before (`null` the end; unset while not over the dashboard). */
+  const [incoming, setIncoming] = useState<{
+    size: WidgetModel["size"];
+    before?: string | null;
+  } | null>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const openViewModal = useOpenViewModal();
@@ -287,10 +296,17 @@ export function Dashboard({
 
   /** A card of the panel: the widget goes to the end, into view — the panel
    *  keeps the focus, so the next one is one key away. */
-  const addFromPanel = (widget: WidgetModel) => {
-    setDraft((list) => [...list, widget]);
+  const addFromPanel = (widget: WidgetModel, before?: string | null) => {
+    setDraft((list) => {
+      const at = before ? list.findIndex((w) => w.id === before) : -1;
+      return at < 0
+        ? [...list, widget]
+        : [...list.slice(0, at), widget, ...list.slice(at)];
+    });
     fetchData([widget]);
     setJustAdded(widget.id);
+    // Dropped where it is wanted, it is in view already.
+    if (before !== undefined) return;
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
         document
@@ -298,6 +314,50 @@ export function Dashboard({
           ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
       ),
     );
+  };
+
+  /**
+   * A widget pulled out of the panel: a slot follows the pointer over the
+   * dashboard — before the widget under it, or after it from its right
+   * half on — and the drop puts the widget there.
+   */
+  const pullIn = (widget: WidgetModel): PanelDrag | null => {
+    if (!editing) return null;
+    setIncoming({ size: widget.size });
+    const aim = (x: number, target: Element | null) => {
+      if (!target || !frameRef.current?.contains(target)) return undefined;
+      // On the slot itself: it stays.
+      if (target.closest("[data-drop-slot]")) return "keep" as const;
+      const cell = target.closest<HTMLElement>("[data-widget-id]");
+      const id = cell?.dataset.widgetId;
+      if (!cell || !id) return null;
+      const rect = cell.getBoundingClientRect();
+      if (x < rect.left + rect.width / 2) return id;
+      const at = draft.findIndex((w) => w.id === id);
+      return draft[at + 1]?.id ?? null;
+    };
+    let before: string | null | undefined;
+    return {
+      move: (x, _y, target) => {
+        const next = aim(x, target);
+        if (next === "keep") return;
+        before = next;
+        setIncoming((current) =>
+          current && current.before !== next
+            ? { ...current, before: next }
+            : current,
+        );
+      },
+      drop: (x, _y, target) => {
+        const next = aim(x, target);
+        const at = next === "keep" ? before : next;
+        setIncoming(null);
+        if (at === undefined) return false;
+        addFromPanel({ ...widget, id: randomId().slice(0, 12) }, at);
+        return true;
+      },
+      cancel: () => setIncoming(null),
+    };
   };
 
   // The highlight ends; the widget wiggles along with the rest again.
@@ -380,7 +440,8 @@ export function Dashboard({
         lookups={lookups}
         area={area}
         undo={{ label: t("undo"), run: () => stepTo("undo") }}
-        onAdd={addFromPanel}
+        onAdd={(widget) => addFromPanel(widget)}
+        onDragOut={pullIn}
       />
       <div className={styles.toolbar}>
         {editing ? (
@@ -518,103 +579,126 @@ export function Dashboard({
 
       <NoteContext.Provider value={noteContext}>
         <div
+          ref={frameRef}
           className={styles.frame}
           data-compact={(editing && compact) || undefined}
         >
           <ul className={styles.grid} {...hold}>
             {widgets.map((widget, index) => (
-              <li
-                key={widget.id}
-                className={styles.cell}
-                data-size={widget.size}
-                data-widget-id={widget.id}
-                data-new={widget.id === justAdded || undefined}
-                draggable={editing}
-                onDragStart={(event) => {
-                  dragId.current = widget.id;
-                  event.dataTransfer.effectAllowed = "move";
-                }}
-                onDragOver={(event) => {
-                  if (!editing || !dragId.current) return;
-                  event.preventDefault();
-                  if (dragId.current !== widget.id) {
-                    const from = dragId.current;
-                    setDraft((list) => moveWidgetTo(list, from, widget.id));
-                  }
-                }}
-                onDragEnd={() => {
-                  dragId.current = null;
-                }}
-              >
-                <Widget
-                  widget={widget}
-                  data={data[widget.id]}
-                  unit={view.unit}
-                  issueBase={issueBase}
-                  workspaceSlug={workspaceSlug}
-                />
-                {editing && (
-                  <>
-                    {/* The whole widget opens its settings; the two controls
+              <Fragment key={widget.id}>
+                {incoming?.before === widget.id && (
+                  <li
+                    key="drop-slot"
+                    className={`${styles.cell} ${styles.dropSlot}`}
+                    data-size={incoming.size}
+                    data-drop-slot
+                    aria-hidden="true"
+                  />
+                )}
+                <li
+                  className={styles.cell}
+                  data-size={widget.size}
+                  data-widget-id={widget.id}
+                  data-new={widget.id === justAdded || undefined}
+                  draggable={editing}
+                  onDragStart={(event) => {
+                    dragId.current = widget.id;
+                    event.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragOver={(event) => {
+                    if (!editing || !dragId.current) return;
+                    event.preventDefault();
+                    if (dragId.current !== widget.id) {
+                      const from = dragId.current;
+                      setDraft((list) => moveWidgetTo(list, from, widget.id));
+                    }
+                  }}
+                  onDragEnd={() => {
+                    dragId.current = null;
+                  }}
+                >
+                  <Widget
+                    widget={widget}
+                    data={data[widget.id]}
+                    unit={view.unit}
+                    issueBase={issueBase}
+                    workspaceSlug={workspaceSlug}
+                  />
+                  {editing && (
+                    <>
+                      {/* The whole widget opens its settings; the two controls
                       sit above that layer. */}
-                    <button
-                      type="button"
-                      className={styles.cover}
-                      aria-label={t("settingsFor", { name: titleOf(widget) })}
-                      onClick={() => openSettings(widget)}
-                    />
-                    <Button
-                      variant="elevated"
-                      size="sm"
-                      className={styles.remove}
-                      icon={<Icon icon="lucide:x" width={14} />}
-                      aria-label={t("removeNamed", { name: titleOf(widget) })}
-                      title={t("remove")}
-                      onClick={() => remove(widget.id)}
-                    />
-                    {/* Touch: no dragging — move with the arrows instead. */}
-                    <fieldset className={styles.moves} aria-label={t("move")}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={<Icon icon="lucide:arrow-up" width={14} />}
-                        aria-label={t("moveEarlier")}
-                        title={t("moveEarlier")}
-                        disabled={index === 0}
-                        onClick={() => shift(widget.id, -1)}
+                      <button
+                        type="button"
+                        className={styles.cover}
+                        aria-label={t("settingsFor", { name: titleOf(widget) })}
+                        onClick={() => openSettings(widget)}
                       />
                       <Button
-                        variant="ghost"
+                        variant="elevated"
                         size="sm"
-                        icon={<Icon icon="lucide:arrow-down" width={14} />}
-                        aria-label={t("moveLater")}
-                        title={t("moveLater")}
-                        disabled={index === widgets.length - 1}
-                        onClick={() => shift(widget.id, 1)}
+                        className={styles.remove}
+                        icon={<Icon icon="lucide:x" width={14} />}
+                        aria-label={t("removeNamed", { name: titleOf(widget) })}
+                        title={t("remove")}
+                        onClick={() => remove(widget.id)}
                       />
-                    </fieldset>
-                    {WIDGETS[widget.type].sizes.length > 1 && (
-                      <fieldset className={styles.sizes} aria-label={t("size")}>
-                        <SegmentedControl
-                          variant="surface"
-                          value={widget.size}
-                          onChange={(size) =>
-                            update({
-                              ...widget,
-                              size: size as typeof widget.size,
-                            })
-                          }
-                          items={WIDGETS[widget.type].sizes.map((size) => ({
-                            value: size,
-                            label: t(`sizeShort_${size}`),
-                          }))}
+                      {/* Touch: no dragging — move with the arrows instead. */}
+                      <fieldset className={styles.moves} aria-label={t("move")}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Icon icon="lucide:arrow-up" width={14} />}
+                          aria-label={t("moveEarlier")}
+                          title={t("moveEarlier")}
+                          disabled={index === 0}
+                          onClick={() => shift(widget.id, -1)}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Icon icon="lucide:arrow-down" width={14} />}
+                          aria-label={t("moveLater")}
+                          title={t("moveLater")}
+                          disabled={index === widgets.length - 1}
+                          onClick={() => shift(widget.id, 1)}
                         />
                       </fieldset>
-                    )}
-                  </>
-                )}
-              </li>
+                      {WIDGETS[widget.type].sizes.length > 1 && (
+                        <fieldset
+                          className={styles.sizes}
+                          aria-label={t("size")}
+                        >
+                          <SegmentedControl
+                            variant="surface"
+                            value={widget.size}
+                            onChange={(size) =>
+                              update({
+                                ...widget,
+                                size: size as typeof widget.size,
+                              })
+                            }
+                            items={WIDGETS[widget.type].sizes.map((size) => ({
+                              value: size,
+                              label: t(`sizeShort_${size}`),
+                            }))}
+                          />
+                        </fieldset>
+                      )}
+                    </>
+                  )}
+                </li>
+              </Fragment>
             ))}
+            {incoming?.before === null && (
+              <li
+                key="drop-slot"
+                className={`${styles.cell} ${styles.dropSlot}`}
+                data-size={incoming.size}
+                data-drop-slot
+                aria-hidden="true"
+              />
+            )}
             {editing && (
               <li className={styles.addCell}>
                 <button

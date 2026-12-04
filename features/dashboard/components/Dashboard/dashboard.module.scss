@@ -485,3 +485,11 @@
     display: none;
   }
 }
+
+/* Where a widget pulled out of the "add widget" panel would land. */
+.dropSlot {
+  box-sizing: border-box;
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--primary) 6%, transparent);
+}

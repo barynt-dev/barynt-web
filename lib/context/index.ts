@@ -14,4 +14,5 @@ export {
   useHasOpenModal,
   useModal,
   useModalDepth,
+  useTopModalPlacement,
 } from "./ModalContext/modalContext";

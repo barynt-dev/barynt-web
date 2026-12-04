@@ -55,6 +55,7 @@ import {
   issueLayoutTabMessage,
   issueLayoutTabs,
   issuePropertyGroupMembers,
+  issueTabGroupColumn,
   issueTabGroupDefaultIcons,
   issueTabGroupShowsIcons,
   issueWidgetColorParts,
@@ -101,11 +102,11 @@ import { useHasOpenModal, useModal } from "@/lib/context";
 import type { PMDoc } from "@/lib/richtext/types";
 import { ShortcutsPausedContext } from "@/lib/shortcuts/useShortcut";
 import { isClosedCategory } from "@/lib/status-category";
+import { startPointerDrag } from "@/lib/utils/pointerDrag";
 import { fullName } from "@/lib/utils/string";
 import { useHoldToEdit } from "@/lib/utils/useHoldToEdit";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
-import { startPointerDrag } from "../Board/pointerDrag";
 import { useDragAutoScroll } from "../Board/useDragAutoScroll";
 import { IssueAttachments } from "./components/IssueAttachments";
 import {
@@ -128,6 +129,13 @@ import { IssueWidgetSettings } from "./components/IssueWidgetSettings/IssueWidge
 import type { IssueLayoutControls } from "./IssueLayoutControls";
 import { useScrolledPast } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
+import type { IncomingIssueWidget } from "./issueWidgetDrop";
+
+/** How a widget from the "add widget" panel shows its slot. */
+interface IncomingLook {
+  size: IssueWidgetSize;
+  kind: "content" | "property" | "structure" | "group";
+}
 
 interface LayoutDrop {
   region: IssueLayoutRegion;
@@ -587,7 +595,14 @@ export function CustomIssueBody({
     openedTab?: IssueLayoutTab;
     openingTab?: IssueLayoutTab;
     grouping?: { field: IssueLayoutField; ready: boolean };
+    /** A widget coming from the "add widget" panel, not on the page yet. */
+    incoming?: IncomingLook;
   } | null>(null);
+  /** The slot a group or tab group was dropped into, kept while its
+   *  members are picked in the panel. */
+  const [reserved, setReserved] = useState<
+    (IncomingLook & { over: LayoutDrop; height: number }) | null
+  >(null);
   const [tabDrag, setTabDrag] = useState<{
     source: IssueLayoutTab;
     width: number;
@@ -1352,7 +1367,9 @@ export function CustomIssueBody({
       following?.getAttribute("data-layout-property-group-anchor");
     // Dropped nowhere, a field returns to where it was, group included.
     const initial: LayoutDrop = {
-      region: tabGroupId ? "main" : origin.region,
+      region: tabGroupId
+        ? issueTabGroupColumn(layout, tabGroupId)
+        : origin.region,
       before: fields.find(({ field }) => field === nextField)?.field,
       ...(!groupId && !tabGroupId && origin.group && { group: origin.group }),
     };
@@ -1478,7 +1495,13 @@ export function CustomIssueBody({
     /** A whole group can't open a new tab or nest into another group; a
      *  tab group stays in the main column. */
     function dropFor(hit: LayoutDrop | undefined): LayoutDrop | undefined {
-      if (tabGroupId && (hit?.region !== "main" || hit.tab || hit.tabHeader))
+      // A tab group goes into a column, not into a tab or another bar.
+      if (
+        tabGroupId &&
+        ((hit?.region !== "main" && hit?.region !== "sidebar") ||
+          hit.tab ||
+          hit.tabHeader)
+      )
         return undefined;
       if ((!groupId && !tabGroupId) || !hit) return hit;
       if (hit.tab) return undefined;
@@ -1571,7 +1594,12 @@ export function CustomIssueBody({
         if (tabGroupId) {
           if (over)
             controls.change((draft) =>
-              moveIssueTabGroup(draft, tabGroupId, over.before),
+              moveIssueTabGroup(
+                draft,
+                tabGroupId,
+                over.before,
+                over.region === "sidebar" ? "sidebar" : "main",
+              ),
             );
         } else if (over && groupId) {
           controls.change((draft) =>
@@ -1609,6 +1637,167 @@ export function CustomIssueBody({
       onCancel: end,
     });
   }
+
+  /**
+   * Where an added widget goes. A new group's members leave their places,
+   * so a slot before one of them is the slot before the next field that
+   * stays.
+   */
+  function placeIncoming(
+    draft: IssueLayout,
+    incoming: IncomingIssueWidget,
+    over: LayoutDrop,
+  ): IssueLayout {
+    const { composed } = incoming;
+    const next = incoming.update ? incoming.update(draft) : draft;
+    const entry = next.fields.find((e) => e.field === incoming.field);
+    if (!composed)
+      return moveIssueLayoutField(
+        next,
+        incoming.field,
+        over.region,
+        over.before,
+        over.group ?? null,
+      );
+    const members = new Set(
+      next.fields
+        .filter((e) =>
+          composed === "group"
+            ? !!entry?.group && e.group === entry.group
+            : e.region === entry?.region,
+        )
+        .map((e) => e.field),
+    );
+    const order = draft.fields.filter((e) => e.region === over.region);
+    const at = order.findIndex((e) => e.field === over.before);
+    const before =
+      at < 0
+        ? undefined
+        : order.slice(at).find((e) => !members.has(e.field))?.field;
+    if (composed === "group")
+      return entry?.group
+        ? moveIssuePropertyGroup(next, entry.group, over.region, before)
+        : next;
+    const group = issueLayoutTabGroups(next).find(
+      ({ tabs }) =>
+        !!entry &&
+        isIssueLayoutTab(entry.region) &&
+        tabs.includes(entry.region),
+    );
+    return group && group.id !== "discussion"
+      ? moveIssueTabGroup(
+          next,
+          group.id,
+          before,
+          over.region === "sidebar" ? "sidebar" : "main",
+        )
+      : next;
+  }
+
+  /**
+   * A widget pulled from the "add widget" panel: the panel runs the pointer,
+   * the page shows the slot under it as for a widget moved here — and on
+   * the drop adds it there, in one step. Not into a tab bar (a new tab) or
+   * a property group; a tab group into a column. A group or tab group
+   * without its members yet keeps the slot (`reserved`) while they are
+   * picked in the panel.
+   */
+  function startIncoming(incoming: IncomingIssueWidget) {
+    if (!editing || controls.pending || drag || tabDrag) return null;
+    setReserved(null);
+    const { composed } = incoming;
+    // A new group or tab group isn't on the page yet; its first member is,
+    // and must not count as the one moving (it would vanish while aimed).
+    const field = composed ? ("incoming" as IssueLayoutField) : incoming.field;
+    const kind =
+      composed === "group"
+        ? "group"
+        : composed === "tabs"
+          ? "content"
+          : issueLayoutFieldKind(field);
+    const dropFor = (hit: LayoutDrop | undefined) => {
+      if (!hit || hit.tab || hit.tabHeader) return undefined;
+      if (
+        composed === "tabs" &&
+        hit.region !== "main" &&
+        hit.region !== "sidebar"
+      )
+        return undefined;
+      if (composed && hit.group) return undefined;
+      return hit;
+    };
+    const aim = (target: Element | null, x: number, y: number) =>
+      dropFor(targetAt(target, x, y, field));
+    const height = kind === "property" ? 72 : 120;
+    setDrag({
+      field,
+      width: 0,
+      height,
+      frameHeight: expandedFrameHeight(),
+      origin: { region: "main" },
+      incoming: { size: incoming.size, kind },
+    });
+
+    return {
+      move: (x: number, y: number, target: Element | null) => {
+        const over = aim(target, x, y);
+        setDrag((current) => {
+          if (
+            !current ||
+            (current.over?.region === over?.region &&
+              current.over?.before === over?.before &&
+              current.over?.group === over?.group)
+          )
+            return current;
+          return { ...current, over };
+        });
+      },
+      drop: (x: number, y: number, target: Element | null) => {
+        const hit = aim(target, x, y);
+        // The slot on screen, while the pointer is still in its area (the
+        // placeholder moved the rows around it).
+        const shown = displayedDrop.current;
+        const over =
+          hit && shown?.region === hit.region && shown.group === hit.group
+            ? shown
+            : hit;
+        setDrag(null);
+        if (!over) return false;
+        if (!incoming.update) {
+          setReserved({ over, size: incoming.size, kind, height });
+          return "detail" as const;
+        }
+        controls.change((draft) => placeIncoming(draft, incoming, over));
+        const region = over.region;
+        const group = groups.find(
+          ({ tabs }) => isIssueLayoutTab(region) && tabs.includes(region),
+        );
+        if (group && isIssueLayoutTab(region)) selectTab(group.id, region);
+        return true;
+      },
+      cancel: () => setDrag(null),
+    };
+  }
+
+  // The panel reaches the page through the controls they share.
+  useEffect(() => {
+    if (!editing) return;
+    const host = controls.dropHost;
+    const own = {
+      start: startIncoming,
+      takeReserved: (incoming: IncomingIssueWidget) => {
+        if (!reserved) return undefined;
+        const { over } = reserved;
+        setReserved(null);
+        return (draft: IssueLayout) => placeIncoming(draft, incoming, over);
+      },
+      release: () => setReserved(null),
+    };
+    host.current = own;
+    return () => {
+      if (host.current === own) host.current = null;
+    };
+  });
 
   function startTabDrag(
     event: PointerEvent<HTMLElement>,
@@ -1767,19 +1956,33 @@ export function CustomIssueBody({
             issueFieldPresent(entry.field, issue, data, entry.config),
           )),
     );
+    // Tab groups stand in the column they were put in.
     const inline =
-      region === "main"
-        ? groups.filter((group) => group.id !== "discussion")
+      region === "main" || region === "sidebar"
+        ? groups.filter(
+            (group) =>
+              group.id !== "discussion" &&
+              issueTabGroupColumn(layout, group.id) === region,
+          )
         : [];
-    if (!entries.length && !inline.length && !drag && !tabDrag) return null;
+    if (
+      !entries.length &&
+      !inline.length &&
+      !drag &&
+      !tabDrag &&
+      reserved?.over.region !== region
+    )
+      return null;
     const keepSource =
       drag?.openedTab &&
       drag.over &&
       isIssueLayoutTab(drag.over.region) &&
       !isIssueLayoutTab(drag.origin.region) &&
       drag.origin.region === region;
+    const kept = !drag && !tabDrag && editing ? reserved : null;
     const preview =
       tabDrag?.outside ??
+      kept?.over ??
       (drag?.over?.tab || drag?.over?.tabHeader || keepSource
         ? drag?.origin
         : drag?.over);
@@ -1791,21 +1994,26 @@ export function CustomIssueBody({
       !!over &&
       over.region === drag.origin.region &&
       over.before === drag.origin.before;
-    const draggedKind = drag?.groupId
-      ? "group"
-      : drag?.tabGroupId
-        ? "content"
-        : drag
-          ? issueLayoutFieldKind(drag.field)
-          : undefined;
+    const look = drag?.incoming ?? kept ?? undefined;
+    const draggedKind = look
+      ? look.kind
+      : drag?.groupId
+        ? "group"
+        : drag?.tabGroupId
+          ? "content"
+          : drag
+            ? issueLayoutFieldKind(drag.field)
+            : undefined;
     const draggedEntry = fields.find((entry) => entry.field === drag?.field);
-    const draggedSize: IssueWidgetSize = drag?.groupId
-      ? (layout.propertyGroups?.[drag.groupId]?.size ?? "W")
-      : drag?.tabGroupId
-        ? (layout.tabLooks?.[drag.tabGroupId]?.size ?? "W")
-        : draggedEntry
-          ? issueWidgetSize(draggedEntry)
-          : "W";
+    const draggedSize: IssueWidgetSize = look
+      ? look.size
+      : drag?.groupId
+        ? (layout.propertyGroups?.[drag.groupId]?.size ?? "W")
+        : drag?.tabGroupId
+          ? (layout.tabLooks?.[drag.tabGroupId]?.size ?? "W")
+          : draggedEntry
+            ? issueWidgetSize(draggedEntry)
+            : "W";
     // `cell`: the slot is a cell inside a horizontal group and takes its
     // line's height, not the dragged widget's.
     const makePlaceholder = (cell: boolean) =>
@@ -1815,6 +2023,7 @@ export function CustomIssueBody({
           key="placeholder"
           className={styles.issueLayoutPlaceholder}
           data-layout-placeholder={!(keepSource || drag?.grouping) || undefined}
+          data-layout-reserved={(!!kept && !drag) || undefined}
           data-layout-spacer={!!keepSource || undefined}
           data-layout-group-slot={!!drag?.grouping || undefined}
           data-layout-line={steady || undefined}
@@ -1824,7 +2033,9 @@ export function CustomIssueBody({
           data-size={draggedSize}
           style={{
             height:
-              cell || steady ? undefined : (tabDrag?.height ?? drag?.height),
+              cell || steady
+                ? undefined
+                : (tabDrag?.height ?? drag?.height ?? kept?.height),
           }}
           aria-hidden="true"
         />
@@ -1955,7 +2166,7 @@ export function CustomIssueBody({
             data-layout-groupable={
               kind === "property"
                 ? "property"
-                : (region === "main" || singleTab) &&
+                : (region === "main" || region === "sidebar" || singleTab) &&
                     canGroupIssueLayoutField(field)
                   ? "content"
                   : undefined

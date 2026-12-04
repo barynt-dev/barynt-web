@@ -10,6 +10,8 @@ import {
   PanelChoices,
   PanelDesc,
   PanelDetail,
+  type PanelDetailApi,
+  type PanelDrag,
   PanelSection,
 } from "@/components/ui/layout/WidgetPanel/WidgetPanel";
 import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
@@ -60,6 +62,7 @@ import type { IssueComposerData } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import type { IssueDetail } from "@/types";
 import issueStyles from "../../issueDetail.module.scss";
+import type { IncomingIssueWidget } from "../../issueWidgetDrop";
 import { IssueShowControl } from "../IssueShowControl";
 import {
   type GroupLookValue,
@@ -94,10 +97,77 @@ interface Props {
   onAdd: (
     update: (draft: IssueLayout) => IssueLayout,
     added: IssueLayoutField,
+    incoming?: IncomingIssueWidget,
   ) => void;
   /** Added: back to the cards. */
   onDone: () => void;
   back: () => void;
+  /** Pulls the preview out onto the issue (`PanelDetailApi.drag`). */
+  drag?: PanelDetailApi["drag"];
+  /** The issue's side of such a pull. */
+  onDragOut?: (incoming: IncomingIssueWidget) => PanelDrag | null;
+}
+
+/**
+ * What adding one widget does — from its detail with what was set there, or
+ * from a card pulled out onto the issue, as it comes.
+ */
+export function issueWidgetAdding(
+  field: IssueLayoutField,
+  saved: IssueLayout | undefined,
+  settings: {
+    size: IssueWidgetSize;
+    title?: string;
+    look?: IssueWidgetLook;
+    background: IssueWidgetBackground;
+    /** The background was picked, not left to the view. */
+    chosen?: boolean;
+    config?: IssueWidgetConfig;
+  },
+) {
+  const divider = isIssueDivider(field);
+  const row = isIssueRowWidget(field);
+  const stored =
+    settings.background === "none" ? undefined : settings.background;
+  const title = settings.title?.trim();
+  const config = settings.config ?? {};
+  return (draft: IssueLayout) => {
+    const next = divider
+      ? addIssueDivider(draft, "main")
+      : issueBaseField(field) === field && !isIssueAddedField(field)
+        ? // The field itself: back where it was, with its own look.
+          // A further one is a widget added at the end.
+          restoreIssueLayoutField(draft, field, saved)
+        : addIssueWidget(draft, field);
+    return updateIssueWidget(next, field, {
+      size: settings.size,
+      // Only what was set: a restored widget keeps its stored look.
+      ...(title && { title }),
+      ...settings.look,
+      ...(!divider &&
+        (row || settings.chosen || stored) && {
+          // Standard is the default, so it isn't stored.
+          background: stored,
+        }),
+      ...(Object.keys(config).length > 0 && { config }),
+    });
+  };
+}
+
+/** The background a widget starts with, left unchosen: a card its
+ *  gradient, a banner a quiet tint, a value in its own colour a tint. */
+export function issueWidgetStartBackground(
+  field: IssueLayoutField,
+  content: IssueWidgetConfig = {},
+): IssueWidgetBackground {
+  if (isIssueRowWidget(field)) {
+    const view =
+      ISSUE_BLOCKER_VIEWS.find((value) => value === content.view) ??
+      defaultIssueRowView(field);
+    return ({ card: "gradient", banner: "tint", list: "none" } as const)[view];
+  }
+  if (isIssueCardWidget(field, content)) return "gradient";
+  return content.valueColor ? "tint" : "none";
 }
 
 /** The colour a widget draws its card in without a chosen accent. */
@@ -133,6 +203,8 @@ export function IssueWidgetDetail({
   onAdd,
   onDone,
   back,
+  drag,
+  onDragOut,
 }: Props) {
   const t = useTranslations();
   const [size, setSize] = useState<IssueWidgetSize>(entry.initialSize);
@@ -238,79 +310,83 @@ export function IssueWidgetDetail({
       )
     : [];
 
-  function add(chosen: IssueWidgetSize) {
+  /** What adding it in `chosen` does, with everything set here. */
+  function adding(chosen: IssueWidgetSize): IncomingIssueWidget | undefined {
     if (!ready) return;
-    if (composed === "group") {
-      onAdd((draft) => {
-        const next = createIssuePropertyGroup(draft, picked, saved);
-        const id = next.fields.find((e) => e.field === picked[0])?.group;
-        return id
-          ? updateIssuePropertyGroup(next, id, {
-              ...defined(groupLook),
-              size: chosen,
-              ...(title.trim() && { title: title.trim() }),
-              ...(stored && { background: stored }),
-              ...look,
-            })
-          : next;
-      }, picked[0]);
-    } else if (composed === "tabs") {
-      onAdd((draft) => {
-        let next = createIssueTabs(draft, picked, saved);
-        const tabOf = (member: IssueLayoutField) => {
-          const region = next.fields.find((e) => e.field === member)?.region;
-          return region && isIssueLayoutTab(region) ? region : undefined;
-        };
-        for (const member of picked) {
-          const tab = tabOf(member);
-          if (tab && tabNames[member]?.trim())
-            next = renameIssueLayoutTab(next, tab, tabNames[member]);
-        }
-        const first = tabOf(picked[0]);
-        const group = issueLayoutTabGroups(next).find(
-          ({ tabs }) => !!first && tabs.includes(first),
-        );
-        return group
-          ? updateIssueTabGroup(next, group.id, {
-              size: chosen,
-              ...defined({ style: tabLook.style, stretch: tabLook.stretch }),
-              // Only when it differs from what the bar does anyway.
-              ...(tabLook.icons &&
-                tabLook.icons !== (tabIconsByDefault ? "shown" : "hidden") && {
-                  icons: tabLook.icons,
-                }),
-              ...(stored && { background: stored }),
-              ...look,
-            })
-          : next;
-      }, picked[0]);
-    } else if (field) {
-      onAdd((draft) => {
-        const next = divider
-          ? addIssueDivider(draft, "main")
-          : issueBaseField(field) === field && !isIssueAddedField(field)
-            ? // The field itself: back where it was, with its own look.
-              // A further one is a widget added at the end.
-              restoreIssueLayoutField(draft, field, saved)
-            : addIssueWidget(draft, field);
-        const config: IssueWidgetConfig = {
-          ...contentConfig,
-          ...(show && { show }),
-        };
-        return updateIssueWidget(next, field, {
+    if (composed === "group")
+      return {
+        field: picked[0],
+        composed,
+        size: chosen,
+        update: (draft) => {
+          const next = createIssuePropertyGroup(draft, picked, saved);
+          const id = next.fields.find((e) => e.field === picked[0])?.group;
+          return id
+            ? updateIssuePropertyGroup(next, id, {
+                ...defined(groupLook),
+                size: chosen,
+                ...(title.trim() && { title: title.trim() }),
+                ...(stored && { background: stored }),
+                ...look,
+              })
+            : next;
+        },
+      };
+    if (composed === "tabs")
+      return {
+        field: picked[0],
+        composed,
+        size: chosen,
+        update: (draft) => {
+          let next = createIssueTabs(draft, picked, saved);
+          const tabOf = (member: IssueLayoutField) => {
+            const region = next.fields.find((e) => e.field === member)?.region;
+            return region && isIssueLayoutTab(region) ? region : undefined;
+          };
+          for (const member of picked) {
+            const tab = tabOf(member);
+            if (tab && tabNames[member]?.trim())
+              next = renameIssueLayoutTab(next, tab, tabNames[member]);
+          }
+          const first = tabOf(picked[0]);
+          const group = issueLayoutTabGroups(next).find(
+            ({ tabs }) => !!first && tabs.includes(first),
+          );
+          return group
+            ? updateIssueTabGroup(next, group.id, {
+                size: chosen,
+                ...defined({ style: tabLook.style, stretch: tabLook.stretch }),
+                // Only when it differs from what the bar does anyway.
+                ...(tabLook.icons &&
+                  tabLook.icons !==
+                    (tabIconsByDefault ? "shown" : "hidden") && {
+                    icons: tabLook.icons,
+                  }),
+                ...(stored && { background: stored }),
+                ...look,
+              })
+            : next;
+        },
+      };
+    if (field)
+      return {
+        field,
+        size: chosen,
+        update: issueWidgetAdding(field, saved, {
           size: chosen,
-          // Only what was set: a restored widget keeps its stored look.
-          ...(title.trim() && { title: title.trim() }),
-          ...look,
-          ...(!divider &&
-            (row || chosenBackground || stored) && {
-              // Standard is the default, so it isn't stored.
-              background: stored,
-            }),
-          ...(Object.keys(config).length > 0 && { config }),
-        });
-      }, field);
-    } else return;
+          title,
+          look,
+          background,
+          chosen: !!chosenBackground,
+          config: { ...contentConfig, ...(show && { show }) },
+        }),
+      };
+  }
+
+  function add(chosen: IssueWidgetSize) {
+    const next = adding(chosen);
+    if (!next?.update) return;
+    onAdd(next.update, next.field, next);
     onDone();
   }
 
@@ -447,8 +523,17 @@ export function IssueWidgetDetail({
         <IssueGroupLook value={groupValue} set={changeGroup} part="view" />
       )}
 
-      {/* The picked size, big, as it will look. */}
-      <div className={styles.stage}>
+      {/* The picked size, big, as it will look — and pulled out onto the
+          issue, it goes where it is dropped. */}
+      <div
+        className={styles.stage}
+        data-draggable={(!!drag && !!onDragOut && ready) || undefined}
+        onPointerDown={(event) => {
+          const next = adding(size);
+          if (!drag || !onDragOut || !next) return;
+          drag(event, () => onDragOut(next));
+        }}
+      >
         <span
           className={styles.frame}
           data-detail

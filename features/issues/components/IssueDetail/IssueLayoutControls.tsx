@@ -29,6 +29,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
 import { IssueWidgetPanel } from "./components/IssueAddWidget/IssueWidgetPanel";
 import styles from "./issueDetail.module.scss";
+import type { IssueWidgetDropHost } from "./issueWidgetDrop";
 
 type LoadedIssueLayout = NonNullable<
   Awaited<ReturnType<typeof loadIssueLayout>>
@@ -71,6 +72,8 @@ export function useIssueLayout(
   /** Widgets without content show examples while arranging. */
   const [examples, setExamples] = useState(true);
   const [pending, startTransition] = useTransition();
+  /** The issue in edit mode, for widgets pulled out of the panel. */
+  const dropHost = useRef<IssueWidgetDropHost | null>(null);
   /** Edit mode, as on the dashboard: only there widgets move and change. It
    *  belongs to the screen it was started on; `preview` is the other version,
    *  picked there to arrange it too. */
@@ -163,6 +166,7 @@ export function useIssueLayout(
     loading: !saved && failed !== projectId,
     pending,
     editing: !!layout && !!session,
+    dropHost,
     examples,
     setExamples,
     start: () => setEditSession({ key: draftKey(screen) }),
@@ -335,9 +339,26 @@ export function IssueLayoutEditBar({
           visibleFields={visibleFields}
           issue={issue}
           data={data}
-          onAdd={(update, added) => {
-            controls.change(update);
-            revealAddedWidget(added);
+          onAdd={(update, added, incoming) => {
+            // Dropped earlier without its members: into the kept slot.
+            const kept =
+              incoming && controls.dropHost.current?.takeReserved(incoming);
+            controls.change(kept || update);
+            revealAddedWidget(added, !kept);
+          }}
+          onLeaveDetail={() => controls.dropHost.current?.release()}
+          onDragOut={(incoming) => {
+            const drag = controls.dropHost.current?.start(incoming);
+            if (!drag) return null;
+            return {
+              ...drag,
+              drop: (x, y, target) => {
+                const landed = drag.drop(x, y, target);
+                // Where it was dropped is in view already.
+                if (landed === true) revealAddedWidget(incoming.field, false);
+                return landed;
+              },
+            };
           }}
           undo={{ label: t("issueLayout.undo"), run: controls.undo }}
         />
@@ -416,14 +437,14 @@ export function IssueLayoutEditBar({
 /** Brings a freshly added widget into view. One that is nothing without
  *  content (a note, links, a page to embed) opens its settings right away:
  *  saved empty, it would not show at all. */
-function revealAddedWidget(added: IssueLayoutField) {
+function revealAddedWidget(added: IssueLayoutField, scroll = true) {
   setTimeout(() => {
     const widget = [
       ...document.querySelectorAll<HTMLElement>(
         `[data-layout-field="${added}"]`,
       ),
     ].at(-1);
-    widget?.scrollIntoView({ block: "center" });
+    if (scroll) widget?.scrollIntoView({ block: "center" });
     // Marked for a moment, so the eye finds what came in (a phone's panel
     // has just closed over it).
     if (widget) {
