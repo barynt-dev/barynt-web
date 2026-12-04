@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useSideSpace } from "@/lib/utils/useSideSpace";
 import styles from "./modalContext.module.scss";
 
 export interface ModalRenderProps {
@@ -105,6 +106,15 @@ export function useModal() {
  */
 export function useHasOpenModal() {
   return (useContext(StackCtx)?.length ?? 0) > 0;
+}
+
+/**
+ * How many modals are open. Something that is no modal but lays itself over
+ * the page (the add-widget panel) sits above the ones open when it came —
+ * modals take every second layer for that, see the overlay's `zIndex`.
+ */
+export function useModalDepth() {
+  return useContext(StackCtx)?.length ?? 0;
 }
 
 export function ModalProvider({ children }: { children: React.ReactNode }) {
@@ -234,6 +244,8 @@ function ModalFrame({
   const panelRef = useRef<HTMLDivElement>(null);
   const dismissible = modal.options.dismissible !== false;
   const placement = modal.options.placement ?? "center";
+  // A panel on the left stands beside an expanded issue window.
+  useSideSpace(panelRef, placement === "left");
   const centered = modal.options.centered === true;
   const cx = (...names: (string | false)[]) => names.filter(Boolean).join(" ");
   // A side panel can be dragged wider or narrower at its inner edge.
@@ -270,7 +282,9 @@ function ModalFrame({
         placement === "bottom" && styles.bottom,
         centered && styles.centered,
       )}
-      style={{ zIndex: `calc(var(--z-overlay) + ${index})` }}
+      // Every second layer: the one between is for a panel opened on top
+      // of this modal (`useModalDepth`).
+      style={{ zIndex: `calc(var(--z-overlay) + ${index * 2})` }}
     >
       <button
         type="button"

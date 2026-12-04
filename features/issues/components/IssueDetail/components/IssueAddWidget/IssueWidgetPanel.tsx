@@ -33,6 +33,8 @@ interface Props {
     update: (draft: IssueLayout) => IssueLayout,
     added: IssueLayoutField,
   ) => void;
+  /** Takes the last change back (offered after adding on a phone). */
+  undo?: { label: string; run: () => void };
 }
 
 /**
@@ -49,6 +51,7 @@ export function IssueWidgetPanel({
   issue,
   data,
   onAdd,
+  undo,
 }: Props) {
   const t = useTranslations();
   const [sample] = useState(() =>
@@ -76,6 +79,7 @@ export function IssueWidgetPanel({
         hint: entry.hint,
         group: entry.group,
         disabled: entry.taken,
+        icon: entry.icon,
         // How often it is in the layout already.
         note: entry.count ? `${entry.count}×` : undefined,
       }))}
@@ -146,7 +150,9 @@ export function IssueWidgetPanel({
         added: (count) => t("widgets.panelAdded", { count }),
         open: (name) => t("widgets.panelOpen", { name }),
         resize: t("widgets.panelResize"),
+        addedOne: (name) => t("widgets.panelAddedOne", { name }),
       }}
+      undo={undo}
     />
   );
 }

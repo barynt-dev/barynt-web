@@ -120,54 +120,48 @@
   }
 }
 
-/* "More options": what is rarely needed, folded away. */
-.more {
-  border-top: 1px solid var(--outline-variant);
-  padding-top: 0.75rem;
+/* A narrower panel (beside the issue window on a smaller screen): the big
+   preview shrinks with it instead of being cut off. Steps sized so a full
+   width (32rem) and a property (20rem) fit the stage. */
+@container widget-panel (max-width: 25rem) {
+  .frame[data-big] {
+    --k: 0.56;
 
-  > summary {
-    cursor: pointer;
-    list-style: none;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--on-surface-variant);
-
-    &::-webkit-details-marker {
-      display: none;
+    &[data-narrow] {
+      --k: 0.8;
     }
-
-    &::before {
-      content: "▸ ";
-    }
-  }
-
-  &[open] > summary::before {
-    content: "▾ ";
   }
 }
 
-.moreBody {
+@container widget-panel (max-width: 22rem) {
+  .frame[data-big] {
+    --k: 0.47;
+
+    &[data-narrow] {
+      --k: 0.7;
+    }
+  }
+}
+
+@container widget-panel (max-width: 19rem) {
+  .frame[data-big] {
+    --k: 0.42;
+
+    &[data-narrow] {
+      --k: 0.64;
+    }
+  }
+}
+
+/* A widget's content settings (shape, figure …), as the settings window
+   has them: its rows breathe like the rest of the detail. */
+.content {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  margin-top: 0.75rem;
-}
 
-/* "When it shows", first in a detail. */
-.showControl {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.showLegend {
-  margin-bottom: 0.5rem;
-  padding: 0;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
+  /* A widget without content settings (the blockers): no gap for it. */
+  &:empty {
+    display: none;
+  }
 }

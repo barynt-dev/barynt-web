@@ -379,6 +379,7 @@ export function Dashboard({
         load={(list) => loadWidgetData(target, list, view.range, view.scope)}
         lookups={lookups}
         area={area}
+        undo={{ label: t("undo"), run: () => stepTo("undo") }}
         onAdd={addFromPanel}
       />
       <div className={styles.toolbar}>

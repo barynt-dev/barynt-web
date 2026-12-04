@@ -100,6 +100,28 @@ export function DockPanel({
   const ref = useRef<HTMLDivElement>(null);
   const hasOpenModal = useHasOpenModal();
 
+  /**
+   * At the edge, the page knows how wide it is: a panel that dims the page
+   * (adding a widget) leaves the dock out — it stays in sight and in reach,
+   * since it is what is being arranged (`widgetPanel.module.scss`).
+   */
+  useEffect(() => {
+    const panel = ref.current;
+    if (overlay || !panel) return;
+    const root = document.documentElement;
+    const measure = () =>
+      root.style.setProperty("--dock-w", `${panel.offsetWidth}px`);
+    measure();
+    root.dataset.dockEdge = "";
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      delete root.dataset.dockEdge;
+      root.style.removeProperty("--dock-w");
+    };
+  }, [overlay]);
+
   useEffect(() => {
     const panel = ref.current;
     // Remember where focus should return to, before it moves.
@@ -143,7 +165,11 @@ export function DockPanel({
   // tree when expanding — React would then rebuild it from scratch, and the
   // view would reload from the beginning.
   return (
-    <div className={overlay ? styles.overlay : styles.layer}>
+    <div
+      className={overlay ? styles.overlay : styles.layer}
+      // A panel opened over it becomes a card beside it (`useSideSpace`).
+      data-dock-overlay={overlay || undefined}
+    >
       {/* The backdrop is a button, not a div with `onClick`: this way
           closing is reachable without a mouse too, and it's the same
           structure as in the modal stack (`ModalFrame`). */}

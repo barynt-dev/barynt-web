@@ -1024,6 +1024,8 @@ export function CustomIssueBody({
       drag ||
       tabDrag ||
       document.querySelector("[data-popover-content]") ||
+      // The add panel steps back and closes itself first.
+      document.querySelector("[data-widget-panel]") ||
       (event.target as Element).closest?.("input, textarea, select")
     )
       return;

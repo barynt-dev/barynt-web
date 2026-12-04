@@ -9,8 +9,13 @@ import {
   scrollFade,
   scrollFadeClass,
 } from "@/components/ui/atoms/ScrollFade/ScrollFade";
-import { useHasOpenModal } from "@/lib/context";
-import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useModalDepth } from "@/lib/context";
+import {
+  PHONE_QUERY,
+  SHEET_QUERY,
+  useMediaQuery,
+} from "@/lib/utils/useMediaQuery";
+import { useBottomSpace, useSideSpace } from "@/lib/utils/useSideSpace";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import styles from "./widgetPanel.module.scss";
 
@@ -25,6 +30,8 @@ export interface PanelItem {
   disabled?: boolean;
   /** A word beside the name, e.g. "there already". */
   note?: string;
+  /** Its icon: a phone lists the widgets as rows, with it in front. */
+  icon?: string;
 }
 
 export interface PanelGroup {
@@ -60,7 +67,12 @@ interface Props {
     added: (count: number) => string;
     open: (name: string) => string;
     resize: string;
+    /** "Progress added", after adding on a phone. */
+    addedOne: (name: string) => string;
   };
+  /** Takes the last change back — offered after adding on a phone, where
+   *  the panel closes so the page shows what came in. */
+  undo?: { label: string; run: () => void };
 }
 
 const MIN_WIDTH = 320;
@@ -72,7 +84,9 @@ const START_WIDTH = 420;
  * A click on a card leads to its detail in the same panel: sizes, options,
  * the button that adds it. Adding goes back to the cards, which stay put
  * (search, scroll), so several widgets go in one after the other; the
- * counter below counts what came along. On a phone it is a high sheet.
+ * counter below counts what came along. Below 900px it is a sheet from
+ * below, the page above it; a phone lists the widgets as rows and closes
+ * after adding, with a line that can take it back.
  *
  * Drawn by whoever owns the page rather than opened through the modal
  * stack, so what it shows (which widgets are there already) is current.
@@ -86,13 +100,28 @@ export function WidgetPanel({
   renderThumb,
   renderDetail,
   labels,
+  undo,
 }: Props) {
   const isPhone = useMediaQuery(PHONE_QUERY);
-  const hasOpenModal = useHasOpenModal();
+  // Upright tablet and phone: a sheet from below, the page above it.
+  const sheet = useMediaQuery(SHEET_QUERY);
+  // The modals open when it came (an issue shown as a window) stay under it;
+  // one opened from it (a filter) goes on top.
+  const depth = useModalDepth();
+  const wasOpen = useRef(false);
+  const base = useRef(0);
+  if (open && !wasOpen.current) base.current = depth;
+  wasOpen.current = open;
+  const hasOpenModal = depth > base.current;
   const bodyRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const swipe = useSwipeToClose(onClose, bodyRef);
+  /** What was just added on a phone, shown once the panel has closed. */
+  const [notice, setNotice] = useState<{ name: string; at: number } | null>(
+    null,
+  );
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -113,8 +142,9 @@ export function WidgetPanel({
   }, [open]);
 
   // Escape steps back, then closes — unless a window is open on top, which
-  // takes the key. It doesn't reach the page: Escape there would leave edit
-  // mode or close the issue.
+  // takes the key. It doesn't reach the page or a window below: Escape there
+  // would leave edit mode or close the issue. On `window`, so it comes before
+  // the modals' own listener on the document.
   useEffect(() => {
     if (!open || hasOpenModal) return;
     const onKey = (event: KeyboardEvent) => {
@@ -123,8 +153,8 @@ export function WidgetPanel({
       if (selected) setSelected(null);
       else onClose();
     };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open, hasOpenModal, onClose, selected]);
 
   useEffect(() => {
@@ -133,7 +163,45 @@ export function WidgetPanel({
     return () => clearTimeout(timer);
   }, [flash]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // Beside an expanded issue window or the issue's page instead of over it;
+  // as a sheet, the page keeps what it covers free.
+  useSideSpace(panelRef, open && !sheet);
+  useBottomSpace(panelRef, open && sheet);
+
+  if (!open)
+    return notice
+      ? createPortal(
+          <div
+            key={notice.at}
+            className={styles.notice}
+            role="status"
+            aria-live="polite"
+          >
+            <span className={styles.noticeText}>
+              {labels.addedOne(notice.name)}
+            </span>
+            {undo && (
+              <button
+                type="button"
+                className={styles.noticeUndo}
+                onClick={() => {
+                  undo.run();
+                  setNotice(null);
+                }}
+              >
+                {undo.label}
+              </button>
+            )}
+          </div>,
+          document.body,
+        )
+      : null;
 
   const needle = query.trim().toLowerCase();
   const shown = items.filter(
@@ -151,6 +219,12 @@ export function WidgetPanel({
           setAdded((total) => total + count);
           setFlash(current.id);
           setSelected(null);
+          // A phone has no room for both: the panel goes, the page shows
+          // what came in, a line below can take it back.
+          if (isPhone) {
+            setNotice({ name: current.name, at: Date.now() });
+            onClose();
+          }
         },
       })
     : null;
@@ -202,7 +276,17 @@ export function WidgetPanel({
   };
 
   return createPortal(
-    <div className={styles.overlay}>
+    <div
+      className={styles.overlay}
+      // Editors that listen for Escape themselves leave it to the panel.
+      data-widget-panel
+      // Above the modals that were open when it came (see `useModalDepth`).
+      style={
+        base.current
+          ? { zIndex: `calc(var(--z-overlay) + ${base.current * 2 - 1})` }
+          : undefined
+      }
+    >
       {/* A modal: the page behind is dimmed and a click on it closes. */}
       <button
         type="button"
@@ -212,17 +296,20 @@ export function WidgetPanel({
         onClick={onClose}
       />
       <aside
+        ref={panelRef}
         className={styles.panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        data-sheet={isPhone || undefined}
+        data-sheet={sheet || undefined}
+        // A detail takes the whole height of a sheet: its settings are many.
+        data-detail={(sheet && !!current) || undefined}
         style={
-          isPhone
+          sheet
             ? swipe.style
             : ({ "--panel-w": `${width}px` } as React.CSSProperties)
         }
-        {...(isPhone ? swipe.handlers : {})}
+        {...(sheet ? swipe.handlers : {})}
       >
         <header className={styles.head}>
           {current ? (
@@ -302,43 +389,92 @@ export function WidgetPanel({
                 return (
                   <section key={entry.id} className={styles.section}>
                     <h3>{entry.label}</h3>
-                    <div className={styles.cards} data-cards>
-                      {inGroup.map((item) => (
-                        <div
-                          key={item.id}
-                          className={styles.card}
-                          data-flash={flash === item.id || undefined}
-                          data-disabled={item.disabled || undefined}
-                        >
-                          {/* A previewed widget holds buttons of its own, so
-                              the one that opens it lies over it. */}
-                          <span className={styles.thumb}>
-                            {renderThumb(item)}
-                          </span>
-                          <span className={styles.name}>
-                            <span className={styles.nameText}>{item.name}</span>
-                            {item.note && (
-                              <span className={styles.note}>{item.note}</span>
-                            )}
-                            {flash === item.id ? (
-                              <Icon
-                                icon="lucide:check"
-                                width={13}
-                                className={styles.done}
-                              />
-                            ) : null}
-                          </span>
+                    {isPhone ? (
+                      // A phone: rows to run the thumb down, an icon each;
+                      // the preview comes big in the detail.
+                      <div className={styles.rows} data-cards>
+                        {inGroup.map((item) => (
                           <button
+                            key={item.id}
                             type="button"
                             data-card
-                            className={styles.cover}
+                            className={styles.row}
+                            data-flash={flash === item.id || undefined}
                             disabled={item.disabled}
                             aria-label={labels.open(item.name)}
                             onClick={() => openItem(item)}
-                          />
-                        </div>
-                      ))}
-                    </div>
+                          >
+                            <span className={styles.rowIcon} aria-hidden="true">
+                              <Icon
+                                icon={item.icon ?? "lucide:square"}
+                                width={20}
+                              />
+                            </span>
+                            <span className={styles.rowText}>
+                              <span className={styles.rowName}>
+                                {item.name}
+                                {item.note && (
+                                  <span className={styles.note}>
+                                    {item.note}
+                                  </span>
+                                )}
+                              </span>
+                              {item.hint && (
+                                <span className={styles.rowHint}>
+                                  {item.hint}
+                                </span>
+                              )}
+                            </span>
+                            <Icon
+                              icon="lucide:chevron-right"
+                              width={16}
+                              className={styles.rowChevron}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className={styles.cards} data-cards>
+                        {inGroup.map((item) => (
+                          <div
+                            key={item.id}
+                            className={styles.card}
+                            data-flash={flash === item.id || undefined}
+                            data-disabled={item.disabled || undefined}
+                          >
+                            {/* A previewed widget holds buttons of its own, so
+                              the one that opens it lies over it. */}
+                            <span className={styles.thumb}>
+                              {renderThumb(item)}
+                            </span>
+                            <span className={styles.name}>
+                              <span className={styles.nameText}>
+                                {item.name}
+                              </span>
+                              {item.note && (
+                                <span className={styles.note}>{item.note}</span>
+                              )}
+                              {flash === item.id ? (
+                                <Icon
+                                  icon="lucide:check"
+                                  width={13}
+                                  className={styles.done}
+                                />
+                              ) : null}
+                            </span>
+                            <button
+                              type="button"
+                              data-card
+                              className={styles.cover}
+                              disabled={item.disabled}
+                              aria-label={labels.open(item.name)}
+                              onClick={() => openItem(item)}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </section>
                 );
               })}
@@ -363,7 +499,7 @@ export function WidgetPanel({
 
         {detail && <div className={styles.detail}>{detail}</div>}
 
-        {!isPhone && (
+        {!sheet && (
           <div
             aria-hidden="true"
             className={styles.resize}

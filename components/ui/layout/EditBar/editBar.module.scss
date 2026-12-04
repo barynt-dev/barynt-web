@@ -40,9 +40,23 @@
   align-items: center;
 }
 
+/* Every control of the bar is exactly as high as the next, whatever its own
+   rules say (a button's, the switch's frame, the split button's). */
+.add,
+.cancel,
+.cancelIcon,
+.save,
+.save > *,
+.mode > * {
+  box-sizing: border-box;
+  height: var(--control-h);
+}
+
 /* Undo / redo: one bordered pair, as high as the buttons beside it. */
 .history {
   display: inline-flex;
+  box-sizing: border-box;
+  height: var(--control-h);
   overflow: hidden;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-sm);
@@ -52,7 +66,7 @@
     display: grid;
     place-items: center;
     width: 2.25rem;
-    height: calc(var(--control-h) - 2px);
+    height: 100%;
     padding: 0;
     border: 0;
     background: transparent;
@@ -124,6 +138,11 @@
 
 @container (max-width: 46rem) {
   @include narrow;
+
+  /* Wide / compact as their icons only: the screen and the phone say it. */
+  .mode :global([data-segment-label]) {
+    display: none;
+  }
 }
 
 /* Narrower still: "add" is the floating plus (`EditBar.tsx`, `FAB_BELOW`). */

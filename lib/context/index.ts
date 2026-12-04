@@ -13,4 +13,5 @@ export {
   ModalProvider,
   useHasOpenModal,
   useModal,
+  useModalDepth,
 } from "./ModalContext/modalContext";

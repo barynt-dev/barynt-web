@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { Input } from "@/components/ui/atoms/Input/Input";
-import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
 import {
   PanelChoices,
@@ -13,13 +12,8 @@ import {
   PanelDetail,
   PanelSection,
 } from "@/components/ui/layout/WidgetPanel/WidgetPanel";
-import {
-  type ColorPart,
-  ColorParts,
-  colorPatch,
-} from "@/features/dashboard/components/ColorParts/ColorParts";
 import widgetStyles from "@/features/dashboard/components/Widget/widget.module.scss";
-import type { PartColor } from "@/features/dashboard/widgets";
+import { backgroundProps, type PartColor } from "@/features/dashboard/widgets";
 import { issueFieldIcon } from "@/features/issues/field-icons";
 import {
   addIssueDivider,
@@ -28,10 +22,12 @@ import {
   createIssuePropertyGroup,
   createIssueTabs,
   DEFAULT_ISSUE_LAYOUT,
-  ISSUE_WIDGET_BACKGROUNDS,
+  ISSUE_LAYOUT_TAB_NAME_MAX,
   type IssueLayout,
   type IssueLayoutField,
+  type IssueLayoutTab,
   type IssueWidgetBackground,
+  type IssueWidgetLook,
   type IssueWidgetSize,
   isIssueDivider,
   isIssueLayoutFieldVisible,
@@ -40,8 +36,9 @@ import {
   issueLayoutFieldKind,
   issueLayoutFieldMessage,
   issueLayoutTabGroups,
-  issueShownAccent,
+  issueTabGroupDefaultIcons,
   issueWidgetColorParts,
+  renameIssueLayoutTab,
   restoreIssueLayoutField,
   updateIssuePropertyGroup,
   updateIssueTabGroup,
@@ -49,27 +46,36 @@ import {
 } from "@/features/issues/issue-layout";
 import {
   defaultIssueRowView,
-  hasIssueWidgetView,
-  ISSUE_BANNER_WARNINGS,
   ISSUE_BLOCKER_VIEWS,
-  ISSUE_LIST_STYLES,
-  ISSUE_WIDGET_VIEWS,
-  type IssueBannerWarning,
-  type IssueBlockerView,
-  type IssueListStyle,
   type IssueWidgetConfig,
   type IssueWidgetShow,
-  type IssueWidgetView,
   isIssueAddedField,
-  isIssueNoticeField,
+  isIssueCardWidget,
   isIssueRowWidget,
+  issueAddedKind,
   issueInsightOf,
+  issueListStyle,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import type { IssueDetail } from "@/types";
 import issueStyles from "../../issueDetail.module.scss";
 import { IssueShowControl } from "../IssueShowControl";
+import {
+  type GroupLookValue,
+  IssueGroupLook,
+  IssueTabLook,
+  type TabLookValue,
+} from "../IssueWidgetSettings/IssueGroupLook";
+import { IssueLookSettings } from "../IssueWidgetSettings/IssueLookSettings";
+import { IssueMemberList } from "../IssueWidgetSettings/IssueMemberList";
+import { IssueMoreOptions } from "../IssueWidgetSettings/IssueMoreOptions";
+import {
+  type IssueContentPart,
+  IssueWidgetContent,
+  type IssueWidgetContentKind,
+} from "../IssueWidgetSettings/IssueWidgetContent";
+import settingsStyles from "../IssueWidgetSettings/issueWidgetSettings.module.scss";
 import { IssueWidgetPreview } from "./IssueWidgetPreview";
 import { COMPOSED, type Entry } from "./issueWidgetEntries";
 import styles from "./issueWidgetPanel.module.scss";
@@ -94,10 +100,27 @@ interface Props {
   back: () => void;
 }
 
+/** The colour a widget draws its card in without a chosen accent. */
+function cardColor(field: IssueLayoutField): PartColor {
+  const insight = issueInsightOf(field);
+  if (insight === "blockers") return "orange";
+  if (insight === "parent" || issueBaseField(field) === "subIssues")
+    return "teal";
+  return "blue";
+}
+
+/** Only what is set: a cleared choice is `undefined`. */
+function defined<T extends object>(value: T): T {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entry]) => entry !== undefined),
+  ) as T;
+}
+
 /**
- * One kind of widget in detail, in the add panel: its sizes as previews to
- * pick from, how it shows (view, list, background) where it has a choice,
- * and — for a group or tabs — what goes into it.
+ * One kind of widget in detail, in the add panel — with every setting the
+ * widget has, in the settings window's order: how it shows, a preview, its
+ * name and what it holds, its size and colours; what is rarely needed is
+ * folded away under "More options".
  */
 export function IssueWidgetDetail({
   entry,
@@ -113,21 +136,21 @@ export function IssueWidgetDetail({
 }: Props) {
   const t = useTranslations();
   const [size, setSize] = useState<IssueWidgetSize>(entry.initialSize);
-  // Left unchosen, a row widget has its own default view (a notice a banner).
-  const [chosenView, setView] = useState<IssueBlockerView>();
-  const [warn, setWarn] = useState<IssueBannerWarning>("both");
-  const [listStyle, setListStyle] = useState<IssueListStyle>("modern");
+  /** Left unchosen, the background follows the view (a card a gradient). */
   const [chosenBackground, setBackground] = useState<IssueWidgetBackground>();
   /** In the order they were picked: that is the order they appear in. */
   const [picked, setPicked] = useState<IssueLayoutField[]>([]);
-  /** Its own name and colour, if it gets any. */
+  /** The widget's content settings — view, shape, text … */
+  const [content, setContent] = useState<IssueWidgetConfig>({});
+  /** Its own name, if it gets one. */
   const [title, setTitle] = useState("");
   const [show, setShow] = useState<IssueWidgetShow>();
-  /** Standard or card, for the widgets that are no card or banner by nature. */
-  const [plainView, setPlainView] = useState<IssueWidgetView>("standard");
-  const [colors, setColors] = useState<
-    Partial<Record<ColorPart, PartColor | undefined>>
-  >({});
+  /** A property group's own settings; its orientation only as chosen. */
+  const [groupLook, setGroupLook] = useState<Partial<GroupLookValue>>({});
+  /** A tab group's bar, and the names its tabs get. */
+  const [tabLook, setTabLook] = useState<Partial<TabLookValue>>({});
+  const [tabNames, setTabNames] = useState<Record<string, string>>({});
+  const [colors, setColors] = useState<IssueWidgetLook>({});
 
   const visible = (field: IssueLayoutField) =>
     isIssueLayoutFieldVisible(field, visibleFields);
@@ -136,35 +159,67 @@ export function IssueWidgetDetail({
     .filter(visible);
   const name = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
 
-  const { composed, field } = entry;
-  const view = chosenView ?? defaultIssueRowView(field ?? "");
-  const notice = !!field && isIssueNoticeField(field);
-  // The card starts with its gradient, the banner with a quiet tint, the
-  // list like any widget.
-  const background =
+  const { composed } = entry;
+  const field = composed ? undefined : entry.field;
+  const divider = !!field && isIssueDivider(field);
+  const row = !!field && isIssueRowWidget(field);
+  const contentConfig = defined(content);
+  /** What its settings are drawn for. */
+  const kind: IssueWidgetContentKind | undefined = !field
+    ? undefined
+    : divider
+      ? "divider"
+      : isIssueAddedField(field)
+        ? issueAddedKind(field)
+        : (issueBaseField(field) as IssueWidgetContentKind);
+  const view =
+    ISSUE_BLOCKER_VIEWS.find((value) => value === content.view) ??
+    defaultIssueRowView(field ?? "");
+  const card: PartColor | undefined = composed
+    ? composed === "group" && groupLook.view === "card"
+      ? "blue"
+      : undefined
+    : field && isIssueCardWidget(field, content)
+      ? cardColor(field)
+      : undefined;
+  // The card starts with its gradient, the banner with a quiet tint, a
+  // value in its own colour on a tint, the rest without.
+  const background: IssueWidgetBackground =
     chosenBackground ??
-    (isIssueRowWidget(field ?? "")
+    (row
       ? ({ card: "gradient", banner: "tint", list: "none" } as const)[view]
-      : // A widget turned into a card starts with the card's gradient.
-        plainView === "card"
+      : card
         ? "gradient"
-        : "none");
-  // What was picked, without the parts that were cleared again.
-  const definedColors = Object.fromEntries(
-    Object.entries(colors).filter(([, color]) => color),
-  ) as Partial<Record<ColorPart, PartColor>>;
-  const painted = background !== "none";
-  const hasBackground = !!field && !composed && !isIssueDivider(field);
-  const colorList: ColorPart[] = field
-    ? [
-        "accent",
-        ...(hasBackground && painted ? (["backgroundColor"] as const) : []),
-        ...(hasBackground && background === "gradient"
-          ? (["gradientColor"] as const)
-          : []),
-        ...issueWidgetColorParts(field),
-      ]
-    : [];
+        : content.valueColor
+          ? "tint"
+          : "none");
+  const stored = background === "none" ? undefined : background;
+  const look = defined(colors);
+
+  // Where the group lands decides how it lines up, unless chosen.
+  const groupOrientation =
+    groupLook.orientation ??
+    (layout.fields.find((e) => e.field === picked[0])?.region === "sidebar"
+      ? "vertical"
+      : "horizontal");
+  const groupValue: GroupLookValue = {
+    ...groupLook,
+    orientation: groupOrientation,
+  };
+  const changeGroup = (patch: Partial<GroupLookValue>) =>
+    setGroupLook((current) => ({ ...current, ...patch }));
+  const tabIconsByDefault = issueTabGroupDefaultIcons(
+    picked.map((member) => `tab:${member}` as IssueLayoutTab),
+  );
+  const tabValue: TabLookValue = {
+    ...tabLook,
+    icons: tabLook.icons ?? (tabIconsByDefault ? "shown" : "hidden"),
+  };
+  const changeTabs = (patch: Partial<TabLookValue>) =>
+    setTabLook((current) => ({ ...current, ...patch }));
+  const changeContent = (patch: IssueWidgetConfig) =>
+    setContent((current) => ({ ...current, ...patch }));
+
   const ready = composed
     ? picked.length >= COMPOSED[composed].min
     : !entry.taken;
@@ -189,59 +244,69 @@ export function IssueWidgetDetail({
       onAdd((draft) => {
         const next = createIssuePropertyGroup(draft, picked, saved);
         const id = next.fields.find((e) => e.field === picked[0])?.group;
-        return id ? updateIssuePropertyGroup(next, id, { size: chosen }) : next;
+        return id
+          ? updateIssuePropertyGroup(next, id, {
+              ...defined(groupLook),
+              size: chosen,
+              ...(title.trim() && { title: title.trim() }),
+              ...(stored && { background: stored }),
+              ...look,
+            })
+          : next;
       }, picked[0]);
     } else if (composed === "tabs") {
       onAdd((draft) => {
-        const next = createIssueTabs(draft, picked, saved);
-        const region = next.fields.find((e) => e.field === picked[0])?.region;
+        let next = createIssueTabs(draft, picked, saved);
+        const tabOf = (member: IssueLayoutField) => {
+          const region = next.fields.find((e) => e.field === member)?.region;
+          return region && isIssueLayoutTab(region) ? region : undefined;
+        };
+        for (const member of picked) {
+          const tab = tabOf(member);
+          if (tab && tabNames[member]?.trim())
+            next = renameIssueLayoutTab(next, tab, tabNames[member]);
+        }
+        const first = tabOf(picked[0]);
         const group = issueLayoutTabGroups(next).find(
-          ({ tabs }) =>
-            region && isIssueLayoutTab(region) && tabs.includes(region),
+          ({ tabs }) => !!first && tabs.includes(first),
         );
         return group
-          ? updateIssueTabGroup(next, group.id, { size: chosen })
+          ? updateIssueTabGroup(next, group.id, {
+              size: chosen,
+              ...defined({ style: tabLook.style, stretch: tabLook.stretch }),
+              // Only when it differs from what the bar does anyway.
+              ...(tabLook.icons &&
+                tabLook.icons !== (tabIconsByDefault ? "shown" : "hidden") && {
+                  icons: tabLook.icons,
+                }),
+              ...(stored && { background: stored }),
+              ...look,
+            })
           : next;
       }, picked[0]);
     } else if (field) {
       onAdd((draft) => {
-        const next =
-          entry.id === "divider"
-            ? addIssueDivider(draft, "main")
-            : issueBaseField(field) === field && !isIssueAddedField(field)
-              ? // The field itself: back where it was, with its own look.
-                // A further one is a widget added at the end.
-                restoreIssueLayoutField(draft, field, saved)
-              : addIssueWidget(draft, field);
-        // What differs from the defaults: the card and the modern list.
-        const content: IssueWidgetConfig = {
-          ...(view !== defaultIssueRowView(field) && { view }),
-          ...(listStyle === "classic" &&
-            !notice &&
-            view !== "banner" && { list: listStyle }),
-          ...(issueInsightOf(field) === "blockers" &&
-            view === "banner" &&
-            warn !== "both" && { warn }),
-        };
+        const next = divider
+          ? addIssueDivider(draft, "main")
+          : issueBaseField(field) === field && !isIssueAddedField(field)
+            ? // The field itself: back where it was, with its own look.
+              // A further one is a widget added at the end.
+              restoreIssueLayoutField(draft, field, saved)
+            : addIssueWidget(draft, field);
         const config: IssueWidgetConfig = {
-          ...(isIssueRowWidget(field) && content),
-          ...(!isIssueRowWidget(field) &&
-            hasIssueWidgetView(field) &&
-            plainView === "card" && { view: "card" }),
+          ...contentConfig,
           ...(show && { show }),
         };
         return updateIssueWidget(next, field, {
           size: chosen,
           // Only what was set: a restored widget keeps its stored look.
           ...(title.trim() && { title: title.trim() }),
-          ...definedColors,
-          ...((isIssueRowWidget(field) ||
-            chosenBackground ||
-            plainView === "card") && {
-            // Standard is the default, so it isn't stored.
-            background: background === "none" ? undefined : background,
-          }),
-          // The card is the default view, so it isn't stored either.
+          ...look,
+          ...(!divider &&
+            (row || chosenBackground || stored) && {
+              // Standard is the default, so it isn't stored.
+              background: stored,
+            }),
           ...(Object.keys(config).length > 0 && { config }),
         });
       }, field);
@@ -252,20 +317,22 @@ export function IssueWidgetDetail({
   /** What the entry looks like in `shownSize`. */
   function preview(shownSize: IssueWidgetSize) {
     const common = { issue, sample, data };
-    if (!composed)
-      return field ? (
+    if (field)
+      return (
         <IssueWidgetPreview
           {...common}
           field={field}
           size={shownSize}
-          view={view}
-          warn={warn}
-          listStyle={listStyle}
+          view={row ? view : undefined}
+          warn={content.warn ?? "both"}
+          listStyle={issueListStyle(content)}
           background={background}
           title={title.trim() || undefined}
-          look={definedColors}
+          look={look}
+          content={contentConfig}
         />
-      ) : null;
+      );
+    if (!composed) return null;
     if (!picked.length)
       return (
         <div className={styles.nothing}>
@@ -277,7 +344,22 @@ export function IssueWidgetDetail({
         <div
           className={`${issueStyles.issuePropertyGroup} ${widgetStyles.accent}`}
           data-size={shownSize}
-          data-orientation="horizontal"
+          data-view={groupLook.view}
+          data-accent={look.accent}
+          data-bg={stored}
+          {...backgroundProps(look, stored)}
+          data-title-color={look.titleColor}
+          data-icon-color={look.iconColor}
+          data-text-color={look.textColor}
+          data-orientation={groupOrientation}
+          data-density={
+            groupOrientation === "vertical" ? groupLook.density : undefined
+          }
+          data-columns={
+            groupOrientation === "horizontal" ? groupLook.columns : undefined
+          }
+          data-labels={groupLook.labels}
+          data-dividers={groupLook.dividers}
           data-layout-placement="main"
         >
           <div className={issueStyles.issuePropertyGroupList}>
@@ -294,11 +376,22 @@ export function IssueWidgetDetail({
         </div>
       );
     return (
-      <div className={`${issueStyles.comments} ${issueStyles.issueTabGroup}`}>
+      <div
+        className={`${issueStyles.comments} ${issueStyles.issueTabGroup} ${widgetStyles.accent}`}
+        data-accent={look.accent}
+        data-bg={stored}
+        {...backgroundProps(look, stored)}
+        data-title-color={look.titleColor}
+        data-tab-style={tabLook.style}
+        data-tab-stretch={tabLook.stretch}
+      >
         <Tabs indicator="top" label={entry.name}>
           {picked.map((member, index) => (
             <Tab key={member} active={index === 0}>
-              {name(member)}
+              {tabValue.icons === "shown" && (
+                <Icon icon={issueFieldIcon(member)} width={14} />
+              )}
+              {tabNames[member]?.trim() || name(member)}
             </Tab>
           ))}
         </Tabs>
@@ -313,8 +406,19 @@ export function IssueWidgetDetail({
     );
   }
 
-  const narrow =
-    !composed && !!field && issueLayoutFieldKind(field) === "property";
+  const narrow = !!field && issueLayoutFieldKind(field) === "property";
+  const contentPart = (part: IssueContentPart) =>
+    kind && (
+      <IssueWidgetContent
+        kind={kind}
+        value={content}
+        data={data}
+        part={part}
+        noFocus
+        onChange={changeContent}
+      />
+    );
+  const hasMore = !!composed || (!!field && !divider);
 
   return (
     <PanelDetail
@@ -337,46 +441,11 @@ export function IssueWidgetDetail({
         </>
       }
     >
-      {/* How it looks: first, for every widget. */}
-      {field &&
-        !composed &&
-        (isIssueRowWidget(field) || hasIssueWidgetView(field)) && (
-          <PanelSection label={t("issueWidgets.view")}>
-            {isIssueRowWidget(field) ? (
-              <SegmentedControl
-                fill
-                variant="surface"
-                value={view}
-                onChange={(next) =>
-                  setView(
-                    ISSUE_BLOCKER_VIEWS.find((value) => value === next) ??
-                      "card",
-                  )
-                }
-                items={ISSUE_BLOCKER_VIEWS.map((value) => ({
-                  value,
-                  label:
-                    notice && value === "list"
-                      ? t("issueWidgets.noticeView_list")
-                      : t(`issueWidgets.view_${value}`),
-                }))}
-              />
-            ) : (
-              <SegmentedControl
-                fill
-                variant="surface"
-                value={plainView}
-                onChange={(next) =>
-                  setPlainView(next === "card" ? "card" : "standard")
-                }
-                items={ISSUE_WIDGET_VIEWS.map((value) => ({
-                  value,
-                  label: t(`issueWidgets.view_${value}`),
-                }))}
-              />
-            )}
-          </PanelSection>
-        )}
+      {/* How it shows: first, for every widget. */}
+      {contentPart("view")}
+      {composed === "group" && (
+        <IssueGroupLook value={groupValue} set={changeGroup} part="view" />
+      )}
 
       {/* The picked size, big, as it will look. */}
       <div className={styles.stage}>
@@ -397,38 +466,76 @@ export function IssueWidgetDetail({
         {entry.taken && ` · ${t("issueWidgets.taken")}`}
       </PanelDesc>
 
-      {field && !composed && (
-        <Input
-          label={t("issueLayout.title")}
-          value={title}
-          placeholder={entry.name}
-          maxLength={80}
-          onChange={(event) => setTitle(event.target.value)}
-        />
+      {composed !== "tabs" && (
+        // Named like the other parts of the panel.
+        <div className={settingsStyles.group}>
+          <span className={settingsStyles.label} aria-hidden="true">
+            {t("issueLayout.title")}
+          </span>
+          <Input
+            aria-label={t("issueLayout.title")}
+            value={title}
+            placeholder={entry.name}
+            maxLength={80}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </div>
       )}
 
+      {/* What it holds: its content, or the group's or the tabs' widgets. */}
+      {kind && <div className={styles.content}>{contentPart("main")}</div>}
       {composed && (
         <PanelSection label={t(`issueLayout.pick_${composed}`)}>
-          <div className={styles.picks}>
-            {choices.map((choice) => (
-              <label key={choice} className={styles.pick}>
-                <input
-                  type="checkbox"
-                  checked={picked.includes(choice)}
-                  onChange={(event) =>
-                    setPicked((current) =>
-                      event.target.checked
-                        ? [...current, choice]
-                        : current.filter((other) => other !== choice),
-                    )
-                  }
-                />
-                <Icon icon={issueFieldIcon(choice)} width={14} />
-                {name(choice)}
-              </label>
-            ))}
-          </div>
+          <IssueMemberList
+            items={picked.map((member) => ({
+              field: member,
+              name: name(member),
+              icon: issueFieldIcon(member),
+            }))}
+            addable={choices
+              .filter((choice) => !picked.includes(choice))
+              .map((choice) => ({
+                field: choice,
+                name: name(choice),
+                icon: issueFieldIcon(choice),
+              }))}
+            labels={{
+              add: t(`issueLayout.pickAdd_${composed}`),
+              open: (member) => member,
+              up: (member) => t("issueLayout.memberUp", { name: member }),
+              down: (member) => t("issueLayout.memberDown", { name: member }),
+              remove: (member) =>
+                composed === "group"
+                  ? t("issueLayout.memberRemove", { name: member })
+                  : t("issueLayout.tabWidgetOut", { name: member }),
+            }}
+            onOpen={() => {}}
+            onAdd={(member) =>
+              setPicked((current) => [...current, member as IssueLayoutField])
+            }
+            onRemove={(member) =>
+              setPicked((current) =>
+                current.filter((other) => other !== member),
+              )
+            }
+            onMove={(member, by) =>
+              setPicked((current) => {
+                const index = current.indexOf(member as IssueLayoutField);
+                const to = index + by;
+                if (index < 0 || to < 0 || to >= current.length) return current;
+                const next = [...current];
+                [next[index], next[to]] = [next[to], next[index]];
+                return next;
+              })
+            }
+          />
         </PanelSection>
+      )}
+      {composed === "group" && (
+        <IssueGroupLook value={groupValue} set={changeGroup} part="main" />
+      )}
+      {composed === "tabs" && (
+        <IssueTabLook value={tabValue} set={changeTabs} part="main" />
       )}
 
       <PanelSection label={t("issueLayout.size")}>
@@ -453,86 +560,67 @@ export function IssueWidgetDetail({
         />
       </PanelSection>
 
-      {hasBackground && (
-        <PanelSection label={t("issueLayout.background")}>
-          <SegmentedControl
-            fill
-            variant="surface"
-            value={background}
-            onChange={(next) =>
-              setBackground(ISSUE_WIDGET_BACKGROUNDS.find((bg) => bg === next))
-            }
-            items={ISSUE_WIDGET_BACKGROUNDS.map((bg) => ({
-              value: bg,
-              label: t(`issueLayout.bg_${bg}`),
-            }))}
-          />
-        </PanelSection>
-      )}
+      <IssueLookSettings
+        value={look}
+        onChange={(patch) => setColors((current) => ({ ...current, ...patch }))}
+        background={divider ? null : background}
+        onBackground={setBackground}
+        parts={
+          composed === "group"
+            ? ["titleColor", "iconColor", "textColor"]
+            : composed === "tabs"
+              ? ["titleColor"]
+              : field
+                ? issueWidgetColorParts(field)
+                : []
+        }
+        card={card}
+        plain={divider}
+        bar={kind && { kind, config: content, onChange: changeContent }}
+      />
 
-      {field && !composed && (
-        <ColorParts
-          parts={colorList}
-          value={colors}
-          accentFallback={issueShownAccent(background)}
-          onChange={(part, color) =>
-            setColors((current) => ({ ...current, ...colorPatch(part, color) }))
-          }
-        />
-      )}
-
-      {/* What is rarely needed: when it shows, the list's look, the banner's
-          warning. */}
-      {field && !composed && !isIssueDivider(field) && (
-        <details className={styles.more}>
-          <summary>{t("widgets.moreOptions")}</summary>
-          <div className={styles.moreBody}>
+      {/* What is rarely needed, folded away as in the settings window. */}
+      {hasMore && (
+        <IssueMoreOptions>
+          {contentPart("more")}
+          {composed === "group" && (
+            <IssueGroupLook value={groupValue} set={changeGroup} part="more" />
+          )}
+          {composed === "tabs" && picked.length > 0 && (
+            <fieldset className={settingsStyles.group}>
+              <legend className={settingsStyles.label}>
+                {t("issueLayout.tabNames")}
+              </legend>
+              {picked.map((member) => (
+                <input
+                  key={member}
+                  className={settingsStyles.input}
+                  value={tabNames[member] ?? ""}
+                  placeholder={name(member)}
+                  aria-label={t("issueLayout.renameTab", { tab: name(member) })}
+                  maxLength={ISSUE_LAYOUT_TAB_NAME_MAX}
+                  onChange={(event) =>
+                    setTabNames((current) => ({
+                      ...current,
+                      [member]: event.target.value,
+                    }))
+                  }
+                />
+              ))}
+            </fieldset>
+          )}
+          {composed === "tabs" && (
+            <IssueTabLook value={tabValue} set={changeTabs} part="more" />
+          )}
+          {field && !divider && (
             <IssueShowControl
-              className={styles.showControl}
-              legendClassName={styles.showLegend}
+              className={settingsStyles.group}
+              legendClassName={settingsStyles.label}
               value={show}
               onChange={setShow}
             />
-            {isIssueRowWidget(field) && !notice && view !== "banner" && (
-              <PanelSection label={t("issueWidgets.listView")}>
-                <SegmentedControl
-                  fill
-                  variant="surface"
-                  value={listStyle}
-                  onChange={(next) =>
-                    setListStyle(
-                      ISSUE_LIST_STYLES.find((value) => value === next) ??
-                        "modern",
-                    )
-                  }
-                  items={ISSUE_LIST_STYLES.map((value) => ({
-                    value,
-                    label: t(`issueWidgets.list_${value}`),
-                  }))}
-                />
-              </PanelSection>
-            )}
-            {issueInsightOf(field) === "blockers" && view === "banner" && (
-              <PanelSection label={t("issueWidgets.warn")}>
-                <SegmentedControl
-                  fill
-                  variant="surface"
-                  value={warn}
-                  onChange={(next) =>
-                    setWarn(
-                      ISSUE_BANNER_WARNINGS.find((value) => value === next) ??
-                        "both",
-                    )
-                  }
-                  items={ISSUE_BANNER_WARNINGS.map((value) => ({
-                    value,
-                    label: t(`issueWidgets.warn_${value}`),
-                  }))}
-                />
-              </PanelSection>
-            )}
-          </div>
-        </details>
+          )}
+        </IssueMoreOptions>
       )}
     </PanelDetail>
   );

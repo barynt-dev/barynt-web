@@ -22,6 +22,7 @@ import {
   isIssueAddedField,
   isIssueRowWidget,
   issueAddedKind,
+  issueListStyle,
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
@@ -57,6 +58,8 @@ interface Props {
   /** The name and colours picked in the add panel. */
   title?: string;
   look?: PreviewLook;
+  /** The content settings picked in the add panel (shape, figure …). */
+  content?: IssueWidgetConfig;
 }
 
 /** The colours of a widget, as the add panel lets you pick them. */
@@ -90,6 +93,7 @@ export function IssueWidgetPreview({
   background,
   title,
   look,
+  content,
 }: Props) {
   const t = useTranslations();
   const name = t(issueLayoutFieldMessage(field));
@@ -99,6 +103,9 @@ export function IssueWidgetPreview({
   // As on the issue: a blocker card or banner is its own frame.
   const bare = isIssueRowWidget(field) && view !== "list";
   const painted = background === "none" ? undefined : background;
+  // A widget that draws its card itself, set to one in the add panel.
+  const ownCard =
+    content?.view === "card" ? { name: title || name } : undefined;
 
   function body() {
     if (divider)
@@ -119,6 +126,7 @@ export function IssueWidgetPreview({
             readOnly
             onPatch={nothing}
             onRefresh={done}
+            card={ownCard}
           />
         );
       case "subIssues":
@@ -129,8 +137,10 @@ export function IssueWidgetPreview({
             data={data}
             onRefresh={done}
             section={base}
-            name={inTab ? undefined : name}
+            name={inTab ? undefined : title || name}
             inTab={inTab}
+            card={!!ownCard}
+            classic={issueListStyle(content) === "classic"}
           />
         );
       case "attachments":
@@ -140,6 +150,7 @@ export function IssueWidgetPreview({
             attachments={issue.attachments}
             readOnly
             onRefresh={done}
+            card={ownCard}
           />
         );
       case "labels":
@@ -149,6 +160,8 @@ export function IssueWidgetPreview({
             data={data}
             layout="aside"
             onPatch={nothing}
+            config={content}
+            card={ownCard}
           />
         );
       case "project":
@@ -210,6 +223,7 @@ export function IssueWidgetPreview({
         label: t(`issueWidgets.${key as "sampleLink_1"}`),
         url: "https://example.com/",
       })),
+      ...content,
     };
     return (
       <IssueExtraWidget

@@ -56,6 +56,8 @@ interface Props {
   lookups: FilterLabelLookups;
   area: "project" | "my";
   onAdd: (widget: WidgetModel) => void;
+  /** Takes the last change back (offered after adding on a phone). */
+  undo?: { label: string; run: () => void };
 }
 
 /**
@@ -77,6 +79,7 @@ export function DashboardWidgetPanel({
   lookups,
   area,
   onAdd,
+  undo,
 }: Props) {
   const t = useTranslations("widgets");
 
@@ -103,13 +106,21 @@ export function DashboardWidgetPanel({
       name: t(`type_${type}`),
       hint: t(`desc_${type}`),
       group: WIDGETS[type].group,
+      icon: WIDGETS[type].icon,
     })),
     ...customWidgets.map((entry) => ({
       id: `custom:${entry.id}`,
       name: entry.name,
       group: "custom",
+      icon: WIDGETS[entry.widget.config.blocks?.[0]?.type ?? entry.widget.type]
+        .icon,
     })),
-    { id: NEW_CUSTOM, name: t("customNew"), group: "custom" },
+    {
+      id: NEW_CUSTOM,
+      name: t("customNew"),
+      group: "custom",
+      icon: "lucide:plus",
+    },
   ];
 
   /** A widget drawn with sample numbers at its real size, shrunk to fit. */
@@ -263,7 +274,9 @@ export function DashboardWidgetPanel({
         added: (count) => t("panelAdded", { count }),
         open: (name) => t("panelOpen", { name }),
         resize: t("panelResize"),
+        addedOne: (name) => t("panelAddedOne", { name }),
       }}
+      undo={undo}
     />
   );
 }

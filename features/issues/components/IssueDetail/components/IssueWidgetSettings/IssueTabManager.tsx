@@ -8,6 +8,7 @@ import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { ISSUE_GROUP_ICONS } from "@/features/issues/field-icons";
 import { ISSUE_LAYOUT_TAB_NAME_MAX } from "@/features/issues/issue-layout";
+import { IssueMemberList } from "./IssueMemberList";
 import styles from "./issueWidgetSettings.module.scss";
 
 export interface TabWidget {
@@ -198,56 +199,28 @@ export function IssueTabManager({
                   }}
                 />
               </div>
-              <ul className={styles.tabChips}>
-                {tab.widgets.map((widget) => (
-                  <li key={widget.field} className={styles.tabChip}>
-                    <Icon icon={widget.icon} width={13} aria-hidden="true" />
-                    <button
-                      type="button"
-                      className={styles.tabChipOpen}
-                      title={t("settingsFor", { name: widget.name })}
-                      onClick={() => manage.openWidget(widget.field)}
-                    >
-                      {widget.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={t("tabWidgetOut", { name: widget.name })}
-                      title={
-                        lastOfTwo
-                          ? t("tabWidgetLast")
-                          : t("tabWidgetOut", { name: widget.name })
-                      }
-                      disabled={lastOfTwo}
-                      onClick={() => {
-                        manage.removeWidget(widget.field);
-                        refresh();
-                      }}
-                    >
-                      <Icon icon="lucide:x" width={12} aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-                {addable.length > 0 && (
-                  <li>
-                    {picker(
-                      <button
-                        type="button"
-                        className={styles.tabChipAdd}
-                        aria-label={t("tabWidgetAdd", { tab: shownName })}
-                      >
-                        <Icon
-                          icon="lucide:plus"
-                          width={12}
-                          aria-hidden="true"
-                        />
-                        {t("tabWidget")}
-                      </button>,
-                      (field) => manage.addWidget(tab.id, field),
-                    )}
-                  </li>
-                )}
-              </ul>
+              <IssueMemberList
+                items={tab.widgets}
+                addable={addable}
+                keepOne={lastOfTwo}
+                labels={{
+                  add: t("tabWidgetAdd"),
+                  open: (name) => t("settingsFor", { name }),
+                  up: () => "",
+                  down: () => "",
+                  remove: (name) => t("tabWidgetOut", { name }),
+                  lastHint: t("tabWidgetLast"),
+                }}
+                onOpen={(field) => manage.openWidget(field)}
+                onRemove={(field) => {
+                  manage.removeWidget(field);
+                  refresh();
+                }}
+                onAdd={(field) => {
+                  manage.addWidget(tab.id, field);
+                  refresh();
+                }}
+              />
             </li>
           );
         })}

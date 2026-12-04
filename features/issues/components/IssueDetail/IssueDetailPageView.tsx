@@ -161,7 +161,12 @@ export function IssueDetailPageView({
   );
 
   return (
-    <article data-settling={!mounted || undefined} className={styles.page}>
+    <article
+      data-settling={!mounted || undefined}
+      className={styles.page}
+      // The add-widget panel moves the page aside instead of covering it.
+      data-issue-page
+    >
       <header className={styles.pageHeader}>
         <Link
           href={origin ?? backHref}

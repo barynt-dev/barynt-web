@@ -82,8 +82,36 @@ export type IssueWidgetContentKind =
   | "activity"
   | (typeof ISSUE_LAYOUT_PROPERTY_FIELDS)[number];
 
+/** Which part of a widget's settings to draw: how it shows (first, at the
+ *  top), what matters, or what is rarely needed (folded away). */
+export type IssueContentPart = "view" | "main" | "more";
+
+/** The kinds with settings that are rarely needed, under "More options". */
+const WITH_MORE = new Set<IssueWidgetContentKind>([
+  "blockers",
+  "parent",
+  "comments",
+  "labels",
+  "activity",
+  "progress",
+  "countdown",
+  "statusTime",
+  "people",
+  "subIssues",
+  "relations",
+  "notice",
+  "note",
+  "links",
+  "issues",
+]);
+
+export function issueContentHasMore(kind: IssueWidgetContentKind): boolean {
+  return WITH_MORE.has(kind);
+}
+
 interface Props {
   kind: IssueWidgetContentKind;
+  /** The settings as they are now: the caller keeps them. */
   value: IssueWidgetConfig | undefined;
   /** Only the keys that changed. */
   onChange: (patch: IssueWidgetConfig) => void;
@@ -93,6 +121,10 @@ interface Props {
   summary?: boolean;
   /** The workspace's statuses, people and labels, for a notice's rules. */
   data?: IssueComposerData;
+  /** One part only; all of them, in order, without it. */
+  part?: IssueContentPart;
+  /** A new text is not focused (the add panel is not a place to type yet). */
+  noFocus?: boolean;
 }
 
 /** The part of a widget's settings that is its content. */
@@ -103,10 +135,11 @@ export function IssueWidgetContent({
   grouped = false,
   summary = false,
   data,
+  part,
+  noFocus = false,
 }: Props) {
   const t = useTranslations("issueWidgets");
-  // The modal keeps its own copy, as the settings around it do.
-  const [config, setConfig] = useState<IssueWidgetConfig>(value ?? {});
+  const config = value ?? {};
   const [url, setUrl] = useState(value?.url ?? "");
   /** As typed; only rows with a usable address are stored. */
   const [links, setLinks] = useState(() =>
@@ -118,7 +151,7 @@ export function IssueWidgetContent({
 
   /** A new note is there to be written: straight into its text, once. */
   const emptyNote = useRef(
-    (kind === "note" || kind === "notice") && !value?.text,
+    !noFocus && (kind === "note" || kind === "notice") && !value?.text,
   );
   const focusEmptyNote = (element: HTMLTextAreaElement | null) => {
     if (!element || !emptyNote.current) return;
@@ -126,10 +159,7 @@ export function IssueWidgetContent({
     element.focus({ preventScroll: true });
   };
 
-  function set(patch: IssueWidgetConfig) {
-    setConfig((current) => ({ ...current, ...patch }));
-    onChange(patch);
-  }
+  const set = (patch: IssueWidgetConfig) => onChange(patch);
 
   function editLinks(next: typeof links) {
     setLinks(next);
@@ -140,6 +170,26 @@ export function IssueWidgetContent({
       }),
     });
   }
+
+  /** The part asked for: how it shows, what matters, what is rare. */
+  const parts = (
+    view: React.ReactNode,
+    main: React.ReactNode,
+    more?: React.ReactNode,
+  ) =>
+    part === "view" ? (
+      view
+    ) : part === "main" ? (
+      main
+    ) : part === "more" ? (
+      more
+    ) : (
+      <>
+        {view}
+        {main}
+        {more}
+      </>
+    );
 
   const choice = <T extends string>(
     label: string,
@@ -179,9 +229,24 @@ export function IssueWidgetContent({
         )
       : null;
 
+  /** Card, banner or list, for the widgets that are one by nature. */
+  const rowView = (fallback: (typeof ISSUE_BLOCKER_VIEWS)[number]) =>
+    choice(
+      t("view"),
+      ISSUE_BLOCKER_VIEWS.find((view) => view === config.view) ?? fallback,
+      ISSUE_BLOCKER_VIEWS,
+      (option) =>
+        kind === "notice" && option === "list"
+          ? t("noticeView_list")
+          : t(`view_${option}`),
+      // What it is without asking isn't stored.
+      (view) => set({ view: view === fallback ? undefined : view }),
+    );
+
   switch (kind) {
     case "divider":
-      return (
+      return parts(
+        null,
         <>
           <fieldset className={styles.group}>
             <legend className={styles.label}>{t("line")}</legend>
@@ -217,10 +282,11 @@ export function IssueWidgetContent({
             (spacing) =>
               set({ spacing: spacing === "tight" ? undefined : spacing }),
           )}
-        </>
+        </>,
       );
     case "title":
-      return (
+      return parts(
+        null,
         <fieldset className={styles.group}>
           <legend className={styles.label}>{t("show")}</legend>
           {(["path", "progress"] as const).map((extra) => (
@@ -232,20 +298,14 @@ export function IssueWidgetContent({
               label={t(`show_${extra}`)}
             />
           ))}
-        </fieldset>
+        </fieldset>,
       );
     case "blockers":
     case "parent":
-      return (
+      return parts(
+        rowView("card"),
+        null,
         <>
-          {choice(
-            t("view"),
-            ISSUE_BLOCKER_VIEWS.find((view) => view === config.view) ?? "card",
-            ISSUE_BLOCKER_VIEWS,
-            (option) => t(`view_${option}`),
-            // The card is the default, so it isn't stored.
-            (view) => set({ view: view === "card" ? undefined : view }),
-          )}
           {config.view !== "banner" &&
             choice(
               t("listView"),
@@ -266,7 +326,7 @@ export function IssueWidgetContent({
               (option) => t(`warn_${option}`),
               (warn) => set({ warn: warn === "both" ? undefined : warn }),
             )}
-        </>
+        </>,
       );
     case "comments": {
       const feed = issueCommentView(config);
@@ -278,22 +338,22 @@ export function IssueWidgetContent({
           view: next === "card" ? "card" : undefined,
           feed: list === "threads" ? undefined : list,
         });
-      return (
+      return parts(
+        choice(
+          t("view"),
+          view,
+          ISSUE_WIDGET_VIEWS,
+          (option) => t(`view_${option}`),
+          (next) => pick(next, feed),
+        ),
+        choice(
+          t("commentView"),
+          feed,
+          ISSUE_COMMENT_VIEWS,
+          (option) => t(`view_${option}`),
+          (list) => pick(view, list),
+        ),
         <>
-          {choice(
-            t("view"),
-            view,
-            ISSUE_WIDGET_VIEWS,
-            (option) => t(`view_${option}`),
-            (next) => pick(next, feed),
-          )}
-          {choice(
-            t("commentView"),
-            feed,
-            ISSUE_COMMENT_VIEWS,
-            (option) => t(`view_${option}`),
-            (list) => pick(view, list),
-          )}
           {choice(
             t("replies"),
             config.replies ?? "last",
@@ -309,13 +369,13 @@ export function IssueWidgetContent({
               label={t("clampLong")}
             />
           </div>
-        </>
+        </>,
       );
     }
     case "labels":
-      return (
+      return parts(
+        viewChoice,
         <>
-          {viewChoice}
           {choice(
             t("labelLook"),
             config.look ?? "tint",
@@ -332,6 +392,8 @@ export function IssueWidgetContent({
             // Round is the default, so it isn't stored.
             (shape) => set({ shape: shape === "round" ? undefined : shape }),
           )}
+        </>,
+        <>
           {/* A summary's chips are small, whatever is chosen. */}
           {!summary &&
             choice(
@@ -352,20 +414,20 @@ export function IssueWidgetContent({
             (option) => t(`symbol_${option}`),
             (symbol) => set({ symbol: symbol === "none" ? undefined : symbol }),
           )}
-        </>
+        </>,
       );
     case "activity":
-      return (
+      return parts(
+        viewChoice,
+        choice(
+          t("activityView"),
+          config.log ?? "list",
+          ISSUE_ACTIVITY_VIEWS,
+          (option) => t(`log_${option}`),
+          // A list is the default, so it isn't stored.
+          (log) => set({ log: log === "list" ? undefined : log }),
+        ),
         <>
-          {viewChoice}
-          {choice(
-            t("activityView"),
-            config.log ?? "list",
-            ISSUE_ACTIVITY_VIEWS,
-            (option) => t(`log_${option}`),
-            // A list is the default, so it isn't stored.
-            (log) => set({ log: log === "list" ? undefined : log }),
-          )}
           {choice(
             t("activityTime"),
             config.when ?? "relative",
@@ -385,7 +447,7 @@ export function IssueWidgetContent({
               label={t("activityFilter")}
             />
           </div>
-        </>
+        </>,
       );
     case "progress":
     case "countdown":
@@ -401,9 +463,9 @@ export function IssueWidgetContent({
         ? ISSUE_PROGRESS_STYLES.filter((style) => style !== "segments")
         : ISSUE_PROGRESS_STYLES;
       const shape = shapes.find((style) => style === config.barStyle) ?? "bar";
-      return (
+      return parts(
+        viewChoice,
         <>
-          {viewChoice}
           {choice(
             t("barStyle"),
             shape,
@@ -416,13 +478,6 @@ export function IssueWidgetContent({
               ),
             // A bar is the default, so it isn't stored.
             (style) => set({ barStyle: style === "bar" ? undefined : style }),
-          )}
-          {choice(
-            t("barSize"),
-            config.barSize ?? "normal",
-            ISSUE_PROGRESS_SIZES,
-            (option) => t(`barSize_${option}`),
-            (size) => set({ barSize: size === "normal" ? undefined : size }),
           )}
           {times
             ? choice(
@@ -451,6 +506,15 @@ export function IssueWidgetContent({
                       figure === "percent" ? "percent" : undefined,
                   }),
               )}
+        </>,
+        <>
+          {choice(
+            t("barSize"),
+            config.barSize ?? "normal",
+            ISSUE_PROGRESS_SIZES,
+            (option) => t(`barSize_${option}`),
+            (size) => set({ barSize: size === "normal" ? undefined : size }),
+          )}
           <div className={styles.group}>
             <Switch
               checked={!config.noLegend}
@@ -464,21 +528,21 @@ export function IssueWidgetContent({
               )}
             />
           </div>
-        </>
+        </>,
       );
     }
     case "people":
-      return (
+      return parts(
+        viewChoice,
+        choice(
+          t("barStyle"),
+          config.peopleView ?? "list",
+          ["list", "avatars", "tiles"] as const,
+          (option) => t(`peopleView_${option}`),
+          // Rows are the default, so they aren't stored.
+          (view) => set({ peopleView: view === "list" ? undefined : view }),
+        ),
         <>
-          {viewChoice}
-          {choice(
-            t("barStyle"),
-            config.peopleView ?? "list",
-            ["list", "avatars", "tiles"] as const,
-            (option) => t(`peopleView_${option}`),
-            // Rows are the default, so they aren't stored.
-            (view) => set({ peopleView: view === "list" ? undefined : view }),
-          )}
           {choice(
             t("avatarSize"),
             config.barSize ?? "normal",
@@ -498,7 +562,7 @@ export function IssueWidgetContent({
               label={t("peopleWithEditors")}
             />
           </div>
-        </>
+        </>,
       );
     case "subIssues":
     case "relations": {
@@ -512,38 +576,47 @@ export function IssueWidgetContent({
           view: next === "card" ? "card" : undefined,
           list: style === "classic" ? "classic" : undefined,
         });
-      return (
-        <>
-          {choice(
-            t("view"),
-            view,
-            ISSUE_WIDGET_VIEWS,
-            (option) => t(`view_${option}`),
-            (next) => pick(next, list),
-          )}
-          {choice(
-            t("listView"),
-            list,
-            ISSUE_LIST_STYLES,
-            (option) => t(`list_${option}`),
-            (style) => pick(view, style),
-          )}
-        </>
+      return parts(
+        choice(
+          t("view"),
+          view,
+          ISSUE_WIDGET_VIEWS,
+          (option) => t(`view_${option}`),
+          (next) => pick(next, list),
+        ),
+        null,
+        choice(
+          t("listView"),
+          list,
+          ISSUE_LIST_STYLES,
+          (option) => t(`list_${option}`),
+          (style) => pick(view, style),
+        ),
       );
     }
     case "notice":
-      return (
+      return parts(
+        rowView("banner"),
         <NoticeSettings
           config={config}
           set={set}
           data={data}
           focusText={focusEmptyNote}
-        />
+          part="main"
+        />,
+        <NoticeSettings
+          config={config}
+          set={set}
+          data={data}
+          focusText={focusEmptyNote}
+          part="more"
+        />,
       );
     case "note": {
       const noteStyle = config.noteStyle ?? "plain";
       const length = config.text?.length ?? 0;
-      return (
+      return parts(
+        viewChoice,
         <>
           <label className={styles.group}>
             <span className={styles.label}>{t("text")}</span>
@@ -563,7 +636,6 @@ export function IssueWidgetContent({
               </span>
             </span>
           </label>
-          {viewChoice}
           {choice(
             t("noteStyle"),
             noteStyle,
@@ -596,15 +668,15 @@ export function IssueWidgetContent({
               </div>
             </fieldset>
           )}
-          {choice(
-            t("noteSize"),
-            config.noteSize ?? "normal",
-            ISSUE_NOTE_SIZES,
-            (option) => t(`noteSize_${option}`),
-            (option) =>
-              set({ noteSize: option === "normal" ? undefined : option }),
-          )}
-        </>
+        </>,
+        choice(
+          t("noteSize"),
+          config.noteSize ?? "normal",
+          ISSUE_NOTE_SIZES,
+          (option) => t(`noteSize_${option}`),
+          (option) =>
+            set({ noteSize: option === "normal" ? undefined : option }),
+        ),
       );
     }
     case "links": {
@@ -621,18 +693,9 @@ export function IssueWidgetContent({
         next.splice(index + by, 0, item);
         editLinks(next);
       };
-      return (
+      return parts(
+        viewChoice,
         <>
-          {viewChoice}
-          {choice(
-            t("linkStyle"),
-            config.linkStyle ?? "tiles",
-            ISSUE_LINK_STYLES,
-            (option) => t(`linkStyle_${option}`),
-            // Tiles are the default, so they aren't stored.
-            (style) =>
-              set({ linkStyle: style === "tiles" ? undefined : style }),
-          )}
           <fieldset className={styles.group}>
             <legend className={styles.label}>{t("name_links")}</legend>
             {state.map(({ link, normalized, double }, index) => {
@@ -740,29 +803,38 @@ export function IssueWidgetContent({
               </Button>
             )}
           </fieldset>
-          <fieldset className={styles.group}>
-            <Switch
-              checked={!config.noFavicon}
-              // On is the default, so only off is stored.
-              onChange={(on) => set({ noFavicon: on ? undefined : true })}
-              label={t("linkFavicon")}
-            />
-            {!config.noFavicon && (
-              <p className={styles.noticeHint}>{t("linkFaviconHint")}</p>
-            )}
-            <Switch
-              checked={config.linkHost ?? false}
-              onChange={(on) => set({ linkHost: on || undefined })}
-              label={t("linkHost")}
-            />
-          </fieldset>
-        </>
+          {choice(
+            t("linkStyle"),
+            config.linkStyle ?? "tiles",
+            ISSUE_LINK_STYLES,
+            (option) => t(`linkStyle_${option}`),
+            // Tiles are the default, so they aren't stored.
+            (style) =>
+              set({ linkStyle: style === "tiles" ? undefined : style }),
+          )}
+        </>,
+        <fieldset className={styles.group}>
+          <Switch
+            checked={!config.noFavicon}
+            // On is the default, so only off is stored.
+            onChange={(on) => set({ noFavicon: on ? undefined : true })}
+            label={t("linkFavicon")}
+          />
+          {!config.noFavicon && (
+            <p className={styles.noticeHint}>{t("linkFaviconHint")}</p>
+          )}
+          <Switch
+            checked={config.linkHost ?? false}
+            onChange={(on) => set({ linkHost: on || undefined })}
+            label={t("linkHost")}
+          />
+        </fieldset>,
       );
     }
     case "embed":
-      return (
+      return parts(
+        viewChoice,
         <>
-          {viewChoice}
           <label className={styles.group}>
             <span className={styles.label}>{t("embedUrl")}</span>
             <input
@@ -789,7 +861,7 @@ export function IssueWidgetContent({
             (option) => t(`embed_${option}`),
             (embed) => set({ embed }),
           )}
-        </>
+        </>,
       );
     case "issues": {
       const sources = issueListSources(config);
@@ -798,9 +870,9 @@ export function IssueWidgetContent({
       // change.
       const pick = (next: IssueListSource[]) =>
         set({ sources: next, source: undefined });
-      return (
+      return parts(
+        viewChoice,
         <>
-          {viewChoice}
           {choice(
             t("listMode"),
             latest ? "latest" : "alike",
@@ -848,6 +920,8 @@ export function IssueWidgetContent({
               <p className={styles.hint}>{t("listMatchHint")}</p>
             </fieldset>
           )}
+        </>,
+        <>
           {choice(
             t("listSize"),
             String(config.listSize ?? 6),
@@ -874,28 +948,26 @@ export function IssueWidgetContent({
               label={t("listWithClosed")}
             />
           </div>
-        </>
+        </>,
       );
     }
     case "kpi":
-      return (
-        <>
-          {viewChoice}
-          {choice(
-            t("metric"),
-            config.metric ?? "open",
-            ISSUE_KPI_METRICS,
-            (option) => t(`pick_${option}`),
-            (metric) => set({ metric }),
-          )}
-        </>
+      return parts(
+        viewChoice,
+        choice(
+          t("metric"),
+          config.metric ?? "open",
+          ISSUE_KPI_METRICS,
+          (option) => t(`pick_${option}`),
+          (metric) => set({ metric }),
+        ),
       );
     default:
       // A single value: the view, and whether it takes on its value's colour.
       if (isIssueSingleValueField(kind))
-        return (
+        return parts(
+          viewChoice,
           <>
-            {viewChoice}
             {!grouped && config.view === "card" && hasIssueValueIcon(kind) && (
               <div className={styles.group}>
                 <Switch
@@ -914,10 +986,10 @@ export function IssueWidgetContent({
                 />
               </div>
             )}
-          </>
+          </>,
         );
-      // The description, attachments, details, labels' look, the activity
-      // and the issue's figures: nothing to set but the view.
-      return viewChoice;
+      // The description, attachments, details and the issue's figures:
+      // nothing to set but the view.
+      return parts(viewChoice, null);
   }
 }

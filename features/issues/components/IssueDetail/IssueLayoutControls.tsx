@@ -339,6 +339,7 @@ export function IssueLayoutEditBar({
             controls.change(update);
             revealAddedWidget(added);
           }}
+          undo={{ label: t("issueLayout.undo"), run: controls.undo }}
         />
       )}
       <EditBar
@@ -422,7 +423,13 @@ function revealAddedWidget(added: IssueLayoutField) {
         `[data-layout-field="${added}"]`,
       ),
     ].at(-1);
-    widget?.scrollIntoView({ block: "nearest" });
+    widget?.scrollIntoView({ block: "center" });
+    // Marked for a moment, so the eye finds what came in (a phone's panel
+    // has just closed over it).
+    if (widget) {
+      widget.dataset.justAdded = "";
+      setTimeout(() => delete widget.dataset.justAdded, 1600);
+    }
     if (issueCustomKind(added) && widget?.querySelector("[data-widget-empty]"))
       widget.querySelector<HTMLElement>("[data-layout-cover]")?.click();
   }, 50);

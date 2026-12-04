@@ -61,6 +61,13 @@
   --modal-max-h: min(57.5rem, calc(100dvh - 4rem));
 }
 
+/* Beside a panel on the left (`useSideSpace`): the room that is left. */
+:global(html[data-side-space]) .expanded {
+  --modal-w: min(
+    90rem,
+    calc(100vw - var(--side-space) - var(--side-gap) - 2 * var(--side-edge))
+  );
+}
 /* ---------- Full page ---------- */
 
 /* Not a modal, but the page itself: it fills the app shell's content area
@@ -5345,5 +5352,28 @@
     font-size: 0.6875rem;
     font-weight: 600;
     pointer-events: none;
+  }
+}
+
+/* A widget just added from the panel: a ring that fades, so the eye finds
+   it (`revealAddedWidget`). */
+.issueLayoutField[data-just-added] {
+  animation: justAdded 1.6s ease-out;
+}
+
+@keyframes justAdded {
+  from {
+    box-shadow: 0 0 0 3px var(--primary);
+  }
+
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .issueLayoutField[data-just-added] {
+    animation: none;
+    outline: 2px solid var(--primary);
   }
 }

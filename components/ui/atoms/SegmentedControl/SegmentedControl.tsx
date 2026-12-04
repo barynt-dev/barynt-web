@@ -136,10 +136,22 @@ export function SegmentedControl({
                 }
               }}
               title={extra?.title ?? item.label}
+              aria-label={
+                item.icon && item.label && !item.trailing
+                  ? item.label
+                  : extra?.["aria-label"]
+              }
               data-field-nav={(fieldNav && isActive) || undefined}
             >
               {item.icon}
-              {item.label}
+              {/* With an icon, the name can give way to it where room is
+                  short (the edit bar's mode switch): the `title` and the
+                  `aria-label` keep it. */}
+              {item.icon && item.label ? (
+                <span data-segment-label>{item.label}</span>
+              ) : (
+                item.label
+              )}
               {item.trailing}
             </button>
           );

@@ -45,6 +45,15 @@
   --shadow-panel: -1.5rem 0 3.75rem -1.5rem rgba(0, 0, 0, 0.6);
   --shadow-input: 0 0 0 0.1875rem var(--shadow);
 
+  /* The expanded issue window and a panel beside it (`useSideSpace`): the
+     window's height, centred; the edge and the gap between the two. */
+  --side-inset-y: max(2rem, calc((100dvh - 57.5rem) / 2));
+  --side-edge: 2rem;
+  --side-gap: 1.25rem;
+  /* How wide the panel beside the window may get: narrower on a smaller
+     screen, so both still fit from 1025px, where the window starts. */
+  --side-panel-max: max(17.5rem, 28vw);
+
   /* Z-index scale */
   --z-drag: 1800;
   --z-popover: 1700;
@@ -68,5 +77,13 @@
     --row-h: var(--touch-min);
     --control-h: var(--touch-min);
     --control-h-sm: var(--touch-min);
+  }
+}
+
+/* Beside the expanded issue window on a smaller screen: less room around. */
+@media (max-width: 1279px) {
+  :root {
+    --side-edge: 1rem;
+    --side-gap: 0.75rem;
   }
 }
