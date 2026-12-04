@@ -26,7 +26,7 @@ export interface PointerDragSpec {
   source: HTMLElement;
   /** Class for the copy (lift, shadow) — its position is set here. */
   ghostClass?: string;
-  onStart: () => void;
+  onStart: (ghost: HTMLElement) => void;
   /** The element under the pointer — never the copy, which lets it through. */
   onMove: (x: number, y: number, target: Element | null) => void;
   onDrop: (x: number, y: number, target: Element | null) => void;
@@ -50,6 +50,7 @@ function makeGhost(source: HTMLElement, className?: string) {
       el.removeAttribute(name);
   }
   ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
   if (className) ghost.classList.add(className);
   Object.assign(ghost.style, {
     position: "fixed",
@@ -59,7 +60,7 @@ function makeGhost(source: HTMLElement, className?: string) {
     height: `${rect.height}px`,
     margin: "0",
     pointerEvents: "none",
-    zIndex: "1000",
+    zIndex: "var(--z-drag)",
   });
   document.body.append(ghost);
   return { ghost, rect };
@@ -97,7 +98,7 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     window.getSelection()?.removeAllRanges();
     body.userSelect = "none";
     body.cursor = "grabbing";
-    spec.onStart();
+    spec.onStart(ghost);
   };
 
   const move = (ev: PointerEvent) => {
@@ -118,10 +119,16 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     if (started) spec.onMove(x, y, under());
   };
 
+  // A link or picture in what is pressed would start the browser's own
+  // drag, which takes the pointer away (`pointercancel`).
+  const noNativeDrag = (ev: DragEvent) => ev.preventDefault();
+
   const cleanup = () => {
     window.removeEventListener("pointermove", move);
+    window.removeEventListener("dragstart", noNativeDrag, true);
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", cancel);
+    window.removeEventListener("blur", abort);
     window.removeEventListener("keydown", key, true);
     document.removeEventListener("scroll", scrolled, true);
     ghost?.remove();
@@ -159,6 +166,11 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     if (started) spec.onCancel();
   };
 
+  const abort = () => {
+    cleanup();
+    spec.onCancel();
+  };
+
   const key = (ev: KeyboardEvent) => {
     if (ev.key !== "Escape" || !started) return;
     ev.preventDefault();
@@ -170,8 +182,12 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
   };
 
   window.addEventListener("pointermove", move);
+  window.addEventListener("dragstart", noNativeDrag, true);
   window.addEventListener("pointerup", up);
   window.addEventListener("pointercancel", cancel);
+  window.addEventListener("blur", abort);
   window.addEventListener("keydown", key, true);
   document.addEventListener("scroll", scrolled, true);
+
+  return abort;
 }

@@ -2,11 +2,12 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Label as LabelChip } from "@/components/ui/atoms/Label/Label";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { LabelPickerMenu } from "@/features/issues/components/LabelPickerMenu/LabelPickerMenu";
+import type { IssueWidgetConfig } from "@/features/issues/issue-widgets";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { useHasOpenModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
@@ -19,7 +20,22 @@ interface IssueLabelsProps {
   data: IssueComposerData;
   layout: IssueDetailLayout;
   onPatch: (patch: IssuePatch) => void;
+  /** How the chips look, from the widget's settings. */
+  config?: IssueWidgetConfig;
+  /** As a card, under this name. */
+  card?: { name: string };
+  /** Half width: a summary — a few chips as a preview, the whole widget the
+   *  way to change them (the picker). No × on the chips, no add chip. */
+  summary?: boolean;
+  /** How many rows of chips the summary shows. */
+  previewRows?: 1 | 2;
 }
+
+/** The chip sizes the settings name. */
+const CHIP_SIZE = { small: "xs", medium: "sm", large: "md" } as const;
+
+/** More chips than this fold behind "+N". */
+const LABELS_SHOWN = 5;
 
 /**
  * The issue's labels.
@@ -39,6 +55,10 @@ export function IssueLabels({
   data,
   layout,
   onPatch,
+  config,
+  card,
+  summary = false,
+  previewRows = 2,
 }: IssueLabelsProps) {
   const { labels, projects } = data;
   const t = useTranslations();
@@ -141,69 +161,258 @@ export function IssueLabels({
     </InlinePicker>
   );
 
-  const chips = issueLabels.map((label) => (
-    <LabelChip
-      key={label.id}
-      color={label.color}
-      size="sm"
-      // Same path as via the menu — `toggleLabel` removes it since it's
-      // already set. Without issue.update.*/.own, no cross: `onRemove` is
-      // left out entirely instead of waiting for a click the server would
-      // reject anyway.
-      onRemove={
-        canEdit
-          ? async () => {
-              // Backspace/Delete on a roving-focused chip is one keystroke,
-              // easy to hit by accident while arrowing through the row —
-              // unlike the picker's own checkboxes, there's no second
-              // "are you sure" built into the gesture itself, so this asks
-              // outright instead.
-              const ok = await confirm({
-                title: t("actions.removeLabel", { name: label.name }),
-                confirmLabel: t("actions.remove"),
-                cancelLabel: t("actions.cancel"),
-                danger: true,
-              });
-              if (!ok) return;
-              // The chip removing itself unmounts once the patch round-trip
-              // lands and `issue.labels` no longer includes it — leaving
-              // focus stranded on `document.body` if it's still on this
-              // chip's own remove button. The add trigger is the one thing
-              // in this row guaranteed to survive that.
-              document.querySelector<HTMLElement>("[data-label-add]")?.focus();
-              toggleLabel(label.id);
-            }
-          : undefined
-      }
-      removeLabel={t("actions.removeLabel", { name: label.name })}
+  const [expanded, setExpanded] = useState(false);
+
+  // Same path as via the menu — `toggleLabel` removes it since it's already
+  // set.
+  const remove = async (label: Label) => {
+    // Backspace/Delete on a roving-focused chip is one keystroke, easy to hit
+    // by accident while arrowing through the row — unlike the picker's own
+    // checkboxes, there's no second "are you sure" built into the gesture
+    // itself, so this asks outright instead.
+    const ok = await confirm({
+      title: t("actions.removeLabel", { name: label.name }),
+      confirmLabel: t("actions.remove"),
+      cancelLabel: t("actions.cancel"),
+      danger: true,
+    });
+    if (!ok) return;
+    // The chip removing itself unmounts once the patch round-trip lands and
+    // `issue.labels` no longer includes it — leaving focus stranded on
+    // `document.body` if it's still on this chip's own remove button. The add
+    // trigger (or a summary's button) is the one thing in this row
+    // guaranteed to survive that.
+    document
+      .querySelector<HTMLElement>("[data-label-add], [data-labels-summary]")
+      ?.focus();
+    toggleLabel(label.id);
+  };
+
+  // A summary shows as many chips as fit its rows, and the rest as "+N" —
+  // which has to fit too. Measured, as only the browser knows the chips'
+  // widths: start with all, drop one while the last thing in the preview
+  // (the count, or the last chip) sits below the rows; start over when the
+  // width or the labels change.
+  const previewRef = useRef<HTMLSpanElement>(null);
+  const labelKey = issue.labels.join();
+  const [fit, setFit] = useState(issueLabels.length);
+  // Asks for a fresh look without starting over: the styles or the font
+  // arrived, or the preview changed size.
+  const [measure, setMeasure] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: starts over when the labels or the view change (a new preview element).
+  useEffect(() => {
+    setFit(issueLabels.length);
+    const el = previewRef.current;
+    if (!el) return;
+    const again = () => setMeasure((n) => n + 1);
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return again();
+      width = el.clientWidth;
+      setFit(issueLabels.length);
+    });
+    observer.observe(el);
+    const frame = requestAnimationFrame(again);
+    document.fonts?.ready.then(() => setFit(issueLabels.length));
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [labelKey, summary, !!card, previewRows]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `measure` only asks for another look.
+  useLayoutEffect(() => {
+    const el = previewRef.current;
+    const last = el?.lastElementChild;
+    if (!el || !(last instanceof HTMLElement) || fit === 0) return;
+    // On screen, not `offsetTop`: that counts from the card around it.
+    if (
+      last.getBoundingClientRect().bottom >
+      el.getBoundingClientRect().bottom + 1
+    )
+      setFit(fit - 1);
+  }, [fit, measure]);
+
+  // Half width: a preview of the chips, and the whole widget opens the
+  // picker — as every other property's value does there.
+  if (summary) {
+    const shown = issueLabels.slice(0, fit);
+    const rest = issueLabels.length - shown.length;
+    const preview = (
+      <span
+        ref={previewRef}
+        className={styles.labelsPreview}
+        data-rows={previewRows}
+        data-size={config?.chipSize}
+        data-shape={config?.shape}
+      >
+        {issueLabels.length === 0 ? (
+          <span className={styles.labelsEmpty}>
+            {t(canEdit ? "actions.addLabel" : "fields.none")}
+          </span>
+        ) : (
+          shown.map((label) => (
+            <LabelChip
+              key={label.id}
+              color={label.color}
+              size="xs"
+              look={config?.look ?? "tint"}
+              symbol={config?.symbol ?? "none"}
+              shape={config?.shape}
+            >
+              {label.name}
+            </LabelChip>
+          ))
+        )}
+        {rest > 0 && <span className={styles.labelsRest}>+{rest}</span>}
+      </span>
+    );
+    const names = issueLabels.map((label) => label.name).join(", ");
+    // The button lies under the chips, over the whole widget: a press
+    // anywhere opens the picker, where labels are picked and dropped.
+    const body = (
+      <>
+        {canEdit &&
+          picker(
+            <button
+              type="button"
+              className={styles.labelsSummaryBtn}
+              aria-label={`${t("fields.labels")}: ${names || t("fields.none")}`}
+              title={names || undefined}
+              data-field-nav
+              data-labels-summary
+            />,
+          )}
+        {preview}
+      </>
+    );
+    if (card)
+      return (
+        <section
+          className={`${styles.relationCard} ${styles.propertyCard}`}
+          data-tone="labels"
+        >
+          <span className={styles.relationCardTile} aria-hidden="true">
+            <Icon icon="lucide:tag" width={24} />
+          </span>
+          <div className={styles.propertyCardBody}>
+            <span className={styles.propertyCardName}>
+              {card.name}
+              {issueLabels.length > 0 && (
+                <span className={styles.propertyCardCount}>
+                  {issueLabels.length}
+                </span>
+              )}
+            </span>
+            {body}
+          </div>
+        </section>
+      );
+    return <div className={styles.labelsSummary}>{body}</div>;
+  }
+
+  const folded = issueLabels.length > LABELS_SHOWN && !expanded;
+  const hidden = issueLabels.length - LABELS_SHOWN;
+  const chips = (folded ? issueLabels.slice(0, LABELS_SHOWN) : issueLabels).map(
+    (label) => (
+      <LabelChip
+        key={label.id}
+        color={label.color}
+        size={CHIP_SIZE[config?.chipSize ?? "medium"]}
+        look={config?.look ?? "tint"}
+        symbol={config?.symbol ?? "none"}
+        shape={config?.shape}
+        // Same path as via the menu — `toggleLabel` removes it since it's
+        // already set. Without issue.update.*/.own, no cross: `onRemove` is
+        // left out entirely instead of waiting for a click the server would
+        // reject anyway.
+        onRemove={canEdit ? () => remove(label) : undefined}
+        removeLabel={t("actions.removeLabel", { name: label.name })}
+      >
+        {label.name}
+      </LabelChip>
+    ),
+  );
+
+  // More than fit fold behind a count, which opens them all.
+  const more = issueLabels.length > LABELS_SHOWN && (
+    <button
+      type="button"
+      className={styles.moreLabels}
+      aria-expanded={expanded}
+      title={issueLabels
+        .slice(LABELS_SHOWN)
+        .map((label) => label.name)
+        .join(", ")}
+      onClick={() => setExpanded(!expanded)}
     >
-      {label.name}
-    </LabelChip>
-  ));
+      {expanded ? t("issueWidgets.labelsLess") : `+${hidden}`}
+    </button>
+  );
+
+  // The way to add: a dashed chip that says what it does.
+  const add =
+    canEdit &&
+    picker(
+      <button
+        type="button"
+        className={styles.addLabel}
+        aria-label={t("actions.addLabel")}
+        title={t("actions.addLabel")}
+        data-field-nav
+        data-label-add
+      >
+        <Icon icon="lucide:plus" width={13} aria-hidden="true" />
+        <span>
+          {issueLabels.length === 0 ? t("actions.addLabel") : t("fields.label")}
+        </span>
+      </button>,
+    );
+
+  const list = (
+    <div
+      className={styles.labelsList}
+      data-size={config?.chipSize}
+      data-shape={config?.shape}
+    >
+      {chips}
+      {more}
+      {add}
+    </div>
+  );
+
+  // As every property's card: tile, name and the chips on one line, at the
+  // fixed height of a property — the chips scroll sideways.
+  if (card)
+    return (
+      <section
+        className={`${styles.relationCard} ${styles.propertyCard}`}
+        data-tone="labels"
+      >
+        <span className={styles.relationCardTile} aria-hidden="true">
+          <Icon icon="lucide:tag" width={24} />
+        </span>
+        <div className={styles.propertyCardBody}>
+          <span className={styles.propertyCardName}>
+            {card.name}
+            {issueLabels.length > 0 && (
+              <span className={styles.propertyCardCount}>
+                {issueLabels.length}
+              </span>
+            )}
+          </span>
+          {list}
+        </div>
+      </section>
+    );
 
   if (isAside) {
     return (
       <div className={styles.labels}>
         <div className={styles.labelsHead}>
           <span className={styles.rowLabel}>{t("fields.labels")}</span>
-          {canEdit &&
-            picker(
-              <button
-                type="button"
-                className={styles.iconBtn}
-                aria-label={t("actions.addLabel")}
-                title={t("actions.addLabel")}
-                data-field-nav
-                data-label-add
-              >
-                <Icon icon="lucide:plus" width={14} />
-              </button>,
-            )}
         </div>
-        {issueLabels.length > 0 ? (
-          <div className={`${styles.labelsList} ${styles.labelsListAside}`}>
-            {chips}
-          </div>
+        {issueLabels.length > 0 || canEdit ? (
+          <div className={styles.labelsListAside}>{list}</div>
         ) : (
           <span className={styles.labelsEmpty}>{t("fields.none")}</span>
         )}
@@ -217,24 +426,11 @@ export function IssueLabels({
         <Icon icon="lucide:tag" width={15} aria-hidden="true" />
         <h3 className={styles.sectionTitle}>{t("fields.labels")}</h3>
       </header>
-
-      <div className={styles.labelsList}>
-        {chips}
-        {canEdit &&
-          picker(
-            <button
-              type="button"
-              className={styles.addLabel}
-              aria-label={t("actions.addLabel")}
-              title={t("actions.addLabel")}
-              data-field-nav
-              data-label-add
-            >
-              <Icon icon="lucide:plus" width={13} aria-hidden="true" />
-              {issueLabels.length === 0 && <span>{t("fields.label")}</span>}
-            </button>,
-          )}
-      </div>
+      {issueLabels.length > 0 || canEdit ? (
+        list
+      ) : (
+        <span className={styles.labelsEmpty}>{t("fields.none")}</span>
+      )}
     </section>
   );
 }

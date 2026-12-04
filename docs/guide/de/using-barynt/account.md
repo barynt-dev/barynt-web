@@ -41,6 +41,7 @@ Wohin Klicks führen, wo du startest und wie sich Aufgaben öffnen.
 | **Seitenleiste eingeklappt starten** | Nur Symbole, bis du sie ausklappst. |
 | **Issue öffnen** | Was ein Klick auf eine Aufgabe tut: ein _Seitenpanel_, eine _eigene Seite_, einen _neuen Tab in Barynt_ oder einen _neuen Browser-Tab_ öffnen. |
 | **„Vollständig öffnen“ im Issue** | Was die Schaltfläche oben in einer Aufgabe (und die Taste `O`) tut. |
+| **Reihenfolge der Kommentare** | Neueste (Standard) oder älteste Kommentare oben. Auch mit dem Knopf bei den Kommentaren umschaltbar. |
 | **Standard-Gruppierung, Standard-Sortierung** | Was Boards und Listen nutzen, bis du in einer View etwas anderes wählst. |
 | **Unteraufgaben im Board zeigen** | Die Voreinstellung für Views, bei denen du noch nichts entschieden hast. |
 

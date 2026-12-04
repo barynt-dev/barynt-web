@@ -50,7 +50,10 @@ function PropertiesGroup({ children }: { children: React.ReactNode }) {
  * it's merely below the fold, and not while it has no size — a collapsed
  * `PropertiesGroup` hides it, and then there's nothing to stand in for.
  */
-function useScrolledPast(root: HTMLElement | null, target: HTMLElement | null) {
+export function useScrolledPast(
+  root: HTMLElement | null,
+  target: HTMLElement | null,
+) {
   const [past, setPast] = useState(false);
   useEffect(() => {
     if (!root || !target) return;

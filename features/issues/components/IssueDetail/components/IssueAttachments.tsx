@@ -22,6 +22,7 @@ import { faviconOf } from "@/lib/richtext/link";
 import { useTimeAgo } from "@/lib/utils/useTimeAgo";
 import type { IssueAttachment } from "@/types";
 import styles from "../issueDetail.module.scss";
+import { useCardCollapse } from "./useCardCollapse";
 
 interface IssueAttachmentsProps {
   issueId: string;
@@ -30,6 +31,8 @@ interface IssueAttachmentsProps {
   /** Refetches the issue — uploads/deletes go through their own server
    *  actions, the panel isn't tied to any server render (`useIssueDetail`). */
   onRefresh: () => Promise<void>;
+  /** As a card like the sub-issues', under this name. */
+  card?: { name: string };
 }
 
 /** Preview of a single tile: a real image for an image attachment — upload
@@ -126,6 +129,7 @@ export function IssueAttachments({
   attachments,
   readOnly,
   onRefresh,
+  card,
 }: IssueAttachmentsProps) {
   const t = useTranslations();
   const timeAgo = useTimeAgo();
@@ -137,6 +141,7 @@ export function IssueAttachments({
 
   const canAdd = !readOnly;
   const isEmpty = attachments.length === 0;
+  const fold = useCardCollapse(!isEmpty);
 
   /** Instead of linking directly to the (for uploads, presigned and
    *  expiring) URL: a preview in a dialog, from which a targeted download
@@ -274,11 +279,30 @@ export function IssueAttachments({
   );
 
   return (
-    <section className={styles.section}>
-      <header className={styles.sectionHead}>
-        <Icon icon="lucide:paperclip" width={15} aria-hidden="true" />
-        <h3 className={styles.sectionTitle}>{t("attachments.title")}</h3>
-      </header>
+    <section
+      className={card ? styles.relationCard : styles.section}
+      data-tone={card ? "attachments" : undefined}
+      {...(card ? fold.section : {})}
+    >
+      {card ? (
+        <header {...fold.head}>
+          <span className={styles.relationCardTile} aria-hidden="true">
+            <Icon icon="lucide:paperclip" width={20} />
+          </span>
+          <div>
+            <h3>{card.name}</h3>
+            {!isEmpty && (
+              <p>{t("attachments.count", { count: attachments.length })}</p>
+            )}
+          </div>
+          {fold.toggle}
+        </header>
+      ) : (
+        <header className={styles.sectionHead}>
+          <Icon icon="lucide:paperclip" width={15} aria-hidden="true" />
+          <h3 className={styles.sectionTitle}>{t("attachments.title")}</h3>
+        </header>
+      )}
 
       {/* One box for both purposes: drag-and-drop target and tile grid at
           once — a dropped attachment lands in exactly the area that would
@@ -287,6 +311,7 @@ export function IssueAttachments({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop target — actual interaction sits in the tiles/buttons within it */}
       <div
         className={styles.attachmentBox}
+        data-filled={isEmpty ? undefined : ""}
         data-drag-over={dragOver ? "" : undefined}
         onDragOver={(e) => {
           if (!canAdd) return;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { IssueDetailPage } from "@/features/issues/components/IssueDetail/IssueDetailPage";
 import { getIssueComposerData } from "@/features/issues/editor-data";
+import { loadIssueLayout } from "@/features/issues/issue-layout-actions";
 import { getIssueByRef } from "@/features/issues/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 
@@ -43,6 +44,10 @@ export default async function IssuePage({
   ]);
   if (!issue || !data) notFound();
 
+  // Loaded here, not in the browser: otherwise the page would show the
+  // standard view first and then rearrange itself.
+  const layout = await loadIssueLayout(issue.project);
+
   // Locale-free — this page navigates via next-intl (auto-prefixed).
-  return <IssueDetailPage issue={issue} data={data} />;
+  return <IssueDetailPage issue={issue} data={data} initialLayout={layout} />;
 }

@@ -2,20 +2,33 @@
 
 import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
+import { Fragment } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
+import {
+  ISSUE_META_FIELDS,
+  type IssueMetaField,
+} from "@/features/issues/issue-layout";
 import type { IssueComposerData } from "@/features/issues/types";
+import { actorDisplayName } from "@/lib/audit/actions";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { fullName } from "@/lib/utils/string";
 import { useTimeAgo } from "@/lib/utils/useTimeAgo";
-import type { Issue } from "@/types";
+import type { Issue, IssueDetail } from "@/types";
 import styles from "../issueDetail.module.scss";
 import type { IssueDetailLayout } from "../types";
+import { RelationCard } from "./IssueRelations";
 
 interface IssueMetaProps {
-  issue: Issue;
+  /** With its `activity` (an `IssueDetail`) the widget can name who changed
+   *  it last. */
+  issue: Issue & Partial<Pick<IssueDetail, "activity">>;
   data: IssueComposerData;
   layout: IssueDetailLayout;
+  /** As a card like the sub-issues', under this name. */
+  card?: { name: string };
+  /** Just this one value, as a widget of its own on a custom layout. */
+  only?: IssueMetaField;
 }
 
 /** Labeled row: name on the left, value on the right. */
@@ -43,7 +56,7 @@ function Row({
  * the attributes sidebar it closes things out without a heading — the
  * divider above it already separates it.
  */
-export function IssueMeta({ issue, data, layout }: IssueMetaProps) {
+export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
   const { members, projects } = data;
   const t = useTranslations();
   const format = useFormatter();
@@ -53,15 +66,38 @@ export function IssueMeta({ issue, data, layout }: IssueMetaProps) {
   const project = projects.find((p) => p.id === issue.project);
   const reporter = members.find((m) => m.id === issue.reporter) ?? null;
 
-  const rows = (
-    <>
+  // Who changed it last: the newest change in its history. A comment is not
+  // a change of the issue, same as for the time above, and neither is its
+  // creation — there is no "updated by" before someone really updated it.
+  const changedBy = issue.activity?.find(
+    (entry) =>
+      !entry.action.startsWith("issue.comment.") &&
+      entry.action !== "issue.created",
+  );
+  const changedByName = changedBy ? actorDisplayName(changedBy.actorLabel) : "";
+
+  // Keyed, so a layout can show each as a widget of its own.
+  const each: Record<IssueMetaField, React.ReactNode> = {
+    project: (
       <Row label={t("fields.project")}>
         <span className={styles.value}>
-          <span className="dot" style={{ background: project?.color }} />
+          {/* Its logo, else its initials in its colour — as in the path
+              above the title, and as the creator shows their avatar. */}
+          {project ? (
+            <Avatar
+              avatar={{
+                name: project.name,
+                color: project.color,
+                image: project.avatarUrl ?? undefined,
+              }}
+              size={20}
+            />
+          ) : null}
           <span className={styles.valueText}>{project?.name ?? "—"}</span>
         </span>
       </Row>
-
+    ),
+    creator: (
       <Row label={t("fields.creator")}>
         <span className={styles.value}>
           <Avatar avatar={reporter} size={20} placeholder />
@@ -78,7 +114,8 @@ export function IssueMeta({ issue, data, layout }: IssueMetaProps) {
           )}
         </span>
       </Row>
-
+    ),
+    created: (
       <Row label={t("fields.created")}>
         <span className={`${styles.value} ${styles.valueMuted}`}>
           {format.dateTime(
@@ -89,7 +126,8 @@ export function IssueMeta({ issue, data, layout }: IssueMetaProps) {
           )}
         </span>
       </Row>
-
+    ),
+    updated: (
       <Row label={t("fields.updated")}>
         <span
           className={`${styles.value} ${styles.valueMuted}`}
@@ -107,8 +145,63 @@ export function IssueMeta({ issue, data, layout }: IssueMetaProps) {
             : timeAgo(issue.updated)}
         </span>
       </Row>
+    ),
+    updatedBy: (
+      <Row label={t("fields.updatedBy")}>
+        {changedBy ? (
+          <span className={styles.value}>
+            <Avatar
+              avatar={
+                changedBy.actorColor
+                  ? {
+                      name: changedByName,
+                      color: changedBy.actorColor,
+                      image: changedBy.actorAvatarUrl ?? undefined,
+                    }
+                  : null
+              }
+              shape="circle"
+              size={20}
+              placeholder
+              placeholderLabel={changedByName}
+            />
+            <span className={styles.valueText}>{changedByName}</span>
+          </span>
+        ) : (
+          // Nobody changed it yet: a widget of its own shows this only while
+          // arranging, the layout hides it otherwise.
+          <span
+            className={`${styles.value} ${styles.valueMuted}`}
+            data-widget-empty
+          >
+            {t("fields.updatedByNone")}
+          </span>
+        )}
+      </Row>
+    ),
+  };
+  if (only) return each[only];
+  const rows = (
+    <>
+      {ISSUE_META_FIELDS.filter(
+        (field) => field !== "updatedBy" || changedBy,
+      ).map((field) => (
+        <Fragment key={field}>{each[field]}</Fragment>
+      ))}
     </>
   );
+
+  if (card)
+    return (
+      <RelationCard
+        tone="details"
+        icon="lucide:info"
+        title={card.name}
+        summary={project ? `${project.prefix}-${issue.key}` : ""}
+      >
+        <div className={styles.metaCardRows}>{rows}</div>
+      </RelationCard>
+    );
 
   if (layout === "aside") return rows;
 

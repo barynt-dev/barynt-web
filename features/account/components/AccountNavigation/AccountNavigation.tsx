@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/layout/SettingsList/SettingsList";
 import {
   type BehaviorPreferences,
+  COMMENT_ORDERS,
   GROUP_KEYS,
   ISSUE_OPEN_MODES,
   ISSUE_PAGE_OPEN_MODES,
@@ -32,6 +33,7 @@ type Values = Pick<
   | "startViewId"
   | "issueOpenMode"
   | "issuePageOpenMode"
+  | "commentOrder"
   | "defaultGrouping"
   | "defaultSort"
   | "defaultShowSubIssues"
@@ -237,6 +239,21 @@ export function AccountNavigation({ values, viewChoices }: Props) {
           onChange={(v) =>
             set({ issuePageOpenMode: v as Values["issuePageOpenMode"] })
           }
+        />
+      ),
+    },
+    {
+      id: "commentOrder",
+      label: t("behavior.commentOrder"),
+      desc: t("behavior.commentOrderDesc"),
+      control: (
+        <SegmentedControl
+          items={COMMENT_ORDERS.map((value) => ({
+            value,
+            label: t(`behavior.commentOrder_${value}`),
+          }))}
+          value={current.commentOrder}
+          onChange={(v) => set({ commentOrder: v as Values["commentOrder"] })}
         />
       ),
     },

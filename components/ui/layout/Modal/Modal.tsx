@@ -44,6 +44,7 @@ export function Modal({
     <div
       // Read by the modal frame (`ModalContext`): a dialog that is a sheet sits
       // at the bottom of the screen, whatever placement it was opened with.
+      data-panel={variant === "panel" || undefined}
       data-sheet={variant === "sheet" || undefined}
       className={[
         styles.modal,

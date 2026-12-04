@@ -2,13 +2,14 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
-import { SplitButton } from "@/components/ui/atoms/SplitButton/SplitButton";
 import { RangePicker } from "@/components/ui/charts/RangePicker/RangePicker";
 import { ScopePicker } from "@/components/ui/charts/ScopePicker/ScopePicker";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
+import { EditBar } from "@/components/ui/layout/EditBar/EditBar";
+import type { PanelDrag } from "@/components/ui/layout/WidgetPanel/WidgetPanel";
 import {
   loadWidgetData,
   resetDashboardWidgets,
@@ -19,6 +20,7 @@ import {
 import type { DashboardScope } from "@/features/dashboard/scope";
 import type { DashboardView, WidgetDataMap } from "@/features/dashboard/types";
 import {
+  type CustomWidgetEntry,
   moveWidgetTo,
   type NotePage,
   WIDGETS,
@@ -28,13 +30,15 @@ import type { FilterLabelLookups } from "@/features/issues/components/Topbar/fil
 import { useOpenViewModal } from "@/features/views/useOpenViewModal";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import type { RangeKey } from "@/lib/buckets";
-import { useHasOpenModal, useModal } from "@/lib/context";
-import { setFabAction } from "@/lib/fab-action";
+import { useHasOpenModal, useModal, useSideModals } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
+import { randomId } from "@/lib/utils/id";
+import { useHistory } from "@/lib/utils/useHistory";
+import { useHoldToEdit } from "@/lib/utils/useHoldToEdit";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { NoteContext } from "../NoteContext/NoteContext";
 import { useWidgetTitle, Widget } from "../Widget/Widget";
-import { WidgetGallery } from "../WidgetGallery/WidgetGallery";
+import { DashboardWidgetPanel } from "../WidgetPanel/DashboardWidgetPanel";
 import { WidgetSettings } from "../WidgetSettings/WidgetSettings";
 import styles from "./dashboard.module.scss";
 
@@ -115,14 +119,28 @@ export function Dashboard({
   const [editing, setEditing] = useState(false);
   // What's stored — the server's layout.
   const saved = layout.widgets;
-  const [draft, setDraft] = useState<WidgetModel[]>(layout.widgets);
+  const history = useHistory<WidgetModel[]>(layout.widgets);
+  const draft = history.value;
+  const setDraft = history.set;
+  /** Edit mode shows the dashboard at a phone's width, to arrange for it. */
+  const [compact, setCompact] = useState(false);
+  /** The "add widget" panel, which stays open while arranging. */
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [customs, setCustoms] = useState<CustomWidgetEntry[]>(
+    view.customWidgets,
+  );
   const [data, setData] = useState<WidgetDataMap>(view.data);
   const [pending, startTransition] = useTransition();
-  /** A widget just added: scrolled to and focused once it's on screen. */
-  const [focusId, setFocusId] = useState<string | null>(null);
   /** Marks the new widget for a short highlight. */
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const dragId = useRef<string | null>(null);
+  /** A widget pulled out of the panel: its size, and the widget it would
+   *  go before (`null` the end; unset while not over the dashboard). */
+  const [incoming, setIncoming] = useState<{
+    size: WidgetModel["size"];
+    before?: string | null;
+  } | null>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const openViewModal = useOpenViewModal();
@@ -171,8 +189,32 @@ export function Dashboard({
 
   const discard = () => {
     setEditing(false);
-    setDraft(saved);
+    setCompact(false);
+    history.reset(saved);
   };
+
+  const startEditing = () => {
+    history.reset(saved);
+    setEditing(true);
+  };
+
+  /** Undo / redo bring back an older arrangement — numbers a widget
+   *  changed since need to be loaded again. */
+  const stepTo = (step: "undo" | "redo") => {
+    const target = step === "undo" ? history.previous : history.next;
+    if (target) {
+      const changed = target.filter((w) => {
+        const now = draft.find((d) => d.id === w.id);
+        return !now || needsData(now, w);
+      });
+      fetchData(changed);
+    }
+    if (step === "undo") history.undo();
+    else history.redo();
+  };
+  const hold = useHoldToEdit("li[data-widget-id]", startEditing, {
+    enabled: !editing && !pending,
+  });
 
   // Esc leaves edit mode like "Cancel" — asking first when there's
   // something to lose. Not while a window is open: Esc closes that one.
@@ -194,7 +236,7 @@ export function Dashboard({
         return;
       discard();
     },
-    { enabled: editing && !hasOpenModal },
+    { enabled: editing && !hasOpenModal && !panelOpen },
   );
 
   const save = (level: "personal" | "shared") =>
@@ -223,8 +265,11 @@ export function Dashboard({
   const saveAsView = () =>
     openViewModal({ ...newView, initialLayout: "dashboard", widgets: draft });
 
-  const openSettings = (widget: WidgetModel) =>
-    openModal(
+  // Beside the dashboard: another widget clicked swaps the settings.
+  const side = useSideModals();
+  const openSettings = (widget: WidgetModel) => {
+    side.swap();
+    side.open(
       ({ close }) => (
         <WidgetSettings
           widget={widget}
@@ -242,70 +287,85 @@ export function Dashboard({
           close={close}
         />
       ),
-      isPhone ? { placement: "bottom" } : { placement: "right" },
+      isPhone ? { placement: "bottom" } : { placement: "left" },
     );
+  };
 
-  const openGallery = () =>
-    openModal(
-      ({ close }) => (
-        <WidgetGallery
-          unit={view.unit}
-          issueBase={issueBase}
-          workspaceSlug={workspaceSlug}
-          kind={target.kind}
-          sheet={isPhone}
-          workspaceId={newView.workspaceId}
-          customWidgets={view.customWidgets}
-          load={(list) => loadWidgetData(target, list, view.range, view.scope)}
-          lookups={lookups}
-          area={area}
-          onAdd={(widget) => {
-            setDraft((list) => [...list, widget]);
-            fetchData([widget]);
-            close();
-            setFocusId(widget.id);
-            setJustAdded(widget.id);
-          }}
-          close={close}
-        />
-      ),
-      isPhone ? { placement: "bottom" } : { width: 1180, centered: true },
-    );
+  const openGallery = () => setPanelOpen(true);
 
-  // Edit mode on a phone or tablet: the floating plus adds widgets.
-  const openGalleryRef = useRef(openGallery);
-  openGalleryRef.current = openGallery;
+  // Leaving edit mode (cancel, save) takes the panel and a widget's
+  // settings with it.
   useEffect(() => {
-    if (!editing) return;
-    setFabAction({
-      label: t("add"),
-      text: t("addShort"),
-      icon: "lucide:plus",
-      variant: "elevated",
-      run: () => openGalleryRef.current(),
+    if (editing) return;
+    setPanelOpen(false);
+    side.swap();
+  }, [editing, side]);
+
+  /** A card of the panel: the widget goes to the end, into view — the panel
+   *  keeps the focus, so the next one is one key away. */
+  const addFromPanel = (widget: WidgetModel, before?: string | null) => {
+    setDraft((list) => {
+      const at = before ? list.findIndex((w) => w.id === before) : -1;
+      return at < 0
+        ? [...list, widget]
+        : [...list.slice(0, at), widget, ...list.slice(at)];
     });
-    return () => setFabAction(null);
-  }, [editing, t]);
-
-  // After the gallery closes (and hands focus back to its trigger), move
-  // focus to the new widget and bring it into view. A frame later, so the
-  // dialog's own focus restore has run first.
-  useEffect(() => {
-    if (!focusId) return;
-    const frame = requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        const cell = document.querySelector<HTMLElement>(
-          `[data-widget-id="${focusId}"]`,
-        );
-        cell?.scrollIntoView({ block: "center", behavior: "smooth" });
-        cell
-          ?.querySelector<HTMLElement>("button")
-          ?.focus({ preventScroll: true });
-        setFocusId(null);
-      }),
+    fetchData([widget]);
+    setJustAdded(widget.id);
+    // Dropped where it is wanted, it is in view already.
+    if (before !== undefined) return;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>(`[data-widget-id="${widget.id}"]`)
+          ?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+      ),
     );
-    return () => cancelAnimationFrame(frame);
-  }, [focusId]);
+  };
+
+  /**
+   * A widget pulled out of the panel: a slot follows the pointer over the
+   * dashboard — before the widget under it, or after it from its right
+   * half on — and the drop puts the widget there.
+   */
+  const pullIn = (widget: WidgetModel): PanelDrag | null => {
+    if (!editing) return null;
+    setIncoming({ size: widget.size });
+    const aim = (x: number, target: Element | null) => {
+      if (!target || !frameRef.current?.contains(target)) return undefined;
+      // On the slot itself: it stays.
+      if (target.closest("[data-drop-slot]")) return "keep" as const;
+      const cell = target.closest<HTMLElement>("[data-widget-id]");
+      const id = cell?.dataset.widgetId;
+      if (!cell || !id) return null;
+      const rect = cell.getBoundingClientRect();
+      if (x < rect.left + rect.width / 2) return id;
+      const at = draft.findIndex((w) => w.id === id);
+      return draft[at + 1]?.id ?? null;
+    };
+    let before: string | null | undefined;
+    return {
+      move: (x, _y, target) => {
+        const next = aim(x, target);
+        if (next === "keep") return;
+        before = next;
+        setIncoming((current) =>
+          current && current.before !== next
+            ? { ...current, before: next }
+            : current,
+        );
+      },
+      drop: (x, _y, target) => {
+        const next = aim(x, target);
+        const at = next === "keep" ? before : next;
+        setIncoming(null);
+        if (at === undefined) return false;
+        addFromPanel({ ...widget, id: randomId().slice(0, 12) }, at);
+        return true;
+      },
+      cancel: () => setIncoming(null),
+    };
+  };
 
   // The highlight ends; the widget wiggles along with the rest again.
   useEffect(() => {
@@ -336,158 +396,144 @@ export function Dashboard({
     });
   };
 
-  // The phone's edit bar, pinned to the bottom (BARY-169): cancel on the
-  // left, save on the right — the other ways to save behind its arrow.
-  const phoneBar = editing && (
-    <div className={styles.phoneBar}>
-      {!dirty && resetLevel ? (
-        <Button
-          variant="text"
-          className={styles.reset}
-          icon={<Icon icon="lucide:rotate-ccw" width={14} />}
-          onClick={() => reset(resetLevel)}
-          disabled={pending}
-        >
-          {t("reset")}
-        </Button>
-      ) : (
-        dirty && <span className={styles.unsavedPhone}>{t("unsaved")}</span>
-      )}
-      <span className={styles.spacer} />
-      <Button variant="elevated" onClick={discard} disabled={pending}>
-        {t("cancel")}
-      </Button>
-      <SplitButton
-        label={canSave ? t("save") : t("saveAsView")}
-        onClick={() =>
-          canSave
-            ? dirty
-              ? save("personal")
-              : setEditing(false)
-            : saveAsView()
-        }
-        disabled={pending}
-        menuLabel={t("saveOptions")}
-        items={[
-          ...(canSave && target.kind !== "view"
-            ? [
-                {
-                  value: "personal",
-                  label: t("savePersonal"),
-                  icon: <Icon icon="lucide:user" width={15} />,
-                },
-              ]
-            : []),
-          ...(layout.canEditShared &&
-          target.kind !== "view" &&
-          view.scope === "all"
-            ? [
-                {
-                  value: "shared",
-                  label: t("saveShared"),
-                  icon: <Icon icon="lucide:users" width={15} />,
-                },
-              ]
-            : []),
+  // One main way to save, the rest behind its arrow — plus the way back to
+  // the default while nothing is changed.
+  const moreItems = resetLevel
+    ? [
+        {
+          value: "reset",
+          label: t(resetLevel === "shared" ? "resetShared" : "resetPersonal"),
+          icon: <Icon icon="lucide:rotate-ccw" width={15} />,
+        },
+      ]
+    : [];
+  const saveMain = () =>
+    canSave ? (dirty ? save("personal") : setEditing(false)) : saveAsView();
+  const saveItems = [
+    ...(layout.canEditShared && target.kind !== "view" && view.scope === "all"
+      ? [
+          {
+            value: "shared",
+            label: t("saveShared"),
+            icon: <Icon icon="lucide:users" width={15} />,
+            hint: t("hintShared"),
+          },
+        ]
+      : []),
+    ...(canSave
+      ? [
           {
             value: "view",
             label: t("saveAsView"),
             icon: <Icon icon="lucide:layers" width={15} />,
           },
-        ]}
-        onPick={(value) => {
-          if (value === "view") saveAsView();
-          else if (value === "shared")
-            dirty ? save("shared") : setEditing(false);
-          else if (value === "personal")
-            dirty ? save("personal") : setEditing(false);
-        }}
-      />
-    </div>
-  );
-
-  // Edit mode's own actions, always there while editing: cancel, a new
-  // view from this arrangement, and save — for oneself, and with
-  // `dashboard.manage` as the default for everyone.
-  const editActions = (
-    <span className={styles.saveBar}>
-      {dirty && <span className={styles.unsaved}>{t("unsaved")}</span>}
-      <Button variant="ghost" size="sm" onClick={discard} disabled={pending}>
-        {t("cancel")}
-      </Button>
-      <Button
-        variant={canSave ? "elevated" : "primary"}
-        size="sm"
-        icon={<Icon icon="lucide:plus" width={14} />}
-        onClick={saveAsView}
-        disabled={pending}
-      >
-        {t("saveAsView")}
-      </Button>
-      {layout.canEditShared &&
-        target.kind !== "view" &&
-        view.scope === "all" && (
-          <Button
-            variant="elevated"
-            size="sm"
-            icon={<Icon icon="lucide:users" width={14} />}
-            onClick={() => (dirty ? save("shared") : setEditing(false))}
-            disabled={pending}
-            title={t("hintShared")}
-          >
-            {t("saveShared")}
-          </Button>
-        )}
-      {canSave && (
-        <Button
-          variant="primary"
-          size="sm"
-          // Nothing changed: just leave — writing the unchanged layout as
-          // one's own would freeze the default for this person.
-          onClick={() => (dirty ? save("personal") : setEditing(false))}
-          disabled={pending}
-          title={target.kind === "view" ? t("hintView") : t("hintPersonal")}
-        >
-          {target.kind === "view" ? t("save") : t("savePersonal")}
-        </Button>
-      )}
-    </span>
-  );
+        ]
+      : []),
+  ];
 
   return (
-    <div className={styles.page} data-editing={editing || undefined}>
+    <div
+      className={styles.page}
+      data-editing={editing || undefined}
+      // Moves aside for the add-widget panel instead of lying dimmed under
+      // it (`appShell`, `widgetPanel`), as an issue's page does.
+      data-dashboard-page
+    >
+      <DashboardWidgetPanel
+        open={editing && panelOpen}
+        onClose={() => setPanelOpen(false)}
+        unit={view.unit}
+        issueBase={issueBase}
+        workspaceSlug={workspaceSlug}
+        kind={target.kind}
+        workspaceId={newView.workspaceId}
+        customWidgets={customs}
+        onCustoms={setCustoms}
+        load={(list) => loadWidgetData(target, list, view.range, view.scope)}
+        lookups={lookups}
+        area={area}
+        undo={{ label: t("undo"), run: () => stepTo("undo") }}
+        onAdd={(widget) => addFromPanel(widget)}
+        onDragOut={pullIn}
+      />
       <div className={styles.toolbar}>
         {editing ? (
-          <>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={<Icon icon="lucide:plus" width={15} />}
-              onClick={openGallery}
-            >
-              {t("add")}
-            </Button>
-            <span className={styles.hint}>{t("hintEdit")}</span>
-            <span className={styles.spacer} />
-            {/* One way back: one's own layout to the default, or — with
-                nothing of one's own — the default to the built-in one. */}
-            {!dirty && resetLevel && (
-              <Button
-                variant="text"
-                size="sm"
-                className={styles.reset}
-                icon={<Icon icon="lucide:rotate-ccw" width={14} />}
-                onClick={() => reset(resetLevel)}
-                disabled={pending}
-                title={t(
-                  resetLevel === "shared" ? "resetShared" : "resetPersonal",
-                )}
-              >
-                {t("reset")}
-              </Button>
-            )}
-            {editActions}
-          </>
+          <EditBar
+            add={{
+              label: t("add"),
+              shortLabel: t("addShort"),
+              run: openGallery,
+            }}
+            mode={
+              isPhone ? undefined : (
+                <SegmentedControl
+                  variant="surface"
+                  value={compact ? "compact" : "wide"}
+                  onChange={(next) => setCompact(next === "compact")}
+                  items={[
+                    {
+                      value: "wide",
+                      label: t("screenWide"),
+                      icon: <Icon icon="lucide:monitor" width={14} />,
+                    },
+                    {
+                      value: "compact",
+                      label: t("screenCompact"),
+                      icon: <Icon icon="lucide:smartphone" width={14} />,
+                    },
+                  ]}
+                />
+              )
+            }
+            history={{
+              canUndo: history.canUndo,
+              canRedo: history.canRedo,
+              undo: () => stepTo("undo"),
+              redo: () => stepTo("redo"),
+              undoLabel: t("undo"),
+              redoLabel: t("redo"),
+            }}
+            dirty={dirty}
+            unsavedLabel={t("unsaved")}
+            pending={pending}
+            cancelLabel={t("cancel")}
+            onCancel={discard}
+            shortcuts={!hasOpenModal}
+            save={{
+              label: canSave
+                ? target.kind === "view"
+                  ? t("save")
+                  : t("savePersonal")
+                : t("saveAsView"),
+              phoneLabel: canSave ? t("save") : t("saveAsView"),
+              onClick: saveMain,
+              items: saveItems,
+              menuLabel: t("saveOptions"),
+              onPick: (value) => {
+                if (value === "view") saveAsView();
+                else if (value === "shared")
+                  dirty ? save("shared") : setEditing(false);
+              },
+            }}
+            more={{
+              label: t("more"),
+              items: moreItems,
+              onPick: async (value) => {
+                if (
+                  value === "reset" &&
+                  resetLevel &&
+                  (await confirm({
+                    title: t("resetTitle"),
+                    description: t("resetBody"),
+                    confirmLabel: t("reset"),
+                    cancelLabel: t("keepEditing"),
+                    danger: true,
+                  }))
+                )
+                  reset(resetLevel);
+              },
+            }}
+          />
         ) : (
           <>
             <span className={styles.range}>
@@ -525,10 +571,7 @@ export function Dashboard({
                 variant="elevated"
                 size="sm"
                 icon={<Icon icon="lucide:layout-dashboard" width={15} />}
-                onClick={() => {
-                  setDraft(saved);
-                  setEditing(true);
-                }}
+                onClick={startEditing}
               >
                 {t("edit")}
               </Button>
@@ -540,10 +583,7 @@ export function Dashboard({
                 icon={<Icon icon="lucide:pencil" width={16} />}
                 aria-label={t("edit")}
                 title={t("edit")}
-                onClick={() => {
-                  setDraft(saved);
-                  setEditing(true);
-                }}
+                onClick={startEditing}
               />
             </span>
           </>
@@ -551,101 +591,127 @@ export function Dashboard({
       </div>
 
       <NoteContext.Provider value={noteContext}>
-        <div className={styles.frame}>
-          <ul className={styles.grid}>
+        <div
+          ref={frameRef}
+          className={styles.frame}
+          data-compact={(editing && compact) || undefined}
+        >
+          <ul className={styles.grid} {...hold}>
             {widgets.map((widget, index) => (
-              <li
-                key={widget.id}
-                className={styles.cell}
-                data-size={widget.size}
-                data-widget-id={widget.id}
-                data-new={widget.id === justAdded || undefined}
-                draggable={editing}
-                onDragStart={(event) => {
-                  dragId.current = widget.id;
-                  event.dataTransfer.effectAllowed = "move";
-                }}
-                onDragOver={(event) => {
-                  if (!editing || !dragId.current) return;
-                  event.preventDefault();
-                  if (dragId.current !== widget.id) {
-                    const from = dragId.current;
-                    setDraft((list) => moveWidgetTo(list, from, widget.id));
-                  }
-                }}
-                onDragEnd={() => {
-                  dragId.current = null;
-                }}
-              >
-                <Widget
-                  widget={widget}
-                  data={data[widget.id]}
-                  unit={view.unit}
-                  issueBase={issueBase}
-                  workspaceSlug={workspaceSlug}
-                />
-                {editing && (
-                  <>
-                    {/* The whole widget opens its settings; the two controls
+              <Fragment key={widget.id}>
+                {incoming?.before === widget.id && (
+                  <li
+                    key="drop-slot"
+                    className={`${styles.cell} ${styles.dropSlot}`}
+                    data-size={incoming.size}
+                    data-drop-slot
+                    aria-hidden="true"
+                  />
+                )}
+                <li
+                  className={styles.cell}
+                  data-size={widget.size}
+                  data-widget-id={widget.id}
+                  data-new={widget.id === justAdded || undefined}
+                  draggable={editing}
+                  onDragStart={(event) => {
+                    dragId.current = widget.id;
+                    event.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragOver={(event) => {
+                    if (!editing || !dragId.current) return;
+                    event.preventDefault();
+                    if (dragId.current !== widget.id) {
+                      const from = dragId.current;
+                      setDraft((list) => moveWidgetTo(list, from, widget.id));
+                    }
+                  }}
+                  onDragEnd={() => {
+                    dragId.current = null;
+                  }}
+                >
+                  <Widget
+                    widget={widget}
+                    data={data[widget.id]}
+                    unit={view.unit}
+                    issueBase={issueBase}
+                    workspaceSlug={workspaceSlug}
+                  />
+                  {editing && (
+                    <>
+                      {/* The whole widget opens its settings; the two controls
                       sit above that layer. */}
-                    <button
-                      type="button"
-                      className={styles.cover}
-                      aria-label={t("settingsFor", { name: titleOf(widget) })}
-                      onClick={() => openSettings(widget)}
-                    />
-                    <Button
-                      variant="elevated"
-                      size="sm"
-                      className={styles.remove}
-                      icon={<Icon icon="lucide:x" width={14} />}
-                      aria-label={t("removeNamed", { name: titleOf(widget) })}
-                      title={t("remove")}
-                      onClick={() => remove(widget.id)}
-                    />
-                    {/* Touch: no dragging — move with the arrows instead. */}
-                    <fieldset className={styles.moves} aria-label={t("move")}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={<Icon icon="lucide:arrow-up" width={14} />}
-                        aria-label={t("moveEarlier")}
-                        title={t("moveEarlier")}
-                        disabled={index === 0}
-                        onClick={() => shift(widget.id, -1)}
+                      <button
+                        type="button"
+                        className={styles.cover}
+                        aria-label={t("settingsFor", { name: titleOf(widget) })}
+                        onClick={() => openSettings(widget)}
                       />
                       <Button
-                        variant="ghost"
+                        variant="elevated"
                         size="sm"
-                        icon={<Icon icon="lucide:arrow-down" width={14} />}
-                        aria-label={t("moveLater")}
-                        title={t("moveLater")}
-                        disabled={index === widgets.length - 1}
-                        onClick={() => shift(widget.id, 1)}
+                        className={styles.remove}
+                        icon={<Icon icon="lucide:x" width={14} />}
+                        aria-label={t("removeNamed", { name: titleOf(widget) })}
+                        title={t("remove")}
+                        onClick={() => remove(widget.id)}
                       />
-                    </fieldset>
-                    {WIDGETS[widget.type].sizes.length > 1 && (
-                      <fieldset className={styles.sizes} aria-label={t("size")}>
-                        <SegmentedControl
-                          variant="surface"
-                          value={widget.size}
-                          onChange={(size) =>
-                            update({
-                              ...widget,
-                              size: size as typeof widget.size,
-                            })
-                          }
-                          items={WIDGETS[widget.type].sizes.map((size) => ({
-                            value: size,
-                            label: t(`sizeShort_${size}`),
-                          }))}
+                      {/* Touch: no dragging — move with the arrows instead. */}
+                      <fieldset className={styles.moves} aria-label={t("move")}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Icon icon="lucide:arrow-up" width={14} />}
+                          aria-label={t("moveEarlier")}
+                          title={t("moveEarlier")}
+                          disabled={index === 0}
+                          onClick={() => shift(widget.id, -1)}
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={<Icon icon="lucide:arrow-down" width={14} />}
+                          aria-label={t("moveLater")}
+                          title={t("moveLater")}
+                          disabled={index === widgets.length - 1}
+                          onClick={() => shift(widget.id, 1)}
                         />
                       </fieldset>
-                    )}
-                  </>
-                )}
-              </li>
+                      {WIDGETS[widget.type].sizes.length > 1 && (
+                        <fieldset
+                          className={styles.sizes}
+                          aria-label={t("size")}
+                        >
+                          <SegmentedControl
+                            variant="surface"
+                            value={widget.size}
+                            onChange={(size) =>
+                              update({
+                                ...widget,
+                                size: size as typeof widget.size,
+                              })
+                            }
+                            items={WIDGETS[widget.type].sizes.map((size) => ({
+                              value: size,
+                              label: t(`sizeShort_${size}`),
+                            }))}
+                          />
+                        </fieldset>
+                      )}
+                    </>
+                  )}
+                </li>
+              </Fragment>
             ))}
+            {incoming?.before === null && (
+              <li
+                key="drop-slot"
+                className={`${styles.cell} ${styles.dropSlot}`}
+                data-size={incoming.size}
+                data-drop-slot
+                aria-hidden="true"
+              />
+            )}
             {editing && (
               <li className={styles.addCell}>
                 <button
@@ -662,20 +728,13 @@ export function Dashboard({
           {widgets.length === 0 && !editing && (
             <div className={styles.emptyPage}>
               <p>{t("emptyDashboard")}</p>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setDraft(saved);
-                  setEditing(true);
-                }}
-              >
+              <Button variant="primary" onClick={startEditing}>
                 {t("edit")}
               </Button>
             </div>
           )}
         </div>
       </NoteContext.Provider>
-      {phoneBar}
     </div>
   );
 }

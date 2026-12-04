@@ -11,7 +11,6 @@ import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import type { WidgetData } from "@/features/dashboard/types";
 import {
-  ACCENTS,
   AGE_SORTS,
   ATTENTION_SORTS,
   accentOf,
@@ -31,6 +30,12 @@ import { FilterEditor } from "@/features/issues/components/Topbar/components/Fil
 import type { FilterLabelLookups } from "@/features/issues/components/Topbar/filterLabels";
 import { EMPTY_FILTER, type IssueFilter } from "@/features/issues/filter";
 import { useModal } from "@/lib/context";
+import { PartOpacity } from "../BackgroundOpacity/BackgroundOpacity";
+import {
+  type ColorPart,
+  ColorParts,
+  colorPatch,
+} from "../ColorParts/ColorParts";
 import widgetStyles from "../Widget/widget.module.scss";
 import styles from "../WidgetSettings/widgetSettings.module.scss";
 import { BlocksEditor } from "./BlocksEditor";
@@ -52,6 +57,12 @@ interface Props {
   hideTitle?: boolean;
   /** The element whose settings are open — for a preview to mark it. */
   onActiveElement?: (id: string | null) => void;
+  /** `essential`: title, what it shows, background and accent; the rest
+   *  (filter, elements, single colours) folds away under "more options".
+   *  The add panel uses it. */
+  variant?: "full" | "essential";
+  /** The size is chosen elsewhere (the add panel shows it as previews). */
+  hideSize?: boolean;
 }
 
 /**
@@ -69,6 +80,8 @@ export function WidgetForm({
   data,
   hideTitle = false,
   onActiveElement,
+  variant = "full",
+  hideSize = false,
 }: Props) {
   const t = useTranslations("widgets");
   const { openModal } = useModal();
@@ -189,153 +202,205 @@ export function WidgetForm({
         : undefined,
     );
 
+  // Named like the other fields of the panel, not as a form's input.
+  const titleField = !hideTitle && (
+    <div className={styles.field}>
+      <span className={styles.label} aria-hidden="true">
+        {t("title")}
+      </span>
+      <Input
+        aria-label={t("title")}
+        value={config.title ?? ""}
+        placeholder={title}
+        maxLength={80}
+        onChange={(e) => set({ title: e.target.value || undefined })}
+      />
+    </div>
+  );
+
+  const sizeField = !hideSize && def.sizes.length > 1 && (
+    <div className={styles.field}>
+      <span className={styles.label}>{t("size")}</span>
+      <span className={styles.full}>
+        <SegmentedControl
+          variant="surface"
+          value={widget.size}
+          onChange={(size) =>
+            apply({ ...widget, size: size as Widget["size"] })
+          }
+          items={def.sizes.map((s) => ({
+            value: s,
+            label: t(`size_${s}`),
+          }))}
+        />
+      </span>
+    </div>
+  );
+
+  const shortcutsField = widget.type === "shortcuts" &&
+    data?.type === "shortcuts" && (
+      <ShortcutPicker
+        offered={data.items.map((item) => ({
+          key: item.key,
+          icon: item.icon,
+          default: item.default,
+        }))}
+        chosen={config.shortcuts}
+        links={config.links}
+        sheet={sheet}
+        onChange={({ shortcuts, links }) => set({ shortcuts, links })}
+      />
+    );
+
+  const filterField = def.issues && (
+    <div className={styles.field}>
+      <span className={styles.label}>{t("filter")}</span>
+      <div className={styles.filterRow}>
+        <Button
+          variant="elevated"
+          size="sm"
+          icon={<Icon icon="lucide:filter" width={14} />}
+          onClick={editFilter}
+        >
+          {filterCount
+            ? t("filterCount", { count: filterCount })
+            : t("filterAdd")}
+        </Button>
+        {filterCount > 0 && (
+          <Button
+            variant="text"
+            size="sm"
+            onClick={() => set({ filter: undefined })}
+          >
+            {t("filterClear")}
+          </Button>
+        )}
+      </div>
+      <span className={styles.help}>{t("filterHelp")}</span>
+    </div>
+  );
+
+  // A custom widget: its blocks, each with its extras.
+  const blocksField = widget.type === "blocks" && (
+    <div className={styles.field}>
+      <span className={styles.label}>{t("blocks")}</span>
+      <BlocksEditor
+        widget={widget}
+        onChange={(blocks) => set({ blocks })}
+        editFilter={openFilter}
+        open={openElement}
+        onOpen={openOne}
+      />
+    </div>
+  );
+
+  // What sits around it (BARY-170).
+  const elementsField = ELEMENTS[widget.type] && (
+    <div className={styles.field}>
+      <span className={styles.label}>{t("elements")}</span>
+      <ElementsEditor
+        widget={widget}
+        onChange={(elements) => set({ elements, labels: undefined })}
+        editFilter={openFilter}
+        open={openElement}
+        onOpen={openOne}
+      />
+    </div>
+  );
+
+  const backgroundField = (
+    <fieldset className={styles.field}>
+      <legend className={styles.label}>{t("background")}</legend>
+      <div className={styles.backgrounds}>
+        {BACKGROUNDS.map((bg) => {
+          const disabled = bg === "fill" && !def.fill;
+          return (
+            <button
+              key={bg}
+              type="button"
+              className={`${styles.bgChoice} ${widgetStyles.accent}`}
+              data-bg={bg}
+              data-accent={accentOf(widget)}
+              data-bg-color={config.backgroundColor}
+              data-gradient-color={config.gradientColor}
+              aria-pressed={(config.background ?? "plain") === bg}
+              disabled={disabled}
+              title={disabled ? t("fillNotHere") : undefined}
+              onClick={() => set({ background: bg })}
+            >
+              {t(`bg_${bg}`)}
+            </button>
+          );
+        })}
+      </div>
+      {!def.fill && <span className={styles.help}>{t("fillNotHere")}</span>}
+    </fieldset>
+  );
+
+  const backgroundParts = [
+    ...((config.background ?? "plain") !== "plain"
+      ? (["backgroundColor"] as const)
+      : []),
+    ...(config.background === "gradient" ? (["gradientColor"] as const) : []),
+  ];
+  const colors = (parts: readonly ColorPart[]) => (
+    <ColorParts
+      parts={parts}
+      value={widget.config}
+      accentFallback={accentOf(widget)}
+      onChange={(part, color) => set(colorPatch(part, color))}
+      extra={(part) => (
+        <PartOpacity part={part} value={config} onChange={set} />
+      )}
+    />
+  );
+
+  if (variant === "essential")
+    return (
+      <>
+        {titleField}
+        {sizeField}
+        {/* What it shows */}
+        <KindFields widget={widget} set={set} />
+        {backgroundField}
+        {colors([
+          "accent",
+          ...backgroundParts,
+          "titleColor",
+          "iconColor",
+          "textColor",
+        ])}
+        <details className={styles.more}>
+          <summary>{t("moreOptions")}</summary>
+          <div className={styles.moreBody}>
+            {shortcutsField}
+            {filterField}
+            {blocksField}
+            {elementsField}
+          </div>
+        </details>
+      </>
+    );
+
   return (
     <>
-      {!hideTitle && (
-        <Input
-          label={t("title")}
-          value={config.title ?? ""}
-          placeholder={title}
-          maxLength={80}
-          onChange={(e) => set({ title: e.target.value || undefined })}
-        />
-      )}
-
-      {def.sizes.length > 1 && (
-        <div className={styles.field}>
-          <span className={styles.label}>{t("size")}</span>
-          <span className={styles.full}>
-            <SegmentedControl
-              variant="surface"
-              value={widget.size}
-              onChange={(size) =>
-                apply({ ...widget, size: size as Widget["size"] })
-              }
-              items={def.sizes.map((s) => ({
-                value: s,
-                label: t(`size_${s}`),
-              }))}
-            />
-          </span>
-        </div>
-      )}
-
-      {/* ── What it shows ── */}
+      {titleField}
+      {sizeField}
+      {/* What it shows */}
       <KindFields widget={widget} set={set} />
-
-      {widget.type === "shortcuts" && data?.type === "shortcuts" && (
-        <ShortcutPicker
-          offered={data.items.map((item) => ({
-            key: item.key,
-            icon: item.icon,
-            default: item.default,
-          }))}
-          chosen={config.shortcuts}
-          links={config.links}
-          sheet={sheet}
-          onChange={({ shortcuts, links }) => set({ shortcuts, links })}
-        />
-      )}
-
-      {def.issues && (
-        <div className={styles.field}>
-          <span className={styles.label}>{t("filter")}</span>
-          <div className={styles.filterRow}>
-            <Button
-              variant="elevated"
-              size="sm"
-              icon={<Icon icon="lucide:filter" width={14} />}
-              onClick={editFilter}
-            >
-              {filterCount
-                ? t("filterCount", { count: filterCount })
-                : t("filterAdd")}
-            </Button>
-            {filterCount > 0 && (
-              <Button
-                variant="text"
-                size="sm"
-                onClick={() => set({ filter: undefined })}
-              >
-                {t("filterClear")}
-              </Button>
-            )}
-          </div>
-          <span className={styles.help}>{t("filterHelp")}</span>
-        </div>
-      )}
-
-      {/* ── A custom widget: its blocks, each with its extras ── */}
-      {widget.type === "blocks" && (
-        <div className={styles.field}>
-          <span className={styles.label}>{t("blocks")}</span>
-          <BlocksEditor
-            widget={widget}
-            onChange={(blocks) => set({ blocks })}
-            editFilter={openFilter}
-            open={openElement}
-            onOpen={openOne}
-          />
-        </div>
-      )}
-
-      {/* ── What sits around it (BARY-170) ── */}
-      {ELEMENTS[widget.type] && (
-        <div className={styles.field}>
-          <span className={styles.label}>{t("elements")}</span>
-          <ElementsEditor
-            widget={widget}
-            onChange={(elements) => set({ elements, labels: undefined })}
-            editFilter={openFilter}
-            open={openElement}
-            onOpen={openOne}
-          />
-        </div>
-      )}
-
-      {/* ── How it looks ── */}
-      <fieldset className={styles.field}>
-        <legend className={styles.label}>{t("background")}</legend>
-        <div className={styles.backgrounds}>
-          {BACKGROUNDS.map((bg) => {
-            const disabled = bg === "fill" && !def.fill;
-            return (
-              <button
-                key={bg}
-                type="button"
-                className={`${styles.bgChoice} ${widgetStyles.accent}`}
-                data-bg={bg}
-                data-accent={accentOf(widget)}
-                aria-pressed={(config.background ?? "plain") === bg}
-                disabled={disabled}
-                title={disabled ? t("fillNotHere") : undefined}
-                onClick={() => set({ background: bg })}
-              >
-                {t(`bg_${bg}`)}
-              </button>
-            );
-          })}
-        </div>
-        {!def.fill && <span className={styles.help}>{t("fillNotHere")}</span>}
-      </fieldset>
-
-      <fieldset className={styles.field}>
-        <legend className={styles.label}>{t("accent")}</legend>
-        <div className={styles.swatches}>
-          {ACCENTS.map((accent) => (
-            <button
-              key={accent}
-              type="button"
-              className={`${styles.swatch} ${widgetStyles.accent}`}
-              data-accent={accent}
-              aria-pressed={accentOf(widget) === accent}
-              aria-label={t(`accent_${accent}`)}
-              title={t(`accent_${accent}`)}
-              onClick={() => set({ accent })}
-            />
-          ))}
-        </div>
-      </fieldset>
+      {shortcutsField}
+      {filterField}
+      {blocksField}
+      {elementsField}
+      {/* How it looks */}
+      {backgroundField}
+      {colors([
+        "accent",
+        ...backgroundParts,
+        "titleColor",
+        "iconColor",
+        "textColor",
+      ])}
     </>
   );
 }

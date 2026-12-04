@@ -41,6 +41,8 @@ function speed(pos: number, start: number, end: number) {
 export function useDragAutoScroll(
   containerRef: RefObject<HTMLElement | null>,
   mode: "card" | "column" | null,
+  findVerticalScrollers?: (target: Element) => HTMLElement[],
+  findHorizontalScroller?: (target: Element) => HTMLElement | null,
 ) {
   useEffect(() => {
     const container = containerRef.current;
@@ -65,6 +67,11 @@ export function useDragAutoScroll(
      */
     const verticalScrollers = (target: Element): HTMLElement[] => {
       if (mode !== "card") return [];
+      if (findVerticalScrollers) {
+        return findVerticalScrollers(target).filter(
+          (el) => el.scrollHeight > el.clientHeight,
+        );
+      }
       const list = target
         .closest("[data-group-id]")
         ?.querySelector<HTMLElement>("[data-autoscroll]");
@@ -109,7 +116,22 @@ export function useDragAutoScroll(
       // the cards counts as "past the top".
       const picked = inside ? verticalPick(pointer.target, pointer.y) : null;
       const scroller = picked?.el;
-      const vx = inside ? speed(pointer.x, box.left, box.right) : 0;
+      const horizontalScroller = findHorizontalScroller
+        ? findHorizontalScroller(pointer.target)
+        : container;
+      const horizontalBox =
+        horizontalScroller === container
+          ? box
+          : horizontalScroller?.getBoundingClientRect();
+      const horizontal =
+        inside && horizontalBox
+          ? speed(pointer.x, horizontalBox.left, horizontalBox.right)
+          : 0;
+      const vx =
+        horizontalScroller &&
+        canScrollHorizontal(horizontalScroller, horizontal)
+          ? horizontal
+          : 0;
       const vy = picked?.v ?? 0;
       if (vx === 0 && vy === 0) {
         // Out of every edge zone: rest until the pointer moves again.
@@ -121,7 +143,7 @@ export function useDragAutoScroll(
       carry.y += vy * dt;
       const dx = Math.trunc(carry.x);
       const dy = Math.trunc(carry.y);
-      if (dx !== 0) container.scrollLeft += dx;
+      if (dx !== 0 && horizontalScroller) horizontalScroller.scrollLeft += dx;
       if (dy !== 0 && scroller) scroller.scrollTop += dy;
       carry.x -= dx;
       carry.y -= dy;
@@ -154,5 +176,13 @@ export function useDragAutoScroll(
       document.removeEventListener("dragover", onMove);
       cancelAnimationFrame(frame);
     };
-  }, [containerRef, mode]);
+  }, [containerRef, mode, findVerticalScrollers, findHorizontalScroller]);
+}
+
+function canScrollHorizontal(scroller: HTMLElement, speed: number) {
+  return (
+    (speed < 0 && scroller.scrollLeft > 0) ||
+    (speed > 0 &&
+      scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth)
+  );
 }

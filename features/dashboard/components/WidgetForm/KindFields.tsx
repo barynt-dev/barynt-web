@@ -62,7 +62,7 @@ export function KindFields({
         : ["progress", "distribution", "matrix", "flow"].includes(
             widget.type,
           )) && (
-        <NativeSelect
+        <SelectField
           label={t("measure")}
           value={config.measure ?? "count"}
           onChange={(v) =>
@@ -77,7 +77,7 @@ export function KindFields({
 
       {widget.type === "flow" && (
         <>
-          <NativeSelect
+          <SelectField
             label={t("timeAxis")}
             value={config.timeBy ?? "createdClosed"}
             onChange={(v) =>
@@ -92,7 +92,7 @@ export function KindFields({
             }))}
           />
           {(config.timeBy ?? "createdClosed") !== "createdClosed" && (
-            <NativeSelect
+            <SelectField
               label={t("splitBy")}
               value={config.splitBy ?? ""}
               onChange={(v) =>
@@ -133,7 +133,7 @@ export function KindFields({
       )}
 
       {widget.type === "kpi" && (
-        <NativeSelect
+        <SelectField
           label={t("metric")}
           value={config.metric ?? "open"}
           onChange={(v) => set({ metric: v as WidgetConfig["metric"] })}
@@ -146,7 +146,7 @@ export function KindFields({
 
       {widget.type === "distribution" && (
         <>
-          <NativeSelect
+          <SelectField
             label={t("groupBy")}
             value={config.groupBy ?? "status"}
             onChange={(v) => set({ groupBy: v as WidgetConfig["groupBy"] })}
@@ -171,13 +171,13 @@ export function KindFields({
 
       {widget.type === "matrix" && (
         <>
-          <NativeSelect
+          <SelectField
             label={t("rows")}
             value={config.groupBy ?? "assignee"}
             onChange={(v) => set({ groupBy: v as WidgetConfig["groupBy"] })}
             items={fieldItems(MATRIX_FIELDS)}
           />
-          <NativeSelect
+          <SelectField
             label={t("columns")}
             value={config.groupBy2 ?? "status"}
             onChange={(v) => set({ groupBy2: v as WidgetConfig["groupBy2"] })}
@@ -187,7 +187,7 @@ export function KindFields({
       )}
 
       {widget.type === "issues" && (
-        <NativeSelect
+        <SelectField
           label={t("sort")}
           value={config.sort ?? "updated"}
           onChange={(v) => set({ sort: v as WidgetConfig["sort"] })}
@@ -277,6 +277,35 @@ export function KindFields({
         </div>
       )}
     </>
+  );
+}
+
+/** A dropdown under a visible name, like the other fields of the panel —
+ *  the native select names itself only to screen readers. */
+export function SelectField({
+  label,
+  value,
+  onChange,
+  items,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  items: { value: string; label: string }[];
+}) {
+  return (
+    <div className={styles.field}>
+      <span className={styles.label} aria-hidden="true">
+        {label}
+      </span>
+      <NativeSelect
+        className={styles.select}
+        label={label}
+        value={value}
+        onChange={onChange}
+        items={items}
+      />
+    </div>
   );
 }
 
@@ -370,7 +399,7 @@ function EmbedFields({
           </span>
         </div>
       ) : (
-        <NativeSelect
+        <SelectField
           label={t("embedRefresh")}
           value={String(config.refresh ?? 0)}
           onChange={(v) =>

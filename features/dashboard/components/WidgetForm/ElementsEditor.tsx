@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
+import { NativeSelect } from "@/components/ui/atoms/NativeSelect/NativeSelect";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
@@ -335,7 +336,7 @@ export function ElementsEditor({
   };
 
   return (
-    <div className={styles.list}>
+    <div className={styles.list} data-sortable={movable || undefined}>
       {elements.map((element, i) => {
         const def = elementDef(widget.type, element.kind);
         const name = t(`el_${element.kind}`);
@@ -404,18 +405,20 @@ export function ElementsEditor({
                   <button
                     type="button"
                     aria-label={t("moveUp")}
+                    title={t("moveUp")}
                     disabled={i === 0}
                     onClick={() => move(i, i - 1)}
                   >
-                    <Icon icon="lucide:chevron-up" width={14} />
+                    <Icon icon="lucide:arrow-up" width={14} />
                   </button>
                   <button
                     type="button"
                     aria-label={t("moveDown")}
+                    title={t("moveDown")}
                     disabled={i === placed.length - 1}
                     onClick={() => move(i, i + 1)}
                   >
-                    <Icon icon="lucide:chevron-down" width={14} />
+                    <Icon icon="lucide:arrow-down" width={14} />
                   </button>
                 </span>
               )}
@@ -432,29 +435,26 @@ export function ElementsEditor({
             {isOpen && (
               <div className={styles.form}>
                 {options.map((option) => field(element, option, name))}
+                {/* Up to five sizes: a dropdown, a row of them doesn't fit. */}
                 <div className={styles.field}>
-                  <span className={styles.fieldLabel}>
+                  <span className={styles.fieldLabel} aria-hidden="true">
                     {t("elOpt_minSize")}
                   </span>
-                  <span className={settingsStyles.full}>
-                    <SegmentedControl
-                      variant="surface"
-                      value={from}
-                      onChange={(v) =>
-                        update(element.id, {
-                          minSize:
-                            v === choices[0]
-                              ? undefined
-                              : (v as ElementMinSize),
-                        })
-                      }
-                      items={choices.map((s, n) => ({
-                        value: s,
-                        label:
-                          n === 0 ? t("elOpt_minSize_any") : t(`size_${s}`),
-                      }))}
-                    />
-                  </span>
+                  <NativeSelect
+                    className={styles.select}
+                    label={t("elOpt_minSize")}
+                    value={from}
+                    onChange={(v) =>
+                      update(element.id, {
+                        minSize:
+                          v === choices[0] ? undefined : (v as ElementMinSize),
+                      })
+                    }
+                    items={choices.map((s, n) => ({
+                      value: s,
+                      label: n === 0 ? t("elOpt_minSize_any") : t(`size_${s}`),
+                    }))}
+                  />
                 </div>
               </div>
             )}

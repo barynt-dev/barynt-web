@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { issuePath } from "@/features/issues/issue-links";
 import { carryIssueOrigin, issueOrigin } from "@/features/issues/issue-origin";
@@ -15,6 +15,7 @@ import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail, Project } from "@/types";
+import { CustomIssueBody } from "./CustomIssueBody";
 import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
@@ -22,8 +23,14 @@ import { IssueActionsMenu } from "./components/IssueDetailActions";
 import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar, PAGE_SIDEBAR_W } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
+import { PhonePreview } from "./components/PhonePreview";
 import { ComposerSlotProvider } from "./composerSlot";
 import { useFieldNav } from "./IssueDetailView";
+import {
+  IssueLayoutEditBar,
+  IssueLayoutEditButton,
+  useIssueLayout,
+} from "./IssueLayoutControls";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
 
@@ -39,6 +46,8 @@ interface IssueDetailPageViewProps {
   onDelete: () => void;
   /** Refetches the issue — for attachments that are written past the hook. */
   onRefresh: () => Promise<void>;
+  /** The project's layout as the server loaded it. */
+  initialLayout?: Parameters<typeof useIssueLayout>[2];
 }
 
 /**
@@ -59,12 +68,17 @@ export function IssueDetailPageView({
   onComment,
   onDelete,
   onRefresh,
+  initialLayout,
 }: IssueDetailPageViewProps) {
   const t = useTranslations();
   const router = useRouter();
   // A phone or tablet has no room for two columns: the page then looks like the side
   // panel does on a desktop — one column, the attribute bar under the title.
   const isPhone = useMediaQuery(COMPACT_QUERY);
+  // The server doesn't know the width and renders the two columns. A narrow
+  // screen keeps that out of sight until it has its one column (CSS).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const identifier = `${project?.prefix ?? "?"}-${issue.key}`;
   // The view this issue was opened from (list or board, with its filters).
   // Read after mount: it lives in the browser session, not on the server.
@@ -74,6 +88,14 @@ export function IssueDetailPageView({
   }, [identifier]);
   // Field visibility (BARY-31) is a per-project setting.
   const visibleFields = visibleDetailFields(project?.hiddenDetailFields ?? []);
+  // Without a side column (`isPhone`, tablets included) it is the phone's
+  // version of the view.
+  const layoutControls = useIssueLayout(
+    issue.project,
+    isPhone ? "compact" : "wide",
+    initialLayout,
+  );
+  const Frame = layoutControls.preview === "compact" ? PhonePreview : Fragment;
   const showRelations = visibleFields.has("relations");
   const showAttachments = visibleFields.has("attachments");
   const backLabel = origin
@@ -139,7 +161,12 @@ export function IssueDetailPageView({
   );
 
   return (
-    <article className={styles.page}>
+    <article
+      data-settling={!mounted || undefined}
+      className={styles.page}
+      // The add-widget panel moves the page aside instead of covering it.
+      data-issue-page
+    >
       <header className={styles.pageHeader}>
         <Link
           href={origin ?? backHref}
@@ -187,6 +214,7 @@ export function IssueDetailPageView({
             />
           </span>
           {/* No `OpenPageButton` next to it — this already is the page. */}
+          <IssueLayoutEditButton controls={layoutControls} />
           <IssueActionsMenu
             onDelete={onDelete}
             canDelete={issue.access.canDelete}
@@ -204,7 +232,32 @@ export function IssueDetailPageView({
         </div>
       </header>
 
-      {isPhone ? (
+      <IssueLayoutEditBar
+        controls={layoutControls}
+        visibleFields={visibleFields}
+        issue={issue}
+        data={data}
+      />
+      {layoutControls.loading ? null : layoutControls.layout ? (
+        <ComposerSlotProvider enabled={isPhone}>
+          <Frame>
+            <CustomIssueBody
+              key={layoutControls.variant}
+              layout={layoutControls.layout}
+              controls={layoutControls}
+              issue={issue}
+              data={data}
+              identifier={identifier}
+              visibleFields={visibleFields}
+              stacked={isPhone || layoutControls.preview === "compact"}
+              sidebarWidth={PAGE_SIDEBAR_W}
+              onPatch={onPatch}
+              onComment={onComment}
+              onRefresh={onRefresh}
+            />
+          </Frame>
+        </ComposerSlotProvider>
+      ) : isPhone ? (
         <ComposerSlotProvider enabled>
           <IssueStackedBody
             issue={issue}

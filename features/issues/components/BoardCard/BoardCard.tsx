@@ -197,7 +197,7 @@ export function BoardCard({
       ),
       { placement: "bottom", label: t("issues.quickActions") },
     );
-  const longPress = useLongPress(openQuickActions);
+  const { isPressing: _, ...longPress } = useLongPress(openQuickActions);
   // Its `onPointerDown` is chained with the drag's below, not spread over it.
   const {
     onPointerDown: longPressDown,
@@ -336,7 +336,7 @@ export function BoardCard({
       {showField("labels") && issueLabels.length > 0 && (
         <div className={styles.labels} ref={labelRow}>
           {shownLabels.map((l) => (
-            <Label key={l.id} color={l.color} size="xs">
+            <Label key={l.id} color={l.color} size="xs" filled symbol="none">
               {l.name}
             </Label>
           ))}

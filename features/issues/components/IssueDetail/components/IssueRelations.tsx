@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Label } from "@/components/ui/atoms/Label/Label";
@@ -42,17 +42,30 @@ import type {
   User,
 } from "@/types";
 import styles from "../issueDetail.module.scss";
+import { useCardCollapse } from "./useCardCollapse";
 
 interface IssueRelationsProps {
   issue: IssueDetail;
   data: IssueComposerData;
+  section?: "subIssues" | "relations";
+  /** A widget's own name for its section, instead of the standard one. */
+  name?: string;
+  /** Inside a tab, which names the section and counts it: no header line,
+   *  and adding is the list's last entry — or the whole of an empty one. */
+  inTab?: boolean;
+  /** As a card: the section's name, how much it holds and the way to add in
+   *  a header of its own, instead of the section's header line. */
+  card?: boolean;
+  /** One framed list with the rows against each other, instead of a row of
+   *  its own for each issue. */
+  classic?: boolean;
   /** These mutations bypass `onPatch`/`updateIssue` — a separate refetch,
    *  same reasoning as `IssueAttachments`. */
   onRefresh: () => Promise<void>;
 }
 
 type ActionResult = { ok: true } | { error: string };
-type SectionKey = "parent" | "subIssues" | "relations";
+type SectionKey = "subIssues" | "relations";
 
 const RELATION_KINDS: readonly IssueRelationKind[] = [
   "BLOCKS",
@@ -553,7 +566,7 @@ function CreateIssueAction({
 
   return (
     <SelectAction
-      icon={<Icon icon="lucide:plus" width={14} />}
+      icon={<Icon icon="lucide:plus" width={15} />}
       onClick={() =>
         openModal(({ close }) => (
           <CreateIssueModal
@@ -664,6 +677,54 @@ function AddRelationMenu({
  * `.iconBtn`'s built-in `margin-left: auto`. Shared by the three sections
  * below so they line up identically.
  */
+/** The card form of a section, like the blockers': a tile, the name with a
+ *  summary, the way to add, and the list. It takes the widget's background. */
+export function RelationCard({
+  tone,
+  icon,
+  title,
+  summary,
+  share,
+  add,
+  foldable = true,
+  children,
+}: {
+  /** `widget`: the plain card any widget without one of its own gets. */
+  tone: "subIssues" | "relations" | "details" | "widget";
+  icon: string;
+  title: string;
+  summary?: string;
+  /** How much is done, `0` to `1`; absent, no bar. */
+  share?: number;
+  add?: React.ReactNode;
+  /** Whether there is anything to fold away; a card without has no chevron. */
+  foldable?: boolean;
+  children: React.ReactNode;
+}) {
+  const fold = useCardCollapse(foldable);
+  return (
+    <section className={styles.relationCard} data-tone={tone} {...fold.section}>
+      <header {...fold.head}>
+        <span className={styles.relationCardTile} aria-hidden="true">
+          <Icon icon={icon} width={20} />
+        </span>
+        <div>
+          <h3 data-layout-relationship-title={tone === "relations"}>{title}</h3>
+          {summary && <p>{summary}</p>}
+        </div>
+        {add}
+        {fold.toggle}
+      </header>
+      {share !== undefined && (
+        <div className={styles.relationCardBar} aria-hidden="true">
+          <span style={{ width: `${share * 100}%` }} />
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
 function SectionHead({
   icon,
   label,
@@ -671,6 +732,8 @@ function SectionHead({
   collapsed,
   onToggleCollapse,
   onAdd,
+  relationshipTitle,
+  quiet,
 }: {
   icon: string;
   label: string;
@@ -678,24 +741,38 @@ function SectionHead({
   collapsed: boolean;
   onToggleCollapse: () => void;
   onAdd?: React.ReactNode;
+  relationshipTitle?: boolean;
+  /** The title alone, for screen readers. */
+  quiet?: boolean;
 }) {
   const t = useTranslations();
   return (
-    <header className={styles.sectionHead}>
+    <header className={styles.sectionHead} data-quiet={quiet || undefined}>
       <Icon icon={icon} width={15} aria-hidden="true" />
-      <h3 className={styles.sectionTitle}>{label}</h3>
-      <button
-        type="button"
-        className={styles.relationsToggle}
-        onClick={onToggleCollapse}
-        aria-expanded={!collapsed}
-        title={t(collapsed ? "relations.expand" : "relations.collapse")}
-        aria-label={t(collapsed ? "relations.expand" : "relations.collapse")}
+      <h3
+        className={styles.sectionTitle}
+        data-layout-relationship-title={relationshipTitle}
       >
-        <Icon icon="lucide:chevron-down" width={13} />
-      </button>
-      {count && <span className={styles.commentsCount}>{count}</span>}
-      {onAdd}
+        {label}
+      </h3>
+      {!quiet && (
+        <>
+          <button
+            type="button"
+            className={styles.relationsToggle}
+            onClick={onToggleCollapse}
+            aria-expanded={!collapsed}
+            title={t(collapsed ? "relations.expand" : "relations.collapse")}
+            aria-label={t(
+              collapsed ? "relations.expand" : "relations.collapse",
+            )}
+          >
+            <Icon icon="lucide:chevron-down" width={13} />
+          </button>
+          {count && <span className={styles.commentsCount}>{count}</span>}
+          {onAdd}
+        </>
+      )}
     </header>
   );
 }
@@ -712,14 +789,21 @@ export function IssueRelations({
   issue,
   data,
   onRefresh,
+  section,
+  name,
+  inTab = false,
+  card = false,
+  classic = false,
 }: IssueRelationsProps) {
   const t = useTranslations();
   const { toast } = useUI();
   const { canEdit } = issue.access;
+  const includesSubIssues = section !== "relations";
+  const includesRelations = section !== "subIssues";
+  const root = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<SectionKey, boolean>>({
-    parent: false,
     subIssues: false,
     relations: false,
   });
@@ -739,7 +823,7 @@ export function IssueRelations({
       setCollapsed((cur) => ({ ...cur, subIssues: false }));
       setAddSubIssueOpen(true);
     },
-    { enabled: canEdit && !hasOpenModal },
+    { enabled: includesSubIssues && canEdit && !hasOpenModal },
   );
   useShortcut(
     "r",
@@ -747,7 +831,7 @@ export function IssueRelations({
       setCollapsed((cur) => ({ ...cur, relations: false }));
       setAddRelationOpen(true);
     },
-    { enabled: canEdit && !hasOpenModal },
+    { enabled: includesRelations && canEdit && !hasOpenModal },
   );
 
   const toggle = (key: SectionKey) =>
@@ -775,7 +859,7 @@ export function IssueRelations({
       const active = document.activeElement;
       if (!(active instanceof HTMLElement)) return;
       const table = active.closest<HTMLElement>("[data-relation-table]");
-      if (!table) return;
+      if (!table || !root.current?.contains(table)) return;
       const rows = Array.from(
         table.querySelectorAll<HTMLElement>("tr[role=row]"),
       );
@@ -790,6 +874,24 @@ export function IssueRelations({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  const addTrigger = (label: string) => (
+    <button
+      type="button"
+      className={
+        inTab
+          ? styles.relationListAdd
+          : `${styles.iconBtn} ${styles.relationAddButton}`
+      }
+      aria-label={label}
+      title={label}
+      disabled={busy}
+      data-field-nav
+    >
+      <Icon icon="lucide:plus" width={15} />
+      <span>{label}</span>
+    </button>
+  );
 
   const run = async (fn: () => Promise<ActionResult>) => {
     setBusy(true);
@@ -819,10 +921,11 @@ export function IssueRelations({
     return <Link {...linkProps(ref)} aria-label={`${ref} ${li.title}`} />;
   };
 
-  const showParent = issue.parent !== null;
-  const showSubIssues = issue.children.length > 0 || canEdit;
-  const showRelations = issue.relations.length > 0 || canEdit;
-  if (!showParent && !showSubIssues && !showRelations) return null;
+  const showSubIssues =
+    includesSubIssues && (issue.children.length > 0 || canEdit);
+  const showRelations =
+    includesRelations && (issue.relations.length > 0 || canEdit);
+  if (!showSubIssues && !showRelations) return null;
 
   // Same project this issue is already in, provided the viewer can create
   // there — otherwise the first project they can, same fallback
@@ -861,14 +964,6 @@ export function IssueRelations({
     onPatch: patchLinked,
   };
 
-  const parentColumns = makeLinkedColumns({
-    ...columnBase,
-    onRemove: canEdit
-      ? () => () => run(() => setIssueParent(issue.id, null))
-      : undefined,
-    removeLabel: t("relations.removeParent"),
-  });
-
   const childColumns = makeLinkedColumns({
     ...columnBase,
     onRemove: canEdit
@@ -895,35 +990,182 @@ export function IssueRelations({
     },
   });
 
-  return (
-    <div className={styles.relationsWrap}>
-      {showParent && issue.parent && (
-        <section className={styles.section}>
-          <SectionHead
-            icon="lucide:corner-left-up"
-            label={t("relations.parent")}
-            collapsed={collapsed.parent}
-            onToggleCollapse={() => toggle("parent")}
-          />
-          {!collapsed.parent && (
-            <div className={styles.miniTableWrap} data-relation-table>
-              <Table
-                variant="card"
-                columns={parentColumns}
-                rows={[issue.parent]}
-                getRowKey={(li) => li.id}
-                rowOverlay={rowOverlay}
-              />
-            </div>
+  const subIssuePicker = canEdit && (
+    <InlinePicker
+      width={260}
+      align={inTab ? "start" : "end"}
+      stop
+      open={addSubIssueOpen}
+      onOpenChange={setAddSubIssueOpen}
+      trigger={addTrigger(
+        t(
+          inTab && issue.children.length > 0
+            ? "relations.addMoreSubIssue"
+            : "relations.addSubIssue",
+        ),
+      )}
+    >
+      {(close) => (
+        <SelectMenu
+          searchable
+          placeholder={t("relations.searchPlaceholder")}
+          value={null}
+          items={toItems(
+            data.searchIssues,
+            subIssueExclude,
+            data.projects,
+            data.statuses,
           )}
-        </section>
+          onPick={(v) => {
+            close();
+            if (v) {
+              run(() => setIssueParent(String(v), issue.id));
+            }
+          }}
+          onClose={close}
+          emptyState={() => (
+            <SelectEmpty>{t("relations.noMatches")}</SelectEmpty>
+          )}
+          footer={
+            defaultProjectId && (
+              <>
+                <div className={styles.pickerDivider} />
+                <CreateIssueAction
+                  data={data}
+                  projectId={defaultProjectId}
+                  onCreated={(issueId) => {
+                    close();
+                    run(() => setIssueParent(issueId, issue.id));
+                  }}
+                />
+              </>
+            )
+          }
+        />
+      )}
+    </InlinePicker>
+  );
+
+  const relationPicker = canEdit && (
+    <InlinePicker
+      width={240}
+      align={inTab ? "start" : "end"}
+      stop
+      open={addRelationOpen}
+      onOpenChange={setAddRelationOpen}
+      trigger={addTrigger(
+        t(
+          inTab && relationRows.length > 0
+            ? "relations.addMoreRelation"
+            : "relations.addRelation",
+        ),
+      )}
+    >
+      {(close) => (
+        <AddRelationMenu
+          data={data}
+          excludeId={issue.id}
+          defaultProjectId={defaultProjectId}
+          onPick={(relatedId, type) => {
+            close();
+            run(() => addIssueRelation(issue.id, relatedId, type));
+          }}
+          onClose={close}
+        />
+      )}
+    </InlinePicker>
+  );
+
+  // A card can't be collapsed, and neither can a tab: another tab does that.
+  const subIssueTable = (inTab || card || !collapsed.subIssues) &&
+    issue.children.length > 0 && (
+      <div className={styles.miniTableWrap} data-relation-table>
+        <Table
+          variant="card"
+          columns={childColumns}
+          rows={issue.children}
+          getRowKey={(li) => li.id}
+          rowOverlay={rowOverlay}
+        />
+      </div>
+    );
+  const relationTable = (inTab || card || !collapsed.relations) &&
+    relationRows.length > 0 && (
+      <div className={styles.miniTableWrap} data-relation-table>
+        <Table
+          variant="card"
+          columns={relationColumns}
+          rows={relationRows}
+          getRowKey={(r) => r.id}
+          rowOverlay={(r) => rowOverlay(r.issue)}
+        />
+      </div>
+    );
+
+  /** In a tab adding is the list's last row, or a dashed box while it is
+   *  empty — in a card too, whose head has no room for it. */
+  const inList = (
+    table: React.ReactNode,
+    picker: React.ReactNode,
+    filled: boolean,
+  ) => (
+    <div className={styles.relationList} data-filled={filled || undefined}>
+      {table}
+      {picker}
+    </div>
+  );
+
+  return (
+    <div
+      ref={root}
+      className={styles.relationsWrap}
+      data-classic={classic || undefined}
+    >
+      {card && section === "subIssues" && showSubIssues && (
+        <RelationCard
+          tone="subIssues"
+          icon="lucide:list-tree"
+          title={name ?? t("relations.subIssues")}
+          summary={t("issueWidgets.subIssuesSummary", {
+            done: doneCount,
+            total: issue.children.length,
+          })}
+          share={
+            issue.children.length > 0
+              ? doneCount / issue.children.length
+              : undefined
+          }
+          add={!inTab && subIssuePicker}
+          foldable={issue.children.length > 0}
+        >
+          {inTab
+            ? inList(subIssueTable, subIssuePicker, issue.children.length > 0)
+            : subIssueTable}
+        </RelationCard>
       )}
 
-      {showSubIssues && (
+      {card && section === "relations" && showRelations && (
+        <RelationCard
+          tone="relations"
+          icon="lucide:link-2"
+          title={name ?? t("relations.title")}
+          summary={t("issueWidgets.relationsSummary", {
+            count: issue.relations.length,
+          })}
+          add={!inTab && relationPicker}
+          foldable={issue.relations.length > 0}
+        >
+          {inTab
+            ? inList(relationTable, relationPicker, relationRows.length > 0)
+            : relationTable}
+        </RelationCard>
+      )}
+
+      {!(card && section === "subIssues") && showSubIssues && (
         <section className={styles.section}>
           <SectionHead
             icon="lucide:list-tree"
-            label={t("relations.subIssues")}
+            label={name ?? t("relations.subIssues")}
             count={
               issue.children.length > 0
                 ? `${doneCount}/${issue.children.length}`
@@ -931,88 +1173,21 @@ export function IssueRelations({
             }
             collapsed={collapsed.subIssues}
             onToggleCollapse={() => toggle("subIssues")}
-            onAdd={
-              canEdit && (
-                <InlinePicker
-                  width={260}
-                  align="end"
-                  stop
-                  open={addSubIssueOpen}
-                  onOpenChange={setAddSubIssueOpen}
-                  trigger={
-                    <button
-                      type="button"
-                      className={styles.iconBtn}
-                      aria-label={t("relations.addSubIssue")}
-                      title={t("relations.addSubIssue")}
-                      disabled={busy}
-                      data-field-nav
-                    >
-                      <Icon icon="lucide:plus" width={14} />
-                    </button>
-                  }
-                >
-                  {(close) => (
-                    <SelectMenu
-                      searchable
-                      placeholder={t("relations.searchPlaceholder")}
-                      value={null}
-                      items={toItems(
-                        data.searchIssues,
-                        subIssueExclude,
-                        data.projects,
-                        data.statuses,
-                      )}
-                      onPick={(v) => {
-                        close();
-                        if (v) {
-                          run(() => setIssueParent(String(v), issue.id));
-                        }
-                      }}
-                      onClose={close}
-                      emptyState={() => (
-                        <SelectEmpty>{t("relations.noMatches")}</SelectEmpty>
-                      )}
-                      footer={
-                        defaultProjectId && (
-                          <>
-                            <div className={styles.pickerDivider} />
-                            <CreateIssueAction
-                              data={data}
-                              projectId={defaultProjectId}
-                              onCreated={(issueId) => {
-                                close();
-                                run(() => setIssueParent(issueId, issue.id));
-                              }}
-                            />
-                          </>
-                        )
-                      }
-                    />
-                  )}
-                </InlinePicker>
-              )
-            }
+            onAdd={!inTab && subIssuePicker}
+            quiet={inTab}
           />
-          {!collapsed.subIssues && issue.children.length > 0 && (
-            <div className={styles.miniTableWrap} data-relation-table>
-              <Table
-                variant="card"
-                columns={childColumns}
-                rows={issue.children}
-                getRowKey={(li) => li.id}
-                rowOverlay={rowOverlay}
-              />
-            </div>
-          )}
+          {inTab
+            ? inList(subIssueTable, subIssuePicker, issue.children.length > 0)
+            : subIssueTable}
         </section>
       )}
 
-      {showRelations && (
+      {!(card && section === "relations") && showRelations && (
         <section className={styles.section}>
           <SectionHead
             icon="lucide:link-2"
-            label={t("relations.title")}
+            label={name ?? t("relations.title")}
+            relationshipTitle
             count={
               issue.relations.length > 0
                 ? String(issue.relations.length)
@@ -1020,54 +1195,12 @@ export function IssueRelations({
             }
             collapsed={collapsed.relations}
             onToggleCollapse={() => toggle("relations")}
-            onAdd={
-              canEdit && (
-                <InlinePicker
-                  width={240}
-                  align="end"
-                  stop
-                  open={addRelationOpen}
-                  onOpenChange={setAddRelationOpen}
-                  trigger={
-                    <button
-                      type="button"
-                      className={styles.iconBtn}
-                      aria-label={t("relations.addRelation")}
-                      title={t("relations.addRelation")}
-                      disabled={busy}
-                      data-field-nav
-                    >
-                      <Icon icon="lucide:plus" width={14} />
-                    </button>
-                  }
-                >
-                  {(close) => (
-                    <AddRelationMenu
-                      data={data}
-                      excludeId={issue.id}
-                      defaultProjectId={defaultProjectId}
-                      onPick={(relatedId, type) => {
-                        close();
-                        run(() => addIssueRelation(issue.id, relatedId, type));
-                      }}
-                      onClose={close}
-                    />
-                  )}
-                </InlinePicker>
-              )
-            }
+            onAdd={!inTab && relationPicker}
+            quiet={inTab}
           />
-          {!collapsed.relations && relationRows.length > 0 && (
-            <div className={styles.miniTableWrap} data-relation-table>
-              <Table
-                variant="card"
-                columns={relationColumns}
-                rows={relationRows}
-                getRowKey={(r) => r.id}
-                rowOverlay={(r) => rowOverlay(r.issue)}
-              />
-            </div>
-          )}
+          {inTab
+            ? inList(relationTable, relationPicker, relationRows.length > 0)
+            : relationTable}
         </section>
       )}
     </div>

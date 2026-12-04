@@ -1,7 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
+import {
+  scrollFade,
+  scrollFadeClass,
+} from "@/components/ui/atoms/ScrollFade/ScrollFade";
 import { GroupIcon } from "@/features/issues/components/GroupIcon/GroupIcon";
 import type { GroupDef } from "@/features/issues/group";
 import styles from "./boardColumnSwitcher.module.scss";
@@ -32,6 +36,10 @@ export function BoardColumnSwitcher({
   label,
 }: BoardColumnSwitcherProps) {
   const stripRef = useRef<HTMLDivElement>(null);
+  const setStrip = useCallback((element: HTMLDivElement | null) => {
+    stripRef.current = element;
+    return scrollFade(element);
+  }, []);
 
   // Keeps the active tab in view: the strip scrolls on its own when there
   // are more columns than fit next to each other. Scrolls the strip only —
@@ -47,8 +55,8 @@ export function BoardColumnSwitcher({
 
   return (
     <div
-      ref={stripRef}
-      className={styles.strip}
+      ref={setStrip}
+      className={`${styles.strip} ${scrollFadeClass}`}
       role="tablist"
       aria-label={label}
     >

@@ -5,10 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useSidePanelWidth } from "@/lib/utils/useSidePanelWidth";
+import { useSideSpace } from "@/lib/utils/useSideSpace";
 import styles from "./modalContext.module.scss";
 
 export interface ModalRenderProps {
@@ -25,10 +28,11 @@ export interface ModalRenderProps {
 
 /**
  * Where the modal sits: `center` as a dialog over the page, `right` as a
- * side panel that sticks to the right edge and runs the full height, `bottom`
+ * side panel that sticks to the right edge and runs the full height, `left` the
+ * same on the left edge (over the sidebar), `bottom`
  * as a sheet that slides up from the bottom edge (for a phone).
  */
-export type ModalPlacement = "center" | "right" | "bottom";
+export type ModalPlacement = "center" | "right" | "left" | "bottom";
 
 export interface ModalOptions {
   /** Panel width, e.g. 600 or "80vw". Default: content's base width. */
@@ -104,6 +108,52 @@ export function useModal() {
  */
 export function useHasOpenModal() {
   return (useContext(StackCtx)?.length ?? 0) > 0;
+}
+
+/**
+ * How many modals are open. Something that is no modal but lays itself over
+ * the page (the add-widget panel) sits above the ones open when it came —
+ * modals take every second layer for that, see the overlay's `zIndex`.
+ */
+export function useModalDepth() {
+  return useContext(StackCtx)?.length ?? 0;
+}
+
+/**
+ * Settings that stand beside the page (a widget's): the page stays in reach
+ * there, so a click on another part of it swaps them — `swap()` closes
+ * every one opened through here before the next opens. Opened from inside
+ * them (a group's member), they stack as usual.
+ */
+export function useSideModals() {
+  const { openModal, closeModal } = useModal();
+  const ids = useRef<string[]>([]);
+  // Stable, so leaving edit mode can close them from an effect.
+  const side = useMemo(
+    () => ({
+      open: (content: ModalContent, options?: ModalOptions) => {
+        const id = openModal(content, options);
+        ids.current.push(id);
+        return id;
+      },
+      /** Closes every one opened through here (also: edit mode ended). */
+      swap: () => {
+        for (const id of ids.current.splice(0).reverse())
+          closeModal(id, { silent: true });
+      },
+    }),
+    [openModal, closeModal],
+  );
+  // They belong to the page that opened them: leaving it (another tab, the
+  // board) takes them along.
+  useEffect(() => side.swap, [side]);
+  return side;
+}
+
+/** Where the topmost open modal sits, if one is open. */
+export function useTopModalPlacement(): ModalPlacement | undefined {
+  const top = useContext(StackCtx)?.at(-1);
+  return top && (top.options.placement ?? "center");
 }
 
 export function ModalProvider({ children }: { children: React.ReactNode }) {
@@ -233,19 +283,49 @@ function ModalFrame({
   const panelRef = useRef<HTMLDivElement>(null);
   const dismissible = modal.options.dismissible !== false;
   const placement = modal.options.placement ?? "center";
+  // A panel on the left stands beside an expanded issue window.
+  useSideSpace(panelRef, placement === "left");
   const centered = modal.options.centered === true;
   const cx = (...names: (string | false)[]) => names.filter(Boolean).join(" ");
+  // A side panel can be dragged wider or narrower at its inner edge.
+  const side = placement === "left" || placement === "right";
+  const [ownW, setOwnW] = useState<number | null>(null);
+  // On the left it stands where the add-widget panel does, as wide as it,
+  // whichever of them was dragged (`useSidePanelWidth`).
+  const [sharedW, setSharedW] = useSidePanelWidth();
+  const left = placement === "left";
+  const dragW = left ? sharedW : ownW;
+  const setDragW = left ? setSharedW : setOwnW;
+  const clampW = (w: number) =>
+    Math.round(
+      Math.min(Math.max(w, 320), Math.min(960, window.innerWidth - 64)),
+    );
+  const dragTo = (clientX: number) => {
+    const rect = panelRef.current?.getBoundingClientRect();
+    setDragW(
+      clampW(
+        placement === "left"
+          ? clientX - (rect?.left ?? 0)
+          : (rect?.right ?? window.innerWidth) - clientX,
+      ),
+    );
+  };
 
   useEffect(() => {
     // Only step in if the content hasn't already focused something itself
     // (e.g. via `autoFocus` on the title field) — otherwise the panel focus
     // would immediately steal it back from the input.
     const panel = panelRef.current;
-    if (panel && !panel.contains(document.activeElement)) panel.focus();
+    if (panel && !panel.contains(document.activeElement))
+      panel.focus({ preventScroll: true });
 
     const trigger = modal.trigger;
     return () => {
-      if (trigger instanceof HTMLElement) trigger.focus();
+      // Without scrolling to it: the page may have moved on since (a widget
+      // further down clicked while settings stood beside it), and the focus
+      // coming back must not drag it back up.
+      if (trigger instanceof HTMLElement)
+        trigger.focus({ preventScroll: true });
     };
   }, [modal.trigger]);
 
@@ -254,10 +334,13 @@ function ModalFrame({
       className={cx(
         styles.overlay,
         placement === "right" && styles.right,
+        placement === "left" && styles.left,
         placement === "bottom" && styles.bottom,
         centered && styles.centered,
       )}
-      style={{ zIndex: `calc(var(--z-overlay) + ${index})` }}
+      // Every second layer: the one between is for a panel opened on top
+      // of this modal (`useModalDepth`).
+      style={{ zIndex: `calc(var(--z-overlay) + ${index * 2})` }}
     >
       <button
         type="button"
@@ -270,17 +353,54 @@ function ModalFrame({
         className={cx(
           styles.comp,
           placement === "right" && styles.right,
+          placement === "left" && styles.left,
           placement === "bottom" && styles.bottom,
         )}
         role="dialog"
         aria-modal="true"
         aria-label={modal.options.label}
         tabIndex={-1}
-        style={modal.options.width ? { width: modal.options.width } : undefined}
+        data-resized={dragW !== null || undefined}
+        style={
+          dragW !== null
+            ? { width: dragW }
+            : modal.options.width
+              ? { width: modal.options.width }
+              : undefined
+        }
       >
         {typeof modal.content === "function"
           ? modal.content({ close: onClose, setOptions: onSetOptions })
           : modal.content}
+        {side && (
+          // biome-ignore lint/a11y/useSemanticElements: a draggable separator
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize"
+            aria-valuenow={dragW ?? undefined}
+            aria-valuemin={320}
+            aria-valuemax={960}
+            tabIndex={0}
+            className={styles.resize}
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId))
+                dragTo(event.clientX);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                return;
+              event.preventDefault();
+              const w = panelRef.current?.offsetWidth ?? 0;
+              const grow =
+                (event.key === "ArrowRight") === (placement === "left");
+              setDragW(clampW(w + (grow ? 24 : -24)));
+            }}
+          />
+        )}
       </div>
     </div>
   );

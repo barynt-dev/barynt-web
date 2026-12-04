@@ -17,6 +17,9 @@ export interface FabAction {
   run: () => void;
   /** A short word beside the icon — makes it an extended FAB. */
   text?: string;
+  /** Shows the plus on a wide screen too — a side panel too narrow for its
+   *  own "add" button. */
+  always?: boolean;
   /** `elevated`: a quiet surface instead of the primary color. */
   variant?: "primary" | "elevated";
 }

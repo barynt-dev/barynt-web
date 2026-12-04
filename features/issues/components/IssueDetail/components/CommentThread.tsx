@@ -3,24 +3,33 @@
 import { Icon } from "@iconify/react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { Fragment, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import type { ReactionSummary } from "@/components/ui/atoms/ReactionBar/ReactionBar";
+import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { ReactionBar } from "@/components/ui/atoms/ReactionBar/ReactionBar";
+import { ReactionPicker } from "@/components/ui/atoms/ReactionPicker/ReactionPicker";
+import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
+import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
+import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import type { UploadedAttachment } from "@/components/ui/layout/RichTextEditor/RichTextEditor";
 import {
   IssueRichText,
   useEditorSources,
 } from "@/features/issues/components/IssueRichText/IssueRichText";
+import type { IssueCommentReplies } from "@/features/issues/issue-widgets";
 import type { IssueEditorData } from "@/features/issues/types";
+import { useModal } from "@/lib/context";
 import { emptyDoc, isEmptyDoc } from "@/lib/richtext/doc";
+import { toPreview } from "@/lib/richtext/text";
 import type { PMDoc } from "@/lib/richtext/types";
 import { fullName } from "@/lib/utils/string";
+import { useLongPress } from "@/lib/utils/useLongPress";
 import { useTimeAgo } from "@/lib/utils/useTimeAgo";
 import type { Comment, User } from "@/types";
 import styles from "../issueDetail.module.scss";
+import { CommentActionsSheet } from "./CommentActionsSheet/CommentActionsSheet";
 
 const RichTextEditor = dynamic(
   () =>
@@ -30,61 +39,9 @@ const RichTextEditor = dynamic(
   { ssr: false, loading: () => <div className={styles.composerLoading} /> },
 );
 
-/** Beyond this depth, indentation no longer grows — otherwise a long chain
- *  of replies-to-replies would eventually run out of the column. Replies
- *  are still always attributed to the exact comment that was clicked,
- *  regardless of the visible nesting cap.
- *
- *  Pure CSS isn't enough for this: every level brings its own offset via
- *  `.comment` (avatar + content as a flex row), independent of the
- *  surrounding `<ol>`'s padding. Beyond this depth, the entire descendant
- *  tree (not just the direct replies) is therefore flattened into a single
- *  sibling list with `collectDescendants` — each comment keeps its real
- *  handlers (replies still land on the actually clicked parent comment) but
- *  no longer renders its own further nesting itself (`skipOwnReplies`). */
-const MAX_INDENT_DEPTH = 3;
-
-/** Total horizontal offset one nesting level contributes: 20px padding +
- *  2px border from `.replies`, plus 28px avatar + 12px gap from `.comment`.
- *  Pulls the reply editor below left by `depth * this value`, so the input
- *  field itself doesn't get indented — if these measurements change in the
- *  SCSS file, this value has to be kept in sync. */
-const REPLY_COMPOSER_INDENT_PER_LEVEL = 20 + 2 + 28 + 12;
-
-/** A comment in the flattened list, together with the ID of the direct
- *  child whose branch it originates from (`branchId`) — different branches
- *  that end up as siblings next to each other beyond `MAX_INDENT_DEPTH` get
- *  a divider between them this way (see `.branchDivider`). */
-interface FlatReply {
-  comment: Comment;
-  branchId: string;
-}
-
-/** Resolves a comment's entire descendant tree in tree order (pre-order) —
- *  used to render it as a single flat list beyond `MAX_INDENT_DEPTH`. */
-function collectDescendants(
-  parentId: string,
-  childrenByParent: Map<string | null, Comment[]>,
-): FlatReply[] {
-  const direct = childrenByParent.get(parentId) ?? [];
-  return direct.flatMap((child) =>
-    tagBranch(child, child.id, childrenByParent),
-  );
-}
-
-function tagBranch(
-  comment: Comment,
-  branchId: string,
-  childrenByParent: Map<string | null, Comment[]>,
-): FlatReply[] {
-  const children = childrenByParent.get(comment.id) ?? [];
-  return [
-    { comment, branchId },
-    ...children.flatMap((child) =>
-      tagBranch(child, branchId, childrenByParent),
-    ),
-  ];
-}
+/** This many of a thread's replies show at once; earlier ones follow on
+ *  request. */
+const REPLIES_SHOWN = 2;
 
 interface AttachmentHandlers {
   onUploadAttachment: (
@@ -98,22 +55,8 @@ interface AttachmentHandlers {
   }) => Promise<UploadedAttachment | { error: string }>;
 }
 
-interface CommentThreadProps {
-  comment: Comment;
-  depth: number;
-  /** Its own descendants are already rendered as flat siblings by an
-   *  ancestor beyond `MAX_INDENT_DEPTH` (`collectDescendants`) — this
-   *  instance therefore no longer renders its own reply list. */
-  skipOwnReplies?: boolean;
-  childrenByParent: Map<string | null, Comment[]>;
-  /** For resolving the actual parent comment beyond `MAX_INDENT_DEPTH` —
-   *  indentation no longer reveals it there. */
-  commentsById: Map<string, Comment>;
-  /** IDs of all ancestors of the comment linked via a `?comment=` link — if
-   *  this instance is among them, it expands its replies initially,
-   *  otherwise `scrollIntoView` in `IssueComments.tsx` wouldn't find the
-   *  target in the DOM. */
-  highlightAncestorIds: Set<string>;
+/** What every comment of a thread needs, the root and its replies alike. */
+export interface CommentSharedProps {
   members: User[];
   me: User;
   data: IssueEditorData;
@@ -124,238 +67,206 @@ interface CommentThreadProps {
   /** Briefly highlighted after jumping via "copy link". */
   flashId: string | null;
   attachmentHandlers: AttachmentHandlers;
+  /** Phone and tablet: no hover, so fewer and bigger controls, and the
+   *  actions in a sheet from below. */
+  compact: boolean;
+  /** Long comments shown whole instead of cut. */
+  fullText: boolean;
+  /** The comment being replied to, if any. */
+  replyTo: string | null;
   onEdit: (commentId: string, body: PMDoc) => Promise<void>;
   onDelete: (commentId: string) => void;
-  onReply: (parentId: string, body: PMDoc) => Promise<void>;
   onToggleReaction: (commentId: string, emoji: string) => void;
   onCopyLink: (commentId: string) => void;
 }
 
+interface CommentThreadProps extends CommentSharedProps {
+  comment: Comment;
+  /** Every answer below it, however deep, oldest first. */
+  replies: Comment[];
+  commentsById: Map<string, Comment>;
+  /** The comment a `?comment=` link points at. */
+  highlightId: string | null;
+  /** A phone writes replies in the fixed composer, not inside the thread. */
+  dockedReply: boolean;
+  /** How many replies show by themselves. */
+  repliesMode: IssueCommentReplies;
+  setReplyTo: (commentId: string | null) => void;
+  onReply: (parentId: string, body: PMDoc) => Promise<void>;
+}
+
 /**
- * A comment together with its replies, recursively. The kebab menu, edit
- * mode, and the embedded reply composer are local state of this one
- * instance — the actual server calls (including `onRefresh`) live in
- * `IssueComments.tsx`, here they only arrive as callbacks.
+ * A comment with its replies on one level: an answer to an answer stands in
+ * the same column and quotes what it answers, instead of indenting further.
  */
 export function CommentThread({
   comment,
-  depth,
-  skipOwnReplies = false,
-  childrenByParent,
+  replies,
   commentsById,
-  highlightAncestorIds,
-  members,
-  me,
-  data,
-  canUpdateAnyComment,
-  canDeleteAnyComment,
-  flashId,
-  attachmentHandlers,
-  onEdit,
-  onDelete,
+  highlightId,
+  dockedReply,
+  repliesMode,
+  setReplyTo,
   onReply,
-  onToggleReaction,
-  onCopyLink,
+  ...shared
 }: CommentThreadProps) {
   const t = useTranslations();
   const timeAgo = useTimeAgo();
-  const sources = useEditorSources(data);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isReplying, setIsReplying] = useState(false);
-  const [replyBody, setReplyBody] = useState<PMDoc>(emptyDoc);
+  const sources = useEditorSources(shared.data);
+  const { members, replyTo } = shared;
+  // A linked reply has to be in the page for the jump to find it.
+  const linked = replies.some((reply) => reply.id === highlightId);
+  const [open, setOpen] = useState(linked || repliesMode !== "collapsed");
+  const [all, setAll] = useState(linked || repliesMode === "all");
+  const [body, setBody] = useState<PMDoc>(emptyDoc);
   const [isSending, setIsSending] = useState(false);
-  // Replies are collapsed by default — they're only rendered once expanded,
-  // so a long thread doesn't load all at once. If the comment jumped to via
-  // a link is within this branch, it still expands right away (see
-  // `highlightAncestorIds`).
-  const [repliesCollapsed, setRepliesCollapsed] = useState(
-    () => !highlightAncestorIds.has(comment.id),
-  );
 
-  const author = members.find((m) => m.id === comment.author) ?? null;
-  const isOwn = comment.author === me.id;
-  const canEdit = isOwn || canUpdateAnyComment;
-  const canDelete = isOwn || canDeleteAnyComment;
+  const authorOf = (id: string) =>
+    members.find((member) => member.id === id) ?? null;
+  const nameOf = (id: string) => {
+    const author = authorOf(id);
+    return author ? fullName(author) : "—";
+  };
 
-  // Beyond MAX_INDENT_DEPTH, not just the direct replies but the entire
-  // descendant tree is rendered as a flat sibling list (see the comment at
-  // MAX_INDENT_DEPTH) — the children then render nothing themselves anymore
-  // (`skipOwnReplies`).
-  const flattensChildren = !skipOwnReplies && depth + 1 > MAX_INDENT_DEPTH;
-  const flatEntries = flattensChildren
-    ? collectDescendants(comment.id, childrenByParent)
-    : null;
-  const visibleReplies = skipOwnReplies
-    ? []
-    : (flatEntries?.map((entry) => entry.comment) ??
-      childrenByParent.get(comment.id) ??
-      []);
+  const ids = [comment.id, ...replies.map((reply) => reply.id)];
+  const replyingHere = replyTo !== null && ids.includes(replyTo);
+  const writingHere = replyingHere && !dockedReply;
+  const expanded = open || writingHere;
+  const shown = all ? replies : replies.slice(-REPLIES_SHOWN);
+  const earlier = replies.length - shown.length;
+  const last = replies.at(-1);
 
-  const reactions: ReactionSummary[] = comment.reactions;
+  const startReply = (id: string) => {
+    setOpen(true);
+    setReplyTo(id);
+  };
 
-  // Beyond MAX_INDENT_DEPTH this comment no longer indents further visually
-  // — instead of the missing indentation, "Reply to …" explicitly shows the
-  // actual parent comment, because several formerly nested branches end up
-  // as siblings there and the mere list context (just the branch line from
-  // `.replies`) no longer reveals who's replying to whom.
-  const isFlattened = depth > MAX_INDENT_DEPTH;
-  const parentComment =
-    isFlattened && comment.parentId
-      ? (commentsById.get(comment.parentId) ?? null)
-      : null;
-  const parentAuthor = parentComment
-    ? (members.find((m) => m.id === parentComment.author) ?? null)
-    : null;
-
-  const submitReply = async () => {
-    if (isEmptyDoc(replyBody) || isSending) return;
+  const submit = async () => {
+    if (!replyTo || isEmptyDoc(body) || isSending) return;
     setIsSending(true);
     try {
-      await onReply(comment.id, replyBody);
-      setReplyBody(emptyDoc());
-      setIsReplying(false);
+      await onReply(replyTo, body);
+      setBody(emptyDoc());
+      setReplyTo(null);
     } finally {
       setIsSending(false);
     }
   };
 
+  const target = writingHere ? commentsById.get(replyTo) : undefined;
+
   return (
-    <li
-      id={`comment-${comment.id}`}
-      className={styles.comment}
-      data-flash={flashId === comment.id ? "" : undefined}
-    >
-      <Avatar avatar={author} size={28} placeholder />
-      <div className={styles.commentBody}>
-        {parentComment && (
-          <a
-            href={`#comment-${parentComment.id}`}
-            className={styles.nestedReplyLink}
-          >
-            <Icon
-              icon="lucide:corner-down-right"
-              width={13}
-              aria-hidden="true"
-            />
-            {t("comments.replyingTo", {
-              name: parentAuthor ? fullName(parentAuthor) : "—",
+    <li className={styles.thread}>
+      <CommentItem {...shared} comment={comment} onStartReply={startReply} />
+
+      {replies.length > 0 && !expanded && (
+        <button
+          type="button"
+          className={styles.threadSummary}
+          aria-expanded="false"
+          onClick={() => setOpen(true)}
+        >
+          <span className={styles.threadPeople} aria-hidden="true">
+            {[...new Set(replies.map((reply) => reply.author))]
+              .slice(0, 3)
+              .map((id) => (
+                <Avatar key={id} avatar={authorOf(id)} size={20} placeholder />
+              ))}
+          </span>
+          <b>{t("comments.replyCount", { count: replies.length })}</b>
+          {last && (
+            <span suppressHydrationWarning>
+              {t("comments.lastReply", { time: timeAgo(last.time) })}
+            </span>
+          )}
+        </button>
+      )}
+
+      {expanded && (replies.length > 0 || writingHere) && (
+        <div className={styles.threadReplies}>
+          {earlier > 0 && (
+            <button
+              type="button"
+              className={styles.threadLink}
+              onClick={() => setAll(true)}
+            >
+              {t("comments.earlierReplies", { count: earlier })}
+            </button>
+          )}
+
+          <ol>
+            {shown.map((reply, index) => {
+              // Answering the root needs no quote: the thread is the quote.
+              const parent =
+                reply.parentId && reply.parentId !== comment.id
+                  ? commentsById.get(reply.parentId)
+                  : undefined;
+              // Right above, the name says it; further away, a quote does.
+              const above = !!parent && shown[index - 1]?.id === parent.id;
+              const quoted = parent && (
+                <ReplyQuote
+                  parent={parent}
+                  members={members}
+                  short={above}
+                  // The quoted one may wait behind "earlier replies".
+                  onBeforeJump={() => setAll(true)}
+                />
+              );
+              return (
+                <li key={reply.id}>
+                  <CommentItem
+                    {...shared}
+                    comment={reply}
+                    small
+                    onStartReply={startReply}
+                    toMe={answersMe(
+                      reply,
+                      commentsById.get(reply.parentId ?? ""),
+                      shared.me,
+                    )}
+                    replyingTo={above && quoted}
+                    quote={!above && quoted}
+                  />
+                </li>
+              );
             })}
-          </a>
-        )}
+          </ol>
 
-        <div className={styles.commentMeta}>
-          <span className={styles.commentAuthor}>
-            {author ? fullName(author) : "—"}
-          </span>
-          <span className={styles.commentTime} suppressHydrationWarning>
-            {timeAgo(comment.time)}
-          </span>
-          {comment.updated && (
-            <span className={styles.commentEdited}>{t("comments.edited")}</span>
-          )}
-          {comment.source !== "APP" && (
-            <Badge
-              className={styles.sourceBadge}
-              title={t("fields.createdVia", { source: comment.source })}
+          {writingHere ? (
+            // Full screen takes the buttons along (`richTextEditor.module.scss`).
+            <div
+              className={styles.reply}
+              style={quoteColor(authorOf(target?.author ?? ""))}
+              data-editor-frame
             >
-              {comment.source}
-            </Badge>
-          )}
-        </div>
-
-        <IssueRichText
-          className={styles.commentText}
-          value={comment.body}
-          data={data}
-          label={t("fields.description")}
-          saveLabel={t("actions.save")}
-          cancelLabel={t("actions.cancel")}
-          editing={isEditing}
-          onEditingChange={setIsEditing}
-          onCommit={(value) => onEdit(comment.id, value)}
-          {...attachmentHandlers}
-        />
-
-        <div className={styles.commentActions}>
-          <ReactionBar
-            reactions={reactions}
-            onToggle={(emoji) => onToggleReaction(comment.id, emoji)}
-            addLabel={t("comments.addReaction")}
-            searchPlaceholder={t("comments.reactionSearchPlaceholder")}
-          />
-
-          <div className={styles.commentActionButtons}>
-            {canEdit && (
-              <button
-                type="button"
-                className={styles.commentActionButton}
-                aria-label={t("actions.edit")}
-                title={t("actions.edit")}
-                onClick={() => setIsEditing(true)}
-              >
-                <Icon icon="lucide:pencil" width={14} />
-              </button>
-            )}
-            <button
-              type="button"
-              className={styles.commentActionButton}
-              aria-label={t("comments.reply")}
-              title={t("comments.reply")}
-              onClick={() => setIsReplying(true)}
-            >
-              <Icon icon="lucide:reply" width={14} />
-            </button>
-            <button
-              type="button"
-              className={styles.commentActionButton}
-              aria-label={t("actions.copyLink")}
-              title={t("actions.copyLink")}
-              onClick={() => onCopyLink(comment.id)}
-            >
-              <Icon icon="lucide:link" width={14} />
-            </button>
-            {canDelete && (
-              <button
-                type="button"
-                className={styles.commentActionButton}
-                aria-label={t("actions.delete")}
-                title={t("actions.delete")}
-                onClick={() => onDelete(comment.id)}
-              >
-                <Icon icon="lucide:trash-2" width={14} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {isReplying && (
-          <div
-            className={styles.reply}
-            style={
-              depth > 0
-                ? { marginLeft: -(depth * REPLY_COMPOSER_INDENT_PER_LEVEL) }
-                : undefined
-            }
-          >
-            {/* Full screen takes the buttons along (`richTextEditor.module.scss`). */}
-            <div data-editor-frame>
+              {target && (
+                <p className={styles.replyTarget}>
+                  <Icon icon="lucide:reply" width={13} aria-hidden="true" />
+                  <span>
+                    {t("comments.replyingToTarget", {
+                      name: nameOf(target.author),
+                    })}{" "}
+                    · {toPreview(target.body)}
+                  </span>
+                </p>
+              )}
               <RichTextEditor
-                value={replyBody}
-                onChange={setReplyBody}
-                onSubmit={submitReply}
+                value={body}
+                onChange={setBody}
+                onSubmit={submit}
                 label={t("comments.replyPlaceholder")}
                 placeholder={t("comments.replyPlaceholder")}
                 autoFocus
                 members={sources.members}
                 issues={sources.issues}
-                {...attachmentHandlers}
+                {...shared.attachmentHandlers}
               />
               <div className={styles.composerFoot}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setIsReplying(false)}
+                  onClick={() => setReplyTo(null)}
                 >
                   {t("actions.cancel")}
                 </Button>
@@ -363,82 +274,431 @@ export function CommentThread({
                   type="button"
                   variant="primary"
                   size="sm"
-                  disabled={isEmptyDoc(replyBody) || isSending}
-                  onClick={submitReply}
+                  disabled={isEmptyDoc(body) || isSending}
+                  onClick={submit}
                 >
                   {t("comments.reply")}
                 </Button>
               </div>
             </div>
-          </div>
-        )}
+          ) : null}
 
-        {visibleReplies.length > 0 && (
-          <button
-            type="button"
-            className={styles.repliesToggle}
-            onClick={() => setRepliesCollapsed((v) => !v)}
-            aria-expanded={!repliesCollapsed}
-          >
-            <Icon
-              icon={
-                repliesCollapsed
-                  ? "lucide:chevron-right"
-                  : "lucide:chevron-down"
-              }
-              width={14}
-              aria-hidden="true"
-            />
-            {t(
-              repliesCollapsed
-                ? "comments.showReplies"
-                : "comments.hideReplies",
-              { count: visibleReplies.length },
-            )}
-          </button>
-        )}
-
-        {visibleReplies.length > 0 && !repliesCollapsed && (
-          <ol className={styles.replies}>
-            {visibleReplies.map((reply, index) => {
-              // Two formerly separate branches end up as siblings here — a
-              // divider marks where one ends and the next (new reply
-              // branch) begins.
-              const isNewBranch =
-                !!flatEntries &&
-                index > 0 &&
-                flatEntries[index].branchId !== flatEntries[index - 1].branchId;
-              return (
-                <Fragment key={reply.id}>
-                  {isNewBranch && (
-                    <li className={styles.branchDivider} aria-hidden="true" />
-                  )}
-                  <CommentThread
-                    comment={reply}
-                    depth={flattensChildren ? MAX_INDENT_DEPTH + 1 : depth + 1}
-                    skipOwnReplies={flattensChildren}
-                    childrenByParent={childrenByParent}
-                    commentsById={commentsById}
-                    highlightAncestorIds={highlightAncestorIds}
-                    members={members}
-                    me={me}
-                    data={data}
-                    canUpdateAnyComment={canUpdateAnyComment}
-                    canDeleteAnyComment={canDeleteAnyComment}
-                    flashId={flashId}
-                    attachmentHandlers={attachmentHandlers}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                    onReply={onReply}
-                    onToggleReaction={onToggleReaction}
-                    onCopyLink={onCopyLink}
-                  />
-                </Fragment>
-              );
-            })}
-          </ol>
-        )}
-      </div>
+          {replies.length > 0 && !writingHere && (
+            <button
+              type="button"
+              className={styles.threadLink}
+              data-quiet
+              aria-expanded="true"
+              onClick={() => {
+                setOpen(false);
+                setAll(false);
+              }}
+            >
+              {t("comments.hideReplies", { count: replies.length })}
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
+}
+
+/** One comment: who and when with its actions in a line, then what was said,
+ *  then its reactions. */
+export function CommentItem({
+  comment,
+  quote,
+  replyingTo,
+  toMe = false,
+  small = false,
+  replyInMenu = false,
+  members,
+  me,
+  data,
+  canUpdateAnyComment,
+  canDeleteAnyComment,
+  flashId,
+  attachmentHandlers,
+  compact,
+  fullText,
+  replyTo,
+  onStartReply,
+  onEdit,
+  onDelete,
+  onToggleReaction,
+  onCopyLink,
+}: CommentSharedProps & {
+  comment: Comment;
+  /** What a reply to a reply answers. */
+  quote?: React.ReactNode;
+  /** The same in short, beside the name: the answered one is right above. */
+  replyingTo?: React.ReactNode;
+  /** Someone else answering the person reading. */
+  toMe?: boolean;
+  /** A reply: a smaller face. */
+  small?: boolean;
+  /** Replying lives in the sheet only, not in a line of its own on a phone
+   *  (the timeline, where every entry would carry one). */
+  replyInMenu?: boolean;
+  onStartReply: (commentId: string) => void;
+}) {
+  const t = useTranslations();
+  const timeAgo = useTimeAgo();
+  const [isEditing, setIsEditing] = useState(false);
+  const { openModal } = useModal();
+
+  const author = members.find((m) => m.id === comment.author) ?? null;
+  const isOwn = comment.author === me.id;
+  const canEdit = isOwn || canUpdateAnyComment;
+  const canDelete = isOwn || canDeleteAnyComment;
+  const hasReactions = comment.reactions.length > 0;
+  const name = author ? fullName(author) : "—";
+
+  const openReactions = () =>
+    openModal(
+      ({ close }) => (
+        <Modal variant="sheet">
+          <SheetHeader
+            title={t("comments.addReaction")}
+            onClose={close}
+            closeLabel={t("actions.close")}
+          />
+          <ModalBody>
+            <ReactionPicker
+              searchPlaceholder={t("comments.reactionSearchPlaceholder")}
+              onPick={(emoji) => {
+                close();
+                onToggleReaction(comment.id, emoji);
+              }}
+            />
+          </ModalBody>
+        </Modal>
+      ),
+      { placement: "bottom", label: t("comments.addReaction") },
+    );
+
+  const openSheet = () =>
+    openModal(
+      ({ close }) => (
+        <CommentActionsSheet
+          author={name}
+          preview={toPreview(comment.body)}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          mine={comment.reactions
+            .filter((r) => r.reactedByMe)
+            .map((r) => r.emoji)}
+          onReact={(emoji) => onToggleReaction(comment.id, emoji)}
+          onMoreReactions={openReactions}
+          onReply={() => onStartReply(comment.id)}
+          onEdit={() => setIsEditing(true)}
+          onCopyLink={() => onCopyLink(comment.id)}
+          onDelete={() => onDelete(comment.id)}
+          close={close}
+        />
+      ),
+      { placement: "bottom", label: t("actions.moreActions") },
+    );
+  // A finger held on a comment opens its actions, as in a messenger.
+  const { isPressing: _, ...longPress } = useLongPress(openSheet);
+
+  const reactions = (
+    <ReactionBar
+      reactions={comment.reactions}
+      onToggle={(emoji) => onToggleReaction(comment.id, emoji)}
+      addLabel={t("comments.addReaction")}
+      searchPlaceholder={t("comments.reactionSearchPlaceholder")}
+    />
+  );
+
+  // A phone gives a reply no line of its own below: replying lives in the
+  // sheet, adding a reaction up beside it.
+  const footed = hasReactions || (compact && !small && !replyInMenu);
+
+  const items = [
+    ...(canEdit
+      ? [{ value: "edit", label: t("actions.edit"), icon: "lucide:pencil" }]
+      : []),
+    { value: "copy", label: t("actions.copyLink"), icon: "lucide:link" },
+    ...(canDelete
+      ? [
+          {
+            value: "delete",
+            label: t("actions.delete"),
+            icon: "lucide:trash-2",
+          },
+        ]
+      : []),
+  ].map(({ value, label, icon }) => ({
+    value,
+    label,
+    icon: <Icon icon={icon} width={15} />,
+  }));
+
+  const more = (
+    <button
+      type="button"
+      className={styles.commentActionButton}
+      aria-label={t("actions.moreActions")}
+      title={t("actions.moreActions")}
+      onClick={compact ? openSheet : undefined}
+    >
+      <Icon icon="lucide:more-horizontal" width={16} />
+    </button>
+  );
+
+  return (
+    <article
+      id={`comment-${comment.id}`}
+      className={styles.comment}
+      data-small={small || undefined}
+      {...(compact ? longPress : {})}
+      data-flash={flashId === comment.id ? "" : undefined}
+      data-replying={replyTo === comment.id || undefined}
+      data-to-me={toMe || undefined}
+    >
+      <span className={styles.commentFace}>
+        <Avatar avatar={author} size={small ? 22 : 28} placeholder />
+      </span>
+
+      <header className={styles.commentMeta}>
+        <span className={styles.commentAuthor}>{name}</span>
+        <span className={styles.commentTime} suppressHydrationWarning>
+          {timeAgo(comment.time)}
+        </span>
+        {toMe && (
+          <span className={styles.commentToMe}>{t("comments.replyToYou")}</span>
+        )}
+        {replyingTo}
+        {comment.updated && (
+          <span className={styles.commentEdited}>{t("comments.edited")}</span>
+        )}
+        {comment.source !== "APP" && (
+          <Badge
+            className={styles.sourceBadge}
+            title={t("fields.createdVia", { source: comment.source })}
+          >
+            {comment.source}
+          </Badge>
+        )}
+
+        <div className={styles.commentActionButtons}>
+          {/* A phone reacts from the sheet. */}
+          {!footed && !compact && reactions}
+          {!compact && (
+            <button
+              type="button"
+              className={styles.commentActionButton}
+              aria-label={t("comments.reply")}
+              title={t("comments.reply")}
+              onClick={() => onStartReply(comment.id)}
+            >
+              <Icon icon="lucide:reply" width={14} />
+            </button>
+          )}
+          {compact ? (
+            more
+          ) : (
+            <InlinePicker width={200} align="end" stop trigger={more}>
+              {(close) => (
+                <SelectMenu
+                  items={items}
+                  value={null}
+                  onPick={(value) => {
+                    close();
+                    if (value === "edit") setIsEditing(true);
+                    else if (value === "copy") onCopyLink(comment.id);
+                    else if (value === "delete") onDelete(comment.id);
+                  }}
+                  onClose={close}
+                />
+              )}
+            </InlinePicker>
+          )}
+        </div>
+      </header>
+
+      <div className={styles.commentBody}>
+        {quote}
+        <Clamp enabled={!fullText && !isEditing}>
+          <IssueRichText
+            className={styles.commentText}
+            value={comment.body}
+            data={data}
+            label={t("fields.description")}
+            saveLabel={t("actions.save")}
+            cancelLabel={t("actions.cancel")}
+            editing={isEditing}
+            onEditingChange={setIsEditing}
+            onCommit={(value) => onEdit(comment.id, value)}
+            {...attachmentHandlers}
+          />
+        </Clamp>
+
+        {footed && (
+          <div className={styles.commentFoot}>
+            {reactions}
+            {compact && !small && !replyInMenu && (
+              <button
+                type="button"
+                className={styles.threadLink}
+                data-quiet
+                onClick={() => onStartReply(comment.id)}
+              >
+                {t("comments.reply")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** Cuts a long comment after a few lines, with "Read more" under it. */
+function Clamp({
+  enabled,
+  children,
+}: {
+  enabled: boolean;
+  children: React.ReactNode;
+}) {
+  const t = useTranslations();
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [over, setOver] = useState(false);
+  const clamped = enabled && !open;
+
+  // Whether it is cut at all is only known once it is laid out — and it
+  // changes with the width.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !clamped) {
+      setOver(false);
+      return;
+    }
+    const check = () => setOver(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [clamped]);
+
+  return (
+    <>
+      <div
+        ref={ref}
+        className={styles.commentClamp}
+        data-clamped={clamped || undefined}
+        data-over={(clamped && over) || undefined}
+      >
+        {children}
+      </div>
+      {clamped && over && (
+        <button
+          type="button"
+          className={styles.threadLink}
+          onClick={() => setOpen(true)}
+        >
+          {t("comments.readMore")}
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
+ * What a reply answers: a small card with who wrote it and how it began —
+ * the author's colour on its edge. A click jumps to it and highlights it
+ * briefly. Without `parent` it was deleted.
+ */
+export function ReplyQuote({
+  parent,
+  members,
+  short = false,
+  label,
+  onBeforeJump,
+}: {
+  parent: Comment | undefined;
+  members: User[];
+  /** Only the arrow and the name. */
+  short?: boolean;
+  /** A line above the name, such as "Reply to …" in the timeline. */
+  label?: string;
+  /** Makes the quoted comment visible first, if it is folded away. */
+  onBeforeJump?: () => void;
+}) {
+  const t = useTranslations();
+  if (!parent)
+    return (
+      <span className={styles.replyQuote} data-gone>
+        <Icon icon="lucide:reply" width={13} aria-hidden="true" />
+        <span className={styles.replyQuoteText}>
+          {t("comments.replyToDeleted")}
+        </span>
+      </span>
+    );
+  const author = members.find((m) => m.id === parent.author) ?? null;
+  const name = author ? fullName(author) : "—";
+  const jump = (event: React.MouseEvent) => {
+    event.preventDefault();
+    onBeforeJump?.();
+    // After the folded replies, if any, have opened.
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`comment-${parent.id}`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.setAttribute("data-flash", "");
+      setTimeout(() => target.removeAttribute("data-flash"), 1600);
+    });
+  };
+  // Pointing at the quote shows which comment it means.
+  const light = (on: boolean) => {
+    const target = document.getElementById(`comment-${parent.id}`);
+    if (!target) return;
+    target.style.setProperty("--quote-color", author?.color ?? "");
+    target.toggleAttribute("data-lit", on);
+  };
+  return (
+    <a
+      href={`#comment-${parent.id}`}
+      className={short ? styles.replyShort : styles.replyQuote}
+      style={quoteColor(author)}
+      aria-label={t("comments.jumpToReply", { name })}
+      onClick={jump}
+      onPointerEnter={() => light(true)}
+      onPointerLeave={() => light(false)}
+      onFocus={() => light(true)}
+      onBlur={() => light(false)}
+    >
+      <Icon icon="lucide:reply" width={13} aria-hidden="true" />
+      {short ? (
+        <span className={styles.replyQuoteText}>{name}</span>
+      ) : (
+        <>
+          <Avatar avatar={author} size={16} placeholder />
+          <span className={styles.replyQuoteText}>
+            {label && <span className={styles.replyQuoteLabel}>{label}</span>}
+            <b>{name}</b> {toPreview(parent.body)}
+          </span>
+        </>
+      )}
+    </a>
+  );
+}
+
+/** The quoted person's colour, for whatever stands for the answer. */
+export function quoteColor(author: User | null | undefined) {
+  return author?.color
+    ? ({ "--quote-color": author.color } as React.CSSProperties)
+    : undefined;
+}
+
+/** Whether someone else answered the person reading. */
+export function answersMe(
+  reply: Comment,
+  parent: Comment | undefined,
+  me: User,
+) {
+  return parent?.author === me.id && reply.author !== me.id;
 }

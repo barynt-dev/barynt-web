@@ -34,6 +34,8 @@ interface IssuePropertiesProps {
    *  labels only for screen readers, no keyboard shortcuts — those stay
    *  with the full block, so "s" doesn't open two pickers. */
   compact?: boolean;
+  /** Only these of the four, for a pinned copy of a property group. */
+  only?: ReadonlySet<DetailFieldKey>;
   /** The outer element — `IssueStackedBody` watches it to know when the
    *  block has scrolled out of view. */
   ref?: React.Ref<HTMLDivElement>;
@@ -108,6 +110,7 @@ export function IssueProperties({
   visibleFields,
   onPatch,
   compact = false,
+  only,
   ref,
 }: IssuePropertiesProps) {
   const { members, statuses, priorities, issueTypes } = data;
@@ -115,10 +118,13 @@ export function IssueProperties({
   const { canEdit, canAssign } = issue.access;
   const hasOpenModal = useHasOpenModal();
 
-  const showType = visibleFields.has("type");
-  const showStatus = visibleFields.has("status");
-  const showPriority = visibleFields.has("priority");
-  const showAssignee = visibleFields.has("assignee");
+  const showType = visibleFields.has("type") && (!only || only.has("type"));
+  const showStatus =
+    visibleFields.has("status") && (!only || only.has("status"));
+  const showPriority =
+    visibleFields.has("priority") && (!only || only.has("priority"));
+  const showAssignee =
+    visibleFields.has("assignee") && (!only || only.has("assignee"));
 
   // Which picker a keyboard shortcut opened — not which one is open at all:
   // a plain click still runs through `InlinePicker`'s own internal state.
@@ -344,7 +350,10 @@ export function IssueProperties({
                     size={compact ? 18 : 20}
                     placeholder
                   />
-                  <span className={styles.valueText}>
+                  <span
+                    className={styles.valueText}
+                    data-empty={!assignee || undefined}
+                  >
                     {assignee ? fullName(assignee) : t("fields.unassigned")}
                   </span>
                 </button>
@@ -377,7 +386,10 @@ export function IssueProperties({
           ) : (
             <ValueDisplay>
               <Avatar avatar={assignee} size={compact ? 18 : 20} placeholder />
-              <span className={styles.valueText}>
+              <span
+                className={styles.valueText}
+                data-empty={!assignee || undefined}
+              >
                 {assignee ? fullName(assignee) : t("fields.unassigned")}
               </span>
             </ValueDisplay>

@@ -11,6 +11,8 @@ interface IssueDetailPageProps {
   /** Loaded from the server — the page never starts out empty. */
   issue: IssueDetail;
   data: IssueComposerData;
+  /** The project's view layout, so the first paint already uses it. */
+  initialLayout?: Parameters<typeof IssueDetailPageView>[0]["initialLayout"];
 }
 
 /**
@@ -20,7 +22,11 @@ interface IssueDetailPageProps {
  * writing work the same, rendering doesn't. A panel sits over a list and
  * can be closed — a page stands on its own and leads back.
  */
-export function IssueDetailPage({ issue, data }: IssueDetailPageProps) {
+export function IssueDetailPage({
+  issue,
+  data,
+  initialLayout,
+}: IssueDetailPageProps) {
   const router = useRouter();
   const project = data.projects.find((p) => p.id === issue.project) ?? null;
 
@@ -54,6 +60,7 @@ export function IssueDetailPage({ issue, data }: IssueDetailPageProps) {
       onComment={comment}
       onDelete={remove}
       onRefresh={refresh}
+      initialLayout={initialLayout}
     />
   );
 }

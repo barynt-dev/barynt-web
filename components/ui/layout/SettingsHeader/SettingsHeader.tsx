@@ -1,4 +1,5 @@
 import { Icon } from "@iconify/react";
+import { ScrollFade } from "@/components/ui/atoms/ScrollFade/ScrollFade";
 import { Link } from "@/i18n/navigation";
 import type { SettingsScopeKey, VisibleSettingsScopeEntry } from "@/lib/nav";
 import styles from "./settingsHeader.module.scss";
@@ -39,7 +40,7 @@ interface Props {
 export function SettingsHeader({ items, active, label }: Props) {
   return (
     <header className={styles.bar}>
-      <nav className={styles.scope} aria-label={label}>
+      <ScrollFade as="nav" className={styles.scope} aria-label={label}>
         {items.map((item) => {
           const content = (
             <>
@@ -61,7 +62,7 @@ export function SettingsHeader({ items, active, label }: Props) {
             </Link>
           );
         })}
-      </nav>
+      </ScrollFade>
     </header>
   );
 }

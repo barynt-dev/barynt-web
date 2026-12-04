@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
@@ -11,7 +11,7 @@ import { Resizer } from "@/components/ui/layout/Resizer/Resizer";
 import { issuePath, useIssueOpen } from "@/features/issues/issue-links";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
-import { getPathname, useRouter } from "@/i18n/navigation";
+import { getPathname } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { useHasOpenModal } from "@/lib/context";
 import type { PMDoc } from "@/lib/richtext/types";
@@ -19,6 +19,7 @@ import { dispatchShortcut, useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
+import { CustomIssueBody } from "./CustomIssueBody";
 import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
@@ -29,7 +30,13 @@ import {
 import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
+import { PhonePreview } from "./components/PhonePreview";
 import { ComposerSlotProvider } from "./composerSlot";
+import {
+  IssueLayoutEditBar,
+  IssueLayoutEditButton,
+  useIssueLayout,
+} from "./IssueLayoutControls";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
 
@@ -305,13 +312,17 @@ export function IssueDetailView({
   const identifier = `${project?.prefix ?? "?"}-${issue.key}`;
   // Field visibility (BARY-31) is a per-project setting.
   const visibleFields = visibleDetailFields(project?.hiddenDetailFields ?? []);
+  const layoutControls = useIssueLayout(
+    issue.project,
+    isPanel ? "compact" : "wide",
+  );
+  const Frame = layoutControls.preview === "compact" ? PhonePreview : Fragment;
   const showRelations = visibleFields.has("relations");
   const showAttachments = visibleFields.has("attachments");
 
   const hasOpenModal = useHasOpenModal();
   const { toast } = useUI();
   const locale = useLocale() as Locale;
-  const router = useRouter();
   const { openFullPage } = useIssueOpen(data.workspaceId);
   useFieldNav(hasOpenModal);
 
@@ -399,6 +410,7 @@ export function IssueDetailView({
                 identifier={identifier}
               />
             )}
+            <IssueLayoutEditButton controls={layoutControls} />
             <IssueActionsMenu
               onDelete={onDelete}
               canDelete={issue.access.canDelete}
@@ -434,7 +446,33 @@ export function IssueDetailView({
           The large dialog has the width for two columns — there, just like
           on the full page, it stays content on the left, attributes on the
           right. */}
-          {isPanel ? (
+          <IssueLayoutEditBar
+            compact={isPanel}
+            controls={layoutControls}
+            visibleFields={visibleFields}
+            issue={issue}
+            data={data}
+          />
+          {layoutControls.loading ? (
+            <IssueBodySkeleton isPanel={isPanel} />
+          ) : layoutControls.layout ? (
+            <Frame>
+              <CustomIssueBody
+                // A version of its own: no tab selection carried over.
+                key={layoutControls.variant}
+                layout={layoutControls.layout}
+                controls={layoutControls}
+                issue={issue}
+                data={data}
+                identifier={identifier}
+                visibleFields={visibleFields}
+                stacked={isPanel || layoutControls.preview === "compact"}
+                onPatch={onPatch}
+                onComment={onComment}
+                onRefresh={onRefresh}
+              />
+            </Frame>
+          ) : isPanel ? (
             <IssueStackedBody
               issue={issue}
               data={data}
@@ -529,6 +567,32 @@ export function IssueDetailView({
   );
 }
 
+/** The grey bars standing in for an issue's content. */
+function IssueBodySkeleton({ isPanel }: { isPanel: boolean }) {
+  return isPanel ? (
+    <div className={styles.body} aria-busy="true">
+      <div className={`${styles.shimmer} ${styles.shimmerTitle}`} />
+      <div className={`${styles.shimmer} ${styles.shimmerBox}`} />
+      <div className={styles.shimmer} />
+      <div className={styles.shimmer} />
+      <div className={`${styles.shimmer} ${styles.shimmerShort}`} />
+    </div>
+  ) : (
+    <div className={styles.split} aria-busy="true">
+      <div className={styles.main}>
+        <div className={`${styles.shimmer} ${styles.shimmerTitle}`} />
+        <div className={styles.shimmer} />
+        <div className={`${styles.shimmer} ${styles.shimmerShort}`} />
+      </div>
+      <aside className={styles.sidebar}>
+        <div className={styles.shimmer} />
+        <div className={styles.shimmer} />
+        <div className={styles.shimmer} />
+      </aside>
+    </div>
+  );
+}
+
 /**
  * Placeholder while the issue is still loading. Renders the same shell, so
  * the panel doesn't change size once the data arrives.
@@ -557,28 +621,7 @@ export function IssueDetailSkeleton({
         onClose={isPhone ? undefined : onClose}
         closeLabel={t("actions.close")}
       />
-      {isPanel ? (
-        <div className={styles.body}>
-          <div className={`${styles.shimmer} ${styles.shimmerTitle}`} />
-          <div className={`${styles.shimmer} ${styles.shimmerBox}`} />
-          <div className={styles.shimmer} />
-          <div className={styles.shimmer} />
-          <div className={`${styles.shimmer} ${styles.shimmerShort}`} />
-        </div>
-      ) : (
-        <div className={styles.split}>
-          <div className={styles.main}>
-            <div className={`${styles.shimmer} ${styles.shimmerTitle}`} />
-            <div className={styles.shimmer} />
-            <div className={`${styles.shimmer} ${styles.shimmerShort}`} />
-          </div>
-          <aside className={styles.sidebar}>
-            <div className={styles.shimmer} />
-            <div className={styles.shimmer} />
-            <div className={styles.shimmer} />
-          </aside>
-        </div>
-      )}
+      <IssueBodySkeleton isPanel={isPanel} />
     </Modal>
   );
 }

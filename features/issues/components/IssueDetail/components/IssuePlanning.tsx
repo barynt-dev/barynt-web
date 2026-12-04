@@ -86,7 +86,10 @@ export function IssuePlanning({
                   className={styles.valueBtn}
                   data-field-nav
                 >
-                  <span className={styles.valueText}>
+                  <span
+                    className={styles.valueText}
+                    data-empty={issue.dueDate === null || undefined}
+                  >
                     {issue.dueDate !== null
                       ? format.dateTime(issue.dueDate, { dateStyle: "medium" })
                       : t("fields.noDueDate")}
@@ -121,7 +124,10 @@ export function IssuePlanning({
             </InlinePicker>
           ) : (
             <span className={styles.valueBtn}>
-              <span className={styles.valueText}>
+              <span
+                className={styles.valueText}
+                data-empty={issue.dueDate === null || undefined}
+              >
                 {issue.dueDate !== null
                   ? format.dateTime(issue.dueDate, { dateStyle: "medium" })
                   : t("fields.noDueDate")}
@@ -143,7 +149,10 @@ export function IssuePlanning({
                   className={styles.valueBtn}
                   data-field-nav
                 >
-                  <span className={styles.valueText}>
+                  <span
+                    className={styles.valueText}
+                    data-empty={issue.storyPoints === null || undefined}
+                  >
                     {issue.storyPoints ?? t("fields.noEstimate")}
                   </span>
                 </button>
@@ -175,7 +184,10 @@ export function IssuePlanning({
             </InlinePicker>
           ) : (
             <span className={styles.valueBtn}>
-              <span className={styles.valueText}>
+              <span
+                className={styles.valueText}
+                data-empty={issue.storyPoints === null || undefined}
+              >
                 {issue.storyPoints ?? t("fields.noEstimate")}
               </span>
             </span>
@@ -195,7 +207,10 @@ export function IssuePlanning({
                   className={styles.valueBtn}
                   data-field-nav
                 >
-                  <span className={styles.valueText}>
+                  <span
+                    className={styles.valueText}
+                    data-empty={issue.estimateHours === null || undefined}
+                  >
                     {issue.estimateHours !== null
                       ? `${formatEstimateValue(hoursToEstimate(issue.estimateHours, issue.estimateUnit ?? "hours"))} ${t(ESTIMATE_UNIT_MESSAGE_KEY[issue.estimateUnit ?? "hours"])}`
                       : t("fields.noEstimate")}
@@ -271,7 +286,10 @@ export function IssuePlanning({
             </InlinePicker>
           ) : (
             <span className={styles.valueBtn}>
-              <span className={styles.valueText}>
+              <span
+                className={styles.valueText}
+                data-empty={issue.estimateHours === null || undefined}
+              >
                 {issue.estimateHours !== null
                   ? `${formatEstimateValue(hoursToEstimate(issue.estimateHours, issue.estimateUnit ?? "hours"))} ${t(ESTIMATE_UNIT_MESSAGE_KEY[issue.estimateUnit ?? "hours"])}`
                   : t("fields.noEstimate")}

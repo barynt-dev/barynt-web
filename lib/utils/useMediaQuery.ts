@@ -25,3 +25,7 @@ export const PHONE_QUERY = "(max-width: 640px)";
 
 /** Same value as `bp.$tablet` in `styles/breakpoints.scss`: phone and tablet. */
 export const COMPACT_QUERY = "(max-width: 1024px)";
+/** Too narrow for a panel beside the page (a tablet held upright, a
+ *  phone): the add-widget panel comes up from below instead. Its CSS twin is
+ *  `widgetPanel.module.scss`'s `$sheet-max`. */
+export const SHEET_QUERY = "(max-width: 899px)";

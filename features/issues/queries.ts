@@ -632,6 +632,8 @@ export async function getIssuesByProject(
       // queries are wasted resolving them for every row.
       parent: null,
       children: [],
+      siblings: [],
+      statusEvents: [],
       relations: [],
       activity: [],
     })),
@@ -713,6 +715,8 @@ export async function getWorkspaceIssues(
       // queries are wasted resolving them for every row.
       parent: null,
       children: [],
+      siblings: [],
+      statusEvents: [],
       relations: [],
       activity: [],
     })),
@@ -805,6 +809,8 @@ async function loadIssueRelations(
 ): Promise<{
   parent: LinkedIssue | null;
   children: LinkedIssue[];
+  siblings: LinkedIssue[];
+  statusEvents: { status: string; at: number }[];
   relations: IssueRelationRef[];
 }> {
   const visible = await visibleProjectIds(workspaceId);
@@ -826,29 +832,46 @@ async function loadIssueRelations(
     };
   };
 
-  const [parentRow, childRows, outgoing, incoming] = await Promise.all([
-    parentId
-      ? db.issue.findUnique({
-          where: { id: parentId },
-          select: relationRefSelect,
-        })
-      : Promise.resolve(null),
-    db.issue.findMany({
-      where: { parentId: issueId },
-      select: relationRefSelect,
-      orderBy: { created: "asc" },
-    }),
-    db.issueRelation.findMany({
-      where: { issueId },
-      select: { id: true, type: true, related: { select: relationRefSelect } },
-      orderBy: { created: "asc" },
-    }),
-    db.issueRelation.findMany({
-      where: { relatedId: issueId },
-      select: { id: true, type: true, issue: { select: relationRefSelect } },
-      orderBy: { created: "asc" },
-    }),
-  ]);
+  const [parentRow, childRows, outgoing, incoming, siblingRows, events] =
+    await Promise.all([
+      parentId
+        ? db.issue.findUnique({
+            where: { id: parentId },
+            select: relationRefSelect,
+          })
+        : Promise.resolve(null),
+      db.issue.findMany({
+        where: { parentId: issueId },
+        select: relationRefSelect,
+        orderBy: { created: "asc" },
+      }),
+      db.issueRelation.findMany({
+        where: { issueId },
+        select: {
+          id: true,
+          type: true,
+          related: { select: relationRefSelect },
+        },
+        orderBy: { created: "asc" },
+      }),
+      db.issueRelation.findMany({
+        where: { relatedId: issueId },
+        select: { id: true, type: true, issue: { select: relationRefSelect } },
+        orderBy: { created: "asc" },
+      }),
+      parentId
+        ? db.issue.findMany({
+            where: { parentId, id: { not: issueId } },
+            select: relationRefSelect,
+            orderBy: { created: "asc" },
+          })
+        : Promise.resolve([]),
+      db.issueStatusEvent.findMany({
+        where: { issueId },
+        select: { toStatus: true, at: true },
+        orderBy: { at: "asc" },
+      }),
+    ]);
 
   const relations: IssueRelationRef[] = (
     await Promise.all([
@@ -867,14 +890,26 @@ async function loadIssueRelations(
     ])
   ).filter((r): r is IssueRelationRef => r !== null);
 
-  const [parent, children] = await Promise.all([
+  const toLinkedIssues = (rows: RelationRefRow[]) =>
+    Promise.all(rows.map(toLinkedIssue)).then((linked) =>
+      linked.filter((c): c is LinkedIssue => c !== null),
+    );
+  const [parent, children, siblings] = await Promise.all([
     parentRow ? toLinkedIssue(parentRow) : Promise.resolve(null),
-    Promise.all(childRows.map(toLinkedIssue)).then((rows) =>
-      rows.filter((c): c is LinkedIssue => c !== null),
-    ),
+    toLinkedIssues(childRows),
+    toLinkedIssues(siblingRows),
   ]);
 
-  return { parent, children, relations };
+  return {
+    parent,
+    children,
+    siblings,
+    statusEvents: events.map(({ toStatus, at }) => ({
+      status: toStatus,
+      at: at.getTime(),
+    })),
+    relations,
+  };
 }
 
 export async function getIssueById(id: string): Promise<IssueDetail | null> {

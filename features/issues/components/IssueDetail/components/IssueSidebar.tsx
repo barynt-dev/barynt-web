@@ -1,8 +1,10 @@
 "use client";
 
+import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Resizer } from "@/components/ui/layout/Resizer/Resizer";
+import { FIELD_ICONS } from "@/features/issues/field-icons";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
 import type { IssueDetail } from "@/types";
@@ -22,6 +24,7 @@ interface IssueSidebarProps {
    */
   defaultWidth?: number;
   onPatch: (patch: IssuePatch) => void;
+  children?: React.ReactNode;
 }
 
 /**
@@ -53,6 +56,7 @@ export function IssueSidebar({
   data,
   defaultWidth = DEFAULT_W,
   onPatch,
+  children,
 }: IssueSidebarProps) {
   const t = useTranslations();
   const [width, setWidth] = useState(defaultWidth);
@@ -91,39 +95,47 @@ export function IssueSidebar({
         // comes from the stylesheet file.
         style={{ "--detail-sidebar-w": `${width}px` } as React.CSSProperties}
       >
-        <IssueProperties
-          issue={issue}
-          data={data}
-          layout="aside"
-          visibleFields={visibleFields}
-          onPatch={onPatch}
-        />
-
-        {showProperties && <div className={styles.divider} />}
-
-        <IssuePlanning
-          issue={issue}
-          layout="aside"
-          visibleFields={visibleFields}
-          onPatch={onPatch}
-        />
-
-        {showPlanning && <div className={styles.divider} />}
-
-        {showLabels && (
+        {children ?? (
           <>
-            <IssueLabels
+            <IssueProperties
               issue={issue}
               data={data}
               layout="aside"
+              visibleFields={visibleFields}
               onPatch={onPatch}
             />
 
-            <div className={styles.divider} />
+            {showProperties && <div className={styles.divider} />}
+
+            <IssuePlanning
+              issue={issue}
+              layout="aside"
+              visibleFields={visibleFields}
+              onPatch={onPatch}
+            />
+
+            {showPlanning && <div className={styles.divider} />}
+
+            {showLabels && (
+              <>
+                <IssueLabels
+                  issue={issue}
+                  data={data}
+                  layout="aside"
+                  onPatch={onPatch}
+                />
+
+                <div className={styles.divider} />
+              </>
+            )}
+
+            <header className={styles.sectionHead}>
+              <Icon icon={FIELD_ICONS.details} width={15} aria-hidden="true" />
+              <h3 className={styles.sectionTitle}>{t("fields.details")}</h3>
+            </header>
+            <IssueMeta issue={issue} data={data} layout="aside" />
           </>
         )}
-
-        <IssueMeta issue={issue} data={data} layout="aside" />
       </aside>
     </>
   );

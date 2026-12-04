@@ -1,3 +1,4 @@
+@use "hold-to-edit" as hold;
 @use "breakpoints" as bp;
 
 /* The page scrolls as a whole; the toolbar stays on top. */
@@ -85,21 +86,6 @@
   .notPhone {
     display: none;
   }
-
-  /* Edit mode: the top bar gives way to the bar at the bottom. */
-  [data-editing] .toolbar {
-    display: none;
-  }
-
-  .page[data-editing] {
-    padding-top: 0.875rem;
-    padding-bottom: 0;
-  }
-
-  /* The floating plus ("add widget") sits above the bottom bar. */
-  :global(body):has(.phoneBar) {
-    --fab-lift: 4.25rem;
-  }
 }
 
 .hint {
@@ -110,42 +96,6 @@
     flex: 1 1 100%;
     order: 9;
   }
-}
-
-/* Unsaved changes: badge, discard, new view, save — like a changed view. */
-/* The phone's edit bar: cancel · unsaved · save ▾, pinned to the bottom. */
-.phoneBar {
-  display: none;
-
-  @include bp.phone {
-    position: sticky;
-    bottom: 0;
-    z-index: 4;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 1rem -1rem 0;
-    padding: 0.625rem 1rem calc(0.625rem + var(--safe-bottom, 0px));
-    border-top: 1px solid var(--outline-variant);
-    background: color-mix(in srgb, var(--primary) 6%, var(--surface));
-    box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.2);
-  }
-}
-
-/* "Unsaved" — the same badge as a changed board or list view
-   (`ViewSaveBar`). */
-.unsaved,
-.unsavedPhone {
-  display: inline-flex;
-  align-items: center;
-  height: 1.625rem;
-  padding: 0 0.625rem;
-  border-radius: var(--radius-pill);
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 /* "Customized" — your own arrangement, not the default. Same size as the
@@ -168,17 +118,6 @@
   }
 }
 
-.reset {
-  color: var(--tertiary);
-}
-
-.saveBar {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
 /* ── The grid ─────────────────────────────────────────────────────────────
    Square units: a row is as high as a column is wide. The column count
    follows the space the dashboard has (a container query), not the
@@ -192,6 +131,12 @@
      its widget and would touch it. */
   [data-editing] & {
     padding-top: 1.5rem;
+  }
+
+  /* Arranging for a phone: the container is as narrow as one, so the grid
+     takes the phone's columns. */
+  &[data-compact] {
+    max-width: 26rem;
   }
 }
 
@@ -415,6 +360,30 @@
   translate: -50% 0;
   border-radius: var(--radius-sm);
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+
+  /* Only for the widget under the pointer or focus (always without a
+     pointer), same as in the issue editor. */
+  .cell:has(:focus-visible) > & {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Touch leaves `:hover` stuck on the widget after a long press — only a
+     real pointer counts. */
+  @media (hover: hover) {
+    .cell:hover > & {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  @include bp.no-hover {
+    opacity: 1;
+    pointer-events: auto;
+  }
 
   & > * {
     --control-h: 1.875rem;
@@ -501,4 +470,26 @@
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
+}
+
+/* Holding a widget opens edit mode. */
+.cell {
+  @include hold.hold-to-edit;
+}
+
+/* ── Arranging on a phone ─────────────────────────────────────────────────
+   ✕, the arrows and the size switch crowd the widgets on a narrow screen.
+   A tap on a widget opens its settings, which have all three. */
+@include bp.phone {
+  .cell > :is(.remove, .moves, .sizes) {
+    display: none;
+  }
+}
+
+/* Where a widget pulled out of the "add widget" panel would land. */
+.dropSlot {
+  box-sizing: border-box;
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--primary) 6%, transparent);
 }

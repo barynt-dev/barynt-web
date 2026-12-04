@@ -237,7 +237,13 @@ export default async function SharedIssuePage({
                   </span>
                   <div className={styles.labelRow}>
                     {issue.labels.map((label) => (
-                      <Label key={label.id} color={label.color} size="sm">
+                      <Label
+                        key={label.id}
+                        color={label.color}
+                        size="sm"
+                        filled
+                        symbol="none"
+                      >
                         {label.name}
                       </Label>
                     ))}
