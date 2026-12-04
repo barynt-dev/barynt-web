@@ -120,7 +120,7 @@
   overflow: hidden;
 }
 
-/* The issue's own page while the add-widget panel is open. A panel on the
+/* The issue's own page or a dashboard while the add-widget panel is open. A panel on the
    left (from 900px, `useSideSpace`): the page moves aside by what the panel
    covers beyond the sidebar — a tablet's sidebar is a drawer, so all of it.
    A sheet from below (`useBottomSpace`): the page keeps that room free, so
@@ -134,7 +134,8 @@
     }
   }
 
-  :global(html[data-side-space]) .shell:has(:global([data-issue-page])) {
+  :global(html[data-side-space])
+    .shell:has(:global(:is([data-issue-page], [data-dashboard-page]))) {
     --nav-now: var(--sidebar-w, 14.5rem);
 
     &[data-nav-collapsed] {
@@ -151,7 +152,9 @@
   }
 }
 
-:global(html[data-bottom-space]) .shell:has(:global([data-issue-page])) .main {
+:global(html[data-bottom-space])
+  .shell:has(:global(:is([data-issue-page], [data-dashboard-page])))
+  .main {
   padding-bottom: var(--bottom-space);
 }
 

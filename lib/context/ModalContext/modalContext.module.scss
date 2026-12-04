@@ -121,6 +121,45 @@
   }
 }
 
+/* On the issue's own page and on a dashboard, which move aside for it
+   (`useSideSpace`, `appShell`): a widget's settings don't dim the page —
+   what they change stays in sight. Its edge carries the separation; a
+   click beside it still closes it. Below 900px the page doesn't move. */
+@media (min-width: 900px) {
+  :global(
+    html:is(
+      :has([data-issue-page]),
+      :has([data-dashboard-page]):not(:has([data-dock-overlay]))
+    )
+  ) {
+    .overlay.left {
+      background: transparent;
+    }
+
+    /* As wide as the add-widget panel can be here (`widgetPanel`). */
+    .comp.left {
+      max-width: var(--side-panel-max);
+    }
+
+    .comp.left > :global([data-panel]) {
+      box-shadow: 1rem 0 2.5rem -0.75rem rgb(0 0 0 / 0.5);
+    }
+  }
+}
+
+/* From 900px a widget's settings stand beside the page, which stays in
+   reach: a click there goes to the page, not to closing them (`Fertig`, ✕
+   or Escape do that). Another widget clicked swaps them (`useSideModals`). */
+@media (min-width: 900px) {
+  .overlay.left {
+    pointer-events: none;
+  }
+
+  .comp.left {
+    pointer-events: auto;
+  }
+}
+
 /* Beside an expanded issue window (`useSideSpace`): a card of the window's
    height on the dimming the window brings. A click beside it still closes
    it, as any panel's. */

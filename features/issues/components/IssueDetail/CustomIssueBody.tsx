@@ -99,7 +99,7 @@ import {
 } from "@/features/issues/issue-widgets";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
-import { useHasOpenModal, useModal } from "@/lib/context";
+import { useHasOpenModal, useModal, useSideModals } from "@/lib/context";
 import type { PMDoc } from "@/lib/richtext/types";
 import { ShortcutsPausedContext } from "@/lib/shortcuts/useShortcut";
 import { isClosedCategory } from "@/lib/status-category";
@@ -634,8 +634,15 @@ export function CustomIssueBody({
   }
 
   const { openModal } = useModal();
+  // A widget's settings beside the page: another widget clicked swaps them.
+  const side = useSideModals();
   const isPhone = useMediaQuery(PHONE_QUERY);
   const editing = controls.editing;
+  // Leaving edit mode (cancel, save) takes the settings beside the page
+  // with it: clicks reach the page past them, the edit bar's too.
+  useEffect(() => {
+    if (!editing) side.swap();
+  }, [editing, side]);
   const sizeItems = (sizes: IssueWidgetSize[]) =>
     sizes.map((size) => ({
       value: size,
@@ -654,7 +661,7 @@ export function CustomIssueBody({
   function openFieldSettings(field: IssueLayoutField) {
     const entry = fields.find((entry) => entry.field === field);
     if (!entry) return;
-    openModal(
+    side.open(
       ({ close }) => (
         <IssueWidgetSettings
           name={label(field)}
@@ -767,7 +774,7 @@ export function CustomIssueBody({
   function openGroupSettings(id: string) {
     const config = layout.propertyGroups?.[id];
     if (!config) return;
-    openModal(
+    side.open(
       ({ close }) => (
         <IssueWidgetSettings
           name={t("issueLayout.propertyGroup")}
@@ -938,7 +945,7 @@ export function CustomIssueBody({
 
   function openTabSettings(group: TabGroup) {
     const look = layout.tabLooks?.[group.id];
-    openModal(
+    side.open(
       ({ close }) => (
         <IssueWidgetSettings
           name={t("issueLayout.tabGroup")}
@@ -2369,7 +2376,10 @@ export function CustomIssueBody({
                   data-layout-cover
                   aria-label={t("issueLayout.settingsFor", { name })}
                   aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-                  onClick={() => openFieldSettings(field)}
+                  onClick={() => {
+                    side.swap();
+                    openFieldSettings(field);
+                  }}
                   onKeyDown={(event) => {
                     if (controls.pending) return;
                     const direction = (
@@ -2601,7 +2611,10 @@ export function CustomIssueBody({
         data-dividers={config.dividers}
         data-layout-dragging={drag?.groupId === id || undefined}
         onPointerDown={(event) => startFieldDrag(event, anchor, id)}
-        {...groupSurface(() => openGroupSettings(id))}
+        {...groupSurface(() => {
+          side.swap();
+          openGroupSettings(id);
+        })}
       >
         {/* While arranging, the group gets a line of its own above its
             members: the name drags it and opens its settings. */}
@@ -2613,7 +2626,10 @@ export function CustomIssueBody({
               data-layout-cover
               title={t("issueLayout.groupSettings")}
               aria-label={t("issueLayout.groupSettings")}
-              onClick={() => openGroupSettings(id)}
+              onClick={() => {
+                side.swap();
+                openGroupSettings(id);
+              }}
             >
               {config.icon && (
                 <Icon
@@ -2777,7 +2793,12 @@ export function CustomIssueBody({
             startFieldDrag(event, anchor, undefined, id);
         }}
         // A single tab has no bar, and with it no settings of its own.
-        {...(hasBar ? groupSurface(() => openTabSettings(group)) : undefined)}
+        {...(hasBar
+          ? groupSurface(() => {
+              side.swap();
+              openTabSettings(group);
+            })
+          : undefined)}
       >
         {/* The bar clicks like a widget: this layer lies under the tabs, which
             keep selecting and dragging. Gone during a drag, so the empty
@@ -2791,7 +2812,10 @@ export function CustomIssueBody({
             title={t("issueLayout.tabGroupSettings")}
             aria-label={t("issueLayout.tabGroupSettings")}
             disabled={controls.pending}
-            onClick={() => openTabSettings(group)}
+            onClick={() => {
+              side.swap();
+              openTabSettings(group);
+            }}
           />
         )}
         {hasBar && editing && !drag && !tabDrag && (

@@ -5,10 +5,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useSidePanelWidth } from "@/lib/utils/useSidePanelWidth";
 import { useSideSpace } from "@/lib/utils/useSideSpace";
 import styles from "./modalContext.module.scss";
 
@@ -115,6 +117,37 @@ export function useHasOpenModal() {
  */
 export function useModalDepth() {
   return useContext(StackCtx)?.length ?? 0;
+}
+
+/**
+ * Settings that stand beside the page (a widget's): the page stays in reach
+ * there, so a click on another part of it swaps them — `swap()` closes
+ * every one opened through here before the next opens. Opened from inside
+ * them (a group's member), they stack as usual.
+ */
+export function useSideModals() {
+  const { openModal, closeModal } = useModal();
+  const ids = useRef<string[]>([]);
+  // Stable, so leaving edit mode can close them from an effect.
+  const side = useMemo(
+    () => ({
+      open: (content: ModalContent, options?: ModalOptions) => {
+        const id = openModal(content, options);
+        ids.current.push(id);
+        return id;
+      },
+      /** Closes every one opened through here (also: edit mode ended). */
+      swap: () => {
+        for (const id of ids.current.splice(0).reverse())
+          closeModal(id, { silent: true });
+      },
+    }),
+    [openModal, closeModal],
+  );
+  // They belong to the page that opened them: leaving it (another tab, the
+  // board) takes them along.
+  useEffect(() => side.swap, [side]);
+  return side;
 }
 
 /** Where the topmost open modal sits, if one is open. */
@@ -256,26 +289,43 @@ function ModalFrame({
   const cx = (...names: (string | false)[]) => names.filter(Boolean).join(" ");
   // A side panel can be dragged wider or narrower at its inner edge.
   const side = placement === "left" || placement === "right";
-  const [dragW, setDragW] = useState<number | null>(null);
+  const [ownW, setOwnW] = useState<number | null>(null);
+  // On the left it stands where the add-widget panel does, as wide as it,
+  // whichever of them was dragged (`useSidePanelWidth`).
+  const [sharedW, setSharedW] = useSidePanelWidth();
+  const left = placement === "left";
+  const dragW = left ? sharedW : ownW;
+  const setDragW = left ? setSharedW : setOwnW;
   const clampW = (w: number) =>
     Math.round(
       Math.min(Math.max(w, 320), Math.min(960, window.innerWidth - 64)),
     );
-  const dragTo = (clientX: number) =>
+  const dragTo = (clientX: number) => {
+    const rect = panelRef.current?.getBoundingClientRect();
     setDragW(
-      clampW(placement === "left" ? clientX : window.innerWidth - clientX),
+      clampW(
+        placement === "left"
+          ? clientX - (rect?.left ?? 0)
+          : (rect?.right ?? window.innerWidth) - clientX,
+      ),
     );
+  };
 
   useEffect(() => {
     // Only step in if the content hasn't already focused something itself
     // (e.g. via `autoFocus` on the title field) — otherwise the panel focus
     // would immediately steal it back from the input.
     const panel = panelRef.current;
-    if (panel && !panel.contains(document.activeElement)) panel.focus();
+    if (panel && !panel.contains(document.activeElement))
+      panel.focus({ preventScroll: true });
 
     const trigger = modal.trigger;
     return () => {
-      if (trigger instanceof HTMLElement) trigger.focus();
+      // Without scrolling to it: the page may have moved on since (a widget
+      // further down clicked while settings stood beside it), and the focus
+      // coming back must not drag it back up.
+      if (trigger instanceof HTMLElement)
+        trigger.focus({ preventScroll: true });
     };
   }, [modal.trigger]);
 

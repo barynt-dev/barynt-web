@@ -41,10 +41,16 @@
     background: var(--surface-container-high);
   }
 }
-/* On the issue's own page, which moves aside for it or keeps room above a
-   sheet (`appShell`): no dimming, the page — what is being arranged — stays
-   in sight and in reach. */
-:global(html:has([data-issue-page])) {
+/* On the issue's own page and on a dashboard, which move aside for it or
+   keep room above a sheet (`appShell`): no dimming, the page — what is
+   being arranged — stays in sight and in reach. An issue window over the
+   dashboard keeps its own way (above). */
+:global(
+  html:is(
+    :has([data-issue-page]),
+    :has([data-dashboard-page]):not(:has([data-dock-overlay]))
+  )
+) {
   .overlay {
     pointer-events: none;
   }

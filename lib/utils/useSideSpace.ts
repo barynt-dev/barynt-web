@@ -37,8 +37,14 @@ export function useSideSpace(
       // settings it gave way to close) keeps the room, at its width.
       const previous = sideHolders.at(-1);
       if (previous) return previous.measure();
-      delete root.dataset.sideSpace;
-      root.style.removeProperty("--side-space");
+      // A frame later, and only if nothing took over: one panel swapped for
+      // another (a widget's settings for the next) keeps the room, so the
+      // page neither reflows nor loses its scroll on the way.
+      requestAnimationFrame(() => {
+        if (sideHolders.length) return;
+        delete root.dataset.sideSpace;
+        root.style.removeProperty("--side-space");
+      });
     };
   }, [ref, active]);
 }

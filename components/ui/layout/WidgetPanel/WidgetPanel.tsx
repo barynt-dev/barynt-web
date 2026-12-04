@@ -16,6 +16,7 @@ import {
   SHEET_QUERY,
   useMediaQuery,
 } from "@/lib/utils/useMediaQuery";
+import { useSidePanelWidth } from "@/lib/utils/useSidePanelWidth";
 import { useBottomSpace, useSideSpace } from "@/lib/utils/useSideSpace";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import styles from "./widgetPanel.module.scss";
@@ -102,9 +103,6 @@ interface Props {
   onDetailLeave?: () => void;
 }
 
-const MIN_WIDTH = 320;
-const START_WIDTH = 420;
-
 /**
  * "Add widget" as a modal panel in two steps. First the cards — a name and a
  * preview each, a search that works from the keyboard, the groups as tabs.
@@ -160,7 +158,8 @@ export function WidgetPanel({
   const [selected, setSelected] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
   const [flash, setFlash] = useState<string | null>(null);
-  const [width, setWidth] = useState(START_WIDTH);
+  // As wide as a widget's settings, which take its place (`useSidePanelWidth`).
+  const [width, setWidth] = useSidePanelWidth();
 
   // A fresh start each time it opens.
   useEffect(() => {
@@ -359,14 +358,8 @@ export function WidgetPanel({
 
   const resize = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    setWidth(
-      Math.round(
-        Math.min(
-          Math.max(event.clientX, MIN_WIDTH),
-          Math.min(760, window.innerWidth - 64),
-        ),
-      ),
-    );
+    const left = panelRef.current?.getBoundingClientRect().left ?? 0;
+    setWidth(event.clientX - left);
   };
 
   return createPortal(

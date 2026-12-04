@@ -30,7 +30,7 @@ import type { FilterLabelLookups } from "@/features/issues/components/Topbar/fil
 import { useOpenViewModal } from "@/features/views/useOpenViewModal";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import type { RangeKey } from "@/lib/buckets";
-import { useHasOpenModal, useModal } from "@/lib/context";
+import { useHasOpenModal, useModal, useSideModals } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { randomId } from "@/lib/utils/id";
 import { useHistory } from "@/lib/utils/useHistory";
@@ -265,8 +265,11 @@ export function Dashboard({
   const saveAsView = () =>
     openViewModal({ ...newView, initialLayout: "dashboard", widgets: draft });
 
-  const openSettings = (widget: WidgetModel) =>
-    openModal(
+  // Beside the dashboard: another widget clicked swaps the settings.
+  const side = useSideModals();
+  const openSettings = (widget: WidgetModel) => {
+    side.swap();
+    side.open(
       ({ close }) => (
         <WidgetSettings
           widget={widget}
@@ -286,13 +289,17 @@ export function Dashboard({
       ),
       isPhone ? { placement: "bottom" } : { placement: "left" },
     );
+  };
 
   const openGallery = () => setPanelOpen(true);
 
-  // Leaving edit mode takes the panel with it.
+  // Leaving edit mode (cancel, save) takes the panel and a widget's
+  // settings with it.
   useEffect(() => {
-    if (!editing) setPanelOpen(false);
-  }, [editing]);
+    if (editing) return;
+    setPanelOpen(false);
+    side.swap();
+  }, [editing, side]);
 
   /** A card of the panel: the widget goes to the end, into view — the panel
    *  keeps the focus, so the next one is one key away. */
@@ -425,7 +432,13 @@ export function Dashboard({
   ];
 
   return (
-    <div className={styles.page} data-editing={editing || undefined}>
+    <div
+      className={styles.page}
+      data-editing={editing || undefined}
+      // Moves aside for the add-widget panel instead of lying dimmed under
+      // it (`appShell`, `widgetPanel`), as an issue's page does.
+      data-dashboard-page
+    >
       <DashboardWidgetPanel
         open={editing && panelOpen}
         onClose={() => setPanelOpen(false)}
