@@ -29,21 +29,6 @@
   --detail-bg: var(--surface-container-low);
 }
 
-/* The side panel's header ends on the same line as the bar beside it
-   (the sidebar's brand row, the page's `Topbar`): a 2.875rem row, the
-   1.625rem buttons centered in it. A phone has no bar beside it, the
-   dialog fills the screen. */
-.detail:not(.expanded) {
-  --modal-head-pt: 0.625rem;
-  --modal-head-pb: 0.625rem;
-
-  /* `initial` unsets them — `Modal`'s own defaults apply again. */
-  @include bp.phone {
-    --modal-head-pt: initial;
-    --modal-head-pb: initial;
-  }
-}
-
 /* Expanded: a large dialog instead of a side panel. */
 .expanded {
   --issue-dialog-width: 90rem;
@@ -92,100 +77,6 @@
   min-height: 0;
 }
 
-/* Sits fixed above the scrolling columns — like the topbar above the list
-   and board. The top and bottom edges match, so the page lines up in the
-   same place as its neighbors. */
-.pageHeader {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2.8125rem;
-  padding: 0 0.75rem 0 0.5rem;
-  border-top: 1px solid var(--outline-variant);
-  border-bottom: 1px solid var(--outline-variant);
-}
-
-/* The back arrow. A link, not a button: it leads to a place, and it should
-   be possible to open that in a new tab too. */
-.back {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: var(--radius-sm);
-  color: var(--on-surface-variant);
-  transition:
-    background 0.12s,
-    color 0.12s;
-
-  &:hover {
-    background: var(--surface-container-high);
-    color: var(--on-surface);
-  }
-}
-
-/* ---------- Breadcrumb path ---------- */
-
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4375rem;
-  min-width: 0;
-  padding: 0.1875rem 0.4375rem;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-base);
-  color: var(--on-surface-variant);
-  transition:
-    background 0.12s,
-    color 0.12s;
-
-  &:hover {
-    background: var(--surface-container-high);
-    color: var(--on-surface);
-  }
-}
-
-/* Project names can be long — the breadcrumb path shouldn't crowd out the
-   actions on the right. */
-.crumbText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.crumbSep {
-  flex: none;
-  color: var(--outline-variant);
-}
-
-/* The last step isn't a link — it's the page you're already on. */
-.crumbCurrent {
-  flex: none;
-  padding: 0 0.1875rem;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  letter-spacing: 0.04em;
-  color: var(--on-surface);
-}
-
-.pageActions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-left: auto;
-  padding-left: 0.5rem;
-}
-
 /* On the page there's no modal width to keep the text short: the padding
    grows along with it, until the content settles at `--detail-content-w`
    and sits centered — the same calculation as in the panel (`.body`). */
@@ -214,7 +105,7 @@
     --detail-pad-x: clamp(2rem, 2vw, 3rem);
   }
 
-  :is(.expanded, .page) :is(.split, .issueLayoutBar, .pageHeader) {
+  :is(.expanded, .page) :is(.split, .issueLayoutBar) {
     --text-xxs: 0.6875rem;
     --text-xs: 0.75rem;
     --text-sm: 0.8125rem;
@@ -277,58 +168,6 @@
   inset-block: 0;
   left: 0;
   z-index: 2;
-}
-
-/* ---------- Header ---------- */
-
-/* Prev/next — no gap between the two, so they read as one stepper instead
-   of two unrelated buttons (`ModalHeader`'s own `gap: 0.5rem` already
-   separates this from the reference next to it). */
-.navArrows {
-  display: flex;
-}
-
-.ref {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  letter-spacing: 0.04em;
-  color: var(--outline);
-}
-
-/* The link to the full page. An `<a>`, so Cmd-click opens a new tab — it
-   should still look like its neighbors though, so it uses the dimensions
-   of a ghost button in `sm` and the same hover overlay instead of its own
-   hover color. */
-.headerLink {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 1.625rem;
-  height: 1.625rem;
-  border-radius: var(--radius-sm);
-  color: var(--on-background);
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--on-background);
-    opacity: 0;
-    transition: opacity 0.12s;
-  }
-
-  &:hover::after {
-    opacity: var(--opacity-hover);
-  }
-  &:focus-visible::after {
-    opacity: var(--opacity-focus);
-  }
-  &:active::after {
-    opacity: var(--opacity-active);
-  }
 }
 
 /* ---------- Single column: side panel ---------- */
@@ -2358,12 +2197,6 @@
     padding: 1.25rem var(--detail-pad-x) 2rem;
   }
 
-  /* The breadcrumb path steps back behind the actions: the identifier
-     stays, the project name gives way when space gets tight. */
-  .crumbText {
-    max-width: 22vw;
-  }
-
   /* There's no room for two columns here — the attributes slide below the
      content, and scrolling then happens as a whole. */
   .split {
@@ -2406,24 +2239,6 @@
     max-width: 100%;
     border-left: none !important;
   }
-}
-
-/* Issue key and, next to it, the title — the bar stays pinned above the
-   scrolling content, so what you're looking at is always named. */
-.headTitle {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--on-surface);
-}
-
-.headBack {
-  flex: none;
-  margin-left: -0.375rem;
 }
 
 /* The attributes as a list: name on the left, value on the right, every row

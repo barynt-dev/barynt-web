@@ -865,6 +865,11 @@
     "exampleWhy_progress": "Only shows with sub-issues.",
     "exampleWhy_countdown": "Only shows with a due date."
   },
+  "issueSwitcher": {
+    "open": "Switch issue",
+    "search": "Search by ID or title",
+    "empty": "No matching issues"
+  },
   "issueLayout": {
     "show": "Show",
     "show_always": "Always",
@@ -1178,18 +1183,30 @@
     "comments": "{count, plural, =0 {Comments} one {# comment} other {# comments}}",
     "noComments": "No comments yet.",
     "footer": "Publicly shared, read-only excerpt of this issue.",
-    "trigger": "Share public link",
+    "trigger": "Share issue…",
+    "menu": "Share",
+    "internalLink": "Internal link",
+    "copyInternal": "Copy internal link",
+    "copyPublic": "Copy public link",
+    "copyButton": "Copy",
+    "copiedButton": "Copied",
+    "peopleTitle": "Share with people",
+    "peopleAction": "Share with people…",
+    "publicToggle": "Public access",
+    "publicActive": "Read-only for anyone with the link.",
+    "externalHint": "Turn on the link to share externally.",
+    "socialChannels": "Share on social platforms and by email",
+    "emailChannel": "Email",
+    "publicLinkOff": "Turn on the public link before sending it by email.",
     "modalTitle": "Public link",
-    "modalDesc": "Anyone with the link sees the title, description, status, priority, type, assignee, labels and comments — no login.",
-    "enable": "Create link",
-    "disable": "Turn off sharing",
     "actionFailed": "That didn't work. Please try again.",
-    "withMemberTitle": "Share with a workspace member",
+    "withMemberDescription": "The person receives a notification with the internal link. Their existing access permissions still apply.",
+    "recipientNoAccess": "This person does not have access to the project.",
     "withMemberPlaceholder": "Choose a person",
     "withMemberMessagePlaceholder": "Message (optional)",
     "withMemberSend": "Share",
     "withMemberSent": "Shared",
-    "byEmailTitle": "Share by email",
+    "byEmailTitle": "Send the public link by email",
     "byEmailPlaceholder": "Email address",
     "byEmailSend": "Send",
     "byEmailSent": "Sent",
@@ -1288,7 +1305,8 @@
   "toast": {
     "issueCreated": "Issue created",
     "copiedId": "{id} copied",
-    "copiedLink": "Link copied"
+    "copiedLink": "Link copied",
+    "copyFailed": "Couldn't copy to the clipboard"
   },
   "issues": {
     "detailProperties": "Properties",

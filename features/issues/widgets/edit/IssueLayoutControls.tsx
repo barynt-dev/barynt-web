@@ -254,8 +254,10 @@ export type IssueLayoutControls = ReturnType<typeof useIssueLayout>;
 /** The way into edit mode, next to the issue's other header actions. */
 export function IssueLayoutEditButton({
   controls,
+  labelClassName,
 }: {
   controls: IssueLayoutControls;
+  labelClassName?: string;
 }) {
   const t = useTranslations("issueLayout");
   if (!controls.layout || controls.editing) return null;
@@ -267,7 +269,9 @@ export function IssueLayoutEditButton({
       aria-label={t("edit")}
       title={t("edit")}
       onClick={controls.start}
-    />
+    >
+      {labelClassName && <span className={labelClassName}>{t("edit")}</span>}
+    </Button>
   );
 }
 

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  type IssueNavigationScope,
+  issueNavigation,
+} from "@/features/issues/navigation/issue-switcher";
 import type { IssueComposerData } from "@/features/issues/types";
 import {
   IssueDetailMissing,
@@ -12,6 +16,7 @@ interface IssueDetailProps {
   /** Internal id or reference of the form "PREFIX-123". */
   issueRef: string;
   data: IssueComposerData;
+  navigationScope: IssueNavigationScope;
   onClose: () => void;
   /**
    * Whether the view is shown as a large dialog instead of a side panel.
@@ -36,6 +41,7 @@ interface IssueDetailProps {
 export function IssueDetail({
   issueRef,
   data,
+  navigationScope,
   onClose,
   isExpanded = false,
   onToggleExpanded,
@@ -44,22 +50,33 @@ export function IssueDetail({
     useIssueDetail({ issueRef, data, onDeleted: onClose });
 
   if (!issue) {
+    const navigation = issueNavigation(navigationScope, issueRef, false);
     // `isLoading` is also true here (a confirmed miss turns it off first —
     // see `useIssueDetail`), so this is only ever the very first load: once
     // an issue has shown at all, `issue` stays populated with the previous
     // one while a later switch loads, and `IssueDetailView` shows that
     // instead of dropping back to this skeleton.
     return isMissing ? (
-      <IssueDetailMissing isExpanded={isExpanded} onClose={onClose} />
+      <IssueDetailMissing
+        isExpanded={isExpanded}
+        onClose={onClose}
+        navigation={navigation}
+      />
     ) : (
-      <IssueDetailSkeleton isExpanded={isExpanded} onClose={onClose} />
+      <IssueDetailSkeleton
+        isExpanded={isExpanded}
+        onClose={onClose}
+        navigation={navigation}
+      />
     );
   }
 
   return (
     <IssueDetailView
       issue={issue}
+      issueRef={issueRef}
       data={data}
+      navigationScope={navigationScope}
       onClose={onClose}
       onToggleExpanded={onToggleExpanded}
       isExpanded={isExpanded}

@@ -48,6 +48,7 @@ export function mapIssue(
       source: ContentSource;
     }[];
     shareToken?: string | null;
+    shareTokenExpiresAt?: Date | null;
   },
   // For `reactedByMe` — whoever isn't logged in (there are no public calls
   // here, but the type stays honest) sees no reaction as their own.
@@ -83,7 +84,11 @@ export function mapIssue(
       reactions: groupReactions(c.reactions, viewerId),
       source: c.source,
     })),
-    shareUrl: i.shareToken ? issueShareUrl(i.shareToken) : null,
+    shareUrl:
+      i.shareToken &&
+      (!i.shareTokenExpiresAt || i.shareTokenExpiresAt > new Date())
+        ? issueShareUrl(i.shareToken)
+        : null,
   };
 }
 

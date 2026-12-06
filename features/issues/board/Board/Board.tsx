@@ -7,7 +7,11 @@ import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { BoardColumn } from "@/features/issues/board/BoardColumn/BoardColumn";
 import { BoardColumnSwitcher } from "@/features/issues/board/BoardColumnSwitcher/BoardColumnSwitcher";
 import type { ViewGroupsPatch } from "@/features/issues/data/actions";
-import { useIssueOpen } from "@/features/issues/navigation/issue-links";
+import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
+import {
+  switchIssuePanel,
+  useIssueOpen,
+} from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData, IssueLookups } from "@/features/issues/types";
 import { GroupIcon } from "@/features/issues/views/GroupIcon/GroupIcon";
 import {
@@ -319,6 +323,11 @@ export function Board({
     groups.map((g) => board.getColumnIssues(g.id, lane?.id)),
   );
 
+  // Follow each visible column from top to bottom, including its open lanes.
+  const navigationIssues = groups.flatMap((_, column) =>
+    grid.flatMap((lane) => lane[column]),
+  );
+
   // The column heads' height, for the lane titles to stick right below
   // them (`--lane-heads-h`, `board.module.scss`). Measured: it changes with
   // the font size and whatever the heads hold.
@@ -563,15 +572,6 @@ export function Board({
 
   const focus = (issue: IssueDetail) => {
     setFocusedId(issue.id);
-    // A panel already open stays live-synced to the cursor — Linear's
-    // "peek": j/k move through issues while the preview updates
-    // immediately, no separate Enter needed for each one. Safe against the
-    // toggle-closes-on-second-click behavior in `openPanel`: movement
-    // always lands on a *different* issue than the one already open.
-    // (Arrow keys can't reach here while a panel is open — see the
-    // shortcut bindings below — so this only ever fires from j/k once
-    // the panel is up.)
-    if (issueOpen.openIssue) issueOpen.openPanel(identifier(issue));
     // One frame later: the row this replaces might not have existed at
     // this scroll position yet (e.g. jumping columns).
     requestAnimationFrame(() => {
@@ -684,15 +684,12 @@ export function Board({
     issueOpen.open(identifier(grid[pos.lane][pos.col][pos.row]));
   };
 
-  // j/k always move the board cursor, even with a panel open — that's the
-  // "peek" navigation in `focus()` above. Arrow keys do the same, but only
-  // while no panel is open: with one open, arrows belong to it (scrolling,
-  // picker focus, etc.) instead of hijacking the board cursor underneath.
+  // Once an issue is open, its topbar owns sequential navigation.
   const noPanelOpen = !hasOpenModal && !issueOpen.openIssue;
   useShortcut("down", () => move(0, 1), { enabled: noPanelOpen });
-  useShortcut("j", () => move(0, 1), { enabled: !hasOpenModal });
+  useShortcut("j", () => move(0, 1), { enabled: noPanelOpen });
   useShortcut("up", () => move(0, -1), { enabled: noPanelOpen });
-  useShortcut("k", () => move(0, -1), { enabled: !hasOpenModal });
+  useShortcut("k", () => move(0, -1), { enabled: noPanelOpen });
   useShortcut("right", () => move(1, 0), { enabled: noPanelOpen });
   useShortcut("left", () => move(-1, 0), { enabled: noPanelOpen });
   // Disabled once a panel is open, same as the arrows above — otherwise
@@ -898,6 +895,25 @@ export function Board({
           )
         )}
       </div>
+      <IssuePeek
+        data={composer}
+        issues={
+          issueOpen.openIssue
+            ? navigationIssues.map((issue) => ({
+                identifier: identifier(issue),
+                title: issue.title,
+              }))
+            : []
+        }
+        onSwitch={(next) => {
+          const issue = navigationIssues.find(
+            (issue) => identifier(issue) === next,
+          );
+          if (!issue) return;
+          switchIssuePanel(next);
+          focus(issue);
+        }}
+      />
     </div>
   );
 }

@@ -8,7 +8,6 @@ import {
   getMyIssuesViewPreference,
   getWorkspaceIssues,
 } from "@/features/issues/data/queries";
-import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
 import {
   groupKeyFromParam,
   laneKeyFromParam,
@@ -77,8 +76,6 @@ export default async function WorkspaceBoardPage({
           collapsedLanes={groups.collapsedLanes}
         />
       </BoardUnlessPhone>
-      {/* Opens the clicked issue as a side panel (`?issue=` in the URL). */}
-      <IssuePeek data={composer} />
     </>
   );
 }

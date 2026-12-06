@@ -9,8 +9,10 @@ import {
   closeIssuePanel,
   ISSUE_PARAM,
   issuePath,
+  switchIssuePanel,
 } from "@/features/issues/navigation/issue-links";
 import { rememberIssueOrigin } from "@/features/issues/navigation/issue-origin";
+import type { IssueSwitchOption } from "@/features/issues/navigation/issue-switcher";
 import { recordIssueOpened } from "@/features/issues/navigation/recent-issues";
 import type { IssueComposerData } from "@/features/issues/types";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -31,6 +33,8 @@ const EXPANDED_KEY = "issue-detail-expanded";
 
 interface IssuePeekProps {
   data: IssueComposerData;
+  issues: readonly IssueSwitchOption[];
+  onSwitch?: (identifier: string) => void;
 }
 
 /**
@@ -48,7 +52,11 @@ interface IssuePeekProps {
  * content narrows accordingly. The route there is a portal; the contexts
  * still follow this spot in the React tree.
  */
-export function IssuePeek({ data }: IssuePeekProps) {
+export function IssuePeek({
+  data,
+  issues,
+  onSwitch = switchIssuePanel,
+}: IssuePeekProps) {
   const t = useTranslations();
   const searchParams = useSearchParams();
   const { node } = useDock();
@@ -93,6 +101,7 @@ export function IssuePeek({ data }: IssuePeekProps) {
       <IssueDetail
         issueRef={issueRef}
         data={data}
+        navigationScope={{ options: issues, select: onSwitch }}
         onClose={closeIssuePanel}
         isExpanded={isExpanded}
         onToggleExpanded={() => setExpanded(!isExpanded)}

@@ -18,6 +18,8 @@ interface PopoverProps {
   width?: number;
   maxWidth?: number;
   offset?: number;
+  /** Keeps a popup inside its owning modal for assistive technology. */
+  portalRoot?: HTMLElement | null;
   /**
    * What the menu is about (the field's name) — the title of its page when it
    * takes over a bottom sheet. Falls back to the trigger's `aria-label`.
@@ -51,6 +53,7 @@ export function Popover({
   maxWidth,
   offset = 6,
   title,
+  portalRoot,
 }: PopoverProps) {
   const t = useTranslations("filters");
   const ref = useRef<HTMLDivElement>(null);
@@ -226,6 +229,6 @@ export function Popover({
     >
       {children}
     </div>,
-    document.body,
+    portalRoot ?? document.body,
   );
 }

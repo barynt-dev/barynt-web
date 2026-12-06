@@ -41,6 +41,14 @@ export function closeIssuePanel() {
   );
 }
 
+/** Replaces the open peek in place. Its issue loads independently of the view. */
+export function switchIssuePanel(identifier: string) {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get(ISSUE_PARAM) === identifier) return;
+  url.searchParams.set(ISSUE_PARAM, identifier);
+  window.history.replaceState(null, "", url);
+}
+
 /**
  * Whether the browser should handle this click itself: Ctrl/Cmd (new tab),
  * Shift (new window), Alt (save target), or any button other than the left

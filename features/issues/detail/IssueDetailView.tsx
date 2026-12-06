@@ -1,25 +1,22 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Fragment, useEffect, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
-import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { Modal } from "@/components/ui/layout/Modal/Modal";
 import { Resizer } from "@/components/ui/layout/Resizer/Resizer";
+import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import {
-  issuePath,
-  useIssueOpen,
-} from "@/features/issues/navigation/issue-links";
+  type IssueNavigationScope,
+  issueNavigation,
+} from "@/features/issues/navigation/issue-switcher";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
-import { getPathname } from "@/i18n/navigation";
-import type { Locale } from "@/i18n/routing";
 import { useHasOpenModal } from "@/lib/context";
 import type { PMDoc } from "@/lib/richtext/types";
 import { dispatchShortcut, useShortcut } from "@/lib/shortcuts/useShortcut";
-import { useUI } from "@/lib/ui-store";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
 import { CustomIssueBody } from "../widgets/CustomIssueBody";
@@ -35,10 +32,13 @@ import { IssueDescription } from "./components/IssueDescription";
 import {
   IssueActionsMenu,
   OpenPageButton,
+  useIssueClipboard,
 } from "./components/IssueDetailActions";
 import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
+import { IssueTopbar } from "./components/IssueTopbar";
+import topbarStyles from "./components/issueTopbar.module.scss";
 import { ComposerSlotProvider } from "./composerSlot";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
@@ -153,8 +153,7 @@ function isRovable(active: Element | null): active is HTMLElement {
  * yet to preserve. Once there's actual multi-line text, Up goes back to
  * being the cursor's, same as the description once editing.
  *
- * Doesn't touch j/k, which live in Board.tsx/ListView.tsx and move the
- * *board's* cursor, not DOM focus — the two systems don't overlap.
+ * The separate j/k bindings change the open issue without moving field focus.
  *
  * Exported: `IssueDetailPageView` (the standalone `/issue/[ref]` page)
  * shares this same field set and wants the exact same roving behavior —
@@ -212,54 +211,16 @@ export function useFieldNav(hasOpenModal: boolean) {
   }, [hasOpenModal]);
 }
 
-/**
- * Previous/next in the header — not wired to any list of their own here.
- * They fire the same "k"/"j" the board and list already bind
- * (`dispatchShortcut`), which is what actually knows the surrounding order
- * and keeps this same panel in sync as the cursor moves. Present in every
- * state (loading, missing, loaded) since none of that depends on the
- * issue that's currently showing.
- */
-function NavArrows() {
-  const t = useTranslations();
-  return (
-    <span className={styles.navArrows}>
-      <Button
-        variant="ghost"
-        size="sm"
-        icon={<Icon icon="lucide:chevron-up" width={15} />}
-        aria-label={t("actions.previousIssue")}
-        title={t("actions.previousIssue")}
-        onClick={() => dispatchShortcut("k")}
-      />
-      <Button
-        variant="ghost"
-        size="sm"
-        icon={<Icon icon="lucide:chevron-down" width={15} />}
-        aria-label={t("actions.nextIssue")}
-        title={t("actions.nextIssue")}
-        onClick={() => dispatchShortcut("j")}
-      />
-    </span>
-  );
-}
-
-/**
- * What leads the header. A phone has the whole screen for the detail, so
- * there's a back button — and no prev/next arrows (they steer the board's
- * cursor, which isn't on screen).
- */
-function HeaderLeading({ onClose }: { onClose: () => void }) {
-  const t = useTranslations();
-  const isPhone = useMediaQuery(PHONE_QUERY);
-  if (!isPhone) return <NavArrows />;
+function CloseIssueButton({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("actions");
   return (
     <Button
+      type="button"
       variant="ghost"
-      size="md"
-      className={styles.headBack}
-      icon={<Icon icon="lucide:chevron-left" width={22} />}
-      aria-label={t("issues.back")}
+      size="sm"
+      icon={<Icon icon="lucide:x" aria-hidden="true" />}
+      aria-label={t("close")}
+      title={t("close")}
       onClick={onClose}
     />
   );
@@ -267,7 +228,9 @@ function HeaderLeading({ onClose }: { onClose: () => void }) {
 
 interface IssueDetailViewProps {
   issue: IssueDetail;
+  issueRef: string;
   data: IssueComposerData;
+  navigationScope: IssueNavigationScope;
   onClose: () => void;
   /**
    * Toggles between side panel and large dialog. Missing wherever there's
@@ -278,9 +241,7 @@ interface IssueDetailViewProps {
   /**
    * A different issue is loading behind the scenes — `issue` is still the
    * previous one. Shows a dimmed overlay over the content instead of
-   * swapping to the skeleton, so switching (prev/next, or j/k on the board
-   * or list underneath) doesn't collapse and re-expand the modal for
-   * every step.
+   * swapping to the skeleton, so switching issues keeps the shell in place.
    */
   isLoading?: boolean;
   onPatch: (patch: IssuePatch) => void;
@@ -293,7 +254,9 @@ interface IssueDetailViewProps {
 /** Pure rendering — everything that writes comes in as a callback. */
 export function IssueDetailView({
   issue,
+  issueRef,
   data,
+  navigationScope,
   onClose,
   onToggleExpanded,
   isLoading = false,
@@ -324,37 +287,30 @@ export function IssueDetailView({
   const showAttachments = visibleFields.has("attachments");
 
   const hasOpenModal = useHasOpenModal();
-  const { toast } = useUI();
-  const locale = useLocale() as Locale;
   const { openFullPage } = useIssueOpen(data.workspaceId);
   useFieldNav(hasOpenModal);
 
-  // Mirrors Linear's own bindings — a bare click target for either doesn't
-  // exist anywhere in the UI, only these two shortcuts.
-  useShortcut(
-    "mod+.",
-    () => {
-      navigator.clipboard.writeText(identifier);
-      toast(t("toast.copiedId", { id: identifier }));
-    },
-    { enabled: !hasOpenModal, allowInEditable: true },
+  const navigation = issueNavigation(
+    navigationScope,
+    issueRef === issue.id ? identifier : issueRef,
+    layoutControls.editing,
   );
-  useShortcut(
-    // Physically Cmd/Ctrl+Shift+"," — but Shift turns "," into "<" in
-    // `KeyboardEvent.key` (confirmed against a real browser), same
-    // situation as "?" in `ShortcutsHelpTrigger`. The badge for this stays
-    // the plain "," people actually look for (`shortcutGroups`).
-    "mod+shift+<",
-    () => {
-      const path = getPathname({
-        href: issuePath(data.workspaceId, identifier),
-        locale,
-      });
-      navigator.clipboard.writeText(`${window.location.origin}${path}`);
-      toast(t("toast.copiedLink"));
-    },
-    { enabled: !hasOpenModal, allowInEditable: true },
-  );
+  useShortcut("k", () => navigation.previous?.(), {
+    enabled: !!navigation.previous && !hasOpenModal,
+  });
+  useShortcut("j", () => navigation.next?.(), {
+    enabled: !!navigation.next && !hasOpenModal,
+  });
+
+  const clipboard = useIssueClipboard(data.workspaceId, identifier);
+  useShortcut("mod+.", clipboard.copyId, {
+    enabled: !hasOpenModal,
+    allowInEditable: true,
+  });
+  useShortcut("mod+shift+<", clipboard.copyLink, {
+    enabled: !hasOpenModal,
+    allowInEditable: true,
+  });
 
   // Same target as `OpenPageButton`, just from the keyboard — leaves the
   // panel/dialog behind for the full page (its URL carries no `?issue=`,
@@ -376,64 +332,69 @@ export function IssueDetailView({
       width={isPanel ? panelWidth : undefined}
       className={shellClass(isExpanded && !isPhone)}
     >
-      <ModalHeader
-        leading={<HeaderLeading onClose={onClose} />}
-        title={
-          <>
-            <span className={styles.ref}>{identifier}</span>
-            {isPhone && <span className={styles.headTitle}>{issue.title}</span>}
-          </>
+      <IssueTopbar
+        mode={isPanel ? "panel" : "dialog"}
+        identifier={identifier}
+        onCopyId={clipboard.copyId}
+        project={project}
+        back={
+          isPhone ? { label: t("issues.back"), onClick: onClose } : undefined
         }
-        actions={
-          <>
-            {onToggleExpanded && !isPhone && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={
-                  <Icon
-                    icon={
-                      isExpanded ? "lucide:minimize-2" : "lucide:maximize-2"
-                    }
-                    width={15}
-                  />
-                }
-                aria-label={t(
-                  isExpanded ? "actions.collapse" : "actions.expand",
-                )}
-                title={t(isExpanded ? "actions.collapse" : "actions.expand")}
-                onClick={onToggleExpanded}
-              />
-            )}
-            {/* Both the panel and the dialog sit over something else — from
-                here, the button leads to the page that stands on its own. */}
-            {!isPhone && (
+        navigation={navigation}
+        viewActions={
+          !isPhone && (
+            <>
+              {onToggleExpanded && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  icon={
+                    <Icon
+                      icon={
+                        isExpanded ? "lucide:panel-right" : "lucide:app-window"
+                      }
+                      aria-hidden="true"
+                    />
+                  }
+                  aria-label={t(
+                    isExpanded ? "actions.collapse" : "actions.expand",
+                  )}
+                  title={t(isExpanded ? "actions.collapse" : "actions.expand")}
+                  onClick={onToggleExpanded}
+                />
+              )}
               <OpenPageButton
                 workspaceId={data.workspaceId}
                 identifier={identifier}
               />
-            )}
-            <IssueLayoutEditButton controls={layoutControls} />
-            <IssueActionsMenu
-              onDelete={onDelete}
-              canDelete={issue.access.canDelete}
-              share={
-                issue.access.canShare
-                  ? {
-                      issueId: issue.id,
-                      shareUrl: issue.shareUrl,
-                      members: data.members,
-                      me: data.me,
-                    }
-                  : undefined
-              }
-            />
-          </>
+            </>
+          )
         }
-        // The back button is the way out on a phone.
-        onClose={isPhone ? undefined : onClose}
-        closeLabel={t("actions.close")}
-      />
+      >
+        <IssueLayoutEditButton
+          controls={layoutControls}
+          labelClassName={topbarStyles.label}
+        />
+        <IssueActionsMenu
+          key={issue.id}
+          identifier={identifier}
+          clipboard={clipboard}
+          onDelete={onDelete}
+          canDelete={issue.access.canDelete}
+          share={
+            issue.access.canShare
+              ? {
+                  issueId: issue.id,
+                  shareUrl: issue.shareUrl,
+                  members: data.members,
+                  me: data.me,
+                }
+              : undefined
+          }
+        />
+        {!isPhone && <CloseIssueButton onClose={onClose} />}
+      </IssueTopbar>
 
       {/* Wraps whichever layout below so a loading switch has something to
           overlay without disturbing that layout's own flex sizing (the
@@ -603,8 +564,10 @@ function IssueBodySkeleton({ isPanel }: { isPanel: boolean }) {
 export function IssueDetailSkeleton({
   isExpanded = false,
   onClose,
+  navigation,
 }: {
   isExpanded?: boolean;
+  navigation: ReturnType<typeof issueNavigation>;
   onClose: () => void;
 }) {
   const t = useTranslations();
@@ -618,12 +581,16 @@ export function IssueDetailSkeleton({
       className={shellClass(isExpanded && !isPhone)}
       aria-busy="true"
     >
-      <ModalHeader
-        leading={<HeaderLeading onClose={onClose} />}
-        title={<span className={styles.ref}>…</span>}
-        onClose={isPhone ? undefined : onClose}
-        closeLabel={t("actions.close")}
-      />
+      <IssueTopbar
+        mode={isPanel ? "panel" : "dialog"}
+        identifier="…"
+        back={
+          isPhone ? { label: t("issues.back"), onClick: onClose } : undefined
+        }
+        navigation={navigation}
+      >
+        {!isPhone && <CloseIssueButton onClose={onClose} />}
+      </IssueTopbar>
       <IssueBodySkeleton isPanel={isPanel} />
     </Modal>
   );
@@ -636,8 +603,10 @@ export function IssueDetailSkeleton({
 export function IssueDetailMissing({
   isExpanded = false,
   onClose,
+  navigation,
 }: {
   isExpanded?: boolean;
+  navigation: ReturnType<typeof issueNavigation>;
   onClose: () => void;
 }) {
   const t = useTranslations();
@@ -650,12 +619,16 @@ export function IssueDetailMissing({
       width={isPanel ? PANEL_DEFAULT_W : undefined}
       className={shellClass(isExpanded && !isPhone)}
     >
-      <ModalHeader
-        leading={<HeaderLeading onClose={onClose} />}
-        title={<span className={styles.ref}>—</span>}
-        onClose={isPhone ? undefined : onClose}
-        closeLabel={t("actions.close")}
-      />
+      <IssueTopbar
+        mode={isPanel ? "panel" : "dialog"}
+        identifier="—"
+        back={
+          isPhone ? { label: t("issues.back"), onClick: onClose } : undefined
+        }
+        navigation={navigation}
+      >
+        {!isPhone && <CloseIssueButton onClose={onClose} />}
+      </IssueTopbar>
       <div className={styles.missing}>
         <EmptyState
           icon={<Icon icon="lucide:file-question" width={32} />}

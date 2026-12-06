@@ -865,6 +865,11 @@
     "exampleWhy_progress": "Erscheint nur mit Unteraufgaben.",
     "exampleWhy_countdown": "Erscheint nur mit Fälligkeitsdatum."
   },
+  "issueSwitcher": {
+    "open": "Issue wechseln",
+    "search": "Nach Kennung oder Titel suchen",
+    "empty": "Keine passenden Issues"
+  },
   "issueLayout": {
     "show": "Anzeigen",
     "show_always": "Immer",
@@ -1178,18 +1183,30 @@
     "comments": "{count, plural, =0 {Kommentare} one {# Kommentar} other {# Kommentare}}",
     "noComments": "Noch keine Kommentare.",
     "footer": "Öffentlich geteilter, nur lesbarer Auszug dieser Aufgabe.",
-    "trigger": "Öffentlichen Link teilen",
+    "trigger": "Issue teilen…",
+    "menu": "Teilen",
+    "internalLink": "Interner Link",
+    "copyInternal": "Internen Link kopieren",
+    "copyPublic": "Öffentlichen Link kopieren",
+    "copyButton": "Kopieren",
+    "copiedButton": "Kopiert",
+    "peopleTitle": "Mit Personen teilen",
+    "peopleAction": "Mit Personen teilen…",
+    "publicToggle": "Öffentlicher Zugriff",
+    "publicActive": "Schreibgeschützt für alle mit dem Link.",
+    "externalHint": "Aktiviere den Link zum externen Teilen.",
+    "socialChannels": "Teilen über soziale Netzwerke und E-Mail",
+    "emailChannel": "E-Mail",
+    "publicLinkOff": "Aktiviere den öffentlichen Link, um ihn per E-Mail zu senden.",
     "modalTitle": "Öffentlicher Link",
-    "modalDesc": "Wer den Link kennt, sieht Titel, Beschreibung, Status, Priorität, Typ, Zuständigkeit, Labels und Kommentare — ohne Login.",
-    "enable": "Link erstellen",
-    "disable": "Teilen ausschalten",
     "actionFailed": "Das hat nicht geklappt. Bitte erneut versuchen.",
-    "withMemberTitle": "Mit Workspace-Mitglied teilen",
+    "withMemberDescription": "Die Person erhält eine Benachrichtigung mit dem internen Link. Ihre bestehenden Zugriffsrechte gelten weiter.",
+    "recipientNoAccess": "Diese Person hat keinen Zugriff auf das Projekt.",
     "withMemberPlaceholder": "Person auswählen",
     "withMemberMessagePlaceholder": "Nachricht (optional)",
     "withMemberSend": "Teilen",
     "withMemberSent": "Geteilt",
-    "byEmailTitle": "Per E-Mail teilen",
+    "byEmailTitle": "Öffentlichen Link per E-Mail senden",
     "byEmailPlaceholder": "E-Mail-Adresse",
     "byEmailSend": "Senden",
     "byEmailSent": "Gesendet",
@@ -1288,7 +1305,8 @@
   "toast": {
     "issueCreated": "Aufgabe erstellt",
     "copiedId": "{id} kopiert",
-    "copiedLink": "Link kopiert"
+    "copiedLink": "Link kopiert",
+    "copyFailed": "Kopieren fehlgeschlagen"
   },
   "issues": {
     "detailProperties": "Eigenschaften",

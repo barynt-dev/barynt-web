@@ -2,7 +2,6 @@ import { notFound, redirect } from "next/navigation";
 import { DashboardLoader } from "@/features/dashboard/components/DashboardLoader/DashboardLoader";
 import { Board } from "@/features/issues/board/Board/Board";
 import { getIssuesByProject } from "@/features/issues/data/queries";
-import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
 import { ListView } from "@/features/issues/list/ListView/ListView";
 import {
   groupKeyFromParam,
@@ -180,8 +179,6 @@ export default async function SavedViewPage({
       ) : (
         list
       )}
-      {/* Opens the clicked issue as a side panel (`?issue=` in the URL). */}
-      <IssuePeek data={composer} />
     </>
   );
 }

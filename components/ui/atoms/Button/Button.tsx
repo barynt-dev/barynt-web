@@ -4,6 +4,7 @@ type ButtonVariant = "primary" | "elevated" | "ghost" | "outline" | "text";
 type ButtonSize = "sm" | "md" | "lg";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  ref?: React.Ref<HTMLButtonElement>;
   variant?: ButtonVariant;
   size?: ButtonSize;
   full?: boolean;

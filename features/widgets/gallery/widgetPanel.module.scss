@@ -42,7 +42,8 @@
   /* Its head on one line with the window's: the modal header's height
      (a 2rem button) and colour. */
   .head {
-    padding-block: 0.5625rem;
+    min-height: calc(var(--issue-dialog-header-h) - 1px);
+    padding-block: 0.25rem;
     background: var(--surface-container-high);
   }
 }

@@ -38,6 +38,11 @@ export default async function InboxPage({
     getIssueComposerData(),
   ]);
   if (!composer) notFound();
+  const issues = new Map(
+    notifications.flatMap(({ issue }) =>
+      issue ? [[issue.identifier, issue] as const] : [],
+    ),
+  );
 
   return (
     <>
@@ -48,7 +53,7 @@ export default async function InboxPage({
         statuses={statuses}
       />
       {/* Opens the clicked issue as a side panel (`?issue=` in the URL). */}
-      <IssuePeek data={composer} />
+      <IssuePeek data={composer} issues={[...issues.values()]} />
     </>
   );
 }

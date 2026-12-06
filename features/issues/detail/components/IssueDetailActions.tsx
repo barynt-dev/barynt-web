@@ -1,20 +1,33 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
+import { Popover } from "@/components/ui/atoms/Popover/Popover";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
+import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
+import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import {
   isBrowserClick,
   issuePath,
   useIssueOpen,
 } from "@/features/issues/navigation/issue-links";
-import { Link } from "@/i18n/navigation";
+import { getPathname, Link } from "@/i18n/navigation";
+import type { Locale } from "@/i18n/routing";
 import { useModal } from "@/lib/context";
+import { useUI } from "@/lib/ui-store";
 import type { User } from "@/types";
-import styles from "../issueDetail.module.scss";
-import { ShareIssueModal } from "./ShareIssueModal";
+import { IssueSharePanel } from "./IssueSharePanel";
+import styles from "./issueTopbar.module.scss";
+import { ShareIssueModal, type ShareIssueView } from "./ShareIssueModal";
 
 interface OpenPageButtonProps {
   workspaceId: string;
@@ -29,7 +42,7 @@ interface OpenPageButtonProps {
  *
  * A link, not a button: the `href` keeps middle click and "open link in new
  * tab" working untouched; only the plain left click is taken over
- * (`openFullPage`). Appearance and dimensions come from `.headerLink` — the
+ * (`openFullPage`). Appearance and dimensions come from the topbar — the
  * same as the ghost buttons next to it.
  */
 export function OpenPageButton({
@@ -43,7 +56,7 @@ export function OpenPageButton({
   return (
     <Link
       href={issuePath(workspaceId, identifier)}
-      className={styles.headerLink}
+      className={styles.link}
       onClick={(event) => {
         if (isBrowserClick(event)) return;
         event.preventDefault();
@@ -52,7 +65,7 @@ export function OpenPageButton({
       aria-label={label}
       title={label}
     >
-      <Icon icon="lucide:external-link" width={15} aria-hidden="true" />
+      <Icon icon="lucide:maximize-2" aria-hidden="true" />
     </Link>
   );
 }
@@ -67,45 +80,142 @@ interface ShareOptions {
 }
 
 interface IssueActionsMenuProps {
+  identifier: string;
+  clipboard: ReturnType<typeof useIssueClipboard>;
   onDelete: () => void;
   /** `issue.access.canDelete` — without `issue.delete.any`/`.own` there is no delete entry. */
   canDelete: boolean;
-  /**
-   * Adds "share the public link": opens the dialog for enabling/disabling the
-   * public read-only link. Leave out without `issue.share.manage` — the entry
-   * then doesn't exist at all.
-   */
+  /** Available with `issue.share.manage`. */
   share?: ShareOptions;
 }
 
-/**
- * The "…" menu in the header.
- *
- * The link to the full page used to be an entry here — it's now its own
- * button next to it (`OpenPageButton`), and having the same action twice in
- * the same row would just be noise.
- *
- * Entries: sharing the public link (with `share`) and delete (with
- * `canDelete`). Without either the menu would be left with nothing in it, so
- * it isn't rendered at all in that case.
- */
+/** The menu and the keyboard shortcuts copy the same canonical issue link. */
+export function useIssueClipboard(workspaceId: string, identifier: string) {
+  const locale = useLocale() as Locale;
+  const t = useTranslations("toast");
+  const { toast } = useUI();
+
+  const copy = async (value: string, message: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast(message);
+    } catch {
+      toast(t("copyFailed"));
+    }
+  };
+
+  const getLink = () => {
+    const path = getPathname({
+      href: issuePath(workspaceId, identifier),
+      locale,
+    });
+    return new URL(path, window.location.origin).href;
+  };
+
+  return {
+    getLink,
+    copyId: () => copy(identifier, t("copiedId", { id: identifier })),
+    copyLink: () => copy(getLink(), t("copiedLink")),
+  };
+}
+
+function IssueShareMenu({
+  children,
+  onVisibilityChange,
+}: {
+  children: (close: () => void) => ReactNode;
+  onVisibilityChange: (visible: boolean) => void;
+}) {
+  const t = useTranslations("share");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const label = t("menu");
+
+  // Use the rendered trigger as the source of truth for the overflow entry.
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    if (!button) return;
+    const syncVisibility = () => {
+      const visible = button.getClientRects().length > 0;
+      onVisibilityChange(visible);
+      if (!visible) setOpen(false);
+    };
+    syncVisibility();
+    const observer = new ResizeObserver(syncVisibility);
+    observer.observe(button);
+    return () => observer.disconnect();
+  }, [onVisibilityChange]);
+
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+
+  return (
+    <>
+      <Button
+        ref={trigger}
+        type="button"
+        variant="ghost"
+        size="sm"
+        data-low-priority
+        icon={<Icon icon="lucide:share-2" aria-hidden="true" />}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={label}
+        onClick={() => setOpen(!open)}
+      />
+      <Popover
+        anchorRef={trigger}
+        portalRoot={trigger.current?.closest<HTMLElement>(
+          '[role="dialog"][aria-modal="true"]',
+        )}
+        open={open}
+        onClose={close}
+        align="end"
+        width={448}
+        title={label}
+      >
+        {open && children(close)}
+      </Popover>
+    </>
+  );
+}
+
 export function IssueActionsMenu({
+  identifier,
+  clipboard,
   onDelete,
   canDelete,
   share,
 }: IssueActionsMenuProps) {
   const t = useTranslations();
   const { openModal } = useModal();
-
-  if (!canDelete && !share) return null;
+  const serverShareUrl = share?.shareUrl ?? null;
+  const [shareUrl, setShareUrl] = useState(serverShareUrl);
+  const [shareButtonVisible, setShareButtonVisible] = useState(false);
+  useEffect(() => {
+    setShareUrl(serverShareUrl);
+  }, [serverShareUrl]);
 
   const items = [
-    ...(share
+    {
+      value: "copyLink",
+      label: t("actions.copyLink"),
+      icon: <Icon icon="lucide:link" width={15} />,
+    },
+    {
+      value: "copyId",
+      label: t("issueWidgets.copyId", { id: identifier }),
+      icon: <Icon icon="lucide:copy" width={15} />,
+    },
+    ...(!shareButtonVisible
       ? [
           {
             value: "share",
             label: t("share.trigger"),
-            icon: <Icon icon="lucide:link" width={15} />,
+            icon: <Icon icon="lucide:share-2" width={15} />,
           },
         ]
       : []),
@@ -120,45 +230,103 @@ export function IssueActionsMenu({
       : []),
   ];
 
-  const openShare = () => {
+  const openShare = (view: ShareIssueView, url: string | null = null) => {
     if (!share) return;
-    openModal(({ close }) => (
-      <ShareIssueModal
-        issueId={share.issueId}
-        shareUrl={share.shareUrl}
-        members={share.members}
-        me={share.me}
-        close={close}
-      />
-    ));
+    openModal(
+      ({ close }) => (
+        <ShareIssueModal
+          issueId={share.issueId}
+          shareUrl={url}
+          members={share.members}
+          me={share.me}
+          close={close}
+          view={view}
+          onShareUrlChange={setShareUrl}
+        />
+      ),
+      {
+        label: t(
+          view === "people" ? "share.peopleTitle" : "share.byEmailTitle",
+        ),
+      },
+    );
+  };
+
+  const sharePanel = (close: () => void, floating: boolean) => (
+    <IssueSharePanel
+      internalUrl={clipboard.getLink()}
+      issueId={share?.issueId}
+      shareUrl={shareUrl}
+      onShareUrlChange={setShareUrl}
+      onClose={floating ? close : undefined}
+      onPeople={
+        share?.members.some((member) => member.id !== share.me.id)
+          ? () => {
+              close();
+              openShare("people");
+            }
+          : undefined
+      }
+      onEmail={
+        share
+          ? (url) => {
+              close();
+              openShare("email", url);
+            }
+          : undefined
+      }
+    />
+  );
+
+  const openShareOverview = () => {
+    openModal(
+      ({ close }) => (
+        <Modal width={480}>
+          <ModalHeader
+            title={t("share.menu")}
+            onClose={close}
+            closeLabel={t("actions.close")}
+          />
+          <ModalBody>{sharePanel(close, false)}</ModalBody>
+        </Modal>
+      ),
+      { label: t("share.menu") },
+    );
   };
 
   return (
-    <InlinePicker
-      width={260}
-      align="end"
-      trigger={
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon icon="lucide:more-horizontal" width={16} />}
-          aria-label={t("actions.moreActions")}
-          title={t("actions.moreActions")}
-        />
-      }
-    >
-      {(close) => (
-        <SelectMenu
-          items={items}
-          value={null}
-          onPick={(value) => {
-            close();
-            if (value === "share") openShare();
-            else if (value === "delete") onDelete();
-          }}
-          onClose={close}
-        />
-      )}
-    </InlinePicker>
+    <div className={styles.issueActions}>
+      <IssueShareMenu onVisibilityChange={setShareButtonVisible}>
+        {(close) => sharePanel(close, true)}
+      </IssueShareMenu>
+      <InlinePicker
+        width={260}
+        align="end"
+        trigger={
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon icon="lucide:more-horizontal" width={16} />}
+            aria-label={t("actions.moreActions")}
+            title={t("actions.moreActions")}
+          />
+        }
+      >
+        {(close) => (
+          <SelectMenu
+            items={items}
+            value={null}
+            onPick={(value) => {
+              close();
+              if (value === "copyLink") void clipboard.copyLink();
+              else if (value === "copyId") void clipboard.copyId();
+              else if (value === "share") openShareOverview();
+              else if (value === "delete") onDelete();
+            }}
+            onClose={close}
+          />
+        )}
+      </InlinePicker>
+    </div>
   );
 }

@@ -9,13 +9,10 @@ import { CopyField } from "@/components/ui/atoms/CopyField/CopyField";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
-import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { ModalFooter } from "@/components/ui/layout/Modal/components/ModalFooter";
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import {
-  disableIssueShare,
-  enableIssueShare,
   shareIssueByEmail,
   shareIssueWithMember,
 } from "@/features/issues/data/actions";
@@ -24,6 +21,8 @@ import { fullName } from "@/lib/utils/string";
 import type { User } from "@/types";
 import styles from "./shareIssueModal.module.scss";
 
+export type ShareIssueView = "people" | "email";
+
 interface Props {
   issueId: string;
   /** Ready-made URL from the server — `null` while sharing is off. */
@@ -31,22 +30,18 @@ interface Props {
   /** Workspace-wide, like the assignee field — excluding the current user. */
   members: User[];
   me: { id: string };
+  view: ShareIssueView;
+  onShareUrlChange: (url: string | null) => void;
   close: () => void;
 }
 
-/**
- * Enable/disable the public read-only link — deliberately just the link
- * part of the Jira model this is based on, without its Slack tab (not
- * requested). Additionally, two direct routes that don't require passing
- * the link along yourself: to a member (in-app + optionally mail,
- * `shareIssueWithMember`) or to any address (`shareIssueByEmail`, always
- * sends the public link, silently enabling it first if needed).
- */
 export function ShareIssueModal({
   issueId,
   shareUrl: initial,
   members,
   me,
+  view,
+  onShareUrlChange,
   close,
 }: Props) {
   const t = useTranslations();
@@ -64,22 +59,13 @@ export function ShareIssueModal({
 
   const pickableMembers = members.filter((m) => m.id !== me.id);
   const selectedMember = pickableMembers.find((m) => m.id === memberId);
+  const title = t(
+    view === "people" ? "share.peopleTitle" : "share.byEmailTitle",
+  );
 
-  const toggleLink = (checked: boolean) => {
-    setError("");
-    startTransition(async () => {
-      try {
-        if (checked) {
-          const result = await enableIssueShare(issueId);
-          setShareUrl(result.url);
-        } else {
-          await disableIssueShare(issueId);
-          setShareUrl(null);
-        }
-      } catch {
-        setError(t("share.actionFailed"));
-      }
-    });
+  const updateShareUrl = (url: string | null) => {
+    setShareUrl(url);
+    onShareUrlChange(url);
   };
 
   const sendToMember = () => {
@@ -87,7 +73,15 @@ export function ShareIssueModal({
     setError("");
     startTransition(async () => {
       try {
-        await shareIssueWithMember(issueId, memberId, memberMessage);
+        const result = await shareIssueWithMember(
+          issueId,
+          memberId,
+          memberMessage,
+        );
+        if ("error" in result) {
+          setError(t("share.recipientNoAccess"));
+          return;
+        }
         setMemberSent(true);
         setMemberId(null);
         setMemberMessage("");
@@ -99,23 +93,32 @@ export function ShareIssueModal({
   };
 
   const sendByEmail = () => {
-    if (!email || isPending) return;
+    if (!email || !shareUrl || isPending) return;
     if (!isValidEmail(email)) {
       setError(t("share.invalidEmail"));
       return;
     }
     setError("");
     startTransition(async () => {
-      const result = await shareIssueByEmail(issueId, email, emailMessage);
-      if ("error" in result) {
-        setError(t("share.invalidEmail"));
-        return;
+      try {
+        const result = await shareIssueByEmail(issueId, email, emailMessage);
+        if ("error" in result) {
+          if (result.error === "public-link-off") {
+            updateShareUrl(null);
+            setError(t("share.publicLinkOff"));
+          } else {
+            setError(t("share.invalidEmail"));
+          }
+          return;
+        }
+        updateShareUrl(result.url);
+        setEmailSent(true);
+        setEmail("");
+        setEmailMessage("");
+        window.setTimeout(() => setEmailSent(false), 2000);
+      } catch {
+        setError(t("share.actionFailed"));
       }
-      setShareUrl(result.url);
-      setEmailSent(true);
-      setEmail("");
-      setEmailMessage("");
-      window.setTimeout(() => setEmailSent(false), 2000);
     });
   };
 
@@ -125,7 +128,7 @@ export function ShareIssueModal({
         leading={
           <Icon icon="lucide:link" width={16} className={styles.headerIcon} />
         }
-        title={t("share.modalTitle")}
+        title={title}
         onClose={close}
         closeLabel={t("actions.close")}
       />
@@ -138,33 +141,17 @@ export function ShareIssueModal({
           </p>
         )}
 
-        <div className={styles.row}>
-          <span className={styles.rowIcon}>
-            <Icon icon="lucide:globe-2" width={16} />
-          </span>
-          <p className={styles.rowText}>{t("share.modalDesc")}</p>
-          <Switch
-            checked={shareUrl !== null}
-            onChange={toggleLink}
-            disabled={isPending}
-            label={t("share.enable")}
-            labelHidden
-          />
-        </div>
-
-        {shareUrl && (
+        {view === "email" && shareUrl && (
           <CopyField
             value={shareUrl}
-            copyLabel={t("members.inviteLinkCopy")}
-            copiedLabel={t("members.inviteLinkCopied")}
+            copyLabel={t("share.copyPublic")}
+            copiedLabel={t("toast.copiedLink")}
           />
         )}
 
-        {pickableMembers.length > 0 && (
+        {view === "people" && pickableMembers.length > 0 && (
           <div className={styles.section}>
-            <span className={styles.sectionLabel}>
-              {t("share.withMemberTitle")}
-            </span>
+            <p className={styles.rowText}>{t("share.withMemberDescription")}</p>
             <div className={styles.sectionRow}>
               <InlinePicker
                 width={240}
@@ -220,31 +207,32 @@ export function ShareIssueModal({
           </div>
         )}
 
-        <div className={styles.section}>
-          <span className={styles.sectionLabel}>{t("share.byEmailTitle")}</span>
-          <div className={styles.sectionRow}>
+        {view === "email" && shareUrl && (
+          <div className={styles.section}>
+            <div className={styles.sectionRow}>
+              <Input
+                size="sm"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder={t("share.byEmailPlaceholder")}
+              />
+              <Button
+                variant="elevated"
+                size="sm"
+                disabled={!email || isPending}
+                onClick={sendByEmail}
+              >
+                {emailSent ? t("share.byEmailSent") : t("share.byEmailSend")}
+              </Button>
+            </div>
             <Input
               size="sm"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder={t("share.byEmailPlaceholder")}
+              value={emailMessage}
+              onChange={(e) => setEmailMessage(e.target.value)}
+              placeholder={t("share.withMemberMessagePlaceholder")}
             />
-            <Button
-              variant="elevated"
-              size="sm"
-              disabled={!email || isPending}
-              onClick={sendByEmail}
-            >
-              {emailSent ? t("share.byEmailSent") : t("share.byEmailSend")}
-            </Button>
           </div>
-          <Input
-            size="sm"
-            value={emailMessage}
-            onChange={(e) => setEmailMessage(e.target.value)}
-            placeholder={t("share.withMemberMessagePlaceholder")}
-          />
-        </div>
+        )}
       </ModalBody>
 
       <ModalFooter>

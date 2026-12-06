@@ -24,6 +24,9 @@ import type { TableSort } from "@/components/ui/layout/Table/useTableSort";
 import { updateBehavior } from "@/features/account/actions";
 import { rankBetween } from "@/features/issues/board/rank";
 import { reorderIssue, updateIssue } from "@/features/issues/data/actions";
+import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
+import { AssigneePicker } from "@/features/issues/editor/AssigneePicker/AssigneePicker";
+import { IssueTitleField } from "@/features/issues/editor/IssueTitleField/IssueTitleField";
 import {
   ESTIMATE_UNIT_ABBR,
   formatEstimateValue,
@@ -41,7 +44,10 @@ import {
   UNSIZED_LIST_COLUMNS,
 } from "@/features/issues/list/list-columns";
 import { setListColumnsControl } from "@/features/issues/list/list-columns-control";
-import { useIssueOpen } from "@/features/issues/navigation/issue-links";
+import {
+  switchIssuePanel,
+  useIssueOpen,
+} from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData } from "@/features/issues/types";
 import {
   type GroupKey,
@@ -53,8 +59,6 @@ import {
 import { orderGroups } from "@/features/issues/views/group-order";
 import { isGroupHidden } from "@/features/issues/views/hidden-groups";
 import { type SortKey, sortByKey } from "@/features/issues/views/sort";
-import { AssigneePicker } from "@/features/issues/editor/AssigneePicker/AssigneePicker";
-import { IssueTitleField } from "@/features/issues/editor/IssueTitleField/IssueTitleField";
 import {
   type DetailFieldKey,
   visibleDetailFields,
@@ -298,15 +302,6 @@ export function ListView({
 
   const focusRow = (issue: IssueDetail) => {
     setFocusedId(issue.id);
-    // A panel already open stays live-synced to the cursor — Linear's
-    // "peek": j/k move through issues while the preview updates
-    // immediately, no separate Enter needed for each one. Safe against the
-    // toggle-closes-on-second-click behavior in `openPanel`: movement
-    // always lands on a *different* issue than the one already open.
-    // (Arrow keys can't reach here while a panel is open — see the
-    // shortcut bindings below — so this only ever fires from j/k once
-    // the panel is up.)
-    if (openIssue) issueOpen.openPanel(identifier(issue));
     requestAnimationFrame(() => {
       containerRef.current
         ?.querySelector(`[data-row-key="${CSS.escape(issue.id)}"]`)
@@ -337,15 +332,12 @@ export function ListView({
     if (row) issueOpen.open(identifier(row));
   };
 
-  // j/k always move the row cursor, even with a panel open — that's the
-  // "peek" navigation in `focusRow()` above. Arrow keys do the same, but
-  // only while no panel is open: with one open, arrows belong to it
-  // instead of hijacking the row cursor underneath.
+  // Once an issue is open, its topbar owns sequential navigation.
   const noPanelOpen = !hasOpenModal && !openIssue;
   useShortcut("down", () => moveFocus(1), { enabled: noPanelOpen });
-  useShortcut("j", () => moveFocus(1), { enabled: !hasOpenModal });
+  useShortcut("j", () => moveFocus(1), { enabled: noPanelOpen });
   useShortcut("up", () => moveFocus(-1), { enabled: noPanelOpen });
-  useShortcut("k", () => moveFocus(-1), { enabled: !hasOpenModal });
+  useShortcut("k", () => moveFocus(-1), { enabled: noPanelOpen });
   // Disabled once a panel is open, same as up/down above — otherwise
   // Enter on a field inside it (a picker button, the description preview)
   // would also fire this: `openPanel` toggle-closes on the issue that's
@@ -823,6 +815,23 @@ export function ListView({
             title={emptyTitle ?? t("empty.noIssues")}
           />
         }
+      />
+      <IssuePeek
+        data={composer}
+        issues={
+          openIssue
+            ? flatRows.map((issue) => ({
+                identifier: identifier(issue),
+                title: issue.title,
+              }))
+            : []
+        }
+        onSwitch={(next) => {
+          const issue = flatRows.find((issue) => identifier(issue) === next);
+          if (!issue) return;
+          switchIssuePanel(next);
+          focusRow(issue);
+        }}
       />
     </div>
   );

@@ -38,6 +38,7 @@ import { recordStatusEvent } from "@/lib/issue-status-events";
 import { sendIssueShareLinkEmail } from "@/lib/mail";
 import { notify } from "@/lib/notify";
 import {
+  can,
   currentUserId,
   hasPermission,
   PermissionError,
@@ -1106,20 +1107,6 @@ export async function deleteIssue(id: string) {
   });
 }
 
-/** New token + the metadata `/share/[token]` displays about the current link
- *  (who, when, until when) — in one place, so `enableIssueShare` and the
- *  silent enabling from `shareIssueByEmail` don't drift apart. */
-function newShareTokenData(actorId: string, now: Date) {
-  return {
-    shareToken: newIssueShareToken(),
-    shareTokenCreatedAt: now,
-    shareTokenCreatedById: actorId,
-    shareTokenExpiresAt: new Date(
-      now.getTime() + ISSUE_SHARE_LINK_DAYS * 24 * 60 * 60 * 1000,
-    ),
-  };
-}
-
 /**
  * Enables an issue's public read-only link and generates (or renews) the
  * token. Anyone who knows the link sees title, description, status/
@@ -1134,7 +1121,15 @@ export async function enableIssueShare(
     projectId: issue.projectId,
   });
 
-  const data = newShareTokenData(actorId, new Date());
+  const now = new Date();
+  const data = {
+    shareToken: newIssueShareToken(),
+    shareTokenCreatedAt: now,
+    shareTokenCreatedById: actorId,
+    shareTokenExpiresAt: new Date(
+      now.getTime() + ISSUE_SHARE_LINK_DAYS * 24 * 60 * 60 * 1000,
+    ),
+  };
   await db.issue.update({ where: { id }, data });
 
   await recordIssueAudit("issue.shared", id, issue, actorId);
@@ -1173,18 +1168,20 @@ export async function disableIssueShare(id: string): Promise<{ ok: true }> {
  * Notifies a workspace member about this issue — in-app and, if the person
  * has it enabled, by mail (`lib/notify`, "issueShared" event). Unlike the
  * public link, this needs no token: the person sees the issue through their
- * own, entirely normal permission, just like with a mention — if they lack
- * it, they hit the same access barrier on opening as with any other mention.
+ * existing project access.
  */
 export async function shareIssueWithMember(
   id: string,
   userId: string,
   message?: string,
-): Promise<{ ok: true }> {
+): Promise<{ ok: true } | { error: "recipient-no-access" }> {
   const issue = await issueContext(id);
   const actorId = await requirePermission("issue.share.manage", {
     projectId: issue.projectId,
   });
+  if (!(await can(userId, "project.view", { projectId: issue.projectId }))) {
+    return { error: "recipient-no-access" };
+  }
 
   await notify({
     userId,
@@ -1200,17 +1197,16 @@ export async function shareIssueWithMember(
 }
 
 /**
- * Sends the public read-only link by mail to any address — unlike
- * `shareIssueWithMember`, no account in the system, hence via the
- * `/share/[token]` route instead of the internal issue page. If sharing is
- * still off, sending it enables it at the same time (the same token as the
- * explicit "create link") — a mail with a dead link would be pointless.
+ * Emails an existing public link. Enabling or renewing the link is a
+ * separate action.
  */
 export async function shareIssueByEmail(
   id: string,
   email: string,
   message?: string,
-): Promise<{ ok: true; url: string } | { error: string }> {
+): Promise<
+  { ok: true; url: string } | { error: "invalid-email" | "public-link-off" }
+> {
   const issue = await issueContext(id);
   const actorId = await requirePermission("issue.share.manage", {
     projectId: issue.projectId,
@@ -1219,22 +1215,13 @@ export async function shareIssueByEmail(
   const to = email.trim().toLowerCase();
   if (!isValidEmail(to)) return { error: "invalid-email" };
 
-  const now = new Date();
-  let token: string;
   if (
-    issue.shareToken &&
-    (!issue.shareTokenExpiresAt || issue.shareTokenExpiresAt > now)
+    !issue.shareToken ||
+    (issue.shareTokenExpiresAt && issue.shareTokenExpiresAt <= new Date())
   ) {
-    token = issue.shareToken;
-  } else {
-    const data = newShareTokenData(actorId, now);
-    token = data.shareToken;
-    await db.issue.update({ where: { id }, data });
-    await recordIssueAudit("issue.shared", id, issue, actorId);
-    await revalidate();
+    return { error: "public-link-off" };
   }
-
-  const url = issueShareUrl(token);
+  const url = issueShareUrl(issue.shareToken);
 
   await sendIssueShareLinkEmail({
     to,

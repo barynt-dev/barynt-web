@@ -6,7 +6,6 @@ import {
   getIssueViewGroups,
   getIssueViewPreference,
 } from "@/features/issues/data/queries";
-import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
 import { ListView } from "@/features/issues/list/ListView/ListView";
 import { groupKeyFromParam } from "@/features/issues/views/group";
 import { sortKeyFromParam } from "@/features/issues/views/sort";
@@ -62,8 +61,6 @@ export default async function ListPage({
         columns={groups.columns}
         onColumnsChange={setIssueListColumns.bind(null, project.id)}
       />
-      {/* Opens the clicked issue as a side panel (`?issue=` in the URL). */}
-      <IssuePeek data={composer} />
     </>
   );
 }

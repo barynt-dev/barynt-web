@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   addComment,
   deleteIssue,
@@ -73,6 +73,8 @@ export function useIssueDetail({
   const [isLoading, setIsLoading] = useState(!initialIssue);
   const [, startTransition] = useTransition();
   const issue = fetched ?? initialIssue ?? null;
+  const activeRef = useRef(issueRef);
+  activeRef.current = issueRef;
 
   const endpoint = useCallback(
     (ref: string) =>
@@ -126,9 +128,9 @@ export function useIssueDetail({
   const reload = useCallback(async () => {
     if (!issue) return;
     const fresh = await load(issue.id);
-    if (fresh) setFetched(fresh);
+    if (fresh && activeRef.current === issueRef) setFetched(fresh);
     router.refresh();
-  }, [issue, load, router]);
+  }, [issue, issueRef, load, router]);
 
   const patch = (patch: IssuePatch) => {
     if (!issue) return;

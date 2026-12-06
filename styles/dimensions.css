@@ -48,6 +48,7 @@
   /* The expanded issue window and a panel beside it (`useSideSpace`): the
      window's height, centred; the edge and the gap between the two. */
   --side-inset-y: max(2rem, calc((100dvh - 57.5rem) / 2));
+  --issue-dialog-header-h: 2.875rem;
   --side-edge: 2rem;
   --side-gap: 1.25rem;
   /* How wide the panel beside the window may get: narrower on a smaller
@@ -71,6 +72,12 @@
 @media (min-width: 1600px) {
   :root {
     --side-inset-y: max(clamp(2rem, 4dvh, 4rem), calc((100dvh - 82rem) / 2));
+  }
+}
+
+@media (min-width: 2200px) {
+  :root {
+    --issue-dialog-header-h: 3.125rem;
   }
 }
 
