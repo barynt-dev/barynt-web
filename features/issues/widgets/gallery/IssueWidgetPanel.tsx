@@ -11,7 +11,10 @@ import {
 } from "@/features/issues/widgets/model/issue-layout";
 import { defaultIssueRowView } from "@/features/issues/widgets/model/issue-widgets";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
-import { type PanelDrag, WidgetPanel } from "@/features/widgets/gallery/WidgetPanel";
+import {
+  type PanelDrag,
+  WidgetPanel,
+} from "@/features/widgets/gallery/WidgetPanel";
 import type { IssueDetail } from "@/types";
 import type { IncomingIssueWidget } from "../edit/issueWidgetDrop";
 import { IssueWidgetDetail, issueWidgetAdding } from "./IssueWidgetDetail";
@@ -78,6 +81,7 @@ export function IssueWidgetPanel({
       open={open}
       onClose={onClose}
       title={t("issueLayout.restore")}
+      className={styles.panel}
       groups={GROUPS.map((id) => ({
         id,
         label: t(`issueWidgets.group_${id}`),
@@ -105,6 +109,7 @@ export function IssueWidgetPanel({
         return (
           <span
             className={styles.frame}
+            data-gallery
             data-size={entry.initialSize}
             data-narrow={
               issueLayoutFieldKind(field) === "property" || undefined

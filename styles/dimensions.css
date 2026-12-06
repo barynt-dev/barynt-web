@@ -68,6 +68,12 @@
   --opacity-active: 0.2;
 }
 
+@media (min-width: 1600px) {
+  :root {
+    --side-inset-y: max(clamp(2rem, 4dvh, 4rem), calc((100dvh - 82rem) / 2));
+  }
+}
+
 /* Finger instead of mouse: everything that sizes itself through these
    tokens (Input, SegmentedControl, TabBar, table rows …) grows to the
    touch minimum. Components with their own fixed heights opt in via

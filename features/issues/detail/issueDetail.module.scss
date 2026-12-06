@@ -17,9 +17,7 @@
      page, reclaim their shadow. */
   --modal-shadow: none;
   --detail-pad-x: 1.75rem;
-  /* Starting width of the attributes sidebar. Dragging overrides it
-     inline — `DEFAULT_W` in `components/IssueSidebar.tsx` holds the same
-     value. */
+  /* Starting width of the attributes sidebar placeholder. */
   --detail-sidebar-w: 18.75rem;
   /* Cap on the text width in the single-column view. The panel is up to
      55rem wide — without a cap, the description and comments would run
@@ -46,27 +44,22 @@
   }
 }
 
-/* Expanded: a large dialog instead of a side panel.
-
-   The width lives here rather than in the modal options: `.modal` reads it
-   from `--modal-w`, the `width` option only measures the wrapper around it
-   and would have no effect. This state used to borrow the full page's
-   class and thereby inherited its 67.5rem cap. */
+/* Expanded: a large dialog instead of a side panel. */
 .expanded {
-  --modal-w: min(90rem, 70vw);
+  --issue-dialog-width: 90rem;
+  --modal-w: min(var(--issue-dialog-width), 70vw);
   --modal-shadow: var(--shadow-pop);
-  /* No offset from the top (`centered`) — 32px of breathing room on both
-     edges. The absolute cap keeps the dialog manageable on very tall
-     screens. */
-  --modal-max-h: min(57.5rem, calc(100dvh - 4rem));
+  --modal-max-h: calc(100dvh - 2 * var(--side-inset-y));
 }
 
 /* Beside a panel on the left (`useSideSpace`): the room that is left. */
 :global(html[data-side-space]) .expanded {
   --modal-w: min(
-    90rem,
+    var(--issue-dialog-width),
     calc(100vw - var(--side-space) - var(--side-gap) - 2 * var(--side-edge))
   );
+
+  height: var(--modal-max-h);
 }
 /* ---------- Full page ---------- */
 
@@ -214,6 +207,65 @@
    breathing room. */
 .page .sidebar {
   padding: 1.375rem 1.375rem 2rem;
+}
+
+@media (min-width: 1600px) {
+  :is(.expanded, .page) {
+    --detail-pad-x: clamp(2rem, 2vw, 3rem);
+  }
+
+  :is(.expanded, .page) :is(.split, .issueLayoutBar, .pageHeader) {
+    --text-xxs: 0.6875rem;
+    --text-xs: 0.75rem;
+    --text-sm: 0.8125rem;
+    --text-base: 0.9375rem;
+    --text-md: 1rem;
+    --text-lg: 1.25rem;
+    --text-xl: 1.375rem;
+    --text-2xl: 1.75rem;
+
+    font-size: var(--text-base);
+  }
+
+  .expanded {
+    --issue-dialog-width: 122rem;
+    --modal-w: min(var(--issue-dialog-width), 82vw);
+    --modal-pad-x: var(--detail-pad-x);
+    --detail-sidebar-w: 380px;
+
+    height: var(--modal-max-h);
+  }
+
+  .page {
+    --detail-sidebar-w: 460px;
+    --detail-content-w: 96rem;
+  }
+
+  :is(.expanded, .page) .main {
+    --issue-section-gap: 1.875rem;
+
+    padding-block: 2rem 3rem;
+  }
+
+  .page .main {
+    display: grid;
+    grid-template-columns: minmax(0, var(--detail-content-w));
+    align-content: start;
+    justify-content: center;
+    padding-inline: var(--detail-pad-x);
+  }
+
+  .expanded .sidebar {
+    padding: 1.5rem 1.5rem 2rem;
+  }
+
+  :is(.expanded, .page) .issueLayoutBar {
+    --edit-bar-control-h: 2.25rem;
+  }
+
+  .expanded .split .title {
+    font-size: var(--text-2xl);
+  }
 }
 
 /* The handle on the panel's left edge. Absolute instead of in flow: the
@@ -3615,6 +3667,24 @@
   .issuePropertyGroup[data-orientation="vertical"]
   .issueLayoutField[data-layout-placement="group"] {
   padding-inline-start: 0.875rem;
+}
+
+/* Keep the remove controls off the property labels in the wide editor. */
+@media (min-width: 1600px) {
+  :is(.expanded, .page)
+    .split[data-editing]
+    .sidebar
+    .issuePropertyGroup[data-orientation="vertical"]
+    > .issuePropertyGroupList {
+    padding-inline-start: 2rem;
+
+    > .issueLayoutField > .issueLayoutRemove {
+      inset: auto;
+      inset-inline-start: -2rem;
+      inset-block-start: 50%;
+      translate: 0 -50%;
+    }
+  }
 }
 
 /* ── Colours of single parts ──────────────────────────────────────────────

@@ -7,6 +7,7 @@ import { Resizer } from "@/components/ui/layout/Resizer/Resizer";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { FIELD_ICONS } from "@/features/issues/widgets/model/field-icons";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
+import { useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
 import styles from "../issueDetail.module.scss";
 import { IssueLabels } from "./IssueLabels";
@@ -59,7 +60,10 @@ export function IssueSidebar({
   children,
 }: IssueSidebarProps) {
   const t = useTranslations();
-  const [width, setWidth] = useState(defaultWidth);
+  const isWideDesktop = useMediaQuery("(min-width: 1600px)");
+  const startingWidth = isWideDesktop ? defaultWidth + 80 : defaultWidth;
+  const [resizedWidth, setWidth] = useState<number>();
+  const width = resizedWidth ?? startingWidth;
 
   // Field visibility (BARY-31) is a per-project setting, resolved from the
   // same `data.projects` lookup `identifier`/`prefix` already use elsewhere
@@ -85,7 +89,7 @@ export function IssueSidebar({
         onChange={setWidth}
         min={MIN_W}
         max={MAX_W}
-        reset={defaultWidth}
+        reset={startingWidth}
         label={t("actions.resizeSidebar")}
       />
 

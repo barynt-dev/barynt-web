@@ -74,6 +74,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   title: string;
+  className?: string;
   groups: PanelGroup[];
   items: PanelItem[];
   renderThumb: (item: PanelItem) => React.ReactNode;
@@ -120,6 +121,7 @@ export function WidgetPanel({
   open,
   onClose,
   title,
+  className,
   groups,
   items,
   renderThumb,
@@ -385,7 +387,7 @@ export function WidgetPanel({
       />
       <aside
         ref={panelRef}
-        className={styles.panel}
+        className={className ? `${styles.panel} ${className}` : styles.panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}

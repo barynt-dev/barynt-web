@@ -1,3 +1,12 @@
+@media (min-width: 1600px) {
+  .panel:not([data-sheet]) {
+    --gallery-text: var(--text-base);
+    --gallery-caption: var(--text-sm);
+    --gallery-card-width: 11rem;
+    --gallery-preview-height: 9.5rem;
+  }
+}
+
 /* An issue's widgets have no fixed height, so a card shows them the way the
    add window does: at their real width, zoomed out, cropped below. */
 .frame {
@@ -9,6 +18,7 @@
   display: block;
   box-sizing: border-box;
   width: var(--width);
+  max-width: 100%;
   max-height: 26rem;
   padding: 0.5rem 0.625rem;
   overflow: hidden;
@@ -31,6 +41,16 @@
 
   &[data-size="M"]:not([data-narrow]) {
     --width: 16rem;
+  }
+}
+
+@media (min-width: 1600px) {
+  .frame[data-gallery] {
+    --k: 0.42;
+
+    &[data-narrow] {
+      --k: 0.72;
+    }
   }
 }
 
