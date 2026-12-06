@@ -1,7 +1,7 @@
 // ─── Configurable fields of the issue detail view (BARY-31) ────────────────
 //
 // Dependency-free: no DB, no `server-only`, no React — same reasoning as
-// `features/dashboard/widgets.ts`. The server side needs the list to
+// `features/dashboard/widgets/widgets.ts`. The server side needs the list to
 // validate what gets written; the UI needs it to render the settings page
 // and to decide what to show on an actual issue. Three readers, one source
 // of truth.

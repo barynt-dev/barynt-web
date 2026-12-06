@@ -49,7 +49,7 @@ import {
   listWorkspaceViewsForUser,
   updateViewForApi,
 } from "@/features/api-v1/views";
-import { parseIssueFilter } from "@/features/issues/filter";
+import { parseIssueFilter } from "@/features/issues/filters/filter";
 import { encodeCursor } from "@/lib/api/cursor";
 import { pickFields } from "@/lib/api/fields";
 import { attachmentContent } from "@/lib/mcp/attachments";

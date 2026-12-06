@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
+import type { IssueComposerData } from "@/features/issues/types";
 import {
   issueFieldPresent,
   issueWidgetShown,
-} from "@/features/issues/issue-presence";
-import { issueWidgetConfigSchema } from "@/features/issues/issue-widgets";
-import type { IssueComposerData } from "@/features/issues/types";
+} from "@/features/issues/widgets/model/issue-presence";
+import { issueWidgetConfigSchema } from "@/features/issues/widgets/model/issue-widgets";
 import type { IssueDetail } from "@/types";
 
 const issue = {

@@ -5,8 +5,8 @@ mock.module("@iconify/react", () => ({
   Icon: ({ icon }: { icon: string }) => <i data-icon={icon} />,
 }));
 
-import { BoardColumnSwitcher } from "@/features/issues/components/BoardColumnSwitcher/BoardColumnSwitcher";
-import type { GroupDef } from "@/features/issues/group";
+import { BoardColumnSwitcher } from "@/features/issues/board/BoardColumnSwitcher/BoardColumnSwitcher";
+import type { GroupDef } from "@/features/issues/views/group";
 
 const groups: GroupDef[] = [
   { key: "status", id: "todo", label: "Todo", alwaysShow: true },

@@ -1,17 +1,17 @@
 import { notFound } from "next/navigation";
 import { getMyPreferences } from "@/features/account/queries";
-import { setIssueListColumns } from "@/features/issues/actions";
-import { IssuePeek } from "@/features/issues/components/IssuePeek/IssuePeek";
-import { ListView } from "@/features/issues/components/ListView/ListView";
-import { Topbar } from "@/features/issues/components/Topbar/Topbar";
-import { getIssueComposerData } from "@/features/issues/editor-data";
-import { groupKeyFromParam } from "@/features/issues/group";
+import { setIssueListColumns } from "@/features/issues/data/actions";
 import {
   getIssuesByProject,
   getIssueViewGroups,
   getIssueViewPreference,
-} from "@/features/issues/queries";
-import { sortKeyFromParam } from "@/features/issues/sort";
+} from "@/features/issues/data/queries";
+import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
+import { ListView } from "@/features/issues/list/ListView/ListView";
+import { groupKeyFromParam } from "@/features/issues/views/group";
+import { sortKeyFromParam } from "@/features/issues/views/sort";
+import { Topbar } from "@/features/issues/views/Topbar/Topbar";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 import { getWorkspaceProjects } from "@/features/workspaces/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 

@@ -80,18 +80,18 @@ arbitrary keys. That's "partial", not "checks itself".
 Level 1 — this is where it's blocked. Contexts: `P` = Platform, `W` =
 Workspace, `Pr` = Project.
 
-### `features/issues/actions.ts`
+### `features/issues/data/actions.ts`
 
 | Action                                                | Status        | Check                                                                                                                        | Ctx  |
 | ----------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---- |
-| [`moveIssue`](../../features/issues/actions.ts#L46)      | checks itself | `issue.update.any` \| `.own` (ownerIds: reporter, assignee)                                                                  | Pr   |
-| [`reorderIssue`](../../features/issues/actions.ts#L63)   | checks itself | `issue.update.any` \| `.own`                                                                                                 | Pr   |
-| [`updateIssue`](../../features/issues/actions.ts#L80)    | checks itself | `issue.update.any` \| `.own`; **additionally** `issue.assign` when `patch.assignee` is set                                   | Pr   |
-| [`createIssue`](../../features/issues/actions.ts#L116)   | **partial**   | only `issue.create` — writes `assigneeId` without `issue.assign` → [finding 1](#1-createissue-bypasses-the-assign-gate-high) | Pr   |
-| [`createLabel`](../../features/issues/actions.ts#L159)   | checks itself | `label.create`, context correctly chosen based on `projectId`                                                                | Pr/W |
-| [`deleteIssue`](../../features/issues/actions.ts#L207)   | checks itself | `issue.delete.any` \| `.own`                                                                                                 | Pr   |
-| [`addComment`](../../features/issues/actions.ts#L224)    | checks itself | `comment.create`                                                                                                             | Pr   |
-| [`deleteComment`](../../features/issues/actions.ts#L251) | checks itself | `comment.delete.any` \| `.own` (ownerIds: authorId)                                                                          | Pr   |
+| [`moveIssue`](../../features/issues/data/actions.ts#L46)      | checks itself | `issue.update.any` \| `.own` (ownerIds: reporter, assignee)                                                                  | Pr   |
+| [`reorderIssue`](../../features/issues/data/actions.ts#L63)   | checks itself | `issue.update.any` \| `.own`                                                                                                 | Pr   |
+| [`updateIssue`](../../features/issues/data/actions.ts#L80)    | checks itself | `issue.update.any` \| `.own`; **additionally** `issue.assign` when `patch.assignee` is set                                   | Pr   |
+| [`createIssue`](../../features/issues/data/actions.ts#L116)   | **partial**   | only `issue.create` — writes `assigneeId` without `issue.assign` → [finding 1](#1-createissue-bypasses-the-assign-gate-high) | Pr   |
+| [`createLabel`](../../features/issues/data/actions.ts#L159)   | checks itself | `label.create`, context correctly chosen based on `projectId`                                                                | Pr/W |
+| [`deleteIssue`](../../features/issues/data/actions.ts#L207)   | checks itself | `issue.delete.any` \| `.own`                                                                                                 | Pr   |
+| [`addComment`](../../features/issues/data/actions.ts#L224)    | checks itself | `comment.create`                                                                                                             | Pr   |
+| [`deleteComment`](../../features/issues/data/actions.ts#L251) | checks itself | `comment.delete.any` \| `.own` (ownerIds: authorId)                                                                          | Pr   |
 
 Clean craftsmanship, cross-checked multiple times:
 
@@ -196,23 +196,23 @@ missing).
 **All seven rows of that table hold.** The additions below cover queries
 not listed there.
 
-### `features/issues/queries.ts`
+### `features/issues/data/queries.ts`
 
 | Query                                                                                                                                                                                                            | Status        | Check                                                                                                                                                                                                            |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`getIssuesByProject`](../../features/issues/queries.ts#L257)                                                                                                                                                       | checks itself | `project.view` → `[]`                                                                                                                                                                                            |
-| [`getIssueById`](../../features/issues/queries.ts#L377)                                                                                                                                                             | checks itself | `project.view` → `null`                                                                                                                                                                                          |
-| [`getIssueByRef`](../../features/issues/queries.ts#L397)                                                                                                                                                            | checks itself | `project.view` → `null`                                                                                                                                                                                          |
-| [`getSearchIssues`](../../features/issues/queries.ts#L419)                                                                                                                                                          | checks itself | `visibleProjectIds`, early return `[]`                                                                                                                                                                           |
-| [`getMyIssues`](../../features/issues/queries.ts#L337)                                                                                                                                                              | checks itself | `accessibleProjectIds`                                                                                                                                                                                           |
-| [`getInboxIssues`](../../features/issues/queries.ts#L352)                                                                                                                                                           | checks itself | `accessibleProjectIds`                                                                                                                                                                                           |
-| [`getProjects`](../../features/issues/queries.ts#L101)                                                                                                                                                              | checks itself | `visibleProjectIds`                                                                                                                                                                                              |
-| [`getLabels`](../../features/issues/queries.ts#L151)                                                                                                                                                                | **partial**   | only the `projectId: { in: visible }` branch; `projectId: null` stays unfiltered, even for an empty set → [finding 11](#11-workspace-wide-configuration-is-readable-without-entry-low)                           |
-| [`getMembers`](../../features/issues/queries.ts#L123)                                                                                                                                                               | **partial**   | only `currentUserCanEnterWorkspace` → [finding 9](#9-project-guests-read-the-full-member-list-medium)                                                                                                            |
-| [`getTeams`](../../features/issues/queries.ts#L233)                                                                                                                                                                 | **partial**   | only entry; `projects` additionally leaks the IDs of invisible projects                                                                                                                                          |
-| [`getWorkspace`](../../features/issues/queries.ts#L83)                                                                                                                                                              | **none**      | only `where: { id, suspended: false }` — the name and color of any workspace are readable                                                                                                                        |
-| [`getUserWorkspaces`](../../features/issues/queries.ts#L92)                                                                                                                                                         | inherited     | callers pass `session.userId`; no check inside the function itself, no filter on `pending`/`suspended`                                                                                                           |
-| [`getStatuses`](../../features/issues/queries.ts#L173) [`getPriorities`](../../features/issues/queries.ts#L189) [`getIssueTypes`](../../features/issues/queries.ts#L204) [`getRoles`](../../features/issues/queries.ts#L219) | inherited     | no check of their own; only [`[workspace]/layout.tsx:34`](../../app/[locale]/%28default%29/[workspace]/layout.tsx#L34) protects them → [finding 11](#11-workspace-wide-configuration-is-readable-without-entry-low) |
+| [`getIssuesByProject`](../../features/issues/data/queries.ts#L257)                                                                                                                                                       | checks itself | `project.view` → `[]`                                                                                                                                                                                            |
+| [`getIssueById`](../../features/issues/data/queries.ts#L377)                                                                                                                                                             | checks itself | `project.view` → `null`                                                                                                                                                                                          |
+| [`getIssueByRef`](../../features/issues/data/queries.ts#L397)                                                                                                                                                            | checks itself | `project.view` → `null`                                                                                                                                                                                          |
+| [`getSearchIssues`](../../features/issues/data/queries.ts#L419)                                                                                                                                                          | checks itself | `visibleProjectIds`, early return `[]`                                                                                                                                                                           |
+| [`getMyIssues`](../../features/issues/data/queries.ts#L337)                                                                                                                                                              | checks itself | `accessibleProjectIds`                                                                                                                                                                                           |
+| [`getInboxIssues`](../../features/issues/data/queries.ts#L352)                                                                                                                                                           | checks itself | `accessibleProjectIds`                                                                                                                                                                                           |
+| [`getProjects`](../../features/issues/data/queries.ts#L101)                                                                                                                                                              | checks itself | `visibleProjectIds`                                                                                                                                                                                              |
+| [`getLabels`](../../features/issues/data/queries.ts#L151)                                                                                                                                                                | **partial**   | only the `projectId: { in: visible }` branch; `projectId: null` stays unfiltered, even for an empty set → [finding 11](#11-workspace-wide-configuration-is-readable-without-entry-low)                           |
+| [`getMembers`](../../features/issues/data/queries.ts#L123)                                                                                                                                                               | **partial**   | only `currentUserCanEnterWorkspace` → [finding 9](#9-project-guests-read-the-full-member-list-medium)                                                                                                            |
+| [`getTeams`](../../features/issues/data/queries.ts#L233)                                                                                                                                                                 | **partial**   | only entry; `projects` additionally leaks the IDs of invisible projects                                                                                                                                          |
+| [`getWorkspace`](../../features/issues/data/queries.ts#L83)                                                                                                                                                              | **none**      | only `where: { id, suspended: false }` — the name and color of any workspace are readable                                                                                                                        |
+| [`getUserWorkspaces`](../../features/issues/data/queries.ts#L92)                                                                                                                                                         | inherited     | callers pass `session.userId`; no check inside the function itself, no filter on `pending`/`suspended`                                                                                                           |
+| [`getStatuses`](../../features/issues/data/queries.ts#L173) [`getPriorities`](../../features/issues/data/queries.ts#L189) [`getIssueTypes`](../../features/issues/data/queries.ts#L204) [`getRoles`](../../features/issues/data/queries.ts#L219) | inherited     | no check of their own; only [`[workspace]/layout.tsx:34`](../../app/[locale]/%28default%29/[workspace]/layout.tsx#L34) protects them → [finding 11](#11-workspace-wide-configuration-is-readable-without-entry-low) |
 
 All checks fail empty (`[]` / `null`) instead of throwing — correct, since
 Server Components render in parallel with the layout.
@@ -286,7 +286,7 @@ path. That's precisely why every action checks for itself — with the
 exception of `suggestWorkspaceSlug`, which relies solely on the proxy.
 
 The only client read path over HTTP is
-[`useIssueDetail.ts:47`](../../features/issues/components/IssueDetail/useIssueDetail.ts#L47),
+[`useIssueDetail.ts:47`](../../features/issues/detail/useIssueDetail.ts#L47),
 which fetches `/api/issues/[id]` and calls
 `updateIssue`/`addComment`/`deleteIssue` — protection lives entirely in the
 route and the actions.
@@ -356,9 +356,9 @@ of the 56 components call `getAccess`, `hasPermission`, `accessFor`, or
 
 The last case is the model: `issue.create` is resolved **once** per visible
 project, and the three triggers
-([`NewIssueButton`](../../features/issues/components/NewIssueButton/NewIssueButton.tsx),
-[`BoardColumn`](../../features/issues/components/BoardColumn/BoardColumn.tsx),
-[`ListGroupHeader`](../../features/issues/components/ListView/components/ListGroupHeader.tsx))
+([`NewIssueButton`](../../features/issues/editor/NewIssueButton/NewIssueButton.tsx),
+[`BoardColumn`](../../features/issues/board/BoardColumn/BoardColumn.tsx),
+[`ListGroupHeader`](../../features/issues/list/ListView/components/ListGroupHeader.tsx))
 only ask `includes(projectId)`, and the project switcher in the dialog only
 offers the allowed ones.
 
@@ -385,9 +385,9 @@ level 3 for navigation can't be implemented at all. Conversely,
 `deleteComment` has no UI whatsoever.
 
 Two Server Components also hand personal data to the client that nothing
-limits by permission: [`Topbar.tsx`](../../features/issues/components/Topbar/Topbar.tsx)
+limits by permission: [`Topbar.tsx`](../../features/issues/views/Topbar/Topbar.tsx)
 loads `getWorkspaceMembers()` (including email) for the filter bar, and
-[`IssueRichText`](../../features/issues/components/IssueRichText/IssueRichText.tsx)
+[`IssueRichText`](../../features/issues/editor/IssueRichText/IssueRichText.tsx)
 feeds the member list and workspace-wide issue titles into the editor as
 `@`/`#` suggestions — both carry [finding 9](#9-project-guests-read-the-full-member-list-medium).
 
@@ -483,9 +483,9 @@ tenant's data.
 
 ### 1. `createIssue` bypasses the assign gate (high)
 
-[`features/issues/actions.ts:116`](../../features/issues/actions.ts#L116)
+[`features/issues/data/actions.ts:116`](../../features/issues/data/actions.ts#L116)
 only checks `issue.create`, but writes `assigneeId` — while
-[`updateIssue:93`](../../features/issues/actions.ts#L93) additionally requires
+[`updateIssue:93`](../../features/issues/data/actions.ts#L93) additionally requires
 `issue.assign` for that exact field. The two-step path is closed, the
 one-step path is open.
 
@@ -631,7 +631,7 @@ workspace then can no longer be deleted.
 
 ### 9. Project guests read the full member list (medium)
 
-[`getMembers:123`](../../features/issues/queries.ts#L123) only checks
+[`getMembers:123`](../../features/issues/data/queries.ts#L123) only checks
 `currentUserCanEnterWorkspace`. Path 3 of that function (project
 membership without workspace membership) lets a `project_guest` through —
 someone who, per the role description, is "invited from outside to
@@ -640,7 +640,7 @@ with name, handle, **email address**, role key, rank, and `pending`.
 
 Visible under [`/[workspace]/members`](../../app/[locale]/%28default%29/[workspace]/members/page.tsx)
 (email in `Members.tsx:112`),
-in `/teams`, in the [`Topbar`](../../features/issues/components/Topbar/Topbar.tsx),
+in `/teams`, in the [`Topbar`](../../features/issues/views/Topbar/Topbar.tsx),
 and in the `@`-mention suggestions. Reachable because `getMe()` falls back
 to the person's own account, so `notFound()` doesn't kick in.
 
@@ -673,8 +673,8 @@ to all three routes.
 ### 11. Workspace-wide configuration is readable without entry (low)
 
 `getStatuses`, `getPriorities`, `getIssueTypes`, `getRoles`, and
-[`getWorkspace:83`](../../features/issues/queries.ts#L83) check nothing;
-[`getLabels:151`](../../features/issues/queries.ts#L151) only filters the
+[`getWorkspace:83`](../../features/issues/data/queries.ts#L83) check nothing;
+[`getLabels:151`](../../features/issues/data/queries.ts#L151) only filters the
 project branch — `projectId: null` goes out even for an empty `visible`
 set. `getRoles` thereby leaks the custom role names and ranks of any
 workspace.
@@ -827,7 +827,7 @@ unique indexes; and every test file named in `permissions.md` exists.
 
 | Promise in `permissions.md`                                                         | Reality                                                                                                                                                                                                                  |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| "in the workspace (`features/issues/actions.ts`)" for the `member.*` actions | Wrong path — they live in [`features/workspaces/actions.ts`](../../features/workspaces/actions.ts#L191); `features/issues/actions.ts` has no `member.*` guard                                                               |
+| "in the workspace (`features/issues/data/actions.ts`)" for the `member.*` actions | Wrong path — they live in [`features/workspaces/actions.ts`](../../features/workspaces/actions.ts#L191); `features/issues/data/actions.ts` has no `member.*` guard                                                               |
 | "No role names appear in the code anymore"                                   | `Settings.tsx:23`, `Teams.tsx:20`, `Members.tsx:49`, `InviteMemberModal.tsx:48`                                                                                                                                          |
 | "No component checks for itself — every one receives ready-made flags"       | First half holds (0 of 56); 22 components get **no** flags and render the action anyway                                                                                                                                  |
 | "shows exactly what the action also allows through"                          | True at the project level; at the workspace level the UI shows **more** ([finding 17](#17-workspace-member-management-shows-more-than-the-action-allows-low))                                                            |

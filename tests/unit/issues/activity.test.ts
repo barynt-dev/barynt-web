@@ -4,7 +4,7 @@ import {
   activityItems,
   activityKind,
   mergeActivity,
-} from "@/features/issues/activity";
+} from "@/features/issues/activity/activity";
 import type { AuditEntry, LabelsChangeMeta } from "@/lib/audit/actions";
 
 let next = 0;

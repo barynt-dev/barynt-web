@@ -3,7 +3,7 @@ import {
   DEFAULT_ISSUE_LAYOUT,
   type IssueLayout,
   updateIssueWidget,
-} from "@/features/issues/issue-layout";
+} from "@/features/issues/widgets/model/issue-layout";
 
 /** The settings table, by key. */
 const rows = new Map<string, unknown>();
@@ -40,7 +40,7 @@ mock.module("@/lib/permissions", () => ({
 }));
 
 const { loadIssueLayout, saveIssueLayout } = await import(
-  "@/features/issues/issue-layout-actions"
+  "@/features/issues/widgets/issue-layout-actions"
 );
 
 const PERSONAL = JSON.stringify(["personal", "p1", "me"]);

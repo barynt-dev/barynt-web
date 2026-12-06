@@ -50,7 +50,7 @@ import {
   addComment,
   toggleCommentReaction,
   updateComment,
-} from "@/features/issues/actions";
+} from "@/features/issues/data/actions";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { emptyDoc } from "@/lib/richtext/doc";
 

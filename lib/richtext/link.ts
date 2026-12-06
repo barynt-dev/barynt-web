@@ -59,3 +59,49 @@ export function faviconStyle(href: string): string | undefined {
   if (!icon) return undefined;
   return `--favicon: url("${encodeURI(icon).replace(/["()]/g, encodeURIComponent)}")`;
 }
+
+/**
+ * What someone typed as a link's address, as one to store — `figma.com`
+ * becomes `https://figma.com`. `null` for anything that isn't a plain
+ * web address (`javascript:`, `mailto:`, garbage).
+ */
+export function normalizeLinkUrl(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  const withScheme = /^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+  const url = parse(withScheme);
+  if (!url || !WEB.has(url.protocol)) return null;
+  if (!url.hostname.includes(".") && url.hostname !== "localhost") return null;
+  return url.toString();
+}
+
+/**
+ * An embed's address as one to store — `https://` only: a page served over
+ * plain http can't be framed in an https app anyway (mixed content).
+ */
+export function normalizeEmbedUrl(input: string): string | null {
+  const url = normalizeLinkUrl(input);
+  if (!url?.startsWith("https://")) return null;
+  return embeddableForm(url);
+}
+
+/**
+ * Some sites refuse framing on their ordinary pages but offer an embed
+ * address of their own — a YouTube video's watch page is one. Pasted as
+ * it's copied from the address bar, it becomes the form that works.
+ */
+function embeddableForm(url: string): string {
+  const u = new URL(url);
+  const host = u.hostname.replace(/^(www\.|m\.)/, "");
+  const youtube =
+    host === "youtu.be"
+      ? u.pathname.slice(1)
+      : host === "youtube.com" && u.pathname === "/watch"
+        ? u.searchParams.get("v")
+        : host === "youtube.com" && u.pathname.startsWith("/shorts/")
+          ? u.pathname.split("/")[2]
+          : null;
+  if (youtube && /^[\w-]{6,20}$/.test(youtube))
+    return `https://www.youtube.com/embed/${youtube}`;
+  return url;
+}

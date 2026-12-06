@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getProjects, getUserWorkspaces } from "@/features/issues/queries";
+import { getProjects, getUserWorkspaces } from "@/features/issues/data/queries";
 import {
   getPendingWorkspaceInvitationsView,
   getWorkspaceLabelsView,
@@ -875,7 +875,7 @@ export async function deleteTeam(teamId: string): Promise<SettingsResult> {
 
 // ─── Workspace members ──────────────────────────────────────────────────────
 //
-// These actions used to live in `features/issues/actions.ts` — where the
+// These actions used to live in `features/issues/data/actions.ts` — where the
 // member list was first needed. They belong in the domain they're actually
 // about, and now sit next to inviting.
 //

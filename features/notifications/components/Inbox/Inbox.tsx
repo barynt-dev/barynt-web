@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import type { NotificationEvent } from "@/features/account/types";
-import { StatusIcon } from "@/features/issues/components/IssueIcons/IssueIcons";
-import { useIssueOpen } from "@/features/issues/issue-links";
+import { StatusIcon } from "@/features/issues/fields/IssueIcons/IssueIcons";
+import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import {
   markAllNotificationsRead,
   markNotificationRead,

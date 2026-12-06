@@ -3,9 +3,9 @@
 // that act on them. No imports from the app: runs on the server, in the
 // browser and in tests alike.
 
-import { GROUP_KEYS } from "@/features/issues/group";
-import { sanitizeColumnWidths } from "@/features/issues/list-columns";
-import { SORT_KEYS } from "@/features/issues/sort";
+import { sanitizeColumnWidths } from "@/features/issues/list/list-columns";
+import { GROUP_KEYS } from "@/features/issues/views/group";
+import { SORT_KEYS } from "@/features/issues/views/sort";
 
 /** Where a click on a project's name in the sidebar leads. */
 /** `view`: the project's start view (set in a view tab's menu, V7) — the

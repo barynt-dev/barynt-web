@@ -41,7 +41,7 @@ generated `tsvector` column (title weighted above text) that Postgres keeps in
 sync itself, used by the full-text search. Details in [Frontend](frontend.md#rich-text).
 
 **Ordering is a float.** `Issue.rank` is a `Float`; dragging an issue between two
-others gives it a rank between theirs (`features/issues/rank.ts`). No renumbering.
+others gives it a rank between theirs (`features/issues/board/rank.ts`). No renumbering.
 
 **Statuses are shared vocabulary.** `Status`, `Priority` and `IssueType` rows are
 global and every workspace points at them through join tables

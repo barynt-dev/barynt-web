@@ -125,7 +125,7 @@ deletions, break-glass access, issue changes.
   time*, so it stays readable after a rename or deletion. `meta` is free-form JSON so a new
   kind of event needs no migration.
 - **Reading** is `listAudit`/`countAudit` with filters, used by the workspace "Activity"
-  page and the platform's audit view. The per-issue activity (`features/issues/audit.ts`)
+  page and the platform's audit view. The per-issue activity (`features/issues/activity/audit.ts`)
   is built on the same table.
 
 **Adding an event:** add the key to `AUDIT_ACTIONS` (with its translation in

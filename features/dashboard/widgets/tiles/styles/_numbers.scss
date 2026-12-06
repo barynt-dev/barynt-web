@@ -1,0 +1,274 @@
+/* ── Building blocks ──────────────────────────────────────────────────────── */
+
+.big {
+  font-size: clamp(1.625rem, 26cqmin, 3.5rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+
+  & > small {
+    margin-left: 0.125rem;
+    font-size: 0.42em;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+}
+
+.sub {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.up,
+.down {
+  font-weight: 700;
+}
+
+.good {
+  color: var(--green);
+}
+
+.bad {
+  color: var(--red);
+}
+
+[data-bg="fill"] :is(.good, .bad) {
+  color: var(--ink);
+}
+
+.grow {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* Number + trend, at the bottom; side by side with the spark from M up. */
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-top: auto;
+  min-width: 0;
+}
+
+.spark {
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+  overflow: visible;
+}
+
+@container w (min-width: 15rem) {
+  .kpi {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 1rem;
+
+    & > :first-child {
+      flex: none;
+    }
+  }
+
+  .spark {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* Size-driven content: hidden on a narrow (S) or short (M) widget. */
+@container w (max-width: 12.5rem) {
+  .noS {
+    display: none !important;
+  }
+}
+
+@container w (min-width: 12.5rem) {
+  .onlyS {
+    display: none !important;
+  }
+}
+
+@container w (max-height: 13.75rem) {
+  .noShort {
+    display: none !important;
+  }
+}
+
+@container w (max-height: 25rem) {
+  .onlyTall {
+    display: none !important;
+  }
+}
+
+/* ── Elements (BARY-170) ─────────────────────────────────────────────────── */
+
+/* The number and whatever elements sit under it. */
+.kpiStack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: row dense;
+  gap: 0.375rem;
+  margin-top: auto;
+  min-width: 0;
+
+  & > :is(.extra, .miniList) {
+    margin-top: 0.25rem;
+  }
+}
+
+.sparkBlock {
+  display: block;
+  min-width: 0;
+}
+
+/* Wide but short (M): no room below — the spark moves beside the number. */
+@container w (min-width: 15rem) and (max-height: 13.75rem) {
+  .kpiStack {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1rem;
+    align-items: end;
+
+    & > * {
+      grid-column: 1;
+    }
+
+    & > .sparkBlock {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
+}
+
+.subIcon {
+  margin-right: 0.3125rem;
+  vertical-align: -0.125rem;
+}
+
+.kpiMain {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* How close the number is to its goal. */
+.goalRing {
+  --p: 0;
+
+  flex: none;
+  width: clamp(2rem, 18cqmin, 3rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--accent) calc(var(--p) * 100%),
+    var(--track) 0
+  );
+  mask: radial-gradient(circle, transparent 57%, #000 58%);
+}
+
+/* "Davon …" — a second number in a small tile. */
+.extra {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4375rem 0.625rem;
+  border-radius: 0.625rem;
+  background: var(--track);
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.75rem;
+
+  & > b {
+    font-size: 1.0625rem;
+    font-variant-numeric: tabular-nums;
+
+    & > small {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+  }
+
+  &:is(a):hover {
+    background: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+}
+
+.secondLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.miniList {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.75rem;
+
+  & > span {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    padding: 0.3125rem 0;
+    border-top: 1px solid var(--outline-variant);
+
+    & > i {
+      flex: none;
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: var(--c);
+    }
+
+    & > .ref {
+      margin-right: 0;
+    }
+  }
+}
+
+/* "Alle ansehen →" */
+.elLink {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--on-surface);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+}

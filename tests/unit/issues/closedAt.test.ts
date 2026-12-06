@@ -52,7 +52,7 @@ mock.module("@/lib/permissions", () => ({
 
 mock.module("next/cache", () => ({ revalidatePath: mock() }));
 
-import { moveIssue, updateIssue } from "@/features/issues/actions";
+import { moveIssue, updateIssue } from "@/features/issues/data/actions";
 import { db } from "@/lib/db";
 
 const mockFindUnique = db.issue.findUnique as ReturnType<typeof mock>;

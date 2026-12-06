@@ -3,7 +3,7 @@ import {
   type StatusEventRow,
   sumStays,
   tallyFlow,
-} from "@/features/dashboard/flow";
+} from "@/features/dashboard/widgets/tiles/data/flow";
 
 // The flow metrics' arithmetic (BARY-171) — where issues stood at the end
 // of each bucket, and how long they stayed. Off by one here and every

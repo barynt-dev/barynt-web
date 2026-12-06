@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import type { FilterRule, IssueFilter } from "@/features/issues/filter";
+import type { FilterRule, IssueFilter } from "@/features/issues/filters/filter";
 import {
   type FilterContext,
   toIssueWhere,
-} from "@/features/issues/filter-where";
+} from "@/features/issues/filters/filter-where";
 
 // A Wednesday, mid-afternoon local time.
 const NOW = new Date(2026, 9, 14, 15, 30);

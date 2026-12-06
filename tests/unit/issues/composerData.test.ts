@@ -43,7 +43,7 @@ mock.module("@/lib/permissions", () => ({
   hasPermission: mockHasPermission,
 }));
 
-import { getIssueComposerData } from "@/features/issues/editor-data";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 
 /** Allows `issue.create` only in the given projects. */
 function allowIn(...projectIds: string[]) {

@@ -1,5 +1,5 @@
 import { DashboardLoader } from "@/features/dashboard/components/DashboardLoader/DashboardLoader";
-import { Topbar } from "@/features/issues/components/Topbar/Topbar";
+import { Topbar } from "@/features/issues/views/Topbar/Topbar";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 
 export const dynamic = "force-dynamic";

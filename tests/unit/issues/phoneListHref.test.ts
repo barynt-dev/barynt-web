@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { phoneListHref } from "@/features/issues/phone-list";
+import { phoneListHref } from "@/features/issues/list/phone-list";
 
 describe("phoneListHref", () => {
   it("sends a project's board to its list", () => {

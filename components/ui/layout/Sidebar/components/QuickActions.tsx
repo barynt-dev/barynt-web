@@ -1,5 +1,5 @@
-import { NewIssueButton } from "@/features/issues/components/NewIssueButton/NewIssueButton";
-import { getIssueComposerData } from "@/features/issues/editor-data";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
+import { NewIssueButton } from "@/features/issues/editor/NewIssueButton/NewIssueButton";
 import styles from "../sidebar.module.scss";
 import { SearchButton } from "./SearchButton";
 

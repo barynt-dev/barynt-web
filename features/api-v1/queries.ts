@@ -1,7 +1,10 @@
 import "server-only";
-import type { IssueFilter } from "@/features/issues/filter";
-import { toIssueWhere } from "@/features/issues/filter-where";
-import { filterContext, getUserWorkspaces } from "@/features/issues/queries";
+import {
+  filterContext,
+  getUserWorkspaces,
+} from "@/features/issues/data/queries";
+import type { IssueFilter } from "@/features/issues/filters/filter";
+import { toIssueWhere } from "@/features/issues/filters/filter-where";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
@@ -15,7 +18,7 @@ import { GET_EXPIRES_IN, resolveAttachmentUrl } from "@/lib/storage";
 import { fullName } from "@/lib/utils/string";
 
 // Read helpers for the public API (`app/api/v1`), explicitly parameterized
-// by `userId` — unlike most of `features/issues/queries.ts`, which resolves
+// by `userId` — unlike most of `features/issues/data/queries.ts`, which resolves
 // the actor from the cookie session (`currentUserId()`/`hasPermission()`)
 // and would silently return nothing for a token-authenticated request.
 // `getUserWorkspaces` and `accessibleProjectIds` are the two exceptions
@@ -160,7 +163,7 @@ export interface ApiIssueRef {
 /**
  * `null` when the caller can't see the project this issue lives in — same
  * restraint as the app's own `loadIssueRelations`
- * (`features/issues/queries.ts`): the relation itself isn't secret (it's on
+ * (`features/issues/data/queries.ts`): the relation itself isn't secret (it's on
  * an issue the caller can already see), but the other issue's title/status
  * would be if it sat in a project they have no business in.
  */
@@ -194,7 +197,7 @@ export interface ApiIssueRelation {
 /**
  * Memoizes `project.view` per project for the lifetime of one call —
  * `can()` isn't request-deduplicated the way the session-based
- * `hasPermission()` is (`cache()`, `features/issues/queries.ts`), and a
+ * `hasPermission()` is (`cache()`, `features/issues/data/queries.ts`), and a
  * row's parent/sub-issues/relations often share its own project.
  */
 function makeProjectVisibility(
@@ -558,7 +561,7 @@ export async function getIssueForUser(
 /**
  * Same shape as `getIssueForUser`, without the permission check — for
  * server-side callers that already established the actor is allowed to see
- * this issue (e.g. `features/issues/actions.ts`'s `createIssue`/
+ * this issue (e.g. `features/issues/data/actions.ts`'s `createIssue`/
  * `updateIssue`, right after their own `requirePermission*` calls). Calling
  * `can()` again there would be redundant and, worse, drags in
  * `lib/permissions.ts`'s full resolution chain (an extra `db.project`
@@ -782,7 +785,7 @@ export interface ApiLabelDetail {
 
 /** Every label visible in the workspace: workspace-wide ones plus those
  *  belonging to a project the caller can see — same rule as the app's own
- *  label picker (`getLabels`, `features/issues/queries.ts`), just
+ *  label picker (`getLabels`, `features/issues/data/queries.ts`), just
  *  `userId`-parameterized instead of session-based. `null` means the
  *  workspace doesn't exist or isn't visible to this user. */
 export async function listLabelsForUser(

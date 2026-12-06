@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { IssueDetailPage } from "@/features/issues/components/IssueDetail/IssueDetailPage";
-import { getIssueComposerData } from "@/features/issues/editor-data";
-import { loadIssueLayout } from "@/features/issues/issue-layout-actions";
-import { getIssueByRef } from "@/features/issues/queries";
+import { getIssueByRef } from "@/features/issues/data/queries";
+import { IssueDetailPage } from "@/features/issues/detail/IssueDetailPage";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
+import { loadIssueLayout } from "@/features/issues/widgets/issue-layout-actions";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 
 export const dynamic = "force-dynamic";

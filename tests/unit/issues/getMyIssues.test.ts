@@ -24,7 +24,7 @@ mock.module("@/lib/permissions", () => ({
   hasPermission: mock(async () => true),
 }));
 
-import { getMyIssues } from "@/features/issues/queries";
+import { getMyIssues } from "@/features/issues/data/queries";
 import { db } from "@/lib/db";
 
 const issueFindMany = db.issue.findMany as ReturnType<typeof mock>;
@@ -37,7 +37,7 @@ const queryRaw = db.$queryRaw as unknown as ReturnType<typeof mock>;
 /**
  * The `where` condition of the last `issue.findMany` call — flattened back
  * into one object for these tests' convenience. `resolveIssueFilters`
- * (`features/issues/queries.ts`) combines its per-filter conditions via
+ * (`features/issues/data/queries.ts`) combines its per-filter conditions via
  * `AND: [...]` rather than spreading them into one object, since two of
  * them (the full-text search and the BARY-4 due-date buckets) each
  * contribute their own `OR` key and a plain object can only hold one key of

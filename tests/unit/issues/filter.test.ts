@@ -5,7 +5,7 @@ import {
   narrowProjects,
   parseIssueFilter,
   pruneMissingRefs,
-} from "@/features/issues/filter";
+} from "@/features/issues/filters/filter";
 
 describe("parseIssueFilter", () => {
   const valid: IssueFilter = {

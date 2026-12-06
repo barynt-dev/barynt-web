@@ -1,0 +1,234 @@
+import { cache } from "react";
+import { db } from "@/lib/db";
+import {
+  currentUserCanEnterWorkspace,
+  visibleProjectIds,
+} from "@/lib/permissions";
+import { resolveAvatarUrl } from "@/lib/storage";
+import type {
+  IssueType,
+  Label,
+  Priority,
+  Project,
+  Role,
+  Status,
+  Team,
+  User,
+} from "@/types";
+
+// ── Cached queries (deduplicated per request) ─────────────────────────────────
+//
+// Every query checks for itself — a layout only protects the pages beneath
+// it, not every function call (see docs/dev/permissions.md, "Enforcement"). Two checks
+// occur here:
+//
+//   `currentUserCanEnterWorkspace`  does this person belong in the workspace at all?
+//   `visibleProjectIds`             which projects are they allowed to see in it?
+//
+// Both fail empty instead of throwing: these queries run in server
+// components that render in parallel with the layout — an exception there
+// would surface as a 500 before the layout's `notFound()` can take effect.
+// Empty data, by contrast, leads to the correct result via the existing
+// `if (!me) notFound()` paths.
+export const getWorkspace = cache(async (id: string) => {
+  // Suspended workspaces (locked by a platform admin) are unreachable
+  // through normal app access → the layouts handle them via notFound().
+  const workspace = await db.workspace.findFirst({
+    where: { id, suspended: false },
+    select: { id: true, name: true, color: true, avatarKey: true },
+  });
+  if (!workspace) return null;
+
+  const { avatarKey, ...rest } = workspace;
+  return { ...rest, avatarUrl: await resolveAvatarUrl(avatarKey) };
+});
+
+export const getUserWorkspaces = cache(async (userId: string) => {
+  const rows = await db.workspaceMember.findMany({
+    where: { userId },
+    include: {
+      workspace: {
+        select: { id: true, name: true, color: true, avatarKey: true },
+      },
+    },
+    orderBy: { workspace: { name: "asc" } },
+  });
+  return Promise.all(
+    rows.map(async (r) => {
+      const { avatarKey, ...rest } = r.workspace;
+      return { ...rest, avatarUrl: await resolveAvatarUrl(avatarKey) };
+    }),
+  );
+});
+
+export const getProjects = cache(
+  async (workspaceId: string): Promise<Project[]> => {
+    // The project list is the navigation for the entire app — whatever's
+    // missing here also won't show up in the sidebar, tab bar, or search.
+    // That's why the visibility rule belongs here, not scattered across
+    // every individual page.
+    const visible = await visibleProjectIds(workspaceId);
+    if (visible.size === 0) return [];
+
+    const rows = await db.project.findMany({
+      where: { workspaceId, id: { in: [...visible] } },
+      orderBy: { name: "asc" },
+    });
+    return Promise.all(
+      rows.map(async (p) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        prefix: p.prefix,
+        color: p.color,
+        avatarUrl: await resolveAvatarUrl(p.avatarKey),
+        hiddenDetailFields: p.hiddenDetailFields,
+      })),
+    );
+  },
+);
+
+export const getMembers = cache(
+  async (workspaceId: string): Promise<User[]> => {
+    // The member list carries names and email addresses — it's nobody
+    // outside's business. `getMe()` also reads it, so an empty list leads
+    // straight to the pages' `notFound()` there too.
+    if (!(await currentUserCanEnterWorkspace(workspaceId))) return [];
+
+    const rows = await db.workspaceMember.findMany({
+      where: { workspaceId },
+      include: { user: true, role: { select: { key: true, rank: true } } },
+      orderBy: [{ user: { firstName: "asc" } }, { user: { lastName: "asc" } }],
+    });
+    return Promise.all(
+      rows.map(async (m) => {
+        const image =
+          (await resolveAvatarUrl(m.user.avatarKey)) ?? m.user.image;
+        return {
+          id: m.user.id,
+          firstName: m.user.firstName,
+          lastName: m.user.lastName,
+          handle: m.user.handle,
+          email: m.user.email,
+          color: m.user.color,
+          ...(image ? { image } : {}),
+          role: m.role.key,
+          roleRank: m.role.rank,
+          pending: m.pending,
+        };
+      }),
+    );
+  },
+);
+
+export const getLabels = cache(
+  async (workspaceId: string): Promise<Label[]> => {
+    // Workspace labels apply everywhere, project labels only there — and a
+    // project someone isn't allowed to see doesn't reveal its labels either.
+    const visible = await visibleProjectIds(workspaceId);
+    const rows = await db.label.findMany({
+      where: {
+        workspaceId,
+        OR: [{ projectId: null }, { projectId: { in: [...visible] } }],
+      },
+      orderBy: { name: "asc" },
+      // Where a workspace label is hidden belongs to the label — the
+      // picker on an issue knows only this one list and needs to be able
+      // to tell from it what applies in its own project.
+      include: { hiddenIn: { select: { projectId: true } } },
+    });
+    return rows.map((l) => ({
+      id: l.id,
+      name: l.name,
+      slug: l.slug,
+      color: l.color,
+      projectId: l.projectId ?? null,
+      hiddenIn: l.hiddenIn.map((h) => h.projectId),
+    }));
+  },
+);
+
+export const getStatuses = cache(
+  async (workspaceId: string): Promise<Status[]> => {
+    const rows = await db.status.findMany({
+      where: { workspaces: { some: { workspaceId } } },
+      orderBy: { position: "asc" },
+    });
+    return rows.map((s) => ({
+      id: s.id,
+      name: s.name,
+      short: s.short,
+      color: s.color,
+      isColumn: s.isColumn,
+      category: s.category,
+    }));
+  },
+);
+
+export const getPriorities = cache(
+  async (workspaceId: string): Promise<Priority[]> => {
+    const rows = await db.priority.findMany({
+      where: { workspaces: { some: { workspaceId } } },
+      orderBy: { position: "asc" },
+    });
+    return rows.map((p) => ({
+      id: p.id,
+      key: p.key,
+      name: p.name,
+      color: p.color,
+    }));
+  },
+);
+
+export const getIssueTypes = cache(
+  async (workspaceId: string): Promise<IssueType[]> => {
+    const rows = await db.issueType.findMany({
+      where: { workspaces: { some: { workspaceId } } },
+      orderBy: { position: "asc" },
+    });
+    return rows.map((t) => ({ id: t.id, name: t.name, color: t.color }));
+  },
+);
+
+/**
+ * The roles assignable in the workspace: the shared system roles of the
+ * WORKSPACE scope plus this workspace's own custom-created ones. For
+ * project roles, see `getProjectMembersView`.
+ */
+export const getRoles = cache(async (workspaceId: string): Promise<Role[]> => {
+  const rows = await db.role.findMany({
+    where: { scope: "WORKSPACE", OR: [{ system: true }, { workspaceId }] },
+    orderBy: { rank: "desc" },
+  });
+  // `id` is the stable role key that the UI uses as its value.
+  return rows.map((r) => ({
+    id: r.key,
+    name: r.name,
+    desc: r.desc,
+    rank: r.rank,
+  }));
+});
+
+export const getTeams = cache(async (workspaceId: string): Promise<Team[]> => {
+  // Same as the member list: a team names its members.
+  if (!(await currentUserCanEnterWorkspace(workspaceId))) return [];
+
+  const rows = await db.team.findMany({
+    where: { workspaceId },
+    include: {
+      members: { select: { userId: true } },
+      projects: { select: { projectId: true } },
+    },
+    orderBy: { name: "asc" },
+  });
+  return rows.map((t) => ({
+    id: t.id,
+    name: t.name,
+    key: t.key,
+    color: t.color,
+    desc: t.desc,
+    lead: t.leadId,
+    members: t.members.map((m) => m.userId),
+    projects: t.projects.map((p) => p.projectId),
+  }));
+});

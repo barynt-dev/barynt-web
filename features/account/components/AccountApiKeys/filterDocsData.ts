@@ -5,7 +5,7 @@ import {
   type FilterOp,
   NULLABLE_FIELDS,
   RELATIVE_DATES,
-} from "@/features/issues/filter";
+} from "@/features/issues/filters/filter";
 import type { DocText } from "./docText";
 import type { GuideRow } from "./GuideParts";
 

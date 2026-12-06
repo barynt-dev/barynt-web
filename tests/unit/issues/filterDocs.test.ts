@@ -10,7 +10,7 @@ import {
   FILTER_FIELD_KEYS,
   FILTER_OPS,
   parseIssueFilter,
-} from "@/features/issues/filter";
+} from "@/features/issues/filters/filter";
 
 // The filter guide in the API docs (BARY-172). Every example in it has to
 // be a filter the server accepts — a doc example that 422s is worse than

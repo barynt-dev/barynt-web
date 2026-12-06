@@ -22,7 +22,7 @@ mock.module("next/cache", () => ({
   revalidatePath: mock(),
 }));
 
-import { setLabelHidden } from "@/features/issues/actions";
+import { setLabelHidden } from "@/features/issues/data/actions";
 import { db } from "@/lib/db";
 
 const mockLabelFindUnique = db.label.findUnique as ReturnType<typeof mock>;

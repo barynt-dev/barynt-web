@@ -1,8 +1,11 @@
 import { z } from "zod";
-import { widgetsSchema } from "@/features/dashboard/widgets";
-import { type IssueFilter, issueFilterSchema } from "@/features/issues/filter";
-import { GROUP_KEYS, type GroupKey } from "@/features/issues/group";
-import { SORT_KEYS, type SortKey } from "@/features/issues/sort";
+import { widgetsSchema } from "@/features/dashboard/widgets/widgets";
+import {
+  type IssueFilter,
+  issueFilterSchema,
+} from "@/features/issues/filters/filter";
+import { GROUP_KEYS, type GroupKey } from "@/features/issues/views/group";
+import { SORT_KEYS, type SortKey } from "@/features/issues/views/sort";
 
 /**
  * Saved views (BARY-163): what a view stores and how it's validated. No

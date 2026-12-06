@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   ISSUE_VIEW_PATH,
   OVERVIEW_PATH,
-} from "@/features/issues/components/NewIssueButton/NewIssueFabClient";
+} from "@/features/issues/editor/NewIssueButton/NewIssueFabClient";
 
 // Tab paths are locale-agnostic (next-intl `usePathname`): the first segment
 // is the workspace.

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { type IssueFilter, parseIssueFilter } from "@/features/issues/filter";
+import {
+  type IssueFilter,
+  parseIssueFilter,
+} from "@/features/issues/filters/filter";
 import {
   filterToParams,
   idToSlug,
@@ -7,7 +10,7 @@ import {
   mapFilterValues,
   parseFilterParams,
   slugToId,
-} from "@/features/issues/filter-url";
+} from "@/features/issues/filters/filter-url";
 
 const lookups = {
   priorities: [

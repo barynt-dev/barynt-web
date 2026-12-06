@@ -4,7 +4,7 @@ import {
   isSortKey,
   sortByKey,
   sortKeyFromParam,
-} from "@/features/issues/sort";
+} from "@/features/issues/views/sort";
 import type { Issue, IssueType, Status, User } from "@/types";
 
 /** Only the fields each test actually reads — the rest doesn't concern the calculation. */

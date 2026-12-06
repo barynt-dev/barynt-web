@@ -5,7 +5,7 @@
  *
  * Whether an issue is open or closed hangs off the category, not off
  * `Status.id`: `Issue.closedAt` gets set and cleared at exactly this
- * boundary (`features/issues/actions.ts`, `features/api-v1/mutations.ts`),
+ * boundary (`features/issues/data/actions.ts`, `features/api-v1/mutations.ts`),
  * and the dashboard counts open work and measures throughput against it.
  */
 export const STATUS_CATEGORIES = [

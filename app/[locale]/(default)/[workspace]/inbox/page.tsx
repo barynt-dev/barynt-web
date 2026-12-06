@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { IssuePeek } from "@/features/issues/components/IssuePeek/IssuePeek";
-import { getIssueComposerData } from "@/features/issues/editor-data";
+import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 import { Inbox } from "@/features/notifications/components/Inbox/Inbox";
 import { getNotifications } from "@/features/notifications/queries";
 import type { NotificationFilter } from "@/features/notifications/types";

@@ -20,8 +20,17 @@
 
 /** How far the pointer moves before a press becomes a drag. */
 const THRESHOLD = 4;
+/** Ignore small shifts just after picking up a widget with a hold. */
+const PICKUP_THRESHOLD = 12;
+
+export type DragPointer = Pick<
+  PointerEvent,
+  "clientX" | "clientY" | "pointerId" | "pointerType"
+>;
 
 export interface PointerDragSpec {
+  /** Pick up immediately when a hold has already activated the drag. */
+  pickedUp?: boolean;
   /** What is copied to follow the pointer, and where it was grabbed. */
   source: HTMLElement;
   /** Class for the copy (lift, shadow) — its position is set here. */
@@ -31,6 +40,8 @@ export interface PointerDragSpec {
   onMove: (x: number, y: number, target: Element | null) => void;
   onDrop: (x: number, y: number, target: Element | null) => void;
   onCancel: () => void;
+  /** Also runs when the press ends before the drag starts. */
+  onFinish?: () => void;
 }
 
 /** A copy of `source` at its place on screen, ignored by the pointer. */
@@ -66,13 +77,15 @@ function makeGhost(source: HTMLElement, className?: string) {
   return { ghost, rect };
 }
 
-export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
+export function startPointerDrag(e: DragPointer, spec: PointerDragSpec) {
   const startX = e.clientX;
   const startY = e.clientY;
   const pointerId = e.pointerId;
+  const threshold = spec.pickedUp ? PICKUP_THRESHOLD : THRESHOLD;
   let x = startX;
   let y = startY;
   let started = false;
+  let moved = false;
   let ghost: HTMLElement | null = null;
   let offset = { x: 0, y: 0 };
   const body = document.body.style;
@@ -105,10 +118,13 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     if (ev.pointerId !== pointerId) return;
     x = ev.clientX;
     y = ev.clientY;
-    if (!started) {
-      if (Math.hypot(x - startX, y - startY) < THRESHOLD) return;
-      begin();
+    if (!moved && Math.hypot(x - startX, y - startY) < threshold) {
+      // The picked-up copy follows the pointer while the layout stays put.
+      place();
+      return;
     }
+    moved = true;
+    if (!started) begin();
     place();
     spec.onMove(x, y, under());
   };
@@ -116,14 +132,22 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
   // The board scrolled (wheel, trackpad, auto-scroll) under a pointer that
   // didn't move: what's under it has changed all the same.
   const scrolled = () => {
-    if (started) spec.onMove(x, y, under());
+    if (moved) spec.onMove(x, y, under());
   };
 
   // A link or picture in what is pressed would start the browser's own
   // drag, which takes the pointer away (`pointercancel`).
   const noNativeDrag = (ev: DragEvent) => ev.preventDefault();
 
+  // Before pickup, the browser can still scroll a touch that starts moving.
+  // After pickup, keep that touch from turning into a scroll and canceling
+  // the pointer stream. Changing touch-action mid-gesture has no effect.
+  const keepTouch = (ev: TouchEvent) => {
+    if (ev.touches.length === 1 && ev.cancelable) ev.preventDefault();
+  };
+
   const cleanup = () => {
+    window.removeEventListener("touchmove", keepTouch, true);
     window.removeEventListener("pointermove", move);
     window.removeEventListener("dragstart", noNativeDrag, true);
     window.removeEventListener("pointerup", up);
@@ -135,6 +159,7 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     ghost = null;
     body.userSelect = saved.userSelect;
     body.cursor = saved.cursor;
+    spec.onFinish?.();
   };
 
   /** The release over a card would also click it — once, that click goes. */
@@ -157,7 +182,8 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
     cleanup();
     if (!started) return;
     swallowClick();
-    spec.onDrop(x, y, target);
+    if (moved) spec.onDrop(x, y, target);
+    else spec.onCancel();
   };
 
   const cancel = (ev: PointerEvent) => {
@@ -188,6 +214,15 @@ export function startPointerDrag(e: React.PointerEvent, spec: PointerDragSpec) {
   window.addEventListener("blur", abort);
   window.addEventListener("keydown", key, true);
   document.addEventListener("scroll", scrolled, true);
+
+  if (spec.pickedUp) {
+    if (e.pointerType === "touch")
+      window.addEventListener("touchmove", keepTouch, {
+        capture: true,
+        passive: false,
+      });
+    begin();
+  }
 
   return abort;
 }

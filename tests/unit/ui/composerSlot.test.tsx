@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   ComposerSlotContext,
   InComposerSlot,
-} from "@/features/issues/components/IssueDetail/composerSlot";
+} from "@/features/issues/detail/composerSlot";
 
 describe("InComposerSlot", () => {
   it("renders in place when there is no slot (everywhere but a phone)", () => {

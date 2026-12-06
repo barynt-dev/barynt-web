@@ -59,7 +59,7 @@ mock.module("@/lib/notify", () => ({ notify: mockNotify }));
 
 mock.module("next/cache", () => ({ revalidatePath: mock() }));
 
-import { moveIssue, updateIssue } from "@/features/issues/actions";
+import { moveIssue, updateIssue } from "@/features/issues/data/actions";
 
 const ACTOR = "u-actor";
 const ID = "i1";

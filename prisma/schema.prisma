@@ -330,7 +330,7 @@ model OAuthRefreshToken {
 
 /// Ein Webhook-Endpunkt eines Workspace — schickt eine signierte HTTP-POST-
 /// Anfrage bei bestimmten Ereignissen (`lib/webhooks/events.ts`), ausgelöst
-/// aus `features/issues/actions.ts` und `features/api-v1/mutations.ts`
+/// aus `features/issues/data/actions.ts` und `features/api-v1/mutations.ts`
 /// (`lib/webhooks/deliver.ts#fireWebhookEvent`). Anders als bei `ApiKey`:
 /// gehört dem Workspace, nicht einer einzelnen Person — Integrationen wie
 /// Slack- oder CI-Benachrichtigungen sind workspaceweite Konfiguration, kein
@@ -531,7 +531,7 @@ model WorkspaceDashboardPreference {
 /// Zwei Ebenen: eine Zeile ohne `userId` ist die Vorgabe für alle, die
 /// Projekt- bzw. Workspace-Admins einrichten; eine Zeile mit `userId` ist die
 /// eigene Anordnung einer Person und gewinnt. Ohne beide gilt die Vorgabe aus
-/// `features/dashboard/widgets.ts`. Dashboard-Views (`SavedView` mit
+/// `features/dashboard/widgets/widgets.ts`. Dashboard-Views (`SavedView` mit
 /// `layout = "dashboard"`) führen ihre Widgets in `display.widgets` statt hier.
 model DashboardLayout {
   /// "project:<id>" bzw. "workspace:<id>", dazu ":<userId>" für eine eigene —
@@ -629,7 +629,7 @@ model IssueViewPreference {
   showSubIssues Boolean @default(false)
   /// Eigene Reihenfolge der Spalten/Gruppen, Einträge "<groupKey>:<groupId>"
   /// wie `hiddenGroups` (BARY-165). Was fehlt, behält seinen Platz aus der
-  /// Vorgabe (`features/issues/group-order.ts`).
+  /// Vorgabe (`features/issues/views/group-order.ts`).
   groupOrder String[] @default([])
 
   /// Swimlanes (BARY-173): Bahnen ohne Aufgabe ausblenden.
@@ -637,7 +637,7 @@ model IssueViewPreference {
   /// Eingeklappte Bahnen dieser Person, Einträge "<laneKey>:<laneId>".
   collapsedLanes String[] @default([])
   /// Liste als Tabelle (BARY-175): gezeigte Spalten in ihrer Reihenfolge.
-  /// Leer = die Vorgabe (`features/issues/list-columns.ts`).
+  /// Leer = die Vorgabe (`features/issues/list/list-columns.ts`).
   columns        String[] @default([])
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -673,7 +673,7 @@ model MyIssuesViewPreference {
   /// Eingeklappte Bahnen dieser Person, Einträge "<laneKey>:<laneId>".
   collapsedLanes String[] @default([])
   /// Liste als Tabelle (BARY-175): gezeigte Spalten in ihrer Reihenfolge.
-  /// Leer = die Vorgabe (`features/issues/list-columns.ts`).
+  /// Leer = die Vorgabe (`features/issues/list/list-columns.ts`).
   columns        String[] @default([])
 
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -695,7 +695,7 @@ enum ViewVisibility {
 /// Eine gespeicherte Ansicht (BARY-8): benannte Abfrage plus Darstellung.
 /// Board, Liste und Dashboard bleiben eingebaute System-Views ohne Zeile hier.
 ///
-/// `filter` ist der Filterbaum aus `features/issues/filter.ts` (Ids, keine
+/// `filter` ist der Filterbaum aus `features/issues/filters/filter.ts` (Ids, keine
 /// Slugs), `display` die Anzeige (`features/views/schema.ts`). Beides wird
 /// beim Schreiben validiert, nie roh übernommen.
 model SavedView {
@@ -1321,11 +1321,11 @@ model Issue {
   description     Json   @default("{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}")
   // Aus `description` abgeleiteter Fließtext — `contains` arbeitet nicht auf
   // einer Json-Spalte, die Volltextsuche in `getProjectIssues` braucht ihn.
-  // Wird in `features/issues/actions.ts` bei jedem Schreibvorgang neu gesetzt.
+  // Wird in `features/issues/data/actions.ts` bei jedem Schreibvorgang neu gesetzt.
   descriptionText String @default("")
 
   /// Generierte tsvector-Spalte für die Postgres-Volltextsuche
-  /// (`searchIssueIds` in `features/issues/queries.ts`) — aus `title`
+  /// (`searchIssueIds` in `features/issues/data/search.ts`) — aus `title`
   /// (Gewicht A) und `descriptionText` (Gewicht B), von Postgres bei jedem
   /// INSERT/UPDATE selbst neu berechnet (siehe Migration), kann also nicht
   /// aus dem Tritt geraten wie ein von der App gepflegtes Duplikat.
@@ -1339,7 +1339,7 @@ model Issue {
 
   /// Wann die Aufgabe abgeschlossen wurde — gesetzt, sobald ihr Status auf
   /// „done" oder „canceled" wechselt, und wieder geleert, wenn sie zurück in die
-  /// Arbeit geht (`features/issues/actions.ts`).
+  /// Arbeit geht (`features/issues/data/actions.ts`).
   ///
   /// Eine eigene Spalte, obwohl `updated` beim Abschließen dasselbe Datum trägt:
   /// `updated` verschiebt sich bei jeder späteren Änderung mit — ein Kommentar,
@@ -1350,7 +1350,7 @@ model Issue {
 
   /// Fälligkeitsdatum (BARY-4) — optional, für Sprint-/Kapazitätsplanung.
   /// Nur der Kalendertag zählt; die Uhrzeit wird beim Setzen auf Mittag UTC
-  /// gestempelt (`features/issues/actions.ts`), damit ein Tag nicht je nach
+  /// gestempelt (`features/issues/data/actions.ts`), damit ein Tag nicht je nach
   /// Zeitzone des Betrachters auf den Vor- oder Folgetag rutscht.
   dueDate DateTime?
 
@@ -1368,7 +1368,7 @@ model Issue {
   /// davon, in welcher Einheit sie eingegeben wurde.
   estimateHours Float?
   /// In welcher Einheit `estimateHours` eingegeben wurde ("hours"/"days"/
-  /// "weeks"/"months"/"years", siehe `features/issues/estimate.ts`) — reine
+  /// "weeks"/"months"/"years", siehe `features/issues/fields/estimate.ts`) — reine
   /// Anzeige-Information für die Rückumrechnung (z. B. "2 Tage" statt "16
   /// Stunden"), verändert `estimateHours` selbst nicht. `null` genau dann,
   /// wenn `estimateHours` auch `null` ist.
@@ -1440,7 +1440,7 @@ model Issue {
 /// das "Issue Links". Bei `BLOCKS` und `DUPLICATES` ist die Richtung Teil
 /// der Bedeutung ("issue blockiert related", nicht umgekehrt), deshalb zwei
 /// benannte Enden statt eines symmetrischen Paars. `RELATES_TO` hat keine
-/// Richtung — dort legt `addIssueRelation` (`features/issues/actions.ts`)
+/// Richtung — dort legt `addIssueRelation` (`features/issues/data/actions.ts`)
 /// `issueId`/`relatedId` kanonisch nach ID-Sortierung an, damit "A relates B"
 /// und "B relates A" nicht als zwei Zeilen enden.
 enum IssueRelationType {
@@ -1502,7 +1502,7 @@ model Comment {
 
 /// Eine Zeile je Person, Kommentar und Emoji — `@@unique` verhindert doppelte
 /// Reaktionen und ist zugleich der Konfliktpunkt, über den `toggleCommentReaction`
-/// (`features/issues/actions.ts`) das Umschalten race-sicher per
+/// (`features/issues/data/actions.ts`) das Umschalten race-sicher per
 /// „erst erstellen, bei Konflikt löschen" statt einer vorherigen Abfrage löst.
 model CommentReaction {
   id        String   @id

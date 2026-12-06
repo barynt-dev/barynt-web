@@ -14,8 +14,8 @@ import { LoadMoreSentinel } from "@/components/ui/layout/Table/LoadMoreSentinel/
 import { Table, type TableColumn } from "@/components/ui/layout/Table/Table";
 import { useInfiniteScroll } from "@/components/ui/layout/Table/useInfiniteScroll";
 import { useTableSort } from "@/components/ui/layout/Table/useTableSort";
-import { deleteLabel } from "@/features/issues/actions";
-import { useOpenLabelModal } from "@/features/issues/useOpenLabelModal";
+import { deleteLabel } from "@/features/issues/data/actions";
+import { useOpenLabelModal } from "@/features/issues/editor/useOpenLabelModal";
 import type {
   WorkspaceLabelRow,
   WorkspaceLabelsView,

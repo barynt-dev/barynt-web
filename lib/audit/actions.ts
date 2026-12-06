@@ -144,7 +144,7 @@ export function actorDisplayName(actorLabel: string): string {
 }
 
 /** A code like `MOB-1` at the start of `targetLabel` — issue events
- * (`features/issues/actions.ts#issueRef`), followed by `: ` and optionally
+ * (`features/issues/data/actions.ts#issueRef`), followed by `: ` and optionally
  * an "old → new". */
 const REF_PATTERN = /^([A-Z0-9]{1,4}-\d+)(?:: ([\s\S]*))?$/;
 
@@ -217,7 +217,7 @@ export interface AuditEntry {
    * priority, and label changes on an issue it carries rendering hints
    * (icon, color) that `TargetLabel` reads out — see `PriorityChangeMeta`,
    * `StatusChangeMeta`, `LabelsChangeMeta`. Unvalidated: it's only ever
-   * written by `features/issues/actions.ts`, in exactly this shape.
+   * written by `features/issues/data/actions.ts`, in exactly this shape.
    */
   meta: unknown;
   /**

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 // Server Function, and with it Prisma, into the test.
 
 mock.module(
-  "@/features/issues/components/CreateIssueModal/CreateIssueModal",
+  "@/features/issues/editor/CreateIssueModal/CreateIssueModal",
   () => ({ CreateIssueModal: () => null }),
 );
 
@@ -29,10 +29,10 @@ mock.module("@/i18n/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
 }));
 
-import { BoardColumn } from "@/features/issues/components/BoardColumn/BoardColumn";
-import { ListGroupHeader } from "@/features/issues/components/ListView/components/ListGroupHeader";
-import { NewIssueButton } from "@/features/issues/components/NewIssueButton/NewIssueButton";
+import { BoardColumn } from "@/features/issues/board/BoardColumn/BoardColumn";
+import { ListGroupHeader } from "@/features/issues/list/ListView/components/ListGroupHeader";
 import type { IssueComposerData } from "@/features/issues/types";
+import { NewIssueButton } from "@/features/issues/editor/NewIssueButton/NewIssueButton";
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 

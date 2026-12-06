@@ -15,7 +15,7 @@ import type { ActivityPage } from "@/features/audit/actions";
 import {
   PriorityIcon,
   StatusIcon,
-} from "@/features/issues/components/IssueIcons/IssueIcons";
+} from "@/features/issues/fields/IssueIcons/IssueIcons";
 import { Link } from "@/i18n/navigation";
 // `@/lib/audit/actions` and not `@/lib/audit`: this list renders in the
 // browser, and the server part next to it carries `server-only` along with
@@ -275,7 +275,7 @@ export function auditActionMeta(action: string) {
  * React.
  *
  * Three kinds of actions additionally get their own visual treatment instead
- * of plain text, using the data from `meta` (`features/issues/actions.ts`
+ * of plain text, using the data from `meta` (`features/issues/data/actions.ts`
  * writes it in exactly this shape): status and priority with their icon
  * (`StatusIcon`/`PriorityIcon` — the same ones as on the board and list),
  * status additionally in its own color instead of the neutral text color.

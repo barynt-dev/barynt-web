@@ -46,8 +46,8 @@ import {
   enableIssueShare,
   shareIssueByEmail,
   shareIssueWithMember,
-} from "@/features/issues/actions";
-import { getIssueByShareToken } from "@/features/issues/queries";
+} from "@/features/issues/data/actions";
+import { getIssueByShareToken } from "@/features/issues/data/queries";
 
 const ACTOR = "u-actor";
 const ID = "i1";

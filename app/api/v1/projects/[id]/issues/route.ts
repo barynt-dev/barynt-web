@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createIssueForUser } from "@/features/api-v1/mutations";
 import { listIssuesForUser } from "@/features/api-v1/queries";
-import { parseIssueFilter } from "@/features/issues/filter";
+import { parseIssueFilter } from "@/features/issues/filters/filter";
 import { encodeCursor, parseCursor, parseLimit } from "@/lib/api/cursor";
 import { pickFields } from "@/lib/api/fields";
 import { checkRateLimit } from "@/lib/api/rateLimit";

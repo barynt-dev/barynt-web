@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import type { GroupDef } from "@/features/issues/group";
+import type { GroupDef } from "@/features/issues/views/group";
 import {
   groupOrderEntries,
   moveGroup,
   orderGroups,
   sanitizeGroupOrder,
-} from "@/features/issues/group-order";
+} from "@/features/issues/views/group-order";
 
 const g = (id: string): GroupDef => ({
   key: "status",

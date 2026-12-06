@@ -13,7 +13,7 @@ export type ContentSource = "APP" | "API" | "MCP";
 
 /** Unit a time estimate was entered in (BARY-4) — `Issue.estimateHours`
  *  itself always stores the value normalized to hours; this says which
- *  unit to redisplay it in (see `features/issues/estimate.ts` for the
+ *  unit to redisplay it in (see `features/issues/fields/estimate.ts` for the
  *  conversion). `null` exactly when `estimateHours` is `null`. */
 export type EstimateUnit = "hours" | "days" | "weeks" | "months" | "years";
 
@@ -137,7 +137,7 @@ export interface Issue {
  * role AND ownership (`issue.update.own`/`issue.delete.own` only apply to the
  * reporter/assignee), so it's computed per issue rather than derivable from
  * the role alone. Mirrors exactly the checks in `updateIssue`/`deleteIssue`
- * (`features/issues/actions.ts`) — the detail view never offers a control
+ * (`features/issues/data/actions.ts`) — the detail view never offers a control
  * that the server would reject anyway.
  */
 export interface IssueAccess {
@@ -184,7 +184,7 @@ export interface LinkedIssue extends SearchableIssue {
  * this issue is the source (it blocks/duplicates `issue`), `incoming` means
  * it's the target (it's blocked by/duplicated by `issue`). `RELATES_TO` has
  * no real direction; it's always stored and shown as `outgoing` (see
- * `addIssueRelation`, `features/issues/actions.ts`).
+ * `addIssueRelation`, `features/issues/data/actions.ts`).
  */
 export interface IssueRelationRef {
   id: string;

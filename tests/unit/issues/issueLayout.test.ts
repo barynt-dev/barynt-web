@@ -54,7 +54,7 @@ import {
   updateIssueTabGroup,
   updateIssueWidget,
   withDiscussionGroup,
-} from "@/features/issues/issue-layout";
+} from "@/features/issues/widgets/model/issue-layout";
 import {
   cleanIssueWidgetConfig,
   hasIssueValueColor,
@@ -69,7 +69,7 @@ import {
   issueListSources,
   issueListStyle,
   issueWidgetConfigSchema,
-} from "@/features/issues/issue-widgets";
+} from "@/features/issues/widgets/model/issue-widgets";
 
 it("moves a field into a tab without duplicating it", () => {
   const layout = moveIssueLayoutField(
@@ -477,15 +477,17 @@ it("moves, configures and dissolves a whole group", () => {
   ]);
 });
 
-it("repairs stored groups instead of rejecting the layout", () => {
+it("repairs stored groups and retains widget members", () => {
   const parsed = issueLayoutSchema.parse({
     fields: [
       { field: "status", region: "sidebar", group: "g1" },
       { field: "type", region: "sidebar" },
       // Split from its group and in another region: joins the first member.
       { field: "priority", region: "main", group: "g1" },
-      // Content and unknown groups lose their membership.
+      // Content joins the group too. Title, dividers and unknown groups do not.
       { field: "description", region: "main", group: "g1" },
+      { field: "title", region: "main", group: "g1" },
+      { field: "divider-1", region: "main", group: "g1" },
       { field: "assignee", region: "sidebar", group: "g9" },
     ],
     propertyGroups: {
@@ -499,10 +501,11 @@ it("repairs stored groups instead of rejecting the layout", () => {
   expect(regionOf(parsed, "sidebar")).toEqual([
     "status@g1",
     "priority@g1",
+    "description@g1",
     "type",
     "assignee",
   ]);
-  expect(regionOf(parsed, "main")).toEqual(["title", "description"]);
+  expect(regionOf(parsed, "main")).toEqual(["title", "divider-1"]);
 });
 
 const widgetOf = (layout: IssueLayout, field: string) =>
@@ -725,7 +728,6 @@ it("starts with the parent as a quiet banner of its own", () => {
   );
   expect(parent).toMatchObject({
     region: "main",
-    background: "tint",
     config: { view: "banner" },
   });
   expect(issueLayoutSchema.parse(DEFAULT_ISSUE_LAYOUT)).toEqual(
@@ -870,18 +872,68 @@ it("keeps dividers out of tabs", () => {
   );
 });
 
-it("creates a property group from picked properties, hidden ones included", () => {
+it("creates a group from picked properties and widgets, including hidden ones", () => {
   const without = {
     ...DEFAULT_ISSUE_LAYOUT,
     fields: DEFAULT_ISSUE_LAYOUT.fields.filter(
       ({ field }) => field !== "priority",
     ),
   };
-  const layout = createIssuePropertyGroup(without, ["status", "priority"]);
+  const layout = createIssuePropertyGroup(without, [
+    "status",
+    "description",
+    "priority",
+  ]);
   const members = layout.fields.filter(({ group }) => group === "g1");
-  expect(members.map(({ field }) => field)).toEqual(["status", "priority"]);
+  expect(members.map(({ field }) => field)).toEqual([
+    "status",
+    "description",
+    "priority",
+  ]);
   expect(members.every(({ region }) => region === "sidebar")).toBe(true);
   expect(layout.propertyGroups?.g1?.orientation).toBe("vertical");
+});
+
+it("starts a group with a fresh widget that has no saved placement", () => {
+  const layout = createIssuePropertyGroup(DEFAULT_ISSUE_LAYOUT, [
+    "note-1",
+    "status",
+  ]);
+  expect(regionOf(layout, "main").slice(-2)).toEqual([
+    "note-1@g1",
+    "status@g1",
+  ]);
+  expect(issueLayoutSchema.parse(layout).propertyGroups?.g1?.orientation).toBe(
+    "horizontal",
+  );
+});
+
+it("moves a content widget into an existing group and back out", () => {
+  const grouped = createIssuePropertyGroup(DEFAULT_ISSUE_LAYOUT, [
+    "description",
+  ]);
+  const joined = moveIssueLayoutField(
+    grouped,
+    "attachments",
+    "main",
+    "description",
+    "g1",
+  );
+  expect(regionOf(joined, "main").slice(0, 3)).toEqual([
+    "title",
+    "attachments@g1",
+    "description@g1",
+  ]);
+  const left = moveIssueLayoutField(
+    joined,
+    "attachments",
+    "main",
+    undefined,
+    null,
+  );
+  expect(
+    left.fields.find(({ field }) => field === "attachments")?.group,
+  ).toBeUndefined();
 });
 
 it("creates one tab group from picked content, in the picked order", () => {
@@ -1236,9 +1288,23 @@ describe("a property group's members from its settings", () => {
     expect(added.fields.find((e) => e.field === "priority")).toEqual(
       grouped.fields.find((e) => e.field === "priority"),
     );
-    // Only properties, and nothing twice.
-    expect(addIssuePropertyToGroup(grouped, "description", "g1")).toBe(grouped);
+    expect(addIssuePropertyToGroup(grouped, "title", "g1")).toBe(grouped);
     expect(addIssuePropertyToGroup(added, "priority-2", "g1")).toBe(added);
+  });
+
+  it("copies a content widget with its own content into the group", () => {
+    const source = issueLayoutSchema.parse({
+      ...grouped,
+      fields: [
+        ...grouped.fields,
+        { field: "notice-1", region: "main", config: { text: "Hinweis" } },
+      ],
+    });
+    const added = addIssuePropertyToGroup(source, "notice-1", "g1");
+    expect(members(added)).toEqual([...members(source), "notice-2"]);
+    expect(widgetOf(added, "notice-2")?.config?.text).toBe("Hinweis");
+    expect(widgetOf(added, "notice-1")?.group).toBeUndefined();
+    expect(issueLayoutSchema.parse(added).fields).toEqual(added.fields);
   });
 
   it("brings a removed property back into the group", () => {

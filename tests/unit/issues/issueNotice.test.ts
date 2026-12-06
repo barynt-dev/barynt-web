@@ -4,7 +4,7 @@ import {
   type NoticeIssue,
   noticeFingerprint,
   noticeVerdict,
-} from "@/features/issues/issue-notice";
+} from "@/features/issues/widgets/model/issue-notice";
 import {
   cleanIssueWidgetConfig,
   defaultIssueRowView,
@@ -18,7 +18,7 @@ import {
   issueCustomKind,
   issueRowView,
   issueWidgetConfigSchema,
-} from "@/features/issues/issue-widgets";
+} from "@/features/issues/widgets/model/issue-widgets";
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 11, 2, 12);

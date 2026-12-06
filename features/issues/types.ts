@@ -58,7 +58,7 @@ export interface IssueComposerData extends IssueEditorData {
    * names.
    *
    * Empty means: no "New issue" — anywhere. That's decided in
-   * `features/issues/editor-data.ts`, not in the four individual buttons.
+   * `features/issues/editor/editor-data.ts`, not in the four individual buttons.
    */
   creatableProjectIds: string[];
 }

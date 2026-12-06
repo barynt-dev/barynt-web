@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { effectiveRank, rankBetween, sortByRank } from "@/features/issues/rank";
+import {
+  effectiveRank,
+  rankBetween,
+  sortByRank,
+} from "@/features/issues/board/rank";
 import type { Issue } from "@/types";
 
 /** Only the fields that matter here — the rest doesn't concern the calculation. */

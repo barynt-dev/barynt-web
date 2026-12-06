@@ -21,7 +21,7 @@ mock.module("@/lib/context", () => ({
 import {
   DisplayPanel,
   type DisplayState,
-} from "@/features/issues/components/Topbar/components/ViewSettings";
+} from "@/features/issues/views/Topbar/components/ViewSettings";
 
 const state: DisplayState = {
   groupKey: "status",

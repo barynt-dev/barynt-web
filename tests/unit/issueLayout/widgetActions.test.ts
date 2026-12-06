@@ -45,7 +45,7 @@ mock.module("@/lib/session", () => ({
 mock.module("@/lib/permissions", () => ({ can: async () => allowed }));
 
 const { loadIssueWidgetList, loadIssueWidgetNumber } = await import(
-  "@/features/issues/issue-widget-actions"
+  "@/features/issues/widgets/issue-widget-actions"
 );
 
 beforeEach(() => {

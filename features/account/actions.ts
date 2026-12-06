@@ -24,7 +24,7 @@ import {
   type NotificationKey,
   type Theme,
 } from "@/features/account/types";
-import { sanitizeColumnWidths } from "@/features/issues/list-columns";
+import { sanitizeColumnWidths } from "@/features/issues/list/list-columns";
 import { getVisibleViewById } from "@/features/views/queries";
 import { type ApiScope, isApiScope } from "@/lib/api/scopes";
 import { hashApiToken } from "@/lib/api-auth";

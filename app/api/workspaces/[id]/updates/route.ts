@@ -7,7 +7,7 @@ import { getLastChange } from "@/lib/realtime/store";
 // workspace-visibility checks happen here instead.
 //
 // Polled every few seconds by `useProjectUpdates`, not streamed — see the
-// comment on `revalidate()` in `features/issues/actions.ts` for why this
+// comment on `revalidate()` in `features/issues/data/actions.ts` for why this
 // isn't Server-Sent Events. A plain, short-lived GET has nothing for a
 // reverse proxy, CDN, or tunnel in between to buffer.
 export async function GET(

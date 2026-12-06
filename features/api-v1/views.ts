@@ -1,12 +1,12 @@
 import "server-only";
+import { filterContext } from "@/features/issues/data/queries";
 import {
   EMPTY_FILTER,
   type IssueFilter,
   narrowProjects,
   parseIssueFilter,
-} from "@/features/issues/filter";
-import { toIssueWhere } from "@/features/issues/filter-where";
-import { filterContext } from "@/features/issues/queries";
+} from "@/features/issues/filters/filter";
+import { toIssueWhere } from "@/features/issues/filters/filter-where";
 import { canEditView, canSeeView } from "@/features/views/access";
 import {
   createViewFor,
