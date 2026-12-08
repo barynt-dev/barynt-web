@@ -87,58 +87,22 @@
   gap: 0.125rem;
 }
 
-.issueActions {
-  --issue-topbar-share-fits: 1;
-}
-
+/* The arranged bar (`issue-topbar-preferences`): actions in their order,
+   the flexible space between the left and the right side, "More" last. */
 .track {
   position: relative;
   display: flex;
   align-items: center;
   align-self: stretch;
   flex: 1;
+  gap: 0.125rem;
   min-inline-size: 0;
   min-block-size: var(--button-size);
-
-  &[data-topbar-drop="track"]::after {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    top: 50%;
-    left: clamp(0px, calc(var(--topbar-drop-x) - var(--topbar-drop-width) / 2), max(0px, calc(100% - var(--topbar-drop-width))));
-    inline-size: min(100%, var(--topbar-drop-width));
-    block-size: var(--topbar-drop-height);
-    translate: 0 -50%;
-    border: 1px solid var(--primary);
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--primary) 16%, transparent);
-    pointer-events: none;
-  }
-
-  [data-topbar-dragging] {
-    opacity: 0.4;
-  }
-
-  [data-issue-more][data-topbar-drop] {
-    outline: 1px solid var(--primary);
-    background: var(--surface-container-highest);
-  }
-
-  > [data-topbar-group-target] {
-    outline: 1px dashed var(--primary);
-    outline-offset: 1px;
-  }
-
-  > [data-topbar-group-target="ready"] {
-    outline-style: solid;
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-  }
 }
 
-.elasticGap {
-  align-self: stretch;
-  flex: 0 0 0;
+.spacer {
+  flex: 1 1 0;
+  min-inline-size: 0.25rem;
 }
 
 .trackItem {
@@ -147,59 +111,15 @@
   align-items: center;
   flex: none;
   min-inline-size: 0;
-  margin-inline: 1px;
   border-radius: var(--radius-sm);
-  -webkit-touch-callout: none;
-  touch-action: none;
-  user-select: none;
 
-  &:has(> :is(.project, .copyId, .inlineTitle), > button > .label) {
+  &:has(> :is(.project, .copyId, .inlineTitle)) {
     flex-shrink: 1;
   }
 
   > [aria-disabled="true"] {
     opacity: var(--opacity-disabled);
   }
-
-  [data-customizing] &,
-  [data-customizing] & > :is(button, a):not([data-topbar-remove]) {
-    cursor: grab;
-  }
-}
-
-.removeItem {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: -0.1875rem;
-  inset-inline-end: -0.125rem;
-  display: grid;
-  place-items: center;
-  inline-size: 0.9375rem;
-  block-size: 0.9375rem;
-  padding: 0;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-pill);
-  background: var(--surface-container-highest);
-  color: var(--on-surface);
-  cursor: pointer;
-
-  &:hover {
-    color: var(--on-error-container);
-    background: var(--error-container);
-    border-color: var(--error);
-  }
-
-  @media (pointer: coarse) {
-    inline-size: 1.125rem;
-    block-size: 1.125rem;
-  }
-}
-
-.actionSpace {
-  flex: none;
-  inline-size: clamp(0.375rem, 0.9cqi, 0.875rem);
-  block-size: var(--button-size);
-
 }
 
 .actionDivider {
@@ -217,29 +137,14 @@
   }
 }
 
-.previewItems {
-  position: absolute;
-  inset-inline-end: 100%;
-  display: flex;
-  inline-size: max-content;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.actionGhost {
-  background: var(--surface-container-highest);
-  color: var(--on-surface);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-pop);
-  outline: 1px solid var(--primary);
-}
-
 .trailing > * + * {
   border-inline-start: 1px solid var(--outline-variant);
   padding-inline-start: var(--group-gap);
 }
 
-.bar :is(.leading, .navigation, .actions, .trackItem) > :is(button, a):not(.project, .copyId, .inlineTitle, [data-topbar-remove]),
+.bar
+  :is(.leading, .navigation, .actions, .trackItem)
+  > :is(button, a):not(.project, .copyId, .inlineTitle),
 .bar > .fixedClose {
   flex: none;
   display: inline-flex;
@@ -259,6 +164,7 @@
 .link {
   border-radius: var(--radius-sm);
   color: var(--on-surface);
+  text-decoration: none;
 
   &:hover {
     background: color-mix(in srgb, currentColor 12%, transparent);
@@ -300,6 +206,13 @@
   color: var(--outline);
 }
 
+/* Project and ID side by side read as a path: Web App / NIM-5. */
+.trackItem:has(> .project) + .trackItem:has(> .copyId)::before {
+  content: "/";
+  margin-inline: 0.125rem 0.25rem;
+  color: var(--outline);
+}
+
 .identifier {
   min-inline-size: 0;
   color: var(--on-surface-variant);
@@ -336,30 +249,26 @@
   }
 }
 
+/* A button's name: shown with "Icon and text" (`data-labels="text"`),
+   otherwise for screen readers through its `aria-label` only. */
 .label {
   display: none;
 }
 
-@media (min-width: 2200px) {
-  @container issue-topbar (min-width: 52rem) {
-    .label {
-      display: inline;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+.bar[data-labels="text"] .trackItem > :is(button, a):has(> .label) {
+  flex: none;
+  gap: 0.375rem;
+  inline-size: auto;
+  max-inline-size: 12rem;
+  padding-inline: 0.5rem 0.625rem;
+  font-size: inherit;
 
-    .bar .trackItem > button:has(> .label) {
-      flex: 0 1 auto;
-      inline-size: auto;
-      padding-inline: 0.375rem;
-      font-size: inherit;
-    }
-  }
-}
-
-@container issue-topbar (max-width: 42rem) {
-  .issueActions {
-    --issue-topbar-share-fits: 0;
+  > .label {
+    display: inline;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -374,7 +283,6 @@
 }
 
 @container issue-topbar (max-width: 22rem) {
-
   .bar .navigation > [data-issue-step] {
     display: none;
   }
@@ -386,52 +294,39 @@
   .context :is(.project, .separator) {
     display: none;
   }
-
 }
 
 .morePopup[data-popover-content] {
   background: var(--surface-container);
 }
 
-.overflowDrop {
-  display: grid;
-  list-style: none;
-  max-block-size: min(22rem, 55dvh);
-  overflow-y: auto;
-  padding: 0;
-  margin: 0;
-  font-size: var(--text-sm);
-
-  > li {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-block-size: 2rem;
-    padding: 0.25rem 0.5rem;
-
-    > svg {
-      flex: none;
-    }
-  }
-
-  > [data-topbar-drop="before"]::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    block-size: 2px;
-    background: var(--primary);
-  }
-
-  &[data-topbar-drop="end"] .dropHint {
-    border-color: var(--primary);
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-  }
+/* Dragging along the bar: the copy under the pointer, the slot where it
+   would land (as wide as the item), and "More" when it would leave. */
+.actionGhost {
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  box-shadow: var(--shadow-pop);
+  outline: 1px solid var(--primary);
 }
 
-.dropHint {
-  border: 1px dashed var(--outline-variant);
+.dropSlot {
+  flex: none;
+  box-sizing: border-box;
+  block-size: var(--button-size);
+  border: 1px dashed var(--primary);
   border-radius: var(--radius-sm);
-  color: var(--on-surface-variant);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+.trackItem[data-topbar-drop] > button {
+  outline: 1px solid var(--primary);
+  background: var(--surface-container-highest);
+}
+
+/* The More menu's last row, "Customize topbar", set apart. */
+.menuDivider {
+  block-size: 1px;
+  margin: 0.25rem 0.375rem;
+  background: var(--outline-variant);
 }

@@ -3,7 +3,6 @@
 import { Icon } from "@iconify/react";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  Fragment,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -12,8 +11,8 @@ import {
 } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Popover } from "@/components/ui/atoms/Popover/Popover";
+import SelectItem from "@/components/ui/atoms/SelectMenu/atoms/SelectItem";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
@@ -25,20 +24,21 @@ import { getPathname, Link, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { useModal } from "@/lib/context";
 import { useUI } from "@/lib/ui-store";
-import type { DragPointer } from "@/lib/utils/pointerDrag";
-import { useLongPress } from "@/lib/utils/useLongPress";
+import { startPointerDrag } from "@/lib/utils/pointerDrag";
 import type { User } from "@/types";
 import {
-  groupTopbarAction,
   isTopbarAction,
-  isTopbarDecoration,
-  isTopbarGroup,
+  isTopbarDivider,
   moveTopbarItem,
+  pinTopbarAction,
+  removeTopbarDivider,
+  sameTopbarLayout,
+  TOPBAR_ACTIONS,
+  TOPBAR_SPACER,
   type TopbarAction,
   type TopbarItem,
   type TopbarLayout,
-  type TopbarZone,
-  ungroupTopbarActions,
+  unpinnedTopbarActions,
   useIssueTopbarPreferences,
 } from "../issue-topbar-preferences";
 import { IssueSharePanel } from "./IssueSharePanel";
@@ -48,12 +48,13 @@ import { IssueTopbarSettings } from "./IssueTopbarSettings";
 import styles from "./issueTopbar.module.scss";
 import settingsStyles from "./issueTopbarSettings.module.scss";
 import { ShareIssueModal, type ShareIssueView } from "./ShareIssueModal";
-import { useTopbarDrag } from "./useTopbarDrag";
 
 interface OpenPageButtonProps {
   workspaceId: string;
   identifier: string;
   onOpen: () => void;
+  /** Its name in the topbar — an own one, or the standard. */
+  label?: string;
 }
 
 /**
@@ -71,9 +72,10 @@ function OpenPageButton({
   workspaceId,
   identifier,
   onOpen,
+  label: ownLabel,
 }: OpenPageButtonProps) {
   const t = useTranslations();
-  const label = t("actions.openPage");
+  const label = ownLabel ?? t("actions.openPage");
 
   return (
     <Link
@@ -88,6 +90,7 @@ function OpenPageButton({
       title={label}
     >
       <Icon icon="lucide:maximize-2" aria-hidden="true" />
+      <span className={styles.label}>{label}</span>
     </Link>
   );
 }
@@ -156,13 +159,16 @@ export function useIssueClipboard(workspaceId: string, identifier: string) {
 
 function IssueShareMenu({
   children,
+  label: ownLabel,
 }: {
   children: (close: () => void) => ReactNode;
+  /** Its name in the topbar — an own one, or the standard. */
+  label?: string;
 }) {
   const t = useTranslations("share");
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const label = t("menu");
+  const label = ownLabel ?? t("menu");
 
   const close = () => {
     setOpen(false);
@@ -182,7 +188,9 @@ function IssueShareMenu({
         aria-expanded={open}
         title={label}
         onClick={() => setOpen(!open)}
-      />
+      >
+        <span className={styles.label}>{label}</span>
+      </Button>
       <Popover
         anchorRef={trigger}
         portalRoot={trigger.current?.closest<HTMLElement>(
@@ -225,77 +233,54 @@ export function IssueDetailTopbar({
   const actionGroup = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
-  const overflowDrop = useRef<HTMLUListElement>(null);
-  const editor = useRef<HTMLDivElement>(null);
-  const [moreMode, setMoreMode] = useState<"menu" | "drop" | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [overflowSwitcher, setOverflowSwitcher] = useState(false);
-  const [capacity, setCapacity] = useState({
-    width: 480,
-    button: 32,
-    shareFits: true,
-  });
+  const [capacity, setCapacity] = useState({ width: 480, button: 32 });
+  /** Each shown action's real width, so what fits is known, not guessed;
+   *  one not shown yet is estimated (`cost`). Kept per labels mode. */
+  const [widths, setWidths] = useState<Record<string, number>>({});
   const { layout, save } = useIssueTopbarPreferences(userId);
   const [customizing, setCustomizing] = useState(false);
+  /** An item being dragged along the bar: where it would land (`before`
+   *  it; `null` the end), or onto "More", which takes it out of the bar. */
+  const [dragging, setDragging] = useState<{
+    item: TopbarItem;
+    width: number;
+    before: TopbarItem | null;
+    onMore: boolean;
+  } | null>(null);
   const [history, setHistory] = useState<TopbarLayout[]>([]);
-  const apply = (next: TopbarLayout) => {
-    if (JSON.stringify(next) === JSON.stringify(layout)) return;
-    if (customizing) setHistory((previous) => [...previous, layout]);
-    save(next);
+  /** Applies a change; `step` keeps the state before it for undo. */
+  const apply = (next: TopbarLayout, step = true) => {
+    if (step && !sameTopbarLayout(history.at(-1) ?? next, layout))
+      setHistory((previous) => [...previous, layout]);
+    if (!sameTopbarLayout(next, layout)) save(next);
   };
   const undo = () => {
-    const previous = history.at(-1);
-    if (!previous) return;
-    setHistory(history.slice(0, -1));
-    save(previous);
+    // A step that changed nothing in the end (a name field only visited)
+    // is passed over.
+    const steps = [...history];
+    let previous = steps.pop();
+    while (previous && sameTopbarLayout(previous, layout))
+      previous = steps.pop();
+    setHistory(steps);
+    if (previous) save(previous);
   };
-  const move = (
-    item: TopbarItem,
-    zone: TopbarZone,
-    before?: TopbarItem,
-    at?: number,
-  ) => apply(moveTopbarItem(layout, item, zone, before, at));
-  const drag = useTopbarDrag(
-    actionGroup,
-    overflowDrop,
-    editor,
-    styles.actionGhost,
-    move,
-    (item, target) => apply(groupTopbarAction(layout, item, target)),
-    (open) => setMoreMode(open ? "drop" : null),
-  );
-  const held = useRef<{
-    pointer: DragPointer;
-    item: TopbarItem;
-    source: HTMLElement;
-  } | null>(null);
-  const press = useLongPress(
-    () => {
-      const current = held.current;
-      if (current?.source.isConnected)
-        drag(current.pointer, current.item, current.source, true);
-    },
-    { mouse: true },
-  );
+
   useEffect(() => {
     setShareUrl(serverShareUrl);
   }, [serverShareUrl]);
 
   useLayoutEffect(() => {
     const surface = track.current;
-    const bar = actionGroup.current;
-    if (!surface || !bar) return;
+    if (!surface) return;
     const measure = () => {
-      const css = getComputedStyle(bar);
       const button = moreButton.current?.getBoundingClientRect().width || 32;
       const width = surface.clientWidth;
-      const shareFits =
-        css.getPropertyValue("--issue-topbar-share-fits").trim() !== "0";
       setCapacity((current) =>
-        current.width === width &&
-        current.button === button &&
-        current.shareFits === shareFits
+        current.width === width && current.button === button
           ? current
-          : { width, button, shareFits },
+          : { width, button },
       );
     };
     measure();
@@ -303,6 +288,23 @@ export function IssueDetailTopbar({
     observer.observe(surface);
     return () => observer.disconnect();
   }, []);
+
+  // After each render: the widths of what is shown, for the next fit.
+  useLayoutEffect(() => {
+    const found: Record<string, number> = {};
+    for (const element of track.current?.querySelectorAll<HTMLElement>(
+      "[data-topbar-item]",
+    ) ?? [])
+      found[`${layout.labels}:${element.dataset.topbarItem}`] =
+        element.getBoundingClientRect().width;
+    setWidths((current) =>
+      Object.entries(found).every(
+        ([key, width]) => Math.abs((current[key] ?? 0) - width) < 1,
+      )
+        ? current
+        : { ...current, ...found },
+    );
+  });
 
   const projectHref = project?.href;
   const actions: Record<
@@ -326,10 +328,11 @@ export function IssueDetailTopbar({
               <Link
                 className={styles.link}
                 href={back.href}
-                aria-label={back.label}
-                title={back.label}
+                aria-label={name("back")}
+                title={name("back")}
               >
                 <Icon icon="lucide:arrow-left" aria-hidden="true" />
+                <span className={styles.label}>{name("back")}</span>
               </Link>
             )
           : undefined,
@@ -430,11 +433,6 @@ export function IssueDetailTopbar({
           : undefined,
       render: navigation && (() => <IssueSwitcher {...navigation} />),
     },
-    more: {
-      label: t("actions.moreActions"),
-      icon: "lucide:more-horizontal",
-      available: true,
-    },
     copyLink: {
       label: t("actions.copyLink"),
       icon: "lucide:link",
@@ -466,65 +464,67 @@ export function IssueDetailTopbar({
       run: openShareOverview,
     },
   };
-  const available = layout.bar.filter(({ id }) =>
-    isTopbarGroup(id)
-      ? layout.groups[id]?.some((member) => actions[member].run)
-      : isTopbarAction(id) && (actions[id].available ?? !!actions[id].run),
-  );
-  const moreAlign =
-    (layout.bar.find(({ id }) => id === "more")?.at ?? 1) < 0.5
-      ? "start"
-      : "end";
-  const visible = new Set<TopbarItem>(["more"]);
+  /** An own name wins; the standard name otherwise. */
+  function name(action: TopbarAction) {
+    return layout.names[action] ?? actions[action].label;
+  }
+  const isAvailable = (action: TopbarAction) =>
+    actions[action].available ?? !!actions[action].run;
+
+  // What fits, from left to right; the rest goes into "More". The spacer
+  // and dividers stay only between actions that are shown.
+  const textLabels = layout.labels === "text";
   const button = capacity.button + 2;
   let room = capacity.width - button;
-
-  const preferenceOrder = available.map(({ id }) => id);
-  const preferred = preferenceOrder.indexOf(layout.preferred ?? "more");
-  if (layout.preferred && preferred > 0)
-    preferenceOrder.unshift(...preferenceOrder.splice(preferred, 1));
-  for (const id of preferenceOrder) {
-    if (id === "more" || (!capacity.shareFits && id === "share")) continue;
-    const cost =
-      id === "project"
+  const cost = (action: TopbarAction) => {
+    // Project, ID and title shrink to fit: they take at least this much.
+    const floor =
+      action === "project"
         ? 22
-        : id === "identifier"
+        : action === "identifier"
           ? Math.max(38, identifier.length * 7) + 2
-          : button;
-    if (cost > room) continue;
-    visible.add(id);
-    room -= cost;
+          : action === "title"
+            ? 96
+            : 0;
+    const measured = widths[`${layout.labels}:${action}`];
+    if (measured) return Math.max(floor, measured + 2);
+    if (floor) return floor;
+    if (textLabels && !actions[action].render)
+      return Math.min(192, button + name(action).length * 7.5 + 12);
+    return button;
+  };
+  const shown = new Set<TopbarAction>();
+  for (const item of layout.bar) {
+    if (!isTopbarAction(item) || !isAvailable(item)) continue;
+    const price = cost(item);
+    // From the first that does not fit on, the rest goes into "More":
+    // the order stays as arranged.
+    if (price > room) break;
+    shown.add(item);
+    room -= price;
   }
-
-  const toolbar = layout.bar.filter(({ id }) => {
-    if (visible.has(id)) return true;
-    if (!isTopbarDecoration(id)) return false;
-    const cost = id.startsWith("space:") ? 16 : 10;
-    if (cost > room) return false;
-    room -= cost;
+  const toolbar = layout.bar.filter((item, index) => {
+    if (isTopbarAction(item)) return shown.has(item);
+    if (item === TOPBAR_SPACER) return true;
+    // A divider between two shown actions, with room for it.
+    const before = layout.bar
+      .slice(0, index)
+      .some((other) => isTopbarAction(other) && shown.has(other));
+    const after = layout.bar
+      .slice(index + 1)
+      .some((other) => isTopbarAction(other) && shown.has(other));
+    if (!before || !after || room < 10) return false;
+    room -= 10;
     return true;
   });
   const parked = [
-    ...available.flatMap(({ id }) =>
-      visible.has(id)
-        ? []
-        : isTopbarAction(id)
-          ? [id]
-          : isTopbarGroup(id)
-            ? (layout.groups[id] ?? [])
-            : [],
+    ...layout.bar.filter(
+      (item): item is TopbarAction =>
+        isTopbarAction(item) && isAvailable(item) && !shown.has(item),
     ),
-    ...layout.overflow,
+    ...unpinnedTopbarActions(layout),
   ];
 
-  const paletteItems = [
-    ...new Set<TopbarItem>([
-      ...parked,
-      ...Object.values(layout.groups).flatMap((members) => members ?? []),
-      "divider:preview",
-      "space:preview",
-    ]),
-  ];
   const menuItems = (ids: readonly TopbarAction[]) => {
     const seen = new Set<TopbarAction>();
     return ids.flatMap((id) => {
@@ -536,7 +536,7 @@ export function IssueDetailTopbar({
       return [
         {
           value: id,
-          label: actions[id].label,
+          label: name(id),
           icon: <Icon icon={actions[id].icon} width={15} />,
         },
       ];
@@ -545,11 +545,6 @@ export function IssueDetailTopbar({
 
   const items = [
     ...menuItems(parked),
-    {
-      value: "customize",
-      label: t("issueTopbar.menu"),
-      icon: <Icon icon="lucide:sliders-horizontal" width={15} />,
-    },
     ...(canDelete
       ? [
           {
@@ -625,6 +620,16 @@ export function IssueDetailTopbar({
     );
   }
 
+  const pickMore = (value: string | number | null) => {
+    setMoreOpen(false);
+    focusMore();
+    if (value === "customize") {
+      setHistory([]);
+      setCustomizing(true);
+    } else if (value === "delete") onDelete();
+    else if (isTopbarAction(value)) actions[value].run?.();
+  };
+
   const focusMore = () => {
     moreButton.current?.focus({ preventScroll: true });
   };
@@ -634,263 +639,222 @@ export function IssueDetailTopbar({
     requestAnimationFrame(focusMore);
   };
 
-  const itemName = (id: TopbarItem) => {
-    if (isTopbarAction(id)) {
-      if (id === "title") return t("issueTopbar.issueTitle");
-      if (id === "identifier") return identifier;
-      return actions[id].label;
-    }
-    if (isTopbarGroup(id)) {
-      return t("issueTopbar.group", {
-        actions: (layout.groups[id] ?? [])
-          .map((member) => actions[member].label)
-          .join(", "),
+  /**
+   * Drags an item along the bar, as in a browser's toolbar — with a mouse
+   * or a pen, any time; a click stays a click. A slot as wide as the item
+   * shows where it lands; dropped on "More" it leaves the bar.
+   */
+  const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "touch" || event.button !== 0) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+      return;
+    const source = (event.target as Element).closest<HTMLElement>(
+      "[data-topbar-slot]",
+    );
+    const item = source?.dataset.topbarSlot as TopbarItem | undefined;
+    if (!source || !item || item === TOPBAR_SPACER) return;
+    const width = source.getBoundingClientRect().width;
+    const origin = toolbar[toolbar.indexOf(item) + 1] ?? null;
+    const aim = (x: number, y: number, target: Element | null) => {
+      if (target && moreButton.current?.contains(target))
+        return { before: origin, onMore: true };
+      const box = track.current?.getBoundingClientRect();
+      // Off the bar: it would stay where it is.
+      if (!box || y < box.top - 24 || y > box.bottom + 24)
+        return { before: origin, onMore: false };
+      const slots = [
+        ...(track.current?.querySelectorAll<HTMLElement>(
+          "[data-topbar-slot]",
+        ) ?? []),
+      ];
+      const next = slots.find((slot) => {
+        if (slot.dataset.topbarSlot === item) return false;
+        const r = slot.getBoundingClientRect();
+        return x < r.left + r.width / 2;
       });
-    }
-    return t(
-      id.startsWith("space:") ? "issueTopbar.space" : "issueTopbar.divider",
-    );
+      return {
+        before: (next?.dataset.topbarSlot as TopbarItem | undefined) ?? null,
+        onMore: false,
+      };
+    };
+    startPointerDrag(event, {
+      source,
+      ghostClass: styles.actionGhost,
+      onStart: () =>
+        setDragging({ item, width, before: origin, onMore: false }),
+      onMove: (x, y, target) => {
+        const at = aim(x, y, target);
+        setDragging((current) =>
+          current &&
+          (current.before !== at.before || current.onMore !== at.onMore)
+            ? { ...current, ...at }
+            : current,
+        );
+      },
+      onDrop: (x, y, target) => {
+        setDragging(null);
+        const at = aim(x, y, target);
+        if (at.onMore) {
+          apply(
+            isTopbarAction(item)
+              ? pinTopbarAction(layout, item, false)
+              : isTopbarDivider(item)
+                ? removeTopbarDivider(layout, item)
+                : layout,
+          );
+          return;
+        }
+        if (at.before === origin) return;
+        const rest = layout.bar.filter((entry) => entry !== item);
+        const shownRest = toolbar.filter((entry) => entry !== item);
+        const index =
+          at.before === null
+            ? rest.indexOf(shownRest.at(-1) ?? TOPBAR_SPACER) + 1
+            : rest.indexOf(at.before);
+        apply(moveTopbarItem(layout, item, index));
+      },
+      onCancel: () => setDragging(null),
+    });
   };
 
-  const renderRemoveItem = (id: TopbarItem, index: number) => {
-    const removeLabel = t("issueTopbar.removeItem", { item: itemName(id) });
-    return (
-      <button
-        type="button"
-        data-topbar-remove
-        className={styles.removeItem}
-        aria-label={removeLabel}
-        title={removeLabel}
-        onClick={() => {
-          const next = toolbar[index + 1]?.id ?? toolbar[index - 1]?.id;
-          move(id, "overflow");
-          requestAnimationFrame(() => {
-            const control = next
-              ? track.current?.querySelector<HTMLElement>(
-                  `[data-topbar-item="${next}"] > :is(button, a):not([data-topbar-remove])`,
-                )
-              : undefined;
-            (control ?? moreButton.current)?.focus({ preventScroll: true });
-          });
-        }}
-      >
-        <Icon icon="lucide:x" width={10} aria-hidden="true" />
-      </button>
-    );
-  };
+  // What the bar shows while dragging: the item lifted out, a slot of its
+  // width where it would land.
+  const slot = dragging && !dragging.onMore && (
+    <span
+      key="drop-slot"
+      className={styles.dropSlot}
+      style={{ inlineSize: dragging.width }}
+      aria-hidden="true"
+    />
+  );
+  const shownItems = dragging
+    ? toolbar.filter((item) => item !== dragging.item)
+    : toolbar;
 
-  const renderItem = (id: TopbarItem, at: number) => {
-    if (isTopbarDecoration(id)) {
+  const renderItem = (item: TopbarItem) => {
+    if (item === TOPBAR_SPACER)
       return (
         <span
-          key={id}
-          className={
-            id.startsWith("space:") ? styles.actionSpace : styles.actionDivider
-          }
-          title={t("issueTopbar.hold")}
+          key={item}
+          className={styles.spacer}
+          data-topbar-slot={item}
           aria-hidden="true"
         />
       );
-    }
-    if (id === "more") {
+    if (isTopbarDivider(item))
       return (
-        <Button
-          key={id}
-          ref={moreButton}
-          type="button"
-          variant="ghost"
-          size="sm"
-          data-issue-more
-          icon={<Icon icon="lucide:more-horizontal" aria-hidden="true" />}
-          aria-label={t("actions.moreActions")}
-          aria-haspopup="dialog"
-          aria-expanded={moreMode !== null}
-          title={t("actions.moreActions")}
-          onClick={() => {
-            setCustomizing(false);
-            setMoreMode(moreMode ? null : "menu");
-          }}
+        <span
+          key={item}
+          className={styles.actionDivider}
+          data-topbar-slot={item}
+          aria-hidden="true"
         />
       );
-    }
-    if (isTopbarGroup(id)) {
-      const members = layout.groups[id] ?? [];
-      const label = itemName(id);
+    if (!isTopbarAction(item)) return null;
+    const label = name(item);
+    if (item === "share") {
       return (
-        <InlinePicker
-          key={id}
-          width={250}
-          align={at < 0.5 ? "start" : "end"}
-          trigger={
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon="lucide:layers-2" aria-hidden="true" />}
-              aria-label={label}
-              aria-haspopup="dialog"
-              title={label}
-            />
-          }
+        <div
+          key={item}
+          className={styles.trackItem}
+          data-topbar-item={item}
+          data-topbar-slot={item}
         >
-          {(close) => (
-            <SelectMenu
-              items={menuItems(members)}
-              value={null}
-              onClose={close}
-              onPick={(value) => {
-                close();
-                actionGroup.current
-                  ?.querySelector<HTMLElement>(
-                    `[data-topbar-item="${id}"] button`,
-                  )
-                  ?.focus({ preventScroll: true });
-                if (isTopbarAction(value)) actions[value].run?.();
-              }}
-            />
-          )}
-        </InlinePicker>
+          <IssueShareMenu label={label}>
+            {(close) => sharePanel(close, true)}
+          </IssueShareMenu>
+        </div>
       );
     }
-    if (id === "share") {
+    if (item === "openPage" && view) {
       return (
-        <IssueShareMenu key={id}>
-          {(close) => sharePanel(close, true)}
-        </IssueShareMenu>
+        <div
+          key={item}
+          className={styles.trackItem}
+          data-topbar-item={item}
+          data-topbar-slot={item}
+        >
+          <OpenPageButton
+            workspaceId={workspaceId}
+            identifier={identifier}
+            onOpen={view.onOpenPage}
+            label={label}
+          />
+        </div>
       );
     }
-    if (id === "openPage" && view) {
-      return (
-        <OpenPageButton
-          key={id}
-          workspaceId={workspaceId}
-          identifier={identifier}
-          onOpen={view.onOpenPage}
-        />
-      );
-    }
-    const { label, icon, run, render } = actions[id];
-    if (render) return <Fragment key={id}>{render()}</Fragment>;
+    const { icon, run, render } = actions[item];
     return (
-      <Button
-        key={id}
-        type="button"
-        variant="ghost"
-        size="sm"
-        icon={<Icon icon={icon} width={15} aria-hidden="true" />}
-        aria-label={label}
-        title={label}
-        aria-disabled={!run || undefined}
-        onClick={run}
+      <div
+        key={item}
+        className={styles.trackItem}
+        data-topbar-item={item}
+        data-topbar-slot={item}
       >
-        {id === "editLayout" && <span className={styles.label}>{label}</span>}
-      </Button>
+        {render ? (
+          render()
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            icon={<Icon icon={icon} width={15} aria-hidden="true" />}
+            aria-label={label}
+            title={label}
+            aria-disabled={!run || undefined}
+            onClick={run}
+          >
+            <span className={styles.label}>{label}</span>
+          </Button>
+        )}
+      </div>
     );
   };
+
   return (
     <header className={styles.header} data-issue-topbar={mode}>
-      <div ref={actionGroup} className={`${styles.bar} ${styles.issueActions}`}>
+      <div
+        ref={actionGroup}
+        className={`${styles.bar} ${styles.issueActions}`}
+        data-labels={layout.labels}
+      >
         {/* biome-ignore lint/a11y/useSemanticElements: Toolbar actions are a group of commands, outside any form. */}
         <div
           role="group"
           aria-label={t("issueTopbar.title")}
           ref={track}
           className={styles.track}
-          data-topbar-zone="bar"
-          data-customizing={customizing || undefined}
-          onPointerDown={(event) => {
-            press.onPointerDownCapture();
-            if (
-              !event.isPrimary ||
-              event.button !== 0 ||
-              event.ctrlKey ||
-              event.metaKey ||
-              event.shiftKey ||
-              event.altKey
-            )
-              return;
-            const target = event.target as Element;
-            if (target.closest("[data-topbar-remove]")) return;
-            const source = target.closest<HTMLElement>("[data-topbar-item]");
-            const item = source?.dataset.topbarItem as TopbarItem | undefined;
-            if (!source || !item || !event.currentTarget.contains(source))
-              return;
-            if (customizing) {
-              drag(event, item, source);
-              return;
-            }
-            held.current = {
-              pointer: {
-                pointerId: event.pointerId,
-                pointerType: event.pointerType,
-                clientX: event.clientX,
-                clientY: event.clientY,
-              },
-              item,
-              source,
-            };
-            press.onPointerDown(event);
-          }}
-          onPointerMove={press.onPointerMove}
-          onPointerUp={press.onPointerUp}
-          onPointerCancel={press.onPointerCancel}
-          onPointerLeave={press.onPointerCancel}
-          onClickCapture={(event) => {
-            const target = event.target as Element;
-            if (target.closest("[data-topbar-remove]")) return;
-            if (customizing && target.closest("[data-topbar-item]")) {
-              event.preventDefault();
-              event.stopPropagation();
-            } else if (event.detail > 0) press.onClickCapture(event);
-          }}
-          onContextMenu={press.onContextMenu}
+          onPointerDown={startDrag}
           onDragStart={(event) => event.preventDefault()}
         >
-          {toolbar.map(({ id, at }, index) => {
-            const previous = toolbar[index - 1]?.at ?? 0;
-            return (
-              <Fragment key={id}>
-                <span
-                  className={styles.elasticGap}
-                  data-topbar-gap
-                  data-from={previous}
-                  data-to={at}
-                  style={{ flexGrow: (at - previous) * 100 }}
-                  aria-hidden="true"
-                />
-                <div
-                  className={styles.trackItem}
-                  data-topbar-item={id}
-                  data-topbar-anchor={at}
-                >
-                  {renderItem(id, at)}
-                  {customizing && id !== "more" && renderRemoveItem(id, index)}
-                </div>
-              </Fragment>
-            );
-          })}
-          <span
-            className={styles.elasticGap}
-            data-topbar-gap
-            data-from={toolbar.at(-1)?.at ?? 0}
-            data-to={1}
-            style={{ flexGrow: (1 - (toolbar.at(-1)?.at ?? 0)) * 100 }}
-            aria-hidden="true"
-          />
-        </div>
-        {customizing && (
-          <div className={styles.previewItems} aria-hidden="true" inert>
-            {paletteItems.map((id) => (
-              <div
-                key={id}
-                className={styles.trackItem}
-                data-topbar-preview-item={id}
-              >
-                {renderItem(id, 1)}
-              </div>
-            ))}
+          {shownItems.flatMap((item) =>
+            dragging && item === dragging.before
+              ? [slot, renderItem(item)]
+              : [renderItem(item)],
+          )}
+          {dragging?.before === null && slot}
+          <div
+            className={styles.trackItem}
+            data-topbar-drop={dragging?.onMore || undefined}
+          >
+            <Button
+              ref={moreButton}
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-issue-more
+              icon={<Icon icon="lucide:more-horizontal" aria-hidden="true" />}
+              aria-label={t("actions.moreActions")}
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              title={t("actions.moreActions")}
+              onClick={() => {
+                setCustomizing(false);
+                setMoreOpen(!moreOpen);
+              }}
+            />
           </div>
-        )}
+        </div>
         {onClose && (
           <Button
             type="button"
@@ -916,34 +880,36 @@ export function IssueDetailTopbar({
           className={settingsStyles.popup}
         >
           <IssueTopbarSettings
-            editorRef={editor}
             layout={layout}
-            parked={parked}
-            actions={{
-              ...actions,
-              back: { ...actions.back, label: t("issues.back") },
-              project: { ...actions.project, label: t("issueTopbar.project") },
-              identifier: {
-                ...actions.identifier,
-                label: t("issueTopbar.identifier"),
-              },
-              title: { ...actions.title, label: t("issueTopbar.issueTitle") },
-              viewMode: {
-                label: t("issueTopbar.viewMode"),
-                icon: "lucide:panel-right",
-              },
-              editLayout: {
-                label: t("issueTopbar.issueLayout"),
-                icon: actions.editLayout.icon,
-              },
-              share: { label: t("share.menu"), icon: actions.share.icon },
-            }}
-            onMove={move}
-            onReset={apply}
-            onUngroup={(id) => apply(ungroupTopbarActions(layout, id))}
+            actions={
+              Object.fromEntries(
+                TOPBAR_ACTIONS.map((action) => [
+                  action,
+                  {
+                    icon: actions[action].icon,
+                    available: isAvailable(action),
+                    // The panel names each kind of action, not this issue's.
+                    label:
+                      {
+                        back: t("issues.back"),
+                        project: t("issueTopbar.project"),
+                        identifier: t("issueTopbar.identifier"),
+                        title: t("issueTopbar.issueTitle"),
+                        viewMode: t("issueTopbar.viewMode"),
+                        editLayout: t("issueTopbar.issueLayout"),
+                        share: t("share.menu"),
+                        copyId: t("issueTopbar.copyIdAction"),
+                      }[action as string] ?? actions[action].label,
+                  },
+                ]),
+              ) as Record<
+                TopbarAction,
+                { label: string; icon: string; available: boolean }
+              >
+            }
+            onChange={apply}
             onUndo={history.length ? undo : undefined}
             onDone={closeEditor}
-            onDrag={drag}
           />
         </Popover>
         <Popover
@@ -951,56 +917,37 @@ export function IssueDetailTopbar({
           portalRoot={actionGroup.current?.closest<HTMLElement>(
             '[role="dialog"][aria-modal="true"]',
           )}
-          open={moreMode !== null}
+          open={moreOpen}
           onClose={() => {
-            if (moreMode === "menu") focusMore();
-            setMoreMode(null);
+            focusMore();
+            setMoreOpen(false);
           }}
-          align={moreAlign}
+          align="end"
           width={260}
-          floatingOnPhone={moreMode === "drop"}
           className={styles.morePopup}
         >
-          {moreMode === "drop" ? (
-            <ul
-              ref={overflowDrop}
-              className={styles.overflowDrop}
-              data-topbar-zone="overflow"
-              aria-label={t("issueTopbar.dropInMore")}
-            >
-              {items
-                .filter(({ value }) => isTopbarAction(value))
-                .map(({ value, label, icon }) => (
-                  <li
-                    key={value}
-                    data-topbar-item={
-                      isTopbarAction(value) && layout.overflow.includes(value)
-                        ? value
-                        : undefined
-                    }
-                  >
-                    {icon}
-                    {label}
-                  </li>
-                ))}
-              <li className={styles.dropHint}>{t("issueTopbar.dropInMore")}</li>
-            </ul>
-          ) : (
-            <SelectMenu
-              items={items}
-              value={null}
-              onPick={(value) => {
-                setMoreMode(null);
-                focusMore();
-                if (value === "customize") {
-                  setHistory([]);
-                  setCustomizing(true);
-                } else if (value === "delete") onDelete();
-                else if (isTopbarAction(value)) actions[value].run?.();
-              }}
-              onClose={() => setMoreMode(null)}
-            />
-          )}
+          <SelectMenu
+            items={items}
+            value={null}
+            onPick={pickMore}
+            onClose={() => setMoreOpen(false)}
+            // Always last, set apart: arranging the bar is no action on
+            // this issue.
+            footer={
+              <>
+                <div className={styles.menuDivider} aria-hidden="true" />
+                <SelectItem
+                  it={{
+                    value: "customize",
+                    label: t("issueTopbar.menu"),
+                    icon: <Icon icon="lucide:sliders-horizontal" width={15} />,
+                  }}
+                  isSel={() => false}
+                  onPick={pickMore}
+                />
+              </>
+            }
+          />
         </Popover>
         {overflowSwitcher && navigation && (
           <IssueSwitcher

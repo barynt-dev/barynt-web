@@ -29,6 +29,8 @@ Nur der **Titel** ist Pflicht. Alles andere kannst du jetzt oder später ausfül
 
 Klicke irgendwo auf eine Aufgabe (Board, Liste, Posteingang, Suche), und sie öffnet sich. Standardmäßig öffnet sie sich in einem **Seitenpanel** neben deiner Liste, damit du deinen Platz nicht verlierst. Mit `E` wechselst du zwischen Seitenpanel und Dialog, mit `O` öffnest du sie als ganze Seite. Was ein Klick bewirkt, stellst du unter _Persönliche Einstellungen → Navigation_ ein, siehe [Konto und persönliche Einstellungen](account.md).
 
+Die **Leiste** oben (Topbar) stellst du dir selbst zusammen, wie die Symbolleiste im Browser. Mit der Maus ziehst du jeden Knopf jederzeit an eine andere Stelle; eine Lücke in seiner Größe zeigt, wo er landet, und auf **Mehr** abgelegt verschwindet er ins Mehr-Menü. Alles Weitere steht unter **Mehr** (`⋯`) → **Topbar anpassen…**, ganz unten im Menü. Dort legt ein Schalter jeden Eintrag in die Leiste oder ins Mehr-Menü, am Griff (oder mit den Pfeiltasten) änderst du die Reihenfolge, und ein Namensfeld gibt einem Eintrag einen eigenen Namen. Alles vor dem **flexiblen Abstand** steht links, alles danach rechts; **Trennlinien** kannst du hinzufügen. Unter **Beschriftung** wählst du **Nur Symbole** oder **Symbol + Text**. Was nicht mehr in die Leiste passt, wandert der Reihe nach von rechts ins Mehr-Menü. **Mehr** und das Schließen-Kreuz bleiben immer an ihrem Platz. **↶** nimmt Schritte zurück, **Auf Standard zurücksetzen** stellt die ursprüngliche Leiste her. Die Leiste gilt für dich in Seitenpanel, Dialog und Seite und wird in diesem Browser gespeichert.
+
 Die Seite hat zwei Teile:
 
 - **Links** steht die Geschichte: Titel, Beschreibung, Unteraufgaben, Beziehungen, Anhänge und darunter die Tabs **Kommentare** und **Aktivität**.

@@ -29,6 +29,8 @@ Only the **title** is required. Everything else can be filled in now or later. `
 
 Click an issue anywhere (board, list, inbox, search) and it opens. By default it opens in a **side panel** next to your list, so you do not lose your place. Press `E` to switch between side panel and dialog, `O` to open it as a full page. You can choose what a click does under _Personal settings → Navigation_, see [Account and personal settings](account.md).
 
+You arrange the **bar** at the top (topbar) yourself, like a browser's toolbar. With a mouse you drag any button to another place at any time; a gap its size shows where it lands, and dropped on **More** it moves into the More menu. Everything else is under **More** (`⋯`) → **Customize topbar…**, at the bottom of the menu. There a switch puts each item into the bar or into the More menu, the grip (or the arrow keys) changes the order, and a name field gives an item a name of its own. Everything before the **flexible space** sits on the left, everything after it on the right; you can add **dividers**. Under **Labels** you pick **Icons only** or **Icon and text**. Whatever no longer fits moves into the More menu from the right, in order. **More** and the close button always stay in place. **↶** steps back, **Reset to default** restores the original bar. The bar applies to you in the side panel, the dialog and the page, and is kept in this browser.
+
 The page has two parts:
 
 - **On the left**, the story: title, description, sub-issues, relationships, attachments, and below them the **Comments** and **Activity** tabs.
