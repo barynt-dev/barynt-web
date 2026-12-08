@@ -15,6 +15,7 @@ import {
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
 import { useHasOpenModal } from "@/lib/context";
+import { projectPath } from "@/lib/nav";
 import type { PMDoc } from "@/lib/richtext/types";
 import { dispatchShortcut, useShortcut } from "@/lib/shortcuts/useShortcut";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
@@ -22,7 +23,6 @@ import type { IssueDetail } from "@/types";
 import { CustomIssueBody } from "../widgets/CustomIssueBody";
 import {
   IssueLayoutEditBar,
-  IssueLayoutEditButton,
   useIssueLayout,
 } from "../widgets/edit/IssueLayoutControls";
 import { PhonePreview } from "../widgets/edit/PhonePreview";
@@ -30,15 +30,13 @@ import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
 import {
-  IssueActionsMenu,
-  OpenPageButton,
+  IssueDetailTopbar,
   useIssueClipboard,
 } from "./components/IssueDetailActions";
 import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
 import { IssueTopbar } from "./components/IssueTopbar";
-import topbarStyles from "./components/issueTopbar.module.scss";
 import { ComposerSlotProvider } from "./composerSlot";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
@@ -312,7 +310,7 @@ export function IssueDetailView({
     allowInEditable: true,
   });
 
-  // Same target as `OpenPageButton`, just from the keyboard — leaves the
+  // Same target as the full-page action, just from the keyboard — leaves the
   // panel/dialog behind for the full page (its URL carries no `?issue=`,
   // so `IssuePeek` simply stops rendering it once there).
   useShortcut("o", () => openFullPage(identifier), {
@@ -332,69 +330,51 @@ export function IssueDetailView({
       width={isPanel ? panelWidth : undefined}
       className={shellClass(isExpanded && !isPhone)}
     >
-      <IssueTopbar
+      <IssueDetailTopbar
+        key={issue.id}
         mode={isPanel ? "panel" : "dialog"}
-        identifier={identifier}
-        onCopyId={clipboard.copyId}
-        project={project}
-        back={
-          isPhone ? { label: t("issues.back"), onClick: onClose } : undefined
+        title={issue.title}
+        project={
+          project
+            ? {
+                ...project,
+                href: projectPath(data.workspaceId, project.slug, ""),
+              }
+            : undefined
         }
         navigation={navigation}
-        viewActions={
-          !isPhone && (
-            <>
-              {onToggleExpanded && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  icon={
-                    <Icon
-                      icon={
-                        isExpanded ? "lucide:panel-right" : "lucide:app-window"
-                      }
-                      aria-hidden="true"
-                    />
-                  }
-                  aria-label={t(
-                    isExpanded ? "actions.collapse" : "actions.expand",
-                  )}
-                  title={t(isExpanded ? "actions.collapse" : "actions.expand")}
-                  onClick={onToggleExpanded}
-                />
-              )}
-              <OpenPageButton
-                workspaceId={data.workspaceId}
-                identifier={identifier}
-              />
-            </>
-          )
+        onClose={onClose}
+        workspaceId={data.workspaceId}
+        userId={data.me.id}
+        onEditLayout={
+          layoutControls.layout && !layoutControls.editing
+            ? layoutControls.start
+            : undefined
         }
-      >
-        <IssueLayoutEditButton
-          controls={layoutControls}
-          labelClassName={topbarStyles.label}
-        />
-        <IssueActionsMenu
-          key={issue.id}
-          identifier={identifier}
-          clipboard={clipboard}
-          onDelete={onDelete}
-          canDelete={issue.access.canDelete}
-          share={
-            issue.access.canShare
-              ? {
-                  issueId: issue.id,
-                  shareUrl: issue.shareUrl,
-                  members: data.members,
-                  me: data.me,
-                }
-              : undefined
-          }
-        />
-        {!isPhone && <CloseIssueButton onClose={onClose} />}
-      </IssueTopbar>
+        view={
+          !isPhone
+            ? {
+                expanded: isExpanded,
+                onToggle: onToggleExpanded,
+                onOpenPage: () => openFullPage(identifier),
+              }
+            : undefined
+        }
+        identifier={identifier}
+        clipboard={clipboard}
+        onDelete={onDelete}
+        canDelete={issue.access.canDelete}
+        share={
+          issue.access.canShare
+            ? {
+                issueId: issue.id,
+                shareUrl: issue.shareUrl,
+                members: data.members,
+                me: data.me,
+              }
+            : undefined
+        }
+      />
 
       {/* Wraps whichever layout below so a loading switch has something to
           overlay without disturbing that layout's own flex sizing (the
@@ -570,7 +550,6 @@ export function IssueDetailSkeleton({
   navigation: ReturnType<typeof issueNavigation>;
   onClose: () => void;
 }) {
-  const t = useTranslations();
   const isPhone = useMediaQuery(PHONE_QUERY);
   const isPanel = !isExpanded || isPhone;
 
@@ -584,12 +563,9 @@ export function IssueDetailSkeleton({
       <IssueTopbar
         mode={isPanel ? "panel" : "dialog"}
         identifier="…"
-        back={
-          isPhone ? { label: t("issues.back"), onClick: onClose } : undefined
-        }
         navigation={navigation}
       >
-        {!isPhone && <CloseIssueButton onClose={onClose} />}
+        <CloseIssueButton onClose={onClose} />
       </IssueTopbar>
       <IssueBodySkeleton isPanel={isPanel} />
     </Modal>
@@ -622,12 +598,9 @@ export function IssueDetailMissing({
       <IssueTopbar
         mode={isPanel ? "panel" : "dialog"}
         identifier="—"
-        back={
-          isPhone ? { label: t("issues.back"), onClick: onClose } : undefined
-        }
         navigation={navigation}
       >
-        {!isPhone && <CloseIssueButton onClose={onClose} />}
+        <CloseIssueButton onClose={onClose} />
       </IssueTopbar>
       <div className={styles.missing}>
         <EmptyState

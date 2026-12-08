@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { Popover } from "@/components/ui/atoms/Popover/Popover";
@@ -12,6 +12,8 @@ import styles from "./issueSwitcher.module.scss";
 interface IssueSwitcherProps extends IssueNavigationScope {
   current: string;
   disabled?: boolean;
+  /** When opened from the overflow menu, anchor to its button. */
+  overflow?: { anchor: RefObject<HTMLButtonElement | null>; close: () => void };
 }
 
 export function IssueSwitcher({
@@ -19,14 +21,17 @@ export function IssueSwitcher({
   options,
   select,
   disabled,
+  overflow,
 }: IssueSwitcherProps) {
   const t = useTranslations("issueSwitcher");
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const anchor = overflow?.anchor ?? trigger;
   const id = useId();
   const close = () => {
     setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
+    overflow?.close();
+    anchor.current?.focus({ preventScroll: true });
   };
 
   useEffect(() => {
@@ -35,26 +40,28 @@ export function IssueSwitcher({
 
   return (
     <>
-      <Button
-        ref={trigger}
-        type="button"
-        variant="ghost"
-        size="sm"
-        icon={<Icon icon="lucide:list-filter" aria-hidden="true" />}
-        aria-label={t("open")}
-        title={t("open")}
-        aria-expanded={open && !disabled}
-        aria-haspopup="dialog"
-        aria-controls={open && !disabled ? id : undefined}
-        disabled={disabled}
-        onClick={() => setOpen(!open)}
-      />
+      {!overflow && (
+        <Button
+          ref={trigger}
+          type="button"
+          variant="ghost"
+          size="sm"
+          icon={<Icon icon="lucide:list-filter" aria-hidden="true" />}
+          aria-label={t("open")}
+          title={t("open")}
+          aria-expanded={open && !disabled}
+          aria-haspopup="dialog"
+          aria-controls={open && !disabled ? id : undefined}
+          disabled={disabled}
+          onClick={() => setOpen(!open)}
+        />
+      )}
       <Popover
-        anchorRef={trigger}
-        portalRoot={trigger.current?.closest<HTMLElement>(
+        anchorRef={anchor}
+        portalRoot={anchor.current?.closest<HTMLElement>(
           '[role="dialog"][aria-modal="true"]',
         )}
-        open={open && !disabled}
+        open={(open || !!overflow) && !disabled}
         onClose={close}
         align="end"
         width={380}

@@ -865,6 +865,30 @@
     "exampleWhy_progress": "Erscheint nur mit Unteraufgaben.",
     "exampleWhy_countdown": "Erscheint nur mit Fälligkeitsdatum."
   },
+  "issueTopbar": {
+    "removeItem": "{item} aus der Topbar entfernen",
+    "dropInMore": "Hier ins Mehr-Menü ablegen",
+    "menu": "Topbar anpassen…",
+    "project": "Projektname",
+    "identifier": "Kennung",
+    "issueTitle": "Issue-Titel",
+    "copyTitle": "Issue-Titel kopieren",
+    "group": "Gruppe: {actions}",
+    "ungroup": "{group} auflösen",
+    "inMore": "Mehr-Menü",
+    "undo": "Rückgängig",
+    "done": "Fertig",
+    "divider": "Trennlinie",
+    "space": "Abstand",
+    "hint": "Ziehe Einträge direkt an eine Stelle in der Topbar.",
+    "pinItem": "{item} zur Topbar hinzufügen",
+    "groups": "Gruppen",
+    "ungroupAction": "Gruppe auflösen",
+    "title": "Issue-Topbar anpassen",
+    "hold": "Gedrückt halten und ziehen",
+    "viewMode": "Modal und Seitenpanel wechseln",
+    "issueLayout": "Issue-Layout anpassen"
+  },
   "issueSwitcher": {
     "open": "Issue wechseln",
     "search": "Nach Kennung oder Titel suchen",
@@ -1304,6 +1328,7 @@
   },
   "toast": {
     "issueCreated": "Aufgabe erstellt",
+    "copiedTitle": "Issue-Titel kopiert",
     "copiedId": "{id} kopiert",
     "copiedLink": "Link kopiert",
     "copyFailed": "Kopieren fehlgeschlagen"

@@ -22,7 +22,6 @@ import type { IssueDetail, Project } from "@/types";
 import { CustomIssueBody } from "../widgets/CustomIssueBody";
 import {
   IssueLayoutEditBar,
-  IssueLayoutEditButton,
   useIssueLayout,
 } from "../widgets/edit/IssueLayoutControls";
 import { PhonePreview } from "../widgets/edit/PhonePreview";
@@ -30,14 +29,12 @@ import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
 import {
-  IssueActionsMenu,
+  IssueDetailTopbar,
   useIssueClipboard,
 } from "./components/IssueDetailActions";
 import { IssueRelations } from "./components/IssueRelations";
 import { IssueSidebar, PAGE_SIDEBAR_W } from "./components/IssueSidebar";
 import { IssueTitle } from "./components/IssueTitle";
-import { IssueTopbar } from "./components/IssueTopbar";
-import topbarStyles from "./components/issueTopbar.module.scss";
 import { ComposerSlotProvider } from "./composerSlot";
 import { useFieldNav } from "./IssueDetailView";
 import { IssueStackedBody } from "./IssueStackedBody";
@@ -156,36 +153,35 @@ export function IssueDetailPageView({
       // The add-widget panel moves the page aside instead of covering it.
       data-issue-page
     >
-      <IssueTopbar
+      <IssueDetailTopbar
+        key={issue.id}
         mode="page"
-        identifier={identifier}
-        onCopyId={clipboard.copyId}
+        title={issue.title}
         project={project ? { ...project, href: backHref } : undefined}
         back={{ href: origin ?? backHref, label: backLabel }}
         navigation={navigation}
-      >
-        <IssueLayoutEditButton
-          controls={layoutControls}
-          labelClassName={topbarStyles.label}
-        />
-        <IssueActionsMenu
-          key={issue.id}
-          identifier={identifier}
-          clipboard={clipboard}
-          onDelete={onDelete}
-          canDelete={issue.access.canDelete}
-          share={
-            issue.access.canShare
-              ? {
-                  issueId: issue.id,
-                  shareUrl: issue.shareUrl,
-                  members: data.members,
-                  me: data.me,
-                }
-              : undefined
-          }
-        />
-      </IssueTopbar>
+        workspaceId={data.workspaceId}
+        userId={data.me.id}
+        onEditLayout={
+          layoutControls.layout && !layoutControls.editing
+            ? layoutControls.start
+            : undefined
+        }
+        identifier={identifier}
+        clipboard={clipboard}
+        onDelete={onDelete}
+        canDelete={issue.access.canDelete}
+        share={
+          issue.access.canShare
+            ? {
+                issueId: issue.id,
+                shareUrl: issue.shareUrl,
+                members: data.members,
+                me: data.me,
+              }
+            : undefined
+        }
+      />
 
       <IssueLayoutEditBar
         controls={layoutControls}

@@ -20,6 +20,9 @@ interface PopoverProps {
   offset?: number;
   /** Keeps a popup inside its owning modal for assistive technology. */
   portalRoot?: HTMLElement | null;
+  /** Keep the anchor reachable for drag-and-drop on small screens. */
+  floatingOnPhone?: boolean;
+  className?: string;
   /**
    * What the menu is about (the field's name) — the title of its page when it
    * takes over a bottom sheet. Falls back to the trigger's `aria-label`.
@@ -54,6 +57,8 @@ export function Popover({
   offset = 6,
   title,
   portalRoot,
+  floatingOnPhone = false,
+  className,
 }: PopoverProps) {
   const t = useTranslations("filters");
   const ref = useRef<HTMLDivElement>(null);
@@ -68,7 +73,7 @@ export function Popover({
       const a = anchorRef.current?.getBoundingClientRect();
       if (!a) return;
       const el = ref.current;
-      const w = width ?? el?.offsetWidth ?? 220;
+      const w = el?.offsetWidth || width || 220;
       const h = el?.offsetHeight ?? 200;
       let left =
         align === "end"
@@ -149,9 +154,10 @@ export function Popover({
   // Opened from inside a bottom sheet: take over that sheet as a page rather
   // than stack a second one on top. Modals mark a sheet with `data-sheet`
   // (`Modal`); it positions its children, so the page can fill it.
-  const sheet = isPhone
-    ? (anchorRef.current?.closest<HTMLElement>("[data-sheet]") ?? null)
-    : null;
+  const sheet =
+    isPhone && !floatingOnPhone
+      ? (anchorRef.current?.closest<HTMLElement>("[data-sheet]") ?? null)
+      : null;
 
   if (sheet) {
     const pageTitle = title ?? anchorRef.current?.getAttribute("aria-label");
@@ -179,7 +185,7 @@ export function Popover({
     );
   }
 
-  if (isPhone) {
+  if (isPhone && !floatingOnPhone) {
     return createPortal(
       <div className={styles.sheetOverlay}>
         <div
@@ -202,7 +208,7 @@ export function Popover({
   return createPortal(
     <div
       ref={ref}
-      className={styles.menu}
+      className={[styles.menu, className].filter(Boolean).join(" ")}
       // Marks this portaled content as "belongs to an open dropdown" for
       // anything elsewhere that reacts to arrow keys globally (e.g. the
       // issue panel's field-roving, `IssueDetailView.tsx`) — it's mounted

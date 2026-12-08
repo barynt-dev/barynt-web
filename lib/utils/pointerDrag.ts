@@ -35,6 +35,8 @@ export interface PointerDragSpec {
   source: HTMLElement;
   /** Class for the copy (lift, shadow) — its position is set here. */
   ghostClass?: string;
+  /** Copy this element and center it on the pointer, independently of the drag source. */
+  previewSource?: HTMLElement;
   onStart: (ghost: HTMLElement) => void;
   /** The element under the pointer — never the copy, which lets it through. */
   onMove: (x: number, y: number, target: Element | null) => void;
@@ -100,12 +102,14 @@ export function startPointerDrag(e: DragPointer, spec: PointerDragSpec) {
 
   const begin = () => {
     started = true;
-    const made = makeGhost(spec.source, spec.ghostClass);
+    const made = makeGhost(spec.previewSource ?? spec.source, spec.ghostClass);
     ghost = made.ghost;
     // Kept as a translation from the copy's start, so it moves on the GPU.
     ghost.style.left = "0";
     ghost.style.top = "0";
-    offset = { x: startX - made.rect.left, y: startY - made.rect.top };
+    offset = spec.previewSource
+      ? { x: made.rect.width / 2, y: made.rect.height / 2 }
+      : { x: startX - made.rect.left, y: startY - made.rect.top };
     place();
     // No text gets selected along the way, and the hand says "holding".
     window.getSelection()?.removeAllRanges();

@@ -10,14 +10,13 @@ import type { Project } from "@/types";
 import { IssueSwitcher } from "./IssueSwitcher";
 import styles from "./issueTopbar.module.scss";
 
-interface IssueTopbarProps {
+export interface IssueTopbarProps {
   mode: "page" | "panel" | "dialog";
   identifier: string;
   onCopyId?: () => void;
   project?: Pick<Project, "name" | "color" | "avatarUrl"> & { href?: string };
   back?: { label: string } & ({ href: string } | { onClick: () => void });
   navigation?: ReturnType<typeof issueNavigation>;
-  viewActions?: React.ReactNode;
   children?: React.ReactNode;
 }
 
@@ -28,7 +27,6 @@ export function IssueTopbar({
   project,
   back,
   navigation,
-  viewActions,
   children,
 }: IssueTopbarProps) {
   const t = useTranslations();
@@ -168,7 +166,6 @@ export function IssueTopbar({
               )}
             </div>
           )}
-          {viewActions && <div className={styles.actions}>{viewActions}</div>}
           {children && <div className={styles.actions}>{children}</div>}
         </div>
       </div>

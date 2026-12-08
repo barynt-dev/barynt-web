@@ -3,7 +3,6 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import type { IssueComposerData } from "@/features/issues/types";
 import {
@@ -250,30 +249,6 @@ export function useIssueLayout(
 }
 
 export type IssueLayoutControls = ReturnType<typeof useIssueLayout>;
-
-/** The way into edit mode, next to the issue's other header actions. */
-export function IssueLayoutEditButton({
-  controls,
-  labelClassName,
-}: {
-  controls: IssueLayoutControls;
-  labelClassName?: string;
-}) {
-  const t = useTranslations("issueLayout");
-  if (!controls.layout || controls.editing) return null;
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      icon={<Icon icon="lucide:layout-dashboard" width={15} />}
-      aria-label={t("edit")}
-      title={t("edit")}
-      onClick={controls.start}
-    >
-      {labelClassName && <span className={labelClassName}>{t("edit")}</span>}
-    </Button>
-  );
-}
 
 /** Edit mode's own bar: add a widget, step back, cancel, save — the same
  *  `EditBar` as the dashboard's. */

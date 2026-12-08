@@ -865,6 +865,30 @@
     "exampleWhy_progress": "Only shows with sub-issues.",
     "exampleWhy_countdown": "Only shows with a due date."
   },
+  "issueTopbar": {
+    "removeItem": "Remove {item} from the top bar",
+    "dropInMore": "Drop here to move into More",
+    "menu": "Customize top bar…",
+    "project": "Project name",
+    "identifier": "Identifier",
+    "issueTitle": "Issue title",
+    "copyTitle": "Copy issue title",
+    "group": "Group: {actions}",
+    "ungroup": "Ungroup {group}",
+    "inMore": "More menu",
+    "undo": "Undo",
+    "done": "Done",
+    "divider": "Divider",
+    "space": "Spacer",
+    "hint": "Drag items directly to a spot on the top bar.",
+    "pinItem": "Add {item} to the top bar",
+    "groups": "Groups",
+    "ungroupAction": "Ungroup",
+    "title": "Customize issue top bar",
+    "hold": "Press and hold to drag",
+    "viewMode": "Switch between dialog and side panel",
+    "issueLayout": "Customize issue layout"
+  },
   "issueSwitcher": {
     "open": "Switch issue",
     "search": "Search by ID or title",
@@ -1304,6 +1328,7 @@
   },
   "toast": {
     "issueCreated": "Issue created",
+    "copiedTitle": "Issue title copied",
     "copiedId": "{id} copied",
     "copiedLink": "Link copied",
     "copyFailed": "Couldn't copy to the clipboard"
