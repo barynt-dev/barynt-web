@@ -256,6 +256,11 @@ async function ruleWhere(
         : { [column]: { gte: dayStart(day, 1) } };
     }
 
+    case "archived":
+      return is === "notEmpty"
+        ? { archivedAt: { not: null } }
+        : { archivedAt: null };
+
     case "parent": {
       if (is === "empty") return { parentId: null };
       if (is === "notEmpty") return { parentId: { not: null } };

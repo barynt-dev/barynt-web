@@ -77,6 +77,8 @@ describe("getMyIssues()", () => {
     expect(lastWhere()).toEqual({
       assigneeId: "u-1",
       projectId: { in: ["p-1", "p-2"] },
+      // Archived issues are out of every list.
+      archivedAt: null,
     });
     // By rank, same as in the project — otherwise a dragged row would end
     // up somewhere else on the next load.

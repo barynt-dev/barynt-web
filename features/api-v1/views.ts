@@ -3,6 +3,7 @@ import { filterContext } from "@/features/issues/data/queries";
 import {
   EMPTY_FILTER,
   type IssueFilter,
+  namesArchive,
   narrowProjects,
   parseIssueFilter,
 } from "@/features/issues/filters/filter";
@@ -212,6 +213,8 @@ async function scopedWhere(
     AND: [
       where,
       projects,
+      // Archived issues only where the filter asks for them.
+      ...(namesArchive(filter) ? [] : [{ archivedAt: null }]),
       // "My issues" / "Created by me": the fixed condition sits behind the
       // filter, like in the app — it can't be widened.
       ...(systemKey === "my-issues" ? [{ assigneeId: userId }] : []),

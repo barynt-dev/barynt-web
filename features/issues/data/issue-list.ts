@@ -5,7 +5,11 @@ import {
   hasPermission,
 } from "@/lib/permissions";
 import type { IssueDetail } from "@/types";
-import { type IssueFilter, narrowProjects } from "../filters/filter";
+import {
+  type IssueFilter,
+  namesArchive,
+  narrowProjects,
+} from "../filters/filter";
 import {
   mapFilterValues,
   parseFilterParams,
@@ -158,14 +162,18 @@ export async function getIssuesByProject(
   // everything, including reading, not just writing.
   if (!(await hasPermission("project.view", { projectId }))) return [];
 
-  const where = await toIssueWhere(
-    await resolveUrlFilter(filters, { projectId }),
-    await filterContext(),
-  );
+  const filter = await resolveUrlFilter(filters, { projectId });
+  const where = await toIssueWhere(filter, await filterContext());
 
   const rows = await db.issue.findMany({
     // The scope sits behind the filters: no slug in the URL can override it.
-    where: { ...where, projectId, ...(!subIssues && { parentId: null }) },
+    where: {
+      ...where,
+      projectId,
+      // Archived issues only where the filter asks for them.
+      ...(!namesArchive(filter) && { archivedAt: null }),
+      ...(!subIssues && { parentId: null }),
+    },
     include: {
       comments: {
         orderBy: { created: "asc" },
@@ -250,6 +258,7 @@ export async function getWorkspaceIssues(
       ...(assignedTo && { assigneeId: assignedTo }),
       ...(reportedBy && { reporterId: reportedBy }),
       projectId: { in: scoped },
+      ...(!namesArchive(filter) && { archivedAt: null }),
       ...(!subIssues && { parentId: null }),
     },
     include: {

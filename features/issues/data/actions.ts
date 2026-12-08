@@ -47,6 +47,7 @@ import {
 } from "@/lib/permissions";
 import { recordProjectChange } from "@/lib/realtime/store";
 import { stripAttachmentAttrs } from "@/lib/richtext/attachments";
+import { toDoc } from "@/lib/richtext/doc";
 import { hostOf } from "@/lib/richtext/link";
 import { mentionedUserIds, toPlainText, toPreview } from "@/lib/richtext/text";
 import type { PMDoc } from "@/lib/richtext/types";
@@ -173,6 +174,35 @@ async function issueContext(id: string) {
  * from `moveIssue`, `reorderIssue` and `updateIssue`, since a status change
  * via drag-and-drop is the same occasion as one from the panel.
  */
+/**
+ * Who hears about a comment or a status change: the given people
+ * (assignee, reporter), plus whoever watches the issue and can still see
+ * it, minus whoever opted out (`IssueWatch`).
+ */
+async function issueRecipients(
+  issueId: string,
+  projectId: string,
+  people: (string | null)[],
+): Promise<string[]> {
+  const watches = await db.issueWatch.findMany({
+    where: { issueId },
+    select: { userId: true, watching: true },
+  });
+  const muted = new Set(
+    watches.filter((w) => !w.watching).map((w) => w.userId),
+  );
+  const watchers = await Promise.all(
+    watches
+      .filter((w) => w.watching)
+      .map(async ({ userId }) =>
+        (await can(userId, "project.view", { projectId })) ? userId : null,
+      ),
+  );
+  return [...new Set([...people, ...watchers])].filter(
+    (userId): userId is string => !!userId && !muted.has(userId),
+  );
+}
+
 async function notifyStatusChange(
   issueId: string,
   issue: {
@@ -186,9 +216,12 @@ async function notifyStatusChange(
   nextStatus: string,
 ): Promise<void> {
   if (nextStatus === issue.status) return;
-  const recipients = [...new Set([issue.assigneeId, issue.reporterId])].filter(
-    (userId): userId is string => !!userId && userId !== actorId,
-  );
+  const recipients = (
+    await issueRecipients(issueId, issue.projectId, [
+      issue.assigneeId,
+      issue.reporterId,
+    ])
+  ).filter((userId) => userId !== actorId);
   if (recipients.length === 0) return;
   await notify(
     recipients.map((userId) => ({
@@ -1107,6 +1140,295 @@ export async function deleteIssue(id: string) {
   });
 }
 
+/** Who may change an issue — the same check as `updateIssue`. */
+async function requireIssueEdit(issue: {
+  projectId: string;
+  reporterId: string;
+  assigneeId: string | null;
+}) {
+  const ctx = { projectId: issue.projectId };
+  return requirePermissionOr([
+    { permission: "issue.update.any", ctx },
+    {
+      permission: "issue.update.own",
+      ctx,
+      ownerIds: [issue.reporterId, issue.assigneeId],
+    },
+  ]);
+}
+
+/** What "Clone…" takes along besides the fields and labels. */
+export interface CloneOptions {
+  title: string;
+  description?: boolean;
+  assignee?: boolean;
+  /** Each sub-issue copied too, under the copy. */
+  subIssues?: boolean;
+  /** Blocks / relates to / duplicates, the same edges on the copy. */
+  relations?: boolean;
+}
+
+type CloneSource = Awaited<ReturnType<typeof issueContext>>;
+
+/** One copy in the source's project, under `parentId`; returns its id and key. */
+async function createCopy(
+  source: CloneSource,
+  options: CloneOptions & { title: string },
+  parentId: string | null,
+  actorId: string,
+) {
+  const { lastIssueKey, workspaceId, prefix } = await db.project.update({
+    where: { id: source.projectId },
+    data: { lastIssueKey: { increment: 1 } },
+    select: { lastIssueKey: true, workspaceId: true, prefix: true },
+  });
+  const id = uid("i");
+  const description =
+    options.description === false
+      ? toDoc(null)
+      : (source.description as unknown as PMDoc);
+  const assigneeId = options.assignee === false ? null : source.assigneeId;
+  await db.issue.create({
+    data: {
+      id,
+      key: lastIssueKey,
+      title: options.title,
+      description: stripAttachmentAttrs(
+        description,
+      ) as unknown as Prisma.InputJsonValue,
+      descriptionText: toPlainText(description),
+      status: source.status,
+      closedAt: source.closedAt ? new Date() : null,
+      priority: source.priority,
+      type: source.type,
+      labels: source.labels,
+      assigneeId,
+      reporterId: actorId,
+      projectId: source.projectId,
+      parentId,
+      rank: Date.now(),
+      dueDate: source.dueDate,
+      storyPoints: source.storyPoints,
+      estimateHours: source.estimateHours,
+      estimateUnit: source.estimateUnit,
+    },
+  });
+  await recordStatusEvent(id, null, source.status);
+  if (assigneeId && assigneeId !== actorId)
+    await notify({
+      userId: assigneeId,
+      type: "assigned",
+      actorId,
+      workspaceId,
+      projectId: source.projectId,
+      issueId: id,
+    });
+  const project = { workspaceId, prefix };
+  await recordIssueAudit(
+    "issue.created",
+    id,
+    { key: lastIssueKey, projectId: source.projectId, project },
+    actorId,
+    options.title,
+  );
+  const api = await getIssueUnchecked(id);
+  if (api) fireWebhookEvent(workspaceId, "issue.created", api);
+  return { id, ref: issueRef({ key: lastIssueKey, project }) };
+}
+
+/**
+ * A copy of the issue in its project ("Clone…" in the issue's More menu):
+ * its fields, labels and parent, and — as chosen — its description, its
+ * assignee, copies of its sub-issues and its relations. A fresh issue with
+ * its own key; comments, attachments and history stay with the original.
+ * `title` comes from the client, already marked as a copy in its language.
+ */
+export async function cloneIssue(
+  id: string,
+  options: CloneOptions,
+): Promise<{ id: string; ref: string } | { error: string }> {
+  const issue = await issueContext(id);
+  const actorId = await requirePermission("issue.create", {
+    projectId: issue.projectId,
+  });
+  const children = options.subIssues
+    ? await db.issue.findMany({
+        where: { parentId: id, archivedAt: null },
+        select: { id: true },
+        orderBy: { created: "asc" },
+      })
+    : [];
+  const sources = [
+    issue,
+    ...(await Promise.all(children.map((child) => issueContext(child.id)))),
+  ];
+  // Assigning someone else needs the assign permission, as anywhere.
+  if (
+    options.assignee !== false &&
+    sources.some((s) => s.assigneeId && s.assigneeId !== actorId)
+  )
+    await requirePermission("issue.assign", { projectId: issue.projectId });
+
+  const copy = await createCopy(
+    issue,
+    { ...options, title: options.title.trim().slice(0, 500) || issue.title },
+    issue.parentId,
+    actorId,
+  );
+  for (const child of sources.slice(1))
+    await createCopy(
+      child,
+      { ...options, title: child.title },
+      copy.id,
+      actorId,
+    );
+
+  if (options.relations) {
+    const edges = await db.issueRelation.findMany({
+      where: { OR: [{ issueId: id }, { relatedId: id }] },
+      select: { type: true, issueId: true, relatedId: true },
+    });
+    if (edges.length)
+      await db.issueRelation.createMany({
+        data: edges.map((edge) => ({
+          id: uid("ir"),
+          type: edge.type,
+          issueId: edge.issueId === id ? copy.id : edge.issueId,
+          relatedId: edge.relatedId === id ? copy.id : edge.relatedId,
+        })),
+        skipDuplicates: true,
+      });
+  }
+
+  await recordIssueAudit("issue.cloned", id, issue, actorId, copy.ref);
+  await revalidate({
+    workspaceId: issue.project.workspaceId,
+    projectId: issue.projectId,
+    issueId: copy.id,
+  });
+  return copy;
+}
+
+/**
+ * Moves the issue into another project of the workspace ("Move"): it takes
+ * the next key there — its reference changes — and keeps everything else,
+ * comments, attachments, relations, parent and sub-issues included. Labels
+ * that belong to the old project only are dropped; statuses and types are
+ * the workspace's, so they hold.
+ */
+export async function moveIssueToProject(
+  id: string,
+  projectId: string,
+): Promise<{ ref: string } | { error: string }> {
+  const issue = await issueContext(id);
+  if (projectId === issue.projectId) return { ref: issueRef(issue) };
+  const actorId = await requireIssueEdit(issue);
+  await requirePermission("issue.create", { projectId });
+  const target = await db.project.findUnique({
+    where: { id: projectId },
+    select: { workspaceId: true },
+  });
+  if (!target || target.workspaceId !== issue.project.workspaceId)
+    return { error: "That project could not be found." };
+
+  const kept = await db.label.findMany({
+    where: {
+      id: { in: issue.labels },
+      OR: [{ projectId: null }, { projectId }],
+    },
+    select: { id: true },
+  });
+  const keptIds = new Set(kept.map((label) => label.id));
+
+  const { lastIssueKey, prefix } = await db.project.update({
+    where: { id: projectId },
+    data: { lastIssueKey: { increment: 1 } },
+    select: { lastIssueKey: true, prefix: true },
+  });
+  await db.issue.update({
+    where: { id },
+    data: {
+      projectId,
+      key: lastIssueKey,
+      labels: issue.labels.filter((label) => keptIds.has(label)),
+      rank: Date.now(),
+    },
+  });
+
+  const from = issueRef(issue);
+  const moved = {
+    key: lastIssueKey,
+    projectId,
+    project: { workspaceId: target.workspaceId, prefix },
+  };
+  const ref = issueRef(moved);
+  await recordIssueAudit("issue.moved", id, moved, actorId, `${from} → ${ref}`);
+
+  const api = await getIssueUnchecked(id);
+  if (api) fireWebhookEvent(target.workspaceId, "issue.updated", api);
+
+  await revalidate({ workspaceId: target.workspaceId, projectId, issueId: id });
+  return { ref };
+}
+
+/**
+ * "Watch" from the issue's More menu: on, the person hears about comments
+ * and status changes even without being assignee or reporter; off, they
+ * don't, even as one of them. Back to the standard, the row goes.
+ */
+export async function setIssueWatching(
+  id: string,
+  watching: boolean,
+): Promise<ActionResult> {
+  const issue = await issueContext(id);
+  const userId = await requirePermission("project.view", {
+    projectId: issue.projectId,
+  });
+  const byDefault = userId === issue.assigneeId || userId === issue.reporterId;
+  const key = { issueId_userId: { issueId: id, userId } };
+  if (watching === byDefault)
+    await db.issueWatch.deleteMany({ where: { issueId: id, userId } });
+  else
+    await db.issueWatch.upsert({
+      where: key,
+      create: { issueId: id, userId, watching },
+      update: { watching },
+    });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/**
+ * Archives an issue, or brings it back. Archived, it stays whole but is out
+ * of board, list, search, dashboards and widget lists; its own link still
+ * opens it.
+ */
+export async function setIssueArchived(
+  id: string,
+  archived: boolean,
+): Promise<ActionResult> {
+  const issue = await issueContext(id);
+  const actorId = await requireIssueEdit(issue);
+  await db.issue.update({
+    where: { id },
+    data: { archivedAt: archived ? new Date() : null },
+  });
+  await recordIssueAudit(
+    archived ? "issue.archived" : "issue.unarchived",
+    id,
+    issue,
+    actorId,
+  );
+  const api = await getIssueUnchecked(id);
+  if (api) fireWebhookEvent(issue.project.workspaceId, "issue.updated", api);
+  await revalidate({
+    workspaceId: issue.project.workspaceId,
+    projectId: issue.projectId,
+    issueId: id,
+  });
+  return { ok: true };
+}
+
 /**
  * Enables an issue's public read-only link and generates (or renews) the
  * token. Anyone who knows the link sees title, description, status/
@@ -1335,11 +1657,13 @@ export async function addComment(
     });
   }
 
-  const commentRecipients = [
-    ...new Set([issue.assigneeId, issue.reporterId]),
-  ].filter(
-    (id): id is string =>
-      !!id && id !== userId && !mentioned.has(id) && id !== replyRecipientId,
+  const commentRecipients = (
+    await issueRecipients(issueId, issue.projectId, [
+      issue.assigneeId,
+      issue.reporterId,
+    ])
+  ).filter(
+    (id) => id !== userId && !mentioned.has(id) && id !== replyRecipientId,
   );
   if (commentRecipients.length > 0) {
     await notify(

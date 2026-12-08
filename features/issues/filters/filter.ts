@@ -99,6 +99,9 @@ export const FILTER_FIELDS = {
   created: { kind: "date", ops: ["before", "after", "within"] },
   updated: { kind: "date", ops: ["before", "after", "within"] },
   parent: { kind: "ids", ops: ["any", "empty", "notEmpty"] },
+  // Archived (the issue's More menu): `notEmpty` shows the archive. Lists
+  // leave archived issues out unless a rule on this field says otherwise.
+  archived: { kind: "date", ops: ["empty", "notEmpty"] },
   text: { kind: "text", ops: ["contains"] },
   // A piece of text in one place, as typed — not the search's word matching:
   // "the title contains 'checkout'", "a comment mentions 'refund'".
@@ -148,6 +151,14 @@ export function isGroup(node: FilterNode): node is FilterGroup {
 /** Every rule in a node, however deep. */
 export function rulesIn(node: FilterNode): FilterRule[] {
   return isGroup(node) ? node.rules.flatMap(rulesIn) : [node];
+}
+
+/** Whether the filter itself says something about the archive — then the
+ *  lists don't add their own "not archived". */
+export function namesArchive(filter: IssueFilter | null | undefined) {
+  return !!filter?.rules.some((node) =>
+    rulesIn(node).some((rule) => rule.field === "archived"),
+  );
 }
 
 /**

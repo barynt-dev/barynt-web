@@ -32,6 +32,8 @@ Notifications come in when:
 | **Role changed** | Your role in a workspace or a project changes. |
 | **Issue shared** | Someone shares an issue directly with you. |
 
+With **More** (`⋯`) → **Watch** on an issue you get its new comments and status changes even if you neither created it nor are assigned. **Stop watching** opts you out – also of an issue you created or are assigned to.
+
 Nobody is notified about their own actions. If you are mentioned in a comment, you get the mention, not an extra "new comment" on top.
 
 ### Working through the inbox

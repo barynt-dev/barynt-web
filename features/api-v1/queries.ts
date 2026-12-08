@@ -3,7 +3,10 @@ import {
   filterContext,
   getUserWorkspaces,
 } from "@/features/issues/data/queries";
-import type { IssueFilter } from "@/features/issues/filters/filter";
+import {
+  type IssueFilter,
+  namesArchive,
+} from "@/features/issues/filters/filter";
 import { toIssueWhere } from "@/features/issues/filters/filter-where";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -494,6 +497,7 @@ export async function listIssuesForUser(
         ? await toIssueWhere(options.filter, await filterContext(userId))
         : {}),
       projectId,
+      ...(!namesArchive(options.filter) && { archivedAt: null }),
       ...(options.status ? { status: options.status } : {}),
       ...(options.assignee ? { assigneeId: options.assignee } : {}),
       ...(options.q

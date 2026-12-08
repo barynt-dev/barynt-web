@@ -14,6 +14,8 @@ mock.module("@/lib/db", () => ({
     issue: { findUnique: mock(), update: mock(), create: mock() },
     project: { update: mock() },
     user: { findUnique: mock() },
+    // Watchers and opt-outs ("Watch" in the More menu): none here.
+    issueWatch: { findMany: mock(async () => []) },
     auditLog: { create: mock(async () => ({})) },
     // Whether the target status closes the issue comes from its category
     // (BARY-161, `lib/statuses.ts`), not from its id. Written out here instead

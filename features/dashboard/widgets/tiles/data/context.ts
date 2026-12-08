@@ -198,6 +198,8 @@ export async function buildCtx(
     base: {
       AND: [
         { projectId: { in: resolved.projectIds } },
+        // Archived issues are out of every count.
+        { archivedAt: null },
         scope === "mine" ? { assigneeId: userId } : {},
         viewWhere,
       ],

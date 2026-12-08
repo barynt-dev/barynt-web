@@ -155,6 +155,13 @@ export const AUDIT_ACTION_META = {
   },
   "issue.created": { icon: "lucide:circle-plus", message: "issueCreated" },
   "issue.deleted": { icon: "lucide:circle-x", message: "issueDeleted" },
+  "issue.cloned": { icon: "lucide:copy", message: "issueCloned" },
+  "issue.moved": { icon: "lucide:folder-input", message: "issueMoved" },
+  "issue.archived": { icon: "lucide:archive", message: "issueArchived" },
+  "issue.unarchived": {
+    icon: "lucide:archive-restore",
+    message: "issueUnarchived",
+  },
   "issue.assigned": { icon: "lucide:user-check", message: "issueAssigned" },
   "issue.unassigned": {
     icon: "lucide:user-round-x",

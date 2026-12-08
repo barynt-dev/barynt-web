@@ -73,6 +73,7 @@ Which comparisons a field takes is listed per field. Values are ids unless noted
 | `created` | When it was created. | `before`, `after`, `within` | A day "YYYY-MM-DD" or "today"; for within, a range name. |
 | `updated` | When it last changed. | `before`, `after`, `within` | A day "YYYY-MM-DD" or "today"; for within, a range name. |
 | `parent` | Its parent issue. empty = top-level issues only, notEmpty = sub-issues only. | `any`, `empty`, `notEmpty` | Issue ids (the internal id, not "WEB-42"). |
+| `archived` | Whether it is archived. Lists leave archived issues out; notEmpty = archived issues only, empty = says so explicitly. | `empty`, `notEmpty` | None. |
 | `text` | A search in title and description; a number or "WEB-42" also finds that issue. | `contains` | Any text. |
 | `title` | A piece of text in the title, exactly as written (case doesn't matter). | `contains` | Any text. |
 | `description` | A piece of text in the description, exactly as written (case doesn't matter). | `contains` | Any text. |

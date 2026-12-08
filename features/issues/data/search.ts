@@ -47,7 +47,7 @@ export const getSearchIssues = cache(
     if (visible.size === 0) return [];
 
     const rows = await db.issue.findMany({
-      where: { projectId: { in: [...visible] } },
+      where: { projectId: { in: [...visible] }, archivedAt: null },
       select: {
         id: true,
         key: true,
@@ -100,6 +100,7 @@ export async function searchWorkspaceIssues(
   const rows = await db.issue.findMany({
     where: {
       projectId: { in: [...visible] },
+      archivedAt: null,
       OR: [
         ...(matches.size ? [{ id: { in: [...matches.keys()] } }] : []),
         ...(key !== undefined ? [{ key }] : []),

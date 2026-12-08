@@ -52,6 +52,8 @@ export function sampleIssue(
     created: now - 9 * DAY,
     dueDate: now - (now % DAY) + 6 * DAY,
     comments: [comment(0), comment(1)],
+    watching: true,
+    watchers: [...new Set([person(0), person(2), data.me.id])],
     parent: linked(0, "started"),
     siblings: [linked(1, "completed"), linked(2, "unstarted")],
     children: [

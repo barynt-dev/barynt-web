@@ -282,7 +282,9 @@ const workspaceProjectSelect = {
   avatarKey: true,
   desc: true,
   visibility: true,
-  _count: { select: { issues: true, members: true } },
+  _count: {
+    select: { issues: { where: { archivedAt: null } }, members: true },
+  },
   // Only the first four: the avatar stack doesn't show more anyway, and the
   // total count sits right next to it (`_count.members`).
   members: {
@@ -595,6 +597,7 @@ export const getWorkspaceTeamsView = cache(
       by: ["projectId"],
       where: {
         project: { workspaceId },
+        archivedAt: null,
         status: { notIn: await closedStatusIds() },
       },
       _count: { _all: true },

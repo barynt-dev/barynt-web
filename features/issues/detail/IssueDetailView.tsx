@@ -26,6 +26,7 @@ import {
   useIssueLayout,
 } from "../widgets/edit/IssueLayoutControls";
 import { PhonePreview } from "../widgets/edit/PhonePreview";
+import { IssueArchivedNotice } from "./components/IssueArchivedNotice";
 import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
@@ -40,6 +41,7 @@ import { IssueTopbar } from "./components/IssueTopbar";
 import { ComposerSlotProvider } from "./composerSlot";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
+import { useIssueMenu } from "./useIssueMenu";
 
 /**
  * Bounds of the side panel. It sits at the right edge and can be dragged
@@ -301,6 +303,13 @@ export function IssueDetailView({
   });
 
   const clipboard = useIssueClipboard(data.workspaceId, identifier);
+  const menu = useIssueMenu({
+    issue,
+    data,
+    layout: layoutControls,
+    onDelete,
+    onRefresh,
+  });
   useShortcut("mod+.", clipboard.copyId, {
     enabled: !hasOpenModal,
     allowInEditable: true,
@@ -362,8 +371,7 @@ export function IssueDetailView({
         }
         identifier={identifier}
         clipboard={clipboard}
-        onDelete={onDelete}
-        canDelete={issue.access.canDelete}
+        menu={menu}
         share={
           issue.access.canShare
             ? {
@@ -380,6 +388,7 @@ export function IssueDetailView({
           overlay without disturbing that layout's own flex sizing (the
           wrapper takes over the `flex: 1 1 auto` that `.body`/`.split`
           used to claim directly from `.modal`). */}
+      <IssueArchivedNotice issue={issue} pick={menu.pick} />
       <ComposerSlotProvider enabled={isPhone}>
         <div className={styles.contentWrap}>
           {/* The narrow side panel shows everything stacked, in the order you'd

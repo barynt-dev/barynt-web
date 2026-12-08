@@ -429,7 +429,9 @@ export async function deleteProject(projectId: string): Promise<ProjectResult> {
     select: {
       name: true,
       workspaceId: true,
-      _count: { select: { issues: true, members: true } },
+      _count: {
+        select: { issues: { where: { archivedAt: null } }, members: true },
+      },
     },
   });
 

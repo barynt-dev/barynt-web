@@ -25,6 +25,7 @@ import {
   useIssueLayout,
 } from "../widgets/edit/IssueLayoutControls";
 import { PhonePreview } from "../widgets/edit/PhonePreview";
+import { IssueArchivedNotice } from "./components/IssueArchivedNotice";
 import { IssueAttachments } from "./components/IssueAttachments";
 import { IssueComments } from "./components/IssueComments";
 import { IssueDescription } from "./components/IssueDescription";
@@ -39,6 +40,7 @@ import { ComposerSlotProvider } from "./composerSlot";
 import { useFieldNav } from "./IssueDetailView";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
+import { useIssueMenu } from "./useIssueMenu";
 
 interface IssueDetailPageViewProps {
   issue: IssueDetail;
@@ -137,6 +139,14 @@ export function IssueDetailPageView({
   });
 
   const clipboard = useIssueClipboard(data.workspaceId, identifier);
+  const menu = useIssueMenu({
+    issue,
+    data,
+    layout: layoutControls,
+    page: true,
+    onDelete,
+    onRefresh,
+  });
   useShortcut("mod+.", clipboard.copyId, {
     enabled: !hasOpenModal,
     allowInEditable: true,
@@ -169,8 +179,7 @@ export function IssueDetailPageView({
         }
         identifier={identifier}
         clipboard={clipboard}
-        onDelete={onDelete}
-        canDelete={issue.access.canDelete}
+        menu={menu}
         share={
           issue.access.canShare
             ? {
@@ -183,6 +192,7 @@ export function IssueDetailPageView({
         }
       />
 
+      <IssueArchivedNotice issue={issue} pick={menu.pick} />
       <IssueLayoutEditBar
         controls={layoutControls}
         visibleFields={visibleFields}

@@ -298,6 +298,12 @@
 
 .morePopup[data-popover-content] {
   background: var(--surface-container);
+
+  /* A command menu, not a list to pick from: it shows whole while the
+     window has the room. */
+  [role="listbox"] {
+    max-height: min(36rem, calc(100dvh - 8rem));
+  }
 }
 
 /* Dragging along the bar: the copy under the pointer, the slot where it
@@ -329,4 +335,50 @@
   block-size: 1px;
   margin: 0.25rem 0.375rem;
   background: var(--outline-variant);
+}
+
+/* The issue's own commands, in groups (`useIssueMenu`). */
+.menuSection {
+  display: contents;
+}
+
+.menuEntry {
+  display: contents;
+
+  &[data-danger] > button {
+    color: var(--error);
+
+    > svg {
+      color: currentColor;
+    }
+  }
+}
+
+/* A sub-menu in the menu's place (the parent search, the projects to move
+   to), under a row that leads back. */
+.subMenu {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.subMenuBack {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+  }
 }

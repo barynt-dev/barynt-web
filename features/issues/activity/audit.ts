@@ -71,6 +71,10 @@ export async function recordIssueAudit(
   action:
     | "issue.created"
     | "issue.deleted"
+    | "issue.cloned"
+    | "issue.moved"
+    | "issue.archived"
+    | "issue.unarchived"
     | "issue.assigned"
     | "issue.unassigned"
     | "issue.title.changed"

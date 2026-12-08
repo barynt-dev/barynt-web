@@ -5261,8 +5261,18 @@
   }
 }
 
-/* While arranging, a widget with a rule for when it shows says so. */
-[data-editing] .issueLayoutField[data-show] {
+/* While arranging, a widget with a rule for when it shows says so — and
+   so does one shown only by "Show hidden widgets" (More menu). */
+.issueLayoutField[data-revealed] {
+  border-radius: var(--radius-md);
+  outline: 1px dashed var(--outline);
+  outline-offset: 0.25rem;
+}
+
+:is(
+  [data-editing] .issueLayoutField[data-show],
+  .issueLayoutField[data-revealed]
+) {
   position: relative;
 
   &::after {

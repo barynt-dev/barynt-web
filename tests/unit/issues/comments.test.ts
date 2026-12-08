@@ -15,6 +15,8 @@ const mockCommentReactionDelete = mock();
 mock.module("@/lib/db", () => ({
   db: {
     issue: { findUnique: mockIssueFindUnique },
+    // Watchers and opt-outs ("Watch" in the More menu): none here.
+    issueWatch: { findMany: mock(async () => []) },
     comment: {
       findUnique: mockCommentFindUnique,
       create: mockCommentCreate,

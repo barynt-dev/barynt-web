@@ -32,6 +32,8 @@ Benachrichtigungen kommen, wenn:
 | **Rolle geändert** | Sich deine Rolle in einem Workspace oder Projekt ändert. |
 | **Aufgabe geteilt** | Jemand eine Aufgabe direkt mit dir teilt. |
 
+Über **Mehr** (`⋯`) → **Beobachten** an einer Aufgabe bekommst du ihre neuen Kommentare und Statuswechsel auch, wenn du sie weder erstellt hast noch zuständig bist. **Nicht mehr beobachten** meldet dich ab – auch von einer Aufgabe, die du erstellt hast oder die dir zugewiesen ist.
+
 Niemand wird über die eigenen Aktionen benachrichtigt. Wirst du in einem Kommentar erwähnt, bekommst du die Erwähnung, nicht zusätzlich noch einen „neuen Kommentar“.
 
 ### Den Posteingang abarbeiten

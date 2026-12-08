@@ -21,7 +21,7 @@ export const aboutFor = cache(
     const notClosed = { notIn: idsIn("completed", "canceled") };
     /** Done, started and all-but-canceled within these projects. */
     const progressIn = async (projectIds: string[]) => {
-      const scope = { projectId: { in: projectIds } };
+      const scope = { projectId: { in: projectIds }, archivedAt: null };
       const [done, inProgress, total] = await Promise.all([
         db.issue.count({
           where: { ...scope, status: { in: idsIn("completed") } },
@@ -54,7 +54,9 @@ export const aboutFor = cache(
       });
       if (!project) return null;
       const [open, teams, progress] = await Promise.all([
-        db.issue.count({ where: { projectId, status: notClosed } }),
+        db.issue.count({
+          where: { projectId, status: notClosed, archivedAt: null },
+        }),
         db.teamProject.count({ where: { projectId } }),
         progressIn([projectId]),
       ]);
@@ -111,7 +113,11 @@ export const aboutFor = cache(
     if (!workspace) return null;
     const [open, teams, progress] = await Promise.all([
       db.issue.count({
-        where: { projectId: { in: [...visible] }, status: notClosed },
+        where: {
+          projectId: { in: [...visible] },
+          status: notClosed,
+          archivedAt: null,
+        },
       }),
       db.team.count({ where: { workspaceId } }),
       progressIn([...visible]),

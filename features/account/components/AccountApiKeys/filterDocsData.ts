@@ -201,6 +201,13 @@ const FIELD_INFO: Record<FilterField, { what: DocText; values: DocText }> = {
       de: 'Issue-IDs (die interne ID, nicht "WEB-42").',
     },
   },
+  archived: {
+    what: {
+      en: "Whether it is archived. Lists leave archived issues out; notEmpty = archived issues only, empty = says so explicitly.",
+      de: "Ob es archiviert ist. Listen lassen archivierte Issues weg; notEmpty = nur archivierte, empty = sagt es ausdrücklich.",
+    },
+    values: { en: "None.", de: "Keine." },
+  },
   text: {
     what: {
       en: 'A search in title and description; a number or "WEB-42" also finds that issue.',

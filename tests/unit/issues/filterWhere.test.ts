@@ -169,6 +169,15 @@ describe("toIssueWhere", () => {
     ).toEqual({ AND: [{ updated: { gte: day(15) } }] });
   });
 
+  it("filters the archive", async () => {
+    expect(await one({ field: "archived", is: "notEmpty" })).toEqual({
+      AND: [{ archivedAt: { not: null } }],
+    });
+    expect(await one({ field: "archived", is: "empty" })).toEqual({
+      AND: [{ archivedAt: null }],
+    });
+  });
+
   it("filters top-level issues and sub-issues by parent", async () => {
     expect(await one({ field: "parent", is: "empty" })).toEqual({
       AND: [{ parentId: null }],

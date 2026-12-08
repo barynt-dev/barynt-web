@@ -102,6 +102,7 @@ export async function loadIssueWidgetList(
   const where = {
     AND: matches.map((source) => match[source] ?? {}),
     projectId: issue.projectId,
+    archivedAt: null,
     ...(withClosed ? {} : { closedAt: null }),
     id: { not: issue.id },
   };
@@ -162,6 +163,10 @@ export async function loadIssueWidgetNumber(
     closedWeek: () => ({ closedAt: { gte: new Date(now - 7 * DAY) } }),
   }[kind.data];
   return db.issue.count({
-    where: { ...(await where()), projectId: issue.projectId },
+    where: {
+      ...(await where()),
+      projectId: issue.projectId,
+      archivedAt: null,
+    },
   });
 }

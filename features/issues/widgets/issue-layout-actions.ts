@@ -147,3 +147,115 @@ export async function saveIssueLayout(
   }
   return readIssueLayout(access);
 }
+
+// ── Templates ───────────────────────────────────────────────────────────
+//
+// "Save layout as template" / "Apply layout…" in the issue's More menu: a
+// named copy of both versions of a layout, shared in the workspace. Stored
+// as `IssueLayoutSetting` rows of their own kind (`["template", workspace,
+// id]`), so nothing in the layout lookup above ever reads them. Saving and
+// deleting take what a project default takes; applying only puts the
+// template into edit mode — where it is saved like any other change.
+
+const templateSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  wide: issueLayoutSchema,
+  compact: issueLayoutSchema,
+});
+
+export interface IssueLayoutTemplate {
+  id: string;
+  name: string;
+}
+
+const templateKey = (workspaceId: string, id: string) =>
+  JSON.stringify(["template", workspaceId, id]);
+const templatePrefix = (workspaceId: string) =>
+  JSON.stringify(["template", workspaceId, ""]).slice(0, -2);
+
+async function canManageTemplates(
+  access: NonNullable<Awaited<ReturnType<typeof issueLayoutAccess>>>,
+) {
+  return can(access.userId, "issue.layout.manage", {
+    projectId: access.projectId,
+  });
+}
+
+/** The workspace's templates, by name, and whether this person may save. */
+export async function listIssueLayoutTemplates(projectId: string) {
+  const access = await issueLayoutAccess(projectId);
+  if (!access) return null;
+  const rows = await db.issueLayoutSetting.findMany({
+    where: {
+      workspaceId: access.workspaceId,
+      key: { startsWith: templatePrefix(access.workspaceId) },
+    },
+    select: { key: true, layout: true },
+  });
+  const templates: IssueLayoutTemplate[] = rows.flatMap((row) => {
+    const parsed = templateSchema.safeParse(row.layout);
+    const id = (JSON.parse(row.key) as string[])[2];
+    return parsed.success && id ? [{ id, name: parsed.data.name }] : [];
+  });
+  templates.sort((a, b) => a.name.localeCompare(b.name));
+  return { templates, canManage: await canManageTemplates(access) };
+}
+
+/** Both versions of a template, or of another project's layout as this
+ *  person sees it there — to apply here. */
+export async function loadIssueLayoutSource(
+  projectId: string,
+  source: { template: string } | { project: string },
+) {
+  const access = await issueLayoutAccess(projectId);
+  if (!access) return null;
+  if ("project" in source) {
+    const other = await loadIssueLayout(source.project);
+    return other?.layouts ?? null;
+  }
+  const row = await db.issueLayoutSetting.findUnique({
+    where: { key: templateKey(access.workspaceId, source.template) },
+  });
+  const parsed = templateSchema.safeParse(row?.layout);
+  return parsed.success
+    ? { wide: parsed.data.wide, compact: parsed.data.compact }
+    : null;
+}
+
+/** Saves the layout as a template; one of the same name is replaced. */
+export async function saveIssueLayoutTemplate(
+  projectId: string,
+  raw: unknown,
+): Promise<IssueLayoutTemplate | null> {
+  const template = templateSchema.safeParse(raw);
+  const access = await issueLayoutAccess(projectId);
+  if (!template.success || !access || !(await canManageTemplates(access)))
+    return null;
+  const existing = (await listIssueLayoutTemplates(projectId))?.templates.find(
+    (each) =>
+      each.name.toLocaleLowerCase() === template.data.name.toLocaleLowerCase(),
+  );
+  const id = existing?.id ?? crypto.randomUUID();
+  const key = templateKey(access.workspaceId, id);
+  await db.issueLayoutSetting.upsert({
+    where: { key },
+    create: {
+      key,
+      workspaceId: access.workspaceId,
+      projectId: null,
+      userId: null,
+      layout: template.data,
+    },
+    update: { layout: template.data },
+  });
+  return { id, name: template.data.name };
+}
+
+export async function deleteIssueLayoutTemplate(projectId: string, id: string) {
+  const access = await issueLayoutAccess(projectId);
+  if (!access || !(await canManageTemplates(access))) return false;
+  await db.issueLayoutSetting.deleteMany({
+    where: { key: templateKey(access.workspaceId, id) },
+  });
+  return true;
+}

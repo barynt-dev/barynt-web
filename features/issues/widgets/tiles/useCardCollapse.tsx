@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import styles from "../../detail/issueDetail.module.scss";
+import { useFoldAll } from "./issueWidgetSignals";
 
 /**
  * A card widget that can fold its content away behind its head. The head
@@ -16,6 +17,8 @@ import styles from "../../detail/issueDetail.module.scss";
 export function useCardCollapse(foldable = true) {
   const t = useTranslations("issueWidgets");
   const [collapsed, setCollapsed] = useState(false);
+  // "Collapse all" / "Expand all" from the More menu.
+  useFoldAll(setCollapsed);
 
   const head = foldable && {
     onClickCapture(event: React.MouseEvent<HTMLElement>) {

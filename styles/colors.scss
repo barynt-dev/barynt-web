@@ -227,3 +227,10 @@
     @include light;
   }
 }
+
+/* Printing an issue (`printIssue`): paper is white, whatever the theme. */
+@media print {
+  html[data-printing-issue] {
+    @include light;
+  }
+}

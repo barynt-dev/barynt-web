@@ -140,6 +140,10 @@ import { issueGroupWidgetChoices } from "./gallery/issueWidgetEntries";
 import type { TabsManager } from "./settings/IssueTabManager";
 import { IssueWidgetSettings } from "./settings/IssueWidgetSettings";
 import { IssueExtraWidget } from "./tiles/IssueExtraWidget";
+import {
+  useFoldAll,
+  useHiddenWidgetsRevealed,
+} from "./tiles/issueWidgetSignals";
 
 /** How a widget from the "add widget" panel shows its slot. */
 interface IncomingLook {
@@ -578,6 +582,17 @@ export function CustomIssueBody({
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [pinTarget, setPinTarget] = useState<HTMLElement | null>(null);
   const pinned = useScrolledPast(scroller, pinTarget);
+  /** "Collapse all" from the More menu: where a group has no toggle of its
+   *  own since, it follows this instead of its starting state. */
+  const [groupsFolded, setGroupsFolded] = useState<boolean>();
+  const revealed = useHiddenWidgetsRevealed();
+  useFoldAll((collapsed) => {
+    setFolded(
+      collapsed ? new Set(layout.fields.map(({ field }) => field)) : new Set(),
+    );
+    setGroupFolds({});
+    setGroupsFolded(collapsed);
+  });
   const toggleFolded = (field: IssueLayoutField) =>
     setFolded((current) => {
       const next = new Set(current);
@@ -1854,6 +1869,7 @@ export function CustomIssueBody({
         // A widget that shows only with something to show — or only without
         // — stays in sight while arranging.
         (editing ||
+          revealed ||
           issueWidgetShown(
             entry.config?.show,
             issueFieldPresent(entry.field, issue, data, entry.config),
@@ -2016,6 +2032,16 @@ export function CustomIssueBody({
             className={`${styles.issueLayoutField} ${appearanceStyles.accent}`}
             data-layout-field={field}
             data-show={entry.config?.show}
+            // Shown only because "Show hidden widgets" is on.
+            data-revealed={
+              (!editing &&
+                revealed &&
+                !issueWidgetShown(
+                  entry.config?.show,
+                  issueFieldPresent(field, issue, data, entry.config),
+                )) ||
+              undefined
+            }
             data-show-label={
               entry.config?.show
                 ? t(`issueLayout.show_badge_${entry.config.show}`)
@@ -2463,7 +2489,9 @@ export function CustomIssueBody({
     const savedFold = groupFolds[id];
     const closed =
       foldable &&
-      (savedFold?.mode === foldMode ? savedFold.closed : foldMode === "closed");
+      (savedFold?.mode === foldMode
+        ? savedFold.closed
+        : (groupsFolded ?? foldMode === "closed"));
     const listId = `${groupListId}-${id}`;
     const inside = over && members.some(({ field }) => field === over.before);
     const groupIcon =

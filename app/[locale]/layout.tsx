@@ -18,6 +18,7 @@ import "@/styles/typography.css";
 
 // Base styles, resets & component utility classes
 import "@/styles/globals.scss";
+import "@/styles/print.scss";
 
 const hankenGrotesk = Hanken_Grotesk({
   subsets: ["latin"],

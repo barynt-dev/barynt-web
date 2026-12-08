@@ -16,6 +16,7 @@ const addedWidgets = {
   countdown: { icon: "lucide:hourglass", source: "issue" },
   statusTime: { icon: "lucide:timer", source: "issue" },
   people: { icon: "lucide:users", source: "issue" },
+  watchers: { icon: "lucide:eye", source: "issue" },
   family: { icon: "lucide:git-fork", source: "issue", wide: true },
   notice: {
     icon: "lucide:message-square-warning",

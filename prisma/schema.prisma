@@ -197,6 +197,7 @@ model User {
   oauthAccessTokens       OAuthAccessToken[]
   oauthRefreshTokens      OAuthRefreshToken[]
   issueLayouts            IssueLayoutSetting[]
+  issueWatches            IssueWatch[]
 }
 
 /// Ein persönlicher API-Key ("bry_…"-Token) für die öffentliche REST-API
@@ -1374,6 +1375,12 @@ model Issue {
   /// wenn `estimateHours` auch `null` ist.
   estimateUnit String?
 
+  /// Archiviert (aus dem Mehr-Menü des Issues): das Issue bleibt erhalten,
+  /// mit Kommentaren, Anhängen und Verlauf, fällt aber aus Board, Liste,
+  /// Suche, Dashboards und Widget-Listen heraus. `null` = aktiv. Über seinen
+  /// Link bleibt es erreichbar und lässt sich dort wiederherstellen.
+  archivedAt DateTime?
+
   /// Token für den öffentlichen Lese-Link (`issue.share.manage`). `null` heißt
   /// Teilen aus. Ein Feld statt eines eigenen Modells: es gibt nur einen
   /// aktiven Link pro Issue, kein Verlauf, kein Zähler — genau das, was ein
@@ -1423,6 +1430,8 @@ model Issue {
   /// Jeder Statuswechsel, ab der Anlage (BARY-171) — Grundlage der
   /// Flussmetriken.
   statusEvents  IssueStatusEvent[]
+  /// Wer das Issue beobachtet oder sich davon abgemeldet hat (`IssueWatch`).
+  watches       IssueWatch[]
 
   @@unique([projectId, key])
   @@index([projectId, status])
@@ -1433,7 +1442,26 @@ model Issue {
   // Für den Fälligkeitsdatum-Filter (BARY-4) — dieselbe Form wie der
   // closedAt-Index oben, nur fürs offene statt fürs abgeschlossene Issue.
   @@index([projectId, dueDate])
+  @@index([projectId, archivedAt])
   @@index([searchVector], type: Gin)
+}
+
+/// „Beobachten" aus dem Mehr-Menü eines Issues: Benachrichtigungen zu
+/// Kommentaren und Statuswechseln gehen an Zuständige und Ersteller — und an
+/// jeden mit `watching = true`. `watching = false` meldet eine Person ab,
+/// auch wenn sie zuständig ist oder das Issue erstellt hat. Ohne Zeile gilt
+/// der Standard.
+model IssueWatch {
+  issueId  String
+  userId   String
+  watching Boolean
+  created  DateTime @default(now())
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, userId])
+  @@index([userId])
 }
 
 /// Typisierte Beziehung zwischen zwei Issues (BARY-1) — Linear/Jira nennen

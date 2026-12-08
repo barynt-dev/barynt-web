@@ -41,6 +41,7 @@ import {
   unpinnedTopbarActions,
   useIssueTopbarPreferences,
 } from "../issue-topbar-preferences";
+import type { IssueMenu, IssueSubMenu } from "../useIssueMenu";
 import { IssueSharePanel } from "./IssueSharePanel";
 import { IssueSwitcher } from "./IssueSwitcher";
 import type { IssueTopbarProps } from "./IssueTopbar";
@@ -119,9 +120,9 @@ interface IssueDetailTopbarProps
   };
 
   clipboard: ReturnType<typeof useIssueClipboard>;
-  onDelete: () => void;
-  /** `issue.access.canDelete` — without `issue.delete.any`/`.own` there is no delete entry. */
-  canDelete: boolean;
+  /** The issue's own commands (parent, clone, move, archive, delete …),
+   *  set apart in the "More" menu below the topbar's parked actions. */
+  menu?: IssueMenu;
   /** Available with `issue.share.manage`. */
   share?: ShareOptions;
 }
@@ -221,8 +222,7 @@ export function IssueDetailTopbar({
   view,
   onEditLayout,
   clipboard,
-  onDelete,
-  canDelete,
+  menu,
   share,
 }: IssueDetailTopbarProps) {
   const t = useTranslations();
@@ -234,6 +234,15 @@ export function IssueDetailTopbar({
   const track = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  /** Sub-menus opened from the More menu, deepest last. */
+  const [subMenus, setSubMenus] = useState<
+    { value: string; render: IssueSubMenu }[]
+  >([]);
+  const subMenu = subMenus.at(-1);
+  const openSubMenu = (value: string) => {
+    const render = menu?.pick(value);
+    if (render) setSubMenus((all) => [...all, { value, render }]);
+  };
   const [overflowSwitcher, setOverflowSwitcher] = useState(false);
   const [capacity, setCapacity] = useState({ width: 480, button: 32 });
   /** Each shown action's real width, so what fits is known, not guessed;
@@ -543,18 +552,7 @@ export function IssueDetailTopbar({
     });
   };
 
-  const items = [
-    ...menuItems(parked),
-    ...(canDelete
-      ? [
-          {
-            value: "delete",
-            label: t("actions.deleteIssue"),
-            icon: <Icon icon="lucide:trash-2" width={15} />,
-          },
-        ]
-      : []),
-  ];
+  const items = menuItems(parked);
 
   const openShare = (view: ShareIssueView, url: string | null = null) => {
     if (!share) return;
@@ -621,13 +619,28 @@ export function IssueDetailTopbar({
   }
 
   const pickMore = (value: string | number | null) => {
+    if (isTopbarAction(value) || value === "customize") {
+      setMoreOpen(false);
+      focusMore();
+      if (value === "customize") {
+        setHistory([]);
+        setCustomizing(true);
+      } else actions[value].run?.();
+      return;
+    }
+    // The issue's own commands: one runs, one opens its sub-menu in place.
+    const sub = menu?.pick(String(value));
+    if (sub) {
+      setSubMenus([{ value: String(value), render: sub }]);
+      return;
+    }
     setMoreOpen(false);
     focusMore();
-    if (value === "customize") {
-      setHistory([]);
-      setCustomizing(true);
-    } else if (value === "delete") onDelete();
-    else if (isTopbarAction(value)) actions[value].run?.();
+  };
+
+  const closeMore = () => {
+    setMoreOpen(false);
+    setSubMenus([]);
   };
 
   const focusMore = () => {
@@ -850,6 +863,7 @@ export function IssueDetailTopbar({
               title={t("actions.moreActions")}
               onClick={() => {
                 setCustomizing(false);
+                setSubMenus([]);
                 setMoreOpen(!moreOpen);
               }}
             />
@@ -920,34 +934,85 @@ export function IssueDetailTopbar({
           open={moreOpen}
           onClose={() => {
             focusMore();
-            setMoreOpen(false);
+            closeMore();
           }}
           align="end"
-          width={260}
+          width={subMenu?.value === "parent" ? 320 : 272}
           className={styles.morePopup}
         >
-          <SelectMenu
-            items={items}
-            value={null}
-            onPick={pickMore}
-            onClose={() => setMoreOpen(false)}
-            // Always last, set apart: arranging the bar is no action on
-            // this issue.
-            footer={
-              <>
-                <div className={styles.menuDivider} aria-hidden="true" />
-                <SelectItem
-                  it={{
-                    value: "customize",
-                    label: t("issueTopbar.menu"),
-                    icon: <Icon icon="lucide:sliders-horizontal" width={15} />,
-                  }}
-                  isSel={() => false}
-                  onPick={pickMore}
+          {subMenu ? (
+            <div className={styles.subMenu}>
+              <button
+                type="button"
+                className={styles.subMenuBack}
+                onClick={() => setSubMenus((all) => all.slice(0, -1))}
+              >
+                <Icon
+                  icon="lucide:chevron-left"
+                  width={15}
+                  aria-hidden="true"
                 />
-              </>
-            }
-          />
+                <span>{menu?.title(subMenu.value)}</span>
+              </button>
+              {subMenu.render(() => {
+                closeMore();
+                focusMore();
+              }, openSubMenu)}
+            </div>
+          ) : (
+            <SelectMenu
+              items={items}
+              value={null}
+              onPick={pickMore}
+              onClose={closeMore}
+              // The issue's commands in their groups, then — always last,
+              // set apart — arranging the bar, which is no action on it.
+              footer={
+                <>
+                  {menu?.sections.map((section, index) => (
+                    <div
+                      // biome-ignore lint/suspicious/noArrayIndexKey: The groups are fixed and never reorder.
+                      key={index}
+                      role="presentation"
+                      className={styles.menuSection}
+                    >
+                      {(items.length > 0 || index > 0) && (
+                        <div
+                          className={styles.menuDivider}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {section.map((item) => (
+                        <span
+                          key={item.value}
+                          className={styles.menuEntry}
+                          data-danger={item.danger || undefined}
+                        >
+                          <SelectItem
+                            it={item}
+                            isSel={() => false}
+                            onPick={pickMore}
+                          />
+                        </span>
+                      ))}
+                    </div>
+                  ))}
+                  <div className={styles.menuDivider} aria-hidden="true" />
+                  <SelectItem
+                    it={{
+                      value: "customize",
+                      label: t("issueTopbar.menu"),
+                      icon: (
+                        <Icon icon="lucide:sliders-horizontal" width={15} />
+                      ),
+                    }}
+                    isSel={() => false}
+                    onPick={pickMore}
+                  />
+                </>
+              }
+            />
+          )}
         </Popover>
         {overflowSwitcher && navigation && (
           <IssueSwitcher

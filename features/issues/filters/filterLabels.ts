@@ -46,6 +46,7 @@ export const EDITOR_FIELDS: FilterField[] = [
   "created",
   "updated",
   "parent",
+  "archived",
   // A piece of text, each in its own place (the search box looks everywhere).
   "title",
   "description",
@@ -67,6 +68,7 @@ export const EDITOR_OPS: Partial<Record<FilterField, FilterOp[]>> = {
   created: ["within", "before", "after"],
   updated: ["within", "before", "after"],
   parent: ["empty", "notEmpty"],
+  archived: ["notEmpty", "empty"],
   title: ["contains"],
   description: ["contains"],
   comment: ["contains"],
@@ -129,6 +131,8 @@ export function useFilterLabels(lookups: FilterLabelLookups) {
         return t("fields.updated");
       case "parent":
         return t("filters.fieldParent");
+      case "archived":
+        return t("filters.fieldArchived");
       case "title":
         return t("filters.fieldTitle");
       case "description":
@@ -145,6 +149,10 @@ export function useFilterLabels(lookups: FilterLabelLookups) {
       return o === "empty"
         ? t("filters.opParentEmpty")
         : t("filters.opParentSet");
+    if (f === "archived")
+      return o === "empty"
+        ? t("filters.opArchivedNo")
+        : t("filters.opArchivedYes");
     switch (o) {
       case "any":
         return t("filters.opAny");
@@ -223,7 +231,8 @@ export function useFilterLabels(lookups: FilterLabelLookups) {
   /** "Priority at least High", "Label is empty". */
   const rule = (r: FilterRule): string => {
     // "No sub-issues" / "Only sub-issues" says it all.
-    if (r.field === "parent") return op(r.field, r.is);
+    if (r.field === "parent" || r.field === "archived")
+      return op(r.field, r.is);
     const head = `${field(r.field)} ${op(r.field, r.is)}`;
     if (r.value === undefined) return head;
     // Typed text in quotes: "Title contains “checkout”".

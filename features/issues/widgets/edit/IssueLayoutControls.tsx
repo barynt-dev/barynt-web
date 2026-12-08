@@ -174,6 +174,35 @@ export function useIssueLayout(
     examples,
     setExamples,
     start: () => setEditSession({ key: draftKey(screen) }),
+    /** Both saved versions, as they show now. */
+    layouts: saved?.layouts,
+    /**
+     * Takes another layout (a template, another project's) as an unsaved
+     * change of both versions and opens edit mode: it is kept only once
+     * saved, for oneself or as a default; undo goes back.
+     */
+    adopt: (layouts: Record<IssueLayoutVariant, IssueLayout>) => {
+      if (!saved || pending) return;
+      const next = { ...latest.current };
+      const history = { ...steps };
+      for (const each of ISSUE_LAYOUT_VARIANTS) {
+        const key = draftKey(each);
+        const before = next[key] ?? withDiscussionGroup(saved.layouts[each]);
+        next[key] = normalizeIssuePropertyGroups(
+          withDiscussionGroup(layouts[each]),
+        );
+        history[key] = recordHistoryStep(
+          history[key] ?? { past: [], future: [] },
+          before,
+          false,
+        );
+      }
+      latest.current = next;
+      setDrafts(next);
+      setSteps(history);
+      lastChange.current = 0;
+      setEditSession({ key: draftKey(screen) });
+    },
     /** Leaves edit mode and throws unsaved changes away. */
     cancel: stop,
     permissions: saved?.permissions,

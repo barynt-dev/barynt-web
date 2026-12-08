@@ -197,6 +197,13 @@ export interface IssueRelationRef {
 export interface IssueDetail extends Issue {
   access: IssueAccess;
   attachments: IssueAttachment[];
+  /** Whether the viewer hears about its comments and status changes —
+   *  as assignee or reporter, or by watching it (`IssueWatch`). */
+  watching?: boolean;
+  /** Everyone who hears about it, the viewer included when watching. */
+  watchers?: string[];
+  /** Epoch ms when it was archived (out of every list), `null` while active. */
+  archivedAt?: number | null;
   /** Parent of a sub-issue — `null` for a top-level issue (BARY-1). */
   parent: LinkedIssue | null;
   /** Issues that have this one as their `parent`. */

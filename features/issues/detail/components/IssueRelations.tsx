@@ -21,11 +21,11 @@ import {
   setIssueParent,
   updateIssue,
 } from "@/features/issues/data/actions";
+import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
+import { IssueTitleField } from "@/features/issues/editor/IssueTitleField/IssueTitleField";
 import { StatusIcon } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
-import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
-import { IssueTitleField } from "@/features/issues/editor/IssueTitleField/IssueTitleField";
 import { Link } from "@/i18n/navigation";
 import { useHasOpenModal, useModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
@@ -139,7 +139,7 @@ function refOf(issue: SearchableIssue, projects: Project[]): string {
   return `${projects.find((p) => p.id === issue.project)?.prefix ?? "?"}-${issue.key}`;
 }
 
-function toItems(
+export function toItems(
   candidates: SearchableIssue[],
   excludeIds: Set<string>,
   projects: Project[],

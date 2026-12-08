@@ -208,6 +208,31 @@ async function loadIssueRelations(
   };
 }
 
+/** Who hears about this issue — its assignee and reporter, and whoever
+ *  watches it, minus whoever opted out (`IssueWatch`) — and whether the
+ *  viewer is one of them. */
+async function watchState(
+  issue: { id: string; assigneeId: string | null; reporterId: string },
+  viewerId: string | null,
+) {
+  const rows = await db.issueWatch.findMany({
+    where: { issueId: issue.id },
+    select: { userId: true, watching: true },
+  });
+  const muted = new Set(rows.filter((r) => !r.watching).map((r) => r.userId));
+  const watchers = [
+    ...new Set([
+      issue.assigneeId,
+      issue.reporterId,
+      ...rows.filter((r) => r.watching).map((r) => r.userId),
+    ]),
+  ].filter((id): id is string => !!id && !muted.has(id));
+  return {
+    watchers,
+    watching: !!viewerId && watchers.includes(viewerId),
+  };
+}
+
 export async function getIssueById(id: string): Promise<IssueDetail | null> {
   const i = await db.issue.findUnique({
     where: { id },
@@ -235,6 +260,8 @@ export async function getIssueById(id: string): Promise<IssueDetail | null> {
   ]);
   return {
     ...withIssueAttachments(mapIssue(i, viewerId), attachments),
+    archivedAt: i.archivedAt?.getTime() ?? null,
+    ...(await watchState(i, viewerId)),
     access,
     ...relations,
     activity,
@@ -285,6 +312,8 @@ export const getIssueByRef = cache(
     ]);
     return {
       ...withIssueAttachments(mapIssue(i, viewerId), attachments),
+      archivedAt: i.archivedAt?.getTime() ?? null,
+      ...(await watchState(i, viewerId)),
       access,
       ...relations,
       activity,

@@ -11,7 +11,10 @@ import {
 } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { RichText } from "@/components/ui/atoms/RichText/RichText";
-import { setIssueParent } from "@/features/issues/data/actions";
+import {
+  setIssueParent,
+  setIssueWatching,
+} from "@/features/issues/data/actions";
 import {
   PriorityIcon,
   StatusIcon,
@@ -47,6 +50,7 @@ import {
   NOTICE_TONE_ICONS,
 } from "@/features/issues/widgets/model/issue-widgets";
 import { Link } from "@/i18n/navigation";
+import { markLocalMutation } from "@/lib/realtime/localMutation";
 import { fromMarkdown } from "@/lib/richtext";
 import { isClosedCategory } from "@/lib/status-category";
 import { useUI } from "@/lib/ui-store";
@@ -181,6 +185,15 @@ export const issueWidgetViews: Readonly<
   people: {
     render: ({ config, issue, data }) => (
       <People issue={issue} data={data} config={config} />
+    ),
+  },
+  watchers: {
+    render: ({ issue, data, onRefresh, preview }) => (
+      <Watchers
+        issue={issue}
+        data={data}
+        onRefresh={preview ? undefined : onRefresh}
+      />
     ),
   },
   family: { render: ({ issue, data }) => <Family issue={issue} data={data} /> },
@@ -1175,6 +1188,77 @@ function People({
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Who hears about the issue's comments and status changes, and a switch to
+ * be one of them or not — the same as "Watch" in the issue's menu. Without
+ * `onRefresh` (a preview, an example) the switch only shows.
+ */
+function Watchers({
+  issue,
+  data,
+  onRefresh,
+}: IssueProps & { onRefresh?: () => void | Promise<void> }) {
+  const t = useTranslations("issueWidgets");
+  const [busy, setBusy] = useState(false);
+  const watching = !!issue.watching;
+  const people = (issue.watchers ?? []).flatMap((id) => {
+    const person = data.members.find((member) => member.id === id);
+    return person ? [person] : [];
+  });
+  const toggle = async () => {
+    if (!onRefresh || busy) return;
+    setBusy(true);
+    markLocalMutation();
+    const result = await setIssueWatching(issue.id, !watching);
+    if (!("error" in result)) await onRefresh();
+    setBusy(false);
+  };
+  const role = (id: string) =>
+    id === issue.assignee
+      ? t("roleAssignee")
+      : id === issue.reporter
+        ? t("roleReporter")
+        : t("roleWatching");
+
+  return (
+    <div className={`${styles.stack} ${styles.watchers}`}>
+      <div className={styles.watchHead}>
+        <p className={styles.figure}>
+          <b>{people.length}</b>
+          <span>{t("watchersCount", { count: people.length })}</span>
+        </p>
+        <button
+          type="button"
+          className={styles.watchToggle}
+          aria-pressed={watching}
+          disabled={!onRefresh || busy}
+          onClick={toggle}
+        >
+          <Icon icon={watching ? "lucide:eye-off" : "lucide:eye"} width={14} />
+          {watching ? t("unwatch") : t("watch")}
+        </button>
+      </div>
+      {people.length > 0 ? (
+        <ul className={styles.rows}>
+          {people.map((person) => (
+            <li
+              key={person.id}
+              className={styles.person}
+              data-me={person.id === data.me.id || undefined}
+            >
+              <Avatar avatar={person} size={20} />
+              <span className={styles.name}>{fullName(person)}</span>
+              <span className={styles.role}>{role(person.id)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.legend}>{t("noWatchers")}</p>
       )}
     </div>
   );
