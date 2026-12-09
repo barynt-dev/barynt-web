@@ -1,7 +1,9 @@
 import "server-only";
 import {
+  type CustomWidgetField,
   elementOf,
   type GroupField,
+  isCustomWidgetField,
   type KpiMetric,
   type Measure,
   type Widget,
@@ -13,6 +15,7 @@ import {
   mapFilterValues,
 } from "@/features/issues/filters/filter-url";
 import { bucketKey, truncate, type Window } from "@/lib/buckets";
+import { narrowFieldValue } from "@/lib/custom-fields";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { type Ctx, DAY, filterWhere, type Where } from "./context";
@@ -172,12 +175,30 @@ export const AGG_SELECT = {
   assigneeId: true,
   projectId: true,
   labels: true,
+  // Custom fields as groupings and measures (BARY-197).
+  fieldValues: { select: { fieldId: true, value: true } },
 } as const;
 
 type AggRow = Prisma.IssueGetPayload<{ select: typeof AGG_SELECT }>;
 
-/** What one issue adds to a measure (BARY-170). */
+/** The field id behind `cf:<id>`. */
+export const fieldIdOf = (ref: CustomWidgetField) => ref.slice(3);
+
+/** An issue's value of a custom field, narrowed; `null` when it has none. */
+function customValueOf(row: AggRow, ref: CustomWidgetField) {
+  const id = fieldIdOf(ref);
+  const found = row.fieldValues.find((v) => v.fieldId === id);
+  return found ? narrowFieldValue(found.value) : null;
+}
+
+/** What one issue adds to a measure (BARY-170) — a custom number field's
+ *  value, or nothing without one (BARY-197). */
 export function weightOf(measure: Measure): (row: AggRow) => number {
+  if (isCustomWidgetField(measure))
+    return (row) => {
+      const v = customValueOf(row, measure);
+      return typeof v === "number" ? v : 0;
+    };
   if (measure === "storyPoints") return (row) => row.storyPoints ?? 0;
   if (measure === "estimate") return (row) => row.estimateHours ?? 0;
   return () => 1;
@@ -191,6 +212,18 @@ export async function measureOf(
   measure: Measure,
 ): Promise<number> {
   if (measure === "count") return db.issue.count({ where });
+  if (isCustomWidgetField(measure)) {
+    const rows = await db.issueFieldValue.findMany({
+      where: { fieldId: fieldIdOf(measure), issue: where },
+      select: { value: true },
+    });
+    return round1(
+      rows.reduce((sum, r) => {
+        const v = narrowFieldValue(r.value);
+        return sum + (typeof v === "number" ? v : 0);
+      }, 0),
+    );
+  }
   const result = await db.issue.aggregate({
     where,
     _sum: { storyPoints: true, estimateHours: true },
@@ -238,8 +271,19 @@ export async function datesIn(
   });
 }
 
+/** The group key(s) of an issue for a custom field: a choice or a person
+ *  by id, several for a multi-choice, `yes`/`no` for a checkbox. */
+function customKeysOf(ctx: Ctx, row: AggRow, ref: CustomWidgetField): string[] {
+  const field = ctx.customFields.get(fieldIdOf(ref));
+  const value = customValueOf(row, ref);
+  if (field?.type === "CHECKBOX") return [value === true ? "yes" : "no"];
+  if (Array.isArray(value)) return value.length ? value : ["_none"];
+  return typeof value === "string" && value ? [value] : ["_none"];
+}
+
 /** The group key(s) of an issue for a field — labels can be several. */
 export function keysOf(ctx: Ctx, row: AggRow, field: GroupField): string[] {
+  if (isCustomWidgetField(field)) return customKeysOf(ctx, row, field);
   switch (field) {
     case "status":
       return [row.status];

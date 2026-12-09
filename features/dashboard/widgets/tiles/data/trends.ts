@@ -14,7 +14,7 @@ import type { IssueFilter } from "@/features/issues/filters/filter";
 import { bucketKey, step, truncate, type Window } from "@/lib/buckets";
 import { db } from "@/lib/db";
 import { CATEGORY_COLORS, type Ctx, DAY, type Where } from "./context";
-import { axisFor, LADDER, sliceParams } from "./distribution";
+import { axisFor, keepsOrder, sliceParams } from "./distribution";
 import {
   avg,
   between,
@@ -179,7 +179,7 @@ export async function flow(
       values: bucketSums(byKey.get(slice.key) ?? [], window),
     }))
     .sort((a, b) =>
-      LADDER.has(split)
+      keepsOrder(ctx, split)
         ? 0
         : b.values.reduce((x, y) => x + y, 0) -
           a.values.reduce((x, y) => x + y, 0),

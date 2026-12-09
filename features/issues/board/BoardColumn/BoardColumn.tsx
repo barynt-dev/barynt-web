@@ -7,7 +7,7 @@ import { BoardCard } from "@/features/issues/board/BoardCard/BoardCard";
 import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
 import type { IssueComposerData, IssueLookups } from "@/features/issues/types";
 import { GroupIcon } from "@/features/issues/views/GroupIcon/GroupIcon";
-import { type GroupDef, groupPatch } from "@/features/issues/views/group";
+import { type GroupDef, groupStartPatch } from "@/features/issues/views/group";
 import { useModal } from "@/lib/context";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
@@ -32,7 +32,10 @@ interface BoardColumnProps {
   onColumnDragOver: (e: React.DragEvent) => void;
   onColumnDragLeave: (e: React.DragEvent) => void;
   onColumnDrop: (e: React.DragEvent) => void;
-  onCardDragStart: (issue: IssueDetail) => (e: React.DragEvent) => void;
+  onCardDragStart: (
+    issue: IssueDetail,
+    fromGroupId: string,
+  ) => (e: React.DragEvent) => void;
   onCardDragEnd: () => void;
   /** Pressing a card with a mouse starts dragging it (`pointerDrag.ts`). */
   onCardPointerDown?: (
@@ -48,7 +51,11 @@ interface BoardColumnProps {
   onCardOpenInNewTab: (issue: IssueDetail) => void;
   /** All columns of the board, for each card's "Move to…". */
   moveTargets?: GroupDef[];
-  onCardMoveTo?: (issue: IssueDetail, groupId: string) => void;
+  onCardMoveTo?: (
+    issue: IssueDetail,
+    groupId: string,
+    fromGroupId: string,
+  ) => void;
   /**
    * With swimlanes (BARY-173) a column splits: its `head` sits once above
    * every lane, and each lane draws a `cell` — only the cards of that
@@ -127,7 +134,11 @@ export function BoardColumn({
   // A new issue starts in the column it's created in — a priority column
   // presets the priority. Without a status column it starts in the
   // workspace's first workflow status, as the composer would.
-  const { status, ...initialValues } = groupPatch(group.key, group.id);
+  const { status, ...initialValues } = groupStartPatch(
+    group.key,
+    group.id,
+    lookups.customFields,
+  );
   const initialStatus =
     status ??
     composer.statuses.find((s) => s.isColumn)?.id ??
@@ -239,7 +250,7 @@ export function BoardColumn({
                   isDragging={dragging === issue.id}
                   isActive={isCardActive(issue)}
                   isFocused={isCardFocused(issue)}
-                  onDragStart={onCardDragStart(issue)}
+                  onDragStart={onCardDragStart(issue, group.id)}
                   onDragEnd={onCardDragEnd}
                   onDragPointerDown={onCardPointerDown?.(issue)}
                   onDragOver={onCardDragOver(issue.id)}
@@ -248,7 +259,8 @@ export function BoardColumn({
                   moveTargets={moveTargets}
                   currentGroupId={group.id}
                   onMoveTo={
-                    onCardMoveTo && ((groupId) => onCardMoveTo(issue, groupId))
+                    onCardMoveTo &&
+                    ((groupId) => onCardMoveTo(issue, groupId, group.id))
                   }
                 />
                 {isCardOver && !insertAbove && (

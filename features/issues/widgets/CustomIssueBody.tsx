@@ -269,6 +269,7 @@ export function CustomIssueBody({
           issue={issue}
           data={data}
           onRefresh={onRefresh}
+          onPatch={onPatch}
           examples={controls.editing && controls.examples}
         />
       );

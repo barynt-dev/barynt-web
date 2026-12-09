@@ -1151,6 +1151,10 @@ export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
       region: "sidebar",
     },
     {
+      field: "customFields",
+      region: "sidebar",
+    },
+    {
       size: "W",
       field: "watchers",
       accent: "pink",
@@ -1359,6 +1363,10 @@ export const DEFAULT_COMPACT_ISSUE_LAYOUT: IssueLayout = {
       config: {
         view: "card",
       },
+      region: "main",
+    },
+    {
+      field: "customFields",
       region: "main",
     },
     {

@@ -1,6 +1,11 @@
 import "server-only";
 import type { Slice, WidgetData } from "@/features/dashboard/widgets/types";
-import type { GroupField, Measure } from "@/features/dashboard/widgets/widgets";
+import {
+  type CustomWidgetField,
+  type GroupField,
+  isCustomWidgetField,
+  type Measure,
+} from "@/features/dashboard/widgets/widgets";
 import type { IssueFilter } from "@/features/issues/filters/filter";
 import { db } from "@/lib/db";
 import { STATUS_CATEGORIES } from "@/lib/status-category";
@@ -15,6 +20,7 @@ import {
 import {
   AGG_SELECT,
   boardHref,
+  fieldIdOf,
   keysOf,
   OPEN_PARAM,
   round1,
@@ -22,7 +28,7 @@ import {
 } from "./issue-metrics";
 
 export const COLUMN: Record<
-  Exclude<GroupField, "label" | "statusCategory">,
+  Exclude<GroupField, "label" | "statusCategory" | CustomWidgetField>,
   "status" | "priority" | "type" | "assigneeId" | "projectId"
 > = {
   status: "status",
@@ -38,6 +44,7 @@ export async function axisFor(
   field: GroupField,
   keys: string[],
 ): Promise<Slice[]> {
+  if (isCustomWidgetField(field)) return customAxisFor(ctx, field, keys);
   switch (field) {
     case "statusCategory":
       // Named on the client (`category_*`); colors match the status ladder.
@@ -118,6 +125,66 @@ export async function axisFor(
   }
 }
 
+/** Colors for choices that have none of their own. */
+const CHOICE_COLORS = [
+  "#3b7bd5",
+  "#5ab98a",
+  "#e0992b",
+  "#a274d9",
+  "#2fb3a0",
+  "#e8743b",
+  "#9bc53d",
+  "#7c86ff",
+  "#e05252",
+];
+
+/** A custom field's axis (BARY-197): its choices in their own order, the
+ *  people, or yes and no — "no value" last. Yes/no and "no value" are named
+ *  on the client. */
+async function customAxisFor(
+  ctx: Ctx,
+  ref: CustomWidgetField,
+  keys: string[],
+): Promise<Slice[]> {
+  const field = ctx.customFields.get(fieldIdOf(ref));
+  const none = { key: "_none", label: "", color: "#8a9099", count: 0 };
+  if (!field) return [];
+  switch (field.type) {
+    case "CHECKBOX":
+      return [
+        { key: "yes", label: "", color: "#5ab98a", count: 0 },
+        { key: "no", label: "", color: "#8a9099", count: 0 },
+      ];
+    case "USER": {
+      const users = await db.user.findMany({
+        where: { id: { in: keys.filter((k) => k !== "_none") } },
+        select: USER_SELECT,
+      });
+      const mapped = await Promise.all(users.map(mapUser));
+      return [
+        ...mapped.map((user) => ({
+          key: user.id,
+          label: `${user.firstName} ${user.lastName}`.trim(),
+          color: user.color,
+          count: 0,
+          user,
+        })),
+        { ...none, user: null },
+      ];
+    }
+    default:
+      return [
+        ...field.options.map((o, i) => ({
+          key: o.id,
+          label: o.label,
+          color: o.color ?? CHOICE_COLORS[i % CHOICE_COLORS.length],
+          count: 0,
+        })),
+        none,
+      ];
+  }
+}
+
 /** The measure per key of one field — issues, points or hours. */
 async function countsBy(
   ctx: Ctx,
@@ -125,7 +192,13 @@ async function countsBy(
   field: GroupField,
   measure: Measure = "count",
 ): Promise<Map<string, number>> {
-  if (field === "label") {
+  // Labels, custom fields and custom measures are counted in memory — a
+  // `groupBy` can't reach into them.
+  if (
+    field === "label" ||
+    isCustomWidgetField(field) ||
+    isCustomWidgetField(measure)
+  ) {
     const rows = await db.issue.findMany({ where, select: AGG_SELECT });
     const weight = weightOf(measure);
     const counts = new Map<string, number>();
@@ -167,6 +240,32 @@ export const LADDER = new Set<GroupField>([
   "type",
 ]);
 
+/** Whether a field's values keep their own order — a ladder field, or a
+ *  custom single choice or yes/no; people and multi-choices go by size. */
+export function keepsOrder(ctx: Ctx, field: GroupField): boolean {
+  if (!isCustomWidgetField(field)) return LADDER.has(field);
+  const type = ctx.customFields.get(fieldIdOf(field))?.type;
+  return type === "SELECT" || type === "CHECKBOX";
+}
+
+/** Board params for one value of a custom field (BARY-196's address form):
+ *  `cf.<key>=<value>`, a person by handle, "no value" as `.empty`. */
+async function customSliceParams(
+  ctx: Ctx,
+  ref: CustomWidgetField,
+  key: string,
+): Promise<[string, string][] | null> {
+  const field = ctx.customFields.get(fieldIdOf(ref));
+  if (!field) return null;
+  const param = `cf.${field.key}`;
+  if (key === "_none") return [[`${param}.empty`, "1"]];
+  if (field.type === "USER") {
+    const m = (await ctx.slugs()).members.find((x) => x.id === key);
+    return m ? [[param, m.handle]] : null;
+  }
+  return [[param, key]];
+}
+
 /** Board params for one value of a field — `null` for "everything else". */
 export async function sliceParams(
   ctx: Ctx,
@@ -174,6 +273,7 @@ export async function sliceParams(
   key: string,
 ): Promise<[string, string][] | null> {
   if (key === "_other") return null;
+  if (isCustomWidgetField(field)) return customSliceParams(ctx, field, key);
   if (key === "_none") {
     return field === "assignee"
       ? [["assignee.empty", "1"]]
@@ -224,7 +324,7 @@ export async function distribution(
   let slices = axis
     .map((slice) => ({ ...slice, count: counts.get(slice.key) ?? 0 }))
     .filter((slice) => slice.count > 0);
-  if (!LADDER.has(field)) slices.sort((a, b) => b.count - a.count);
+  if (!keepsOrder(ctx, field)) slices.sort((a, b) => b.count - a.count);
   const total = round1([...counts.values()].reduce((a, b) => a + b, 0));
   if (slices.length > SLICE_LIMIT) {
     const rest = slices.slice(SLICE_LIMIT - 1);

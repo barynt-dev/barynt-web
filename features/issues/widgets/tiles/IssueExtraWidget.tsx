@@ -15,13 +15,14 @@ import {
   setIssueParent,
   setIssueWatching,
 } from "@/features/issues/data/actions";
+import { IssueCustomFields } from "@/features/issues/detail/components/IssueCustomFields";
 import {
   PriorityIcon,
   StatusIcon,
   TypeIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import { useIssueOpen } from "@/features/issues/navigation/issue-links";
-import type { IssueComposerData } from "@/features/issues/types";
+import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import {
   type IssueListRow,
   loadIssueWidgetList,
@@ -68,6 +69,8 @@ interface Props {
   data: IssueComposerData;
   /** Brings the issue up to date after the widget changed it. */
   onRefresh?: () => void | Promise<void>;
+  /** Changes the issue — for a widget that edits its values. */
+  onPatch?: (patch: IssuePatch) => void;
   /** Arranging: a widget with nothing to show shows an example instead, so
    *  it can be sized and coloured. */
   examples?: boolean;
@@ -91,6 +94,7 @@ export function IssueExtraWidget({
   issue,
   data,
   onRefresh,
+  onPatch,
   preview,
   examples,
 }: Props) {
@@ -122,7 +126,15 @@ export function IssueExtraWidget({
       </div>
     );
   }
-  return widgetView.render({ field, config, issue, data, onRefresh, preview });
+  return widgetView.render({
+    field,
+    config,
+    issue,
+    data,
+    onRefresh,
+    onPatch,
+    preview,
+  });
 }
 
 interface ContentSettingsProps {
@@ -197,6 +209,19 @@ export const issueWidgetViews: Readonly<
     ),
   },
   family: { render: ({ issue, data }) => <Family issue={issue} data={data} /> },
+  customFields: {
+    render: ({ issue, data, onPatch, preview }) => (
+      <div className={styles.stack}>
+        <IssueCustomFields
+          issue={issue}
+          data={data}
+          layout="aside"
+          // In the gallery the values only show.
+          onPatch={preview || !onPatch ? () => {} : onPatch}
+        />
+      </div>
+    ),
+  },
   notice: {
     render: ({ field, config, issue, data, preview }) => (
       <Notice

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { Slice } from "@/features/dashboard/widgets/types";
 import { shownElement } from "@/features/dashboard/widgets/widgets";
 import { Link, useRouter } from "@/i18n/navigation";
+import { useWidgetFieldNames } from "../fieldNames";
 import { type BodyProps, marked } from "../shared";
 import styles from "../widget.module.scss";
 import {
@@ -22,6 +23,7 @@ export function Distribution({
   const name = useSliceName();
   const router = useRouter();
   const t = useTranslations("widgets");
+  const names = useWidgetFieldNames();
   const fmt = useMeasureFormat(widget.config.measure);
   const field = widget.config.groupBy;
   if (data.total === 0) return <Empty />;
@@ -65,8 +67,8 @@ export function Distribution({
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>{t(`group_${field ?? "status"}`)}</th>
-              <th>{t(`measure_${widget.config.measure ?? "count"}`)}</th>
+              <th>{names.group(field ?? "status")}</th>
+              <th>{names.measure(widget.config.measure ?? "count")}</th>
               <th>{t("share")}</th>
             </tr>
           </thead>

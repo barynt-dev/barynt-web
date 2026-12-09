@@ -18,6 +18,12 @@ const addedWidgets = {
   people: { icon: "lucide:users", source: "issue" },
   watchers: { icon: "lucide:eye", source: "issue" },
   family: { icon: "lucide:git-fork", source: "issue", wide: true },
+  // The custom fields that apply to the issue's project, to read and edit.
+  customFields: {
+    icon: "lucide:text-cursor-input",
+    source: "issue",
+    wide: true,
+  },
   notice: {
     icon: "lucide:message-square-warning",
     source: "custom",

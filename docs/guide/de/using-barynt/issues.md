@@ -59,6 +59,10 @@ Drei optionale Felder helfen beim Planen. Sie sind standardmäßig aus und lasse
 
 Du kannst eines, beide oder keines nutzen. Zwischen ihnen wird nicht umgerechnet.
 
+### Custom Felder
+
+Legt der Workspace oder das Projekt [Custom Felder](../administration/workspace.md#custom-felder) an, listet das Widget **Custom Felder** sie mit den Werten der Aufgabe auf. Ein Klick auf einen Wert setzt oder ändert ihn. Neue Aufgaben bekommen sie schon im Anlegen-Dialog. Das Widget gehört zu den Standard-Layouts; in einem eigenen Layout fügst du es unter **Widget hinzufügen** hinzu.
+
 ### Die Seite anordnen
 
 Jedes Feld einer Aufgabe ist ein **Widget**, wie auf einem [Dashboard](dashboards.md). Es gibt zwei Arten: **Eigenschaften** (Typ, Status, Priorität, Zuständig, Labels, die Planungsfelder sowie Projekt, Ersteller, Erstellt, Aktualisiert und Aktualisiert von) und **Inhalte** (Titel, Beschreibung, Unteraufgaben, Beziehungen, Anhänge, Kommentare, Aktivität). Hauptspalte und Seitenleiste sind jeweils ein Widget-Raster.

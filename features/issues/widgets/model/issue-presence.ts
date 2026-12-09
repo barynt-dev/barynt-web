@@ -1,3 +1,4 @@
+import { fieldsFor } from "@/features/custom-fields/format";
 import type { IssueComposerData } from "@/features/issues/types";
 import {
   type IssueLayoutField,
@@ -38,6 +39,8 @@ export function hasNothingToShow(
       return issue.children.length === 0;
     case "countdown":
       return issue.dueDate === null;
+    case "customFields":
+      return fieldsFor(data.customFields, issue.project).length === 0;
     default:
       return false;
   }

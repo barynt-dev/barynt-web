@@ -241,6 +241,7 @@ export async function getIssueById(id: string): Promise<IssueDetail | null> {
         orderBy: { created: "asc" },
         include: { reactions: true },
       },
+      fieldValues: { select: { fieldId: true, value: true, title: true } },
       attachments: { orderBy: { created: "asc" } },
       project: { select: { workspaceId: true } },
     },
@@ -299,6 +300,7 @@ export const getIssueByRef = cache(
           orderBy: { created: "asc" },
           include: { reactions: true },
         },
+        fieldValues: { select: { fieldId: true, value: true, title: true } },
         attachments: { orderBy: { created: "asc" } },
       },
     });

@@ -25,6 +25,7 @@ export type NavLabelKey =
   | "roles"
   | "labels"
   | "fields"
+  | "customFields"
   | "workspaces"
   | "account"
   | "navigation"
@@ -143,11 +144,13 @@ export const GLOBAL_NAV: NavEntry[] = [
 export const WORKSPACE_SETTINGS_PERMISSIONS: Permission[] = [
   "role.manage",
   "label.create",
+  "customfield.manage",
   "workspace.update",
 ];
 export const PROJECT_SETTINGS_PERMISSIONS: Permission[] = [
   "role.manage",
   "label.create",
+  "customfield.manage",
   "project.update",
 ];
 
@@ -393,6 +396,13 @@ export const PROJECT_SETTINGS_NAV: NavEntry[] = [
     labelKey: "fields",
     group: "issues",
   },
+  {
+    section: "custom-fields",
+    icon: "lucide:text-cursor-input",
+    labelKey: "customFields",
+    permission: "customfield.manage",
+    group: "issues",
+  },
 ];
 
 /**
@@ -406,8 +416,8 @@ export const PROJECT_SETTINGS_NAV: NavEntry[] = [
  * next to roles and labels. The component is shared, not the route.
  */
 export const WORKSPACE_SETTINGS_NAV: NavEntry[] = [
-  // The workspace itself: its name, its projects and labels, what talks to
-  // it from outside, and what happened in it.
+  // The workspace itself: its name, its projects, what talks to it from
+  // outside, and what happened in it.
   {
     section: "",
     icon: "lucide:settings",
@@ -418,12 +428,6 @@ export const WORKSPACE_SETTINGS_NAV: NavEntry[] = [
     section: "projects",
     icon: "lucide:folders",
     labelKey: "projects",
-    group: "general",
-  },
-  {
-    section: "labels",
-    icon: "lucide:tag",
-    labelKey: "labels",
     group: "general",
   },
   {
@@ -467,6 +471,20 @@ export const WORKSPACE_SETTINGS_NAV: NavEntry[] = [
     labelKey: "roles",
     permission: "role.manage",
     group: "access",
+  },
+  // What an issue carries, everywhere in the workspace.
+  {
+    section: "labels",
+    icon: "lucide:tag",
+    labelKey: "labels",
+    group: "issues",
+  },
+  {
+    section: "custom-fields",
+    icon: "lucide:text-cursor-input",
+    labelKey: "customFields",
+    permission: "customfield.manage",
+    group: "issues",
   },
 ];
 
@@ -574,6 +592,9 @@ export const SEARCHABLE_SETTINGS: Record<
       "behavior.dateFormat",
       "behavior.weekStart",
       "behavior.timeZone",
+      "behavior.fieldLabelMode",
+      "behavior.fieldDateFormat",
+      "behavior.fieldTimeFormat",
     ],
     "api-keys": ["apiKeys.baseUrlLabel", "apiKeys.authHeaderLabel"],
     mcp: ["mcp.serverUrlLabel", "mcp.authLabel", "mcp.transportLabel"],

@@ -59,6 +59,10 @@ Three optional fields help with planning. They are off by default and can be swi
 
 You can use one, both or neither. There is no conversion between them.
 
+### Custom fields
+
+If the workspace or project defines [custom fields](../administration/workspace.md#custom-fields), the **Custom fields** widget lists them with the issue's values. Click a value to set or change it. New issues can get them right away in the create dialog. The widget is part of the standard layouts; in a layout of your own add it under **Add widget**.
+
 ### Arranging the page
 
 Every field of an issue is a **widget**, as on a [dashboard](dashboards.md). There are two kinds: **properties** (type, status, priority, assignee, labels, the planning fields, and project, creator, created, updated and updated by) and **content** (title, description, sub-issues, relationships, attachments, comments, activity). The main column and the sidebar are each a grid of widgets.

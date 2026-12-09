@@ -11,6 +11,8 @@ import { WIDGET_TYPES, WIDGETS, type WidgetType } from "./catalog";
 import {
   BACKGROUNDS,
   BURN_VIEWS,
+  CUSTOM_FIELD_REF,
+  type CustomWidgetField,
   CYCLE_BY,
   CYCLE_VIEWS,
   DISTRIBUTION_CHARTS,
@@ -39,6 +41,16 @@ import {
 } from "./elements";
 
 // ─── Validation ──────────────────────────────────────────────────────────────
+
+/** A built-in grouping, or a custom field by id. */
+const groupFieldSchema = z.union([
+  z.enum(GROUP_FIELDS),
+  z
+    .string()
+    .regex(CUSTOM_FIELD_REF)
+    .transform((f) => f as CustomWidgetField),
+]);
+
 const labelsSchema = z
   .object({ legend: z.boolean(), axes: z.boolean(), values: z.boolean() })
   .strict();
@@ -47,12 +59,20 @@ const baseConfigShape = z.object({
   title: z.string().trim().max(80).optional(),
   filter: issueFilterSchema.optional(),
   metric: z.enum(KPI_METRICS).optional(),
-  groupBy: z.enum(GROUP_FIELDS).optional(),
-  groupBy2: z.enum(GROUP_FIELDS).optional(),
+  groupBy: groupFieldSchema.optional(),
+  groupBy2: groupFieldSchema.optional(),
   chart: z.enum(DISTRIBUTION_CHARTS).optional(),
-  measure: z.enum(MEASURES).optional(),
+  measure: z
+    .union([
+      z.enum(MEASURES),
+      z
+        .string()
+        .regex(CUSTOM_FIELD_REF)
+        .transform((f) => f as CustomWidgetField),
+    ])
+    .optional(),
   timeBy: z.enum(TIME_BY).optional(),
-  splitBy: z.enum(GROUP_FIELDS).optional(),
+  splitBy: groupFieldSchema.optional(),
   seriesChart: z.enum(SERIES_CHARTS).optional(),
   openOnly: z.boolean().optional(),
   sort: z.enum(WIDGET_SORTS).optional(),
