@@ -15,6 +15,7 @@ const relationFindMany = mock(async (): Promise<unknown[]> => []);
 const relationCreateMany = mock();
 const watchDeleteMany = mock();
 const watchUpsert = mock();
+const fieldValueDeleteMany = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
@@ -29,6 +30,8 @@ mock.module("@/lib/db", () => ({
       createMany: relationCreateMany,
     },
     issueWatch: { deleteMany: watchDeleteMany, upsert: watchUpsert },
+    issueFieldValue: { deleteMany: fieldValueDeleteMany },
+    $transaction: mock(async (ops: unknown[]) => Promise.all(ops)),
     project: { update: projectUpdate, findUnique: projectFindUnique },
     label: { findMany: labelFindMany },
     status: { findMany: mock(async () => []), findUnique: mock() },
@@ -162,6 +165,13 @@ describe("moveIssueToProject()", () => {
     expect(issueUpdate.mock.calls[0][0]).toMatchObject({
       where: { id: "i1" },
       data: { projectId: "p2", key: 4, labels: ["l-shared"] },
+    });
+    // Values of the old project's own fields don't travel along.
+    expect(fieldValueDeleteMany.mock.calls[0][0]).toEqual({
+      where: {
+        issueId: "i1",
+        field: { projectId: { not: null, notIn: ["p2"] } },
+      },
     });
   });
 

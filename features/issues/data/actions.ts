@@ -1362,8 +1362,9 @@ export async function cloneIssue(
  * Moves the issue into another project of the workspace ("Move"): it takes
  * the next key there — its reference changes — and keeps everything else,
  * comments, attachments, relations, parent and sub-issues included. Labels
- * that belong to the old project only are dropped; statuses and types are
- * the workspace's, so they hold.
+ * and custom field values that belong to the old project only are dropped —
+ * the new project's people would otherwise read fields that aren't theirs;
+ * statuses and types are the workspace's, so they hold.
  */
 export async function moveIssueToProject(
   id: string,
@@ -1394,15 +1395,23 @@ export async function moveIssueToProject(
     data: { lastIssueKey: { increment: 1 } },
     select: { lastIssueKey: true, prefix: true },
   });
-  await db.issue.update({
-    where: { id },
-    data: {
-      projectId,
-      key: lastIssueKey,
-      labels: issue.labels.filter((label) => keptIds.has(label)),
-      rank: Date.now(),
-    },
-  });
+  await db.$transaction([
+    db.issue.update({
+      where: { id },
+      data: {
+        projectId,
+        key: lastIssueKey,
+        labels: issue.labels.filter((label) => keptIds.has(label)),
+        rank: Date.now(),
+      },
+    }),
+    db.issueFieldValue.deleteMany({
+      where: {
+        issueId: id,
+        field: { projectId: { not: null, notIn: [projectId] } },
+      },
+    }),
+  ]);
 
   const from = issueRef(issue);
   const moved = {

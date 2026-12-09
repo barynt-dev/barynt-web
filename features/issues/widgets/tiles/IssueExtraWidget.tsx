@@ -55,6 +55,7 @@ import { fromMarkdown } from "@/lib/richtext";
 import { isClosedCategory } from "@/lib/status-category";
 import { useUI } from "@/lib/ui-store";
 import { fullName } from "@/lib/utils/string";
+import { useForeignOrigin } from "@/lib/utils/useForeignOrigin";
 import type { IssueDetail, LinkedIssue } from "@/types";
 import { sampleIssue } from "../gallery/sampleIssue";
 import { issueLinksView } from "./IssueLinks";
@@ -1487,6 +1488,7 @@ function Notice({
 function Embed({ config }: { config: IssueWidgetConfig | undefined }) {
   const t = useTranslations("issueWidgets");
   const url = config?.url;
+  const foreign = useForeignOrigin(url ?? "");
   if (!url) return <Empty>{t("setUp")}</Empty>;
   return (
     <div className={styles.stack}>
@@ -1500,15 +1502,18 @@ function Embed({ config }: { config: IssueWidgetConfig | undefined }) {
           loading="lazy"
         />
       ) : (
-        <iframe
-          src={url}
-          title={new URL(url).hostname}
-          className={styles.frame}
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-          allow="fullscreen"
-          referrerPolicy="strict-origin"
-          loading="lazy"
-        />
+        // Not the app's own pages: framed there, the sandbox wouldn't hold.
+        foreign && (
+          <iframe
+            src={url}
+            title={new URL(url).hostname}
+            className={styles.frame}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+            allow="fullscreen"
+            referrerPolicy="strict-origin"
+            loading="lazy"
+          />
+        )
       )}
       {/* Some pages refuse to be framed and leave the box empty. */}
       <a

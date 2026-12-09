@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { isPlainHost, isPrivateAddress } from "@/lib/public-fetch";
+import {
+  isPlainHost,
+  isPrivateAddress,
+  publicLookup,
+} from "@/lib/public-fetch";
 
 describe("isPrivateAddress", () => {
   it("flags local and private addresses", () => {
@@ -19,10 +23,38 @@ describe("isPrivateAddress", () => {
     }
   });
 
+  it("finds private IPv4 addresses hidden in IPv6 ones", () => {
+    for (const a of [
+      "::ffff:7f00:1", // mapped, hex form
+      "::ffff:a9fe:a9fe", // mapped metadata address
+      "::127.0.0.1", // compatible
+      "64:ff9b::a00:1", // NAT64 → 10.0.0.1
+      "64:ff9b::192.168.0.1",
+      "2002:c0a8:101::1", // 6to4 → 192.168.1.1
+      "fec0::1",
+      "ff02::1",
+      "198.18.0.1",
+      "256.1.1.1",
+    ]) {
+      expect(isPrivateAddress(a)).toBe(true);
+    }
+    expect(isPrivateAddress("64:ff9b::808:808")).toBe(false); // → 8.8.8.8
+    expect(isPrivateAddress("2002:808:808::1")).toBe(false);
+  });
+
   it("lets public addresses through", () => {
     expect(isPrivateAddress("8.8.8.8")).toBe(false);
     expect(isPrivateAddress("172.32.0.1")).toBe(false);
     expect(isPrivateAddress("2606:4700::1111")).toBe(false);
+  });
+});
+
+describe("publicLookup", () => {
+  it("refuses a name that resolves to a local address at connect time", async () => {
+    const error = await new Promise((resolve) =>
+      publicLookup("localhost", {}, (e) => resolve(e)),
+    );
+    expect(error).toBeInstanceOf(Error);
   });
 });
 

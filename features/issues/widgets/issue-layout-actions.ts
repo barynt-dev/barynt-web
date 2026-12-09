@@ -185,6 +185,11 @@ const templateSchema = z.object({
   compact: issueLayoutSchema,
 });
 
+/** A stored template: the layout plus who saved it. */
+const storedTemplateSchema = templateSchema.extend({
+  by: z.string().optional(),
+});
+
 export interface IssueLayoutTemplate {
   id: string;
   name: string;
@@ -244,6 +249,25 @@ export async function loadIssueLayoutSource(
     : null;
 }
 
+/**
+ * Templates are the workspace's, but the right to make one is a project's:
+ * someone who manages layouts in one project may replace or delete only the
+ * templates they saved themselves. Anyone else's (and the ones saved before
+ * authors were kept) need the right for the whole workspace.
+ */
+async function mayChangeTemplate(
+  access: NonNullable<Awaited<ReturnType<typeof issueLayoutAccess>>>,
+  key: string,
+) {
+  const row = await db.issueLayoutSetting.findUnique({ where: { key } });
+  if (!row) return true;
+  const stored = storedTemplateSchema.safeParse(row.layout);
+  if (stored.success && stored.data.by === access.userId) return true;
+  return can(access.userId, "issue.layout.manage", {
+    workspaceId: access.workspaceId,
+  });
+}
+
 /** Saves the layout as a template; one of the same name is replaced. */
 export async function saveIssueLayoutTemplate(
   projectId: string,
@@ -259,6 +283,7 @@ export async function saveIssueLayoutTemplate(
   );
   const id = existing?.id ?? crypto.randomUUID();
   const key = templateKey(access.workspaceId, id);
+  if (!(await mayChangeTemplate(access, key))) return null;
   await db.issueLayoutSetting.upsert({
     where: { key },
     create: {
@@ -266,9 +291,9 @@ export async function saveIssueLayoutTemplate(
       workspaceId: access.workspaceId,
       projectId: null,
       userId: null,
-      layout: template.data,
+      layout: { ...template.data, by: access.userId },
     },
-    update: { layout: template.data },
+    update: { layout: { ...template.data, by: access.userId } },
   });
   return { id, name: template.data.name };
 }
@@ -276,8 +301,8 @@ export async function saveIssueLayoutTemplate(
 export async function deleteIssueLayoutTemplate(projectId: string, id: string) {
   const access = await issueLayoutAccess(projectId);
   if (!access || !(await canManageTemplates(access))) return false;
-  await db.issueLayoutSetting.deleteMany({
-    where: { key: templateKey(access.workspaceId, id) },
-  });
+  const key = templateKey(access.workspaceId, id);
+  if (!(await mayChangeTemplate(access, key))) return false;
+  await db.issueLayoutSetting.deleteMany({ where: { key } });
   return true;
 }

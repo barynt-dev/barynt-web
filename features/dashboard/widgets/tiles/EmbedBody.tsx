@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import type { WidgetData } from "@/features/dashboard/widgets/types";
 import type { Widget } from "@/features/dashboard/widgets/widgets";
+import { useForeignOrigin } from "@/lib/utils/useForeignOrigin";
 import styles from "./widget.module.scss";
 
 /**
@@ -72,6 +73,15 @@ function EmbedFrame({
     const id = setInterval(() => setRound((n) => n + 1), refresh * 60_000);
     return () => clearInterval(id);
   }, [refresh]);
+  // Never the app's own pages: with scripts and same-origin allowed, the
+  // sandbox only holds for someone else's site.
+  const foreign = useForeignOrigin(url);
+  if (!foreign)
+    return (
+      <div className={styles.embedFallback}>
+        <OpenLink url={url} />
+      </div>
+    );
 
   return (
     <iframe
