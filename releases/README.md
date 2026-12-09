@@ -89,4 +89,4 @@ with the same installer files, `SHA256SUMS` and signature as a release. That
 pre-release is what the CLI's beta channel installs (`barynt channel beta`,
 `barynt upgrade --beta`); it is never `latest`, so stable installations and
 `/releases/latest` don't see it. The release workflow counts changes from the
-last *release* tag and skips beta tags (`scripts/release/cli.ts`, `lastTag`).
+last _release_ tag and skips beta tags (`scripts/release/cli.ts`, `lastTag`).
