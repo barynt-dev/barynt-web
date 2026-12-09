@@ -71,8 +71,9 @@ Versions and release notes are semi-automated, see `releases/README.md`.
   running one). It reads `releases/<version>.md` / `.de.md` at runtime
   (`lib/releases`; `releases/` is in `outputFileTracingIncludes`), shows the
   hand-written part only (the generated `changes:` block, the heading and HTML
-  comments are dropped) and serves images from `releases/assets/` through
-  `/api/release-assets/<version>/<file>`. Notes of a version above
+  comments are dropped) and serves images and videos (mp4/webm, with byte
+  ranges) from `releases/assets/` through `/api/release-assets/<version>/<file>`;
+  a video is written as an image on its own line (`withVideos` in `lib/releases`). Notes of a version above
   `package.json`'s are hidden. After an update the window opens once on its own:
   the cookie `barynt_seen_release` holds the version this browser has seen.
   Only for news (`features/releases/autoOpen.ts`): a missed `x.y.0`/`x.0.0`

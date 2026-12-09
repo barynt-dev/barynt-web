@@ -68,6 +68,11 @@ small improvements (1.0.1 and 1.0.2 are listed as feature updates in
 by itself; a bug-fix release alone doesn't open it, and neither does anything
 for someone who switched it off (`releaseNotesAutoOpen`).
 
+Videos (`.mp4`, `.webm`) are written like an image on a line of their own,
+`![What it shows](assets/1.1.0/clip.webm)`. The window plays them as a muted
+loop with the alt text as caption; the GitHub release gets a link to the file
+instead, since GitHub shows no video from Markdown.
+
 Some things belong in the GitHub release but not in the app's window, for
 example how to install Barynt: the people reading the window already run it.
 Put them between `<!-- github-only:start -->` and `<!-- github-only:end -->`
