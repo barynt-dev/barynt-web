@@ -3,9 +3,9 @@
 // that act on them. No imports from the app: runs on the server, in the
 // browser and in tests alike.
 
-import { GROUP_KEYS } from "@/features/issues/group";
-import { sanitizeColumnWidths } from "@/features/issues/list-columns";
-import { SORT_KEYS } from "@/features/issues/sort";
+import { sanitizeColumnWidths } from "@/features/issues/list/list-columns";
+import { GROUP_KEYS } from "@/features/issues/views/group";
+import { SORT_KEYS } from "@/features/issues/views/sort";
 
 /** Where a click on a project's name in the sidebar leads. */
 /** `view`: the project's start view (set in a view tab's menu, V7) — the
@@ -39,6 +39,10 @@ export type IssueOpenMode = (typeof ISSUE_OPEN_MODES)[number];
  */
 export const ISSUE_PAGE_OPEN_MODES = ["tab", "browserTab", "page"] as const;
 export type IssuePageOpenMode = (typeof ISSUE_PAGE_OPEN_MODES)[number];
+
+/** Where the comments on an issue start: the oldest or the newest on top. */
+export const COMMENT_ORDERS = ["oldest", "newest"] as const;
+export type CommentOrder = (typeof COMMENT_ORDERS)[number];
 
 export const PROJECT_ORDERS = ["name", "newest"] as const;
 export type ProjectOrder = (typeof PROJECT_ORDERS)[number];
@@ -82,6 +86,7 @@ export interface BehaviorPreferences {
   startViewId: string | null;
   issueOpenMode: IssueOpenMode;
   issuePageOpenMode: IssuePageOpenMode;
+  commentOrder: CommentOrder;
   defaultGrouping: (typeof GROUP_KEYS)[number];
   defaultSort: (typeof SORT_KEYS)[number];
   defaultShowSubIssues: boolean;
@@ -103,6 +108,7 @@ export const DEFAULT_BEHAVIOR: BehaviorPreferences = {
   startViewId: null,
   issueOpenMode: "panel",
   issuePageOpenMode: "tab",
+  commentOrder: "newest",
   defaultGrouping: "status",
   defaultSort: "manual",
   defaultShowSubIssues: false,
@@ -151,6 +157,7 @@ export function toBehavior(
       row.issuePageOpenMode,
       d.issuePageOpenMode,
     ),
+    commentOrder: oneOf(COMMENT_ORDERS, row.commentOrder, d.commentOrder),
     defaultGrouping: oneOf(GROUP_KEYS, row.defaultGrouping, d.defaultGrouping),
     defaultSort: oneOf(SORT_KEYS, row.defaultSort, d.defaultSort),
     defaultShowSubIssues:

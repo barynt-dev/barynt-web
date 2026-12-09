@@ -11,11 +11,11 @@ import { Input } from "@/components/ui/atoms/Input/Input";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
+import { isGroup } from "@/features/issues/filters/filter";
 import {
   type FilterLabelLookups,
   useFilterLabels,
-} from "@/features/issues/components/Topbar/filterLabels";
-import { isGroup } from "@/features/issues/filter";
+} from "@/features/issues/filters/filterLabels";
 import { setViewUserState } from "@/features/views/actions";
 import {
   type TabEntry,

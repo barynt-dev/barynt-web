@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { normalizeEmbedUrl, widgetsSchema } from "@/features/dashboard/widgets";
+import { widgetsSchema } from "@/features/dashboard/widgets/widgets";
 import { allowsFraming, isPublicAddress } from "@/lib/net/embed-check";
+import { normalizeEmbedUrl } from "@/lib/richtext/link";
 
 const ORIGIN = "https://app.barynt.io";
 

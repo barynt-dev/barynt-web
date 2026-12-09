@@ -22,7 +22,7 @@ mock.module("@/lib/permissions", () => ({
   hasPermission: mock(async () => true),
 }));
 
-import { getLabels } from "@/features/issues/queries";
+import { getLabels } from "@/features/issues/data/queries";
 import { db } from "@/lib/db";
 
 const mockLabelFindMany = db.label.findMany as ReturnType<typeof mock>;

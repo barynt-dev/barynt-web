@@ -1,18 +1,20 @@
 import { notFound, redirect } from "next/navigation";
 import { getMyPreferences } from "@/features/account/queries";
-import { setMyIssuesViewGroups } from "@/features/issues/actions";
-import { Board } from "@/features/issues/components/Board/Board";
-import { BoardUnlessPhone } from "@/features/issues/components/Board/BoardUnlessPhone";
-import { IssuePeek } from "@/features/issues/components/IssuePeek/IssuePeek";
-import { Topbar } from "@/features/issues/components/Topbar/Topbar";
-import { getIssueComposerData } from "@/features/issues/editor-data";
-import { groupKeyFromParam, laneKeyFromParam } from "@/features/issues/group";
+import { Board } from "@/features/issues/board/Board/Board";
+import { BoardUnlessPhone } from "@/features/issues/board/Board/BoardUnlessPhone";
+import { setMyIssuesViewGroups } from "@/features/issues/data/actions";
 import {
   getMyIssuesViewGroups,
   getMyIssuesViewPreference,
   getWorkspaceIssues,
-} from "@/features/issues/queries";
-import { sortKeyFromParam } from "@/features/issues/sort";
+} from "@/features/issues/data/queries";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
+import {
+  groupKeyFromParam,
+  laneKeyFromParam,
+} from "@/features/issues/views/group";
+import { sortKeyFromParam } from "@/features/issues/views/sort";
+import { Topbar } from "@/features/issues/views/Topbar/Topbar";
 import { getWorkspaceStatuses } from "@/features/workspaces/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 import { getSession } from "@/lib/session";
@@ -74,8 +76,6 @@ export default async function WorkspaceBoardPage({
           collapsedLanes={groups.collapsedLanes}
         />
       </BoardUnlessPhone>
-      {/* Opens the clicked issue as a side panel (`?issue=` in the URL). */}
-      <IssuePeek data={composer} />
     </>
   );
 }

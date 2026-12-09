@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
+import type { FilterRule, IssueFilter } from "@/features/issues/filters/filter";
 import {
   fromRootBox,
   rootBox,
   tidy,
   withoutNode,
-} from "@/features/issues/components/Topbar/filterModel";
-import type { FilterRule, IssueFilter } from "@/features/issues/filter";
+} from "@/features/issues/filters/filterModel";
 
 const todo: FilterRule = { field: "status", is: "any", value: ["todo"] };
 const bug: FilterRule = { field: "label", is: "any", value: ["l1"] };

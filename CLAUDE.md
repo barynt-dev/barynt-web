@@ -225,11 +225,11 @@ not strings. Reading and writing are separate:
   `ssr: false` — otherwise its bundle would also end up on the read path.
 - Domain suggestion data (`@` members, `#` issues) comes in as props.
   `components/ui` knows nothing about workspaces or Prisma; the bridge is
-  `features/issues/components/IssueRichText`.
+  `features/issues/editor/IssueRichText`.
 - Next to every document column sits a derived text column
   (`descriptionText`, `bodyText`) for search — `contains` doesn't work on
   `Json`. It's freshly set from `toPlainText(doc)` in
-  `features/issues/actions.ts` on **every** write.
+  `features/issues/data/actions.ts` on **every** write.
 - `lib/richtext/` has no dependencies and runs everywhere (tests, seed,
   scripts): `toDoc`/`isEmptyDoc` (input from the DB), `toPlainText`/`toPreview`
   (search, previews), `fromMarkdown` (seed and one-off migration).
@@ -263,7 +263,7 @@ Account section **Navigation** (`account/navigation`), plus date/time in
 | ------------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Click on a project name                    | `projectLanding` (`board`/`list`/`dashboard`)       | `Sidebar/NavGroups/Projects` — the row's `href`                                         |
 | Start page after sign-in                   | `startPage`                                         | `app/[locale]/page.tsx` redirect                                                        |
-| Open issue                                 | `issueOpenMode` (`panel`/`page`/`tab`/`browserTab`) | `useIssueOpen().open` (`features/issues/issue-links.ts`)                                |
+| Open issue                                 | `issueOpenMode` (`panel`/`page`/`tab`/`browserTab`) | `useIssueOpen().open` (`features/issues/navigation/issue-links.ts`)                     |
 | "Open full page" in the issue header / `O` | `issuePageOpenMode` (`tab`/`browserTab`/`page`)     | `useIssueOpen().openFullPage` — `OpenPageButton`, `IssueDetailView`                     |
 | Default grouping / order                   | `defaultGrouping`, `defaultSort`                    | the four view pages + `useTopbar`, as fallback to `?group=`/`?sort=`                    |
 | Sub-issues default                         | `defaultShowSubIssues`                              | `getIssueViewGroups` / `getMyIssuesViewGroups`, only while a view has no row of its own |

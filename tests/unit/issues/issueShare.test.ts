@@ -26,8 +26,10 @@ mock.module("@/lib/db", () => ({
 class PermissionError extends Error {}
 
 const mockRequirePermission = mock(async () => ACTOR);
+const mockCan = mock(async () => true);
 
 mock.module("@/lib/permissions", () => ({
+  can: mockCan,
   requirePermission: mockRequirePermission,
   requirePermissionOr: mock(async () => ACTOR),
   hasPermission: mock(async () => true),
@@ -46,8 +48,8 @@ import {
   enableIssueShare,
   shareIssueByEmail,
   shareIssueWithMember,
-} from "@/features/issues/actions";
-import { getIssueByShareToken } from "@/features/issues/queries";
+} from "@/features/issues/data/actions";
+import { getIssueByShareToken } from "@/features/issues/data/queries";
 
 const ACTOR = "u-actor";
 const ID = "i1";
@@ -83,12 +85,14 @@ function reset() {
     mockIssueTypeFindMany,
     mockLabelFindMany,
     mockRequirePermission,
+    mockCan,
     mockNotify,
   ]) {
     m.mockReset();
   }
 
   mockRequirePermission.mockImplementation(async () => ACTOR);
+  mockCan.mockResolvedValue(true);
   mockIssueFindUnique.mockResolvedValue(baseIssue());
   mockIssueUpdate.mockResolvedValue({});
   mockAuditCreate.mockResolvedValue({});
@@ -187,6 +191,17 @@ describe("shareIssueWithMember()", () => {
     expect(mockNotify).not.toHaveBeenCalled();
   });
 
+  it("does not notify somebody who cannot view the project", async () => {
+    mockCan.mockResolvedValue(false);
+    expect(await shareIssueWithMember(ID, "u-target")).toEqual({
+      error: "recipient-no-access",
+    });
+    expect(mockCan).toHaveBeenCalledWith("u-target", "project.view", {
+      projectId: "p1",
+    });
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
+
   it("notifies the selected person with the issueShared event", async () => {
     await shareIssueWithMember(ID, "u-target", "Schau mal rein");
 
@@ -228,20 +243,12 @@ describe("shareIssueByEmail()", () => {
     expect(mockIssueUpdate).not.toHaveBeenCalled();
   });
 
-  it("turns the link on when it's still off", async () => {
-    const result = await shareIssueByEmail(ID, "mara@example.com");
-
-    expect(result).toEqual({ ok: true, url: expect.any(String) });
-    expect(mockIssueUpdate).toHaveBeenCalledWith({
-      where: { id: ID },
-      data: {
-        shareToken: expect.any(String),
-        shareTokenCreatedAt: expect.any(Date),
-        shareTokenCreatedById: ACTOR,
-        shareTokenExpiresAt: expect.any(Date),
-      },
+  it("leaves sharing off until the public link is explicitly enabled", async () => {
+    expect(await shareIssueByEmail(ID, "mara@example.com")).toEqual({
+      error: "public-link-off",
     });
-    expect(mockAuditCreate.mock.calls[0][0].data.action).toBe("issue.shared");
+    expect(mockIssueUpdate).not.toHaveBeenCalled();
+    expect(mockAuditCreate).not.toHaveBeenCalled();
   });
 
   it("doesn't create a new token when one without an expiry date is already active", async () => {
@@ -276,7 +283,7 @@ describe("shareIssueByEmail()", () => {
     expect(mockIssueUpdate).not.toHaveBeenCalled();
   });
 
-  it("creates a new token when the active one has already expired", async () => {
+  it("keeps an expired link disabled", async () => {
     mockIssueFindUnique.mockResolvedValue(
       baseIssue({
         shareToken: "expired-token",
@@ -284,21 +291,10 @@ describe("shareIssueByEmail()", () => {
       }),
     );
 
-    const result = await shareIssueByEmail(ID, "mara@example.com");
-
-    expect("ok" in result && result.ok).toBe(true);
-    expect(mockIssueUpdate).toHaveBeenCalledWith({
-      where: { id: ID },
-      data: {
-        shareToken: expect.any(String),
-        shareTokenCreatedAt: expect.any(Date),
-        shareTokenCreatedById: ACTOR,
-        shareTokenExpiresAt: expect.any(Date),
-      },
+    expect(await shareIssueByEmail(ID, "mara@example.com")).toEqual({
+      error: "public-link-off",
     });
-    if ("url" in result) {
-      expect(result.url).not.toContain("expired-token");
-    }
+    expect(mockIssueUpdate).not.toHaveBeenCalled();
   });
 });
 

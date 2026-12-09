@@ -429,7 +429,9 @@ export async function deleteProject(projectId: string): Promise<ProjectResult> {
     select: {
       name: true,
       workspaceId: true,
-      _count: { select: { issues: true, members: true } },
+      _count: {
+        select: { issues: { where: { archivedAt: null } }, members: true },
+      },
     },
   });
 
@@ -481,7 +483,7 @@ interface MemberGuard {
  * The three member permissions are grantable separately, so each action
  * checks its own: enroll (`member.invite`), re-role (`member.role.update`),
  * remove (`member.remove`). Permission for one of these is not permission
- * for the others — the workspace path in `features/issues/actions.ts` follows
+ * for the others — the workspace path in `features/issues/data/actions.ts` follows
  * the same rule.
  */
 type MemberPermission =

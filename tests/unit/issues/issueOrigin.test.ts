@@ -3,7 +3,7 @@ import {
   carryIssueOrigin,
   issueOrigin,
   rememberIssueOrigin,
-} from "@/features/issues/issue-origin";
+} from "@/features/issues/navigation/issue-origin";
 
 function memoryStore() {
   const data = new Map<string, string>();

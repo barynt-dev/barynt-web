@@ -1,0 +1,45 @@
+@use "part-colors" as parts;
+
+/* ── Colours of single parts, see `styles/part-colors` ────────────────── */
+.widget {
+  @include parts.part-colors;
+}
+
+.head > .title {
+  color: var(--part-title, inherit);
+}
+
+.head > svg {
+  color: var(--part-icon, inherit);
+}
+
+/* Everything below the header, quiet parts included: they follow in a
+   lighter shade of the same colour. */
+.widget[data-text-color] > :not(.head) {
+  --muted: color-mix(in srgb, var(--part-text) 70%, transparent);
+  --on-surface: var(--part-text);
+  --on-surface-variant: var(--muted);
+
+  color: var(--part-text);
+}
+
+/* A grey tint stays as dark as the coloured ones. */
+.widget[data-bg="tint"][data-accent="gray"]:not([data-bg-color]) {
+  background: color-mix(
+    in srgb,
+    var(--accent) #{parts.strength(6%)},
+    var(--surface-container-low)
+  );
+}
+
+.widget[data-bg="fill"]:is(
+  [data-bg-color="onSurface"],
+  [data-accent="onSurface"]:not([data-bg-color])
+) {
+  @include parts.neutral-fill;
+}
+
+/* A faint full colour: the surface shows through, so no dark ink. */
+.widget.widget[data-bg="fill"][data-bg-faint] {
+  @include parts.contrast-fill(var(--neutral), var(--neutral-ink));
+}

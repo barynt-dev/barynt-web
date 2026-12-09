@@ -5,7 +5,10 @@ import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import buttonStyles from "@/components/ui/atoms/Button/button.module.scss";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { RichText } from "@/components/ui/atoms/RichText/RichText";
-import { getIssueByRef, getIssueByShareToken } from "@/features/issues/queries";
+import {
+  getIssueByRef,
+  getIssueByShareToken,
+} from "@/features/issues/data/queries";
 import { Link, redirect } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { fullName } from "@/lib/utils/string";
@@ -237,7 +240,13 @@ export default async function SharedIssuePage({
                   </span>
                   <div className={styles.labelRow}>
                     {issue.labels.map((label) => (
-                      <Label key={label.id} color={label.color} size="sm">
+                      <Label
+                        key={label.id}
+                        color={label.color}
+                        size="sm"
+                        filled
+                        symbol="none"
+                      >
                         {label.name}
                       </Label>
                     ))}

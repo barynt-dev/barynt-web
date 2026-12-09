@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 
 const KEY_EVENT_NAMES: Record<string, string> = {
@@ -65,6 +65,12 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
 }
 
+/**
+ * Provide `true` around a part of the page that is shown but must not react
+ * — the issue's widgets while they are being arranged.
+ */
+export const ShortcutsPausedContext = createContext(false);
+
 interface UseShortcutOptions {
   enabled?: boolean;
   /**
@@ -102,13 +108,14 @@ export function useShortcut(
   // here, so no call site needs to know about it.
   const { shortcutOverrides } = usePreferences();
   const spec = shortcutOverrides[defaultSpec] ?? defaultSpec;
+  const paused = useContext(ShortcutsPausedContext);
   const handlerRef = useRef(handler);
   useEffect(() => {
     handlerRef.current = handler;
   });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || paused) return;
     const parsed = parseShortcut(spec);
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -121,7 +128,7 @@ export function useShortcut(
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [spec, enabled, allowInEditable]);
+  }, [spec, enabled, paused, allowInEditable]);
 }
 
 interface UseShortcutSequenceOptions {

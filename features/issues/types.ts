@@ -35,6 +35,8 @@ export interface IssueLookups {
  */
 export interface IssueEditorData {
   workspaceId: string;
+  /** For headings that name the workspace, e.g. the printed issue. */
+  workspaceName: string;
   me: User;
   projects: Project[];
   members: User[];
@@ -58,7 +60,7 @@ export interface IssueComposerData extends IssueEditorData {
    * names.
    *
    * Empty means: no "New issue" — anywhere. That's decided in
-   * `features/issues/editor-data.ts`, not in the four individual buttons.
+   * `features/issues/editor/editor-data.ts`, not in the four individual buttons.
    */
   creatableProjectIds: string[];
 }

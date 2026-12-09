@@ -5,7 +5,7 @@ import {
   groupIdOf,
   groupPatch,
   visibleGroups,
-} from "@/features/issues/group";
+} from "@/features/issues/views/group";
 import type { Issue } from "@/types";
 
 const labels = { unassigned: "Unassigned", noStoryPoints: "No points" };

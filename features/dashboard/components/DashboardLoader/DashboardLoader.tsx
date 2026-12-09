@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import { getDashboard } from "@/features/dashboard/queries";
-import type { DashboardTarget } from "@/features/dashboard/types";
+import { DashboardWidgets } from "@/features/dashboard/widgets/DashboardWidgets";
+import { getDashboard } from "@/features/dashboard/widgets/queries";
+import type { DashboardTarget } from "@/features/dashboard/widgets/types";
 import type { SavedView } from "@/features/views/schema";
 import { viewParams } from "@/features/views/url";
 import {
@@ -12,7 +13,6 @@ import {
   getWorkspaceStatuses,
 } from "@/features/workspaces/queries";
 import { hasPermission } from "@/lib/permissions";
-import { Dashboard } from "../Dashboard/Dashboard";
 
 interface Props {
   target: DashboardTarget;
@@ -31,7 +31,7 @@ interface Props {
 
 /**
  * Loads a dashboard and what its widget filters offer, and hands both to
- * the interactive `Dashboard`. The project dashboard, the workspace
+ * the interactive `DashboardWidgets`. The project dashboard, the workspace
  * dashboard and dashboard views all render through here. Needs the current
  * workspace set (`setCurrentWorkspaceId`) by the page.
  */
@@ -84,7 +84,7 @@ export async function DashboardLoader({
     : {};
 
   return (
-    <Dashboard
+    <DashboardWidgets
       // A fresh state for every new server answer (saved layout, other
       // range or scope) — the edit mode's draft and the fetched data reset.
       key={JSON.stringify([view.range, view.scope, view.layout.widgets])}

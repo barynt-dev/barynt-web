@@ -5,7 +5,7 @@ import {
   listColumns,
   sanitizeColumnWidths,
   sanitizeListColumns,
-} from "@/features/issues/list-columns";
+} from "@/features/issues/list/list-columns";
 
 describe("the list's columns (BARY-175)", () => {
   it("starts with what the list always showed", () => {

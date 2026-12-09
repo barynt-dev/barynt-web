@@ -1,0 +1,759 @@
+@use "breakpoints" as bp;
+
+/* The "add widget" panel, as a modal: left over the sidebar, the page behind
+   it dimmed. Above the issue dock (a phone's, an expanded one: `- 50`),
+   below the windows it hands over to (`--z-overlay`). */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-overlay) - 10);
+}
+
+/* Beside an expanded issue window (`useSideSpace`): a card of the window's
+   height on the dimming the window brings, and the window beside it stays
+   in reach. */
+:global(html:has([data-dock-overlay])) {
+  .overlay {
+    pointer-events: none;
+  }
+
+  .scrim {
+    display: none;
+  }
+
+  .panel:not([data-sheet]) {
+    /* As wide as dragged, but never more than the screen spares. */
+    width: min(var(--panel-w), var(--side-panel-max));
+    top: var(--side-inset-y);
+    bottom: var(--side-inset-y);
+    left: var(--side-edge);
+    overflow: hidden;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-pop);
+    pointer-events: auto;
+
+    .resize {
+      right: 0;
+      z-index: 1;
+    }
+  }
+
+  /* Its head on one line with the window's: the modal header's height
+     (a 2rem button) and colour. */
+  .head {
+    min-height: calc(var(--issue-dialog-header-h) - 1px);
+    padding-block: 0.25rem;
+    background: var(--surface-container-high);
+  }
+}
+/* On the issue's own page and on a dashboard, which move aside for it or
+   keep room above a sheet (`appShell`): no dimming, the page — what is
+   being arranged — stays in sight and in reach. An issue window over the
+   dashboard keeps its own way (above). */
+:global(
+  html:has(:is([data-issue-page], [data-dashboard-page])):not(
+    :has([data-dock-overlay])
+  )
+) {
+  .overlay {
+    pointer-events: none;
+  }
+
+  .scrim {
+    display: none;
+  }
+
+  .panel {
+    pointer-events: auto;
+  }
+
+  /* Without the dimming the sheet's edge carries the separation. */
+  .panel[data-sheet] {
+    box-shadow: 0 -1rem 2.5rem -0.75rem rgb(0 0 0 / 0.6);
+  }
+
+  .panel:not([data-sheet]) {
+    /* Narrower on a smaller screen, so the page keeps its room. */
+    width: min(var(--panel-w), var(--side-panel-max));
+
+    /* Its head on one line with the app's top rows (2.875rem). */
+    .head {
+      padding-block: 0.4375rem;
+      background: var(--surface-container-high);
+    }
+  }
+}
+
+/* Beside the issue dock at the edge: the dimming ends where the dock
+   begins, and the dock — what is being arranged — stays in reach. */
+:global(html[data-dock-edge]) {
+  .overlay {
+    pointer-events: none;
+  }
+
+  .scrim {
+    right: var(--dock-w);
+  }
+
+  .scrim,
+  .panel {
+    pointer-events: auto;
+  }
+
+  /* Its head on one line with the dock's: the side panel's 2.875rem header
+     (a 2rem button) and its colour. */
+  .head {
+    padding-block: 0.4375rem;
+    background: var(--surface-container-high);
+  }
+}
+
+/* A widget pulled out onto the page (`pull`): the pointer goes through to
+   the page, which shows the slot; the dimming steps aside so it is seen. */
+:global(html[data-widget-dragging]) {
+  .overlay,
+  .scrim {
+    pointer-events: none;
+  }
+
+  .scrim {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+}
+
+/* The copy that follows the pointer: the card or preview, lifted. */
+.ghost {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  rotate: 1.5deg;
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.45);
+  opacity: 0.95;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: rgb(0, 0, 0, 0.32);
+  cursor: default;
+  animation: fade 0.16s ease both;
+}
+
+.panel {
+  --panel-w: 26.25rem;
+
+  container: widget-panel / inline-size;
+
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--panel-w), 100vw);
+  background: var(--surface-container-low);
+  border-right: 1px solid var(--outline-variant);
+  box-shadow: var(--shadow-panel);
+  animation: slide 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  /* Phone: a half-high sheet, the page above it stays visible. */
+  &[data-sheet] {
+    top: auto;
+    right: 0;
+    width: auto;
+    /* About half a phone, a good half of an upright tablet: the page
+       stays in sight above it. */
+    height: min(68dvh, 35rem);
+    border-right: 0;
+    border-top: 1px solid var(--outline-variant);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding-bottom: var(--safe-bottom, 0px);
+    animation: rise 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+    transition: height 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+
+  /* A widget in detail: its settings are many, the sheet takes the height. */
+  &[data-sheet][data-detail] {
+    height: calc(100dvh - 1.5rem - var(--safe-top, 0px));
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.875rem;
+  border-bottom: 1px solid var(--outline-variant);
+
+  h2 {
+    flex: 1;
+    margin: 0;
+    font-size: var(--gallery-text, var(--text-sm));
+    font-weight: 700;
+  }
+
+  .panel[data-sheet] &::before {
+    content: "";
+    position: absolute;
+    top: 0.375rem;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.25rem;
+    translate: -50% 0;
+    border-radius: 0.25rem;
+    background: var(--outline-variant);
+  }
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+  }
+
+  @include bp.coarse {
+    width: var(--touch-min);
+    height: var(--touch-min);
+  }
+}
+
+.list,
+.detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.list[hidden] {
+  display: none;
+}
+
+.detailBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.875rem;
+  /* The parts of a detail breathe the same — and none is squeezed (one with
+     its own overflow has no minimum height in a flex column). */
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  & > * {
+    flex: none;
+  }
+}
+
+.back {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+  }
+
+  @include bp.coarse {
+    width: var(--touch-min);
+    height: var(--touch-min);
+  }
+}
+
+.note {
+  flex: none;
+  font-weight: 400;
+  color: var(--on-surface-variant);
+}
+
+.done {
+  flex: none;
+  color: var(--primary);
+}
+
+.tools {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.chips {
+  display: flex;
+  gap: 0.3125rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.chip {
+  flex: none;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: var(--gallery-caption, var(--text-xs));
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-container-high);
+  }
+
+  &[aria-pressed="true"] {
+    border-color: transparent;
+    background: var(--on-surface);
+    color: var(--surface);
+    font-weight: 600;
+  }
+
+  @include bp.coarse {
+    min-height: 2.25rem;
+  }
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 0.875rem 1rem;
+}
+
+.section {
+  margin-top: 0.5rem;
+
+  h3 {
+    margin: 0.5rem 0 0.375rem;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+  }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--gallery-card-width, 9.5rem)), 1fr)
+    );
+  gap: 0.75rem 0.625rem;
+}
+
+/* A card: a preview and the widget's name under it. */
+.card {
+  position: relative;
+  display: grid;
+  gap: 0.375rem;
+  align-content: start;
+  color: var(--on-surface);
+
+  &[data-disabled] {
+    opacity: 0.5;
+  }
+
+  /* Greyed, still to be opened: its detail says what is missing. */
+  &[data-muted] .thumb {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+
+  &[data-muted] .nameText {
+    color: var(--on-surface-variant);
+  }
+
+  &[data-flash] .thumb {
+    outline: 2px solid var(--primary);
+  }
+
+  &:has(> .cover:hover:not(:disabled)) .thumb {
+    border-color: var(--on-surface-variant);
+  }
+
+  &:has(> .cover:focus-visible) .thumb {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+}
+
+/* The button that opens the card lies over its preview: a previewed widget
+   holds buttons of its own. */
+.cover {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.thumb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  height: var(--gallery-preview-height, 8.5rem);
+  padding: 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 0.12s;
+
+  .panel[data-sheet] & {
+    height: 7rem;
+  }
+}
+
+/* A narrow panel (beside the issue window on a smaller screen): one preview
+   per row, wide enough to read, instead of two squeezed ones. */
+@container widget-panel (max-width: 22rem) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .thumb {
+    height: 7.5rem;
+  }
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: var(--gallery-caption, var(--text-xs));
+  font-weight: 600;
+}
+
+.nameText {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: 1.5rem 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-top: 1px solid var(--outline-variant);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.added {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--success, var(--primary));
+}
+
+/* The strip on the inner edge: drag to make the panel wider or narrower. */
+.resize {
+  position: absolute;
+  top: 0;
+  right: -0.25rem;
+  bottom: 0;
+  width: 0.5rem;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 50%;
+    width: 2px;
+    translate: -50% 0;
+    background: var(--primary);
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+
+  &:hover::after,
+  &:active::after {
+    opacity: 0.6;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0.35;
+  }
+}
+
+@keyframes slide {
+  from {
+    opacity: 0.4;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation-duration: 0.01ms;
+  }
+}
+
+.desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--on-surface-variant);
+}
+
+.section2 {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  > legend {
+    margin-bottom: 0.5rem;
+    padding: 0;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+  }
+}
+
+/* Previews to pick from: the picked one has the ring. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.875rem 0.75rem;
+}
+
+.choice {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+
+  &[data-picked] {
+    color: var(--on-surface);
+    font-weight: 600;
+
+    .choiceThumb {
+      outline: 2px solid var(--primary);
+      outline-offset: 3px;
+    }
+  }
+
+  &:has(> .cover:focus-visible) .choiceThumb {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 3px;
+  }
+}
+
+.choiceThumb {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.choiceLabel {
+  white-space: nowrap;
+}
+
+/* ── A phone: the widgets as rows ── */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.75rem;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:active:not(:disabled) {
+    background: var(--surface-container-high);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &[data-flash] {
+    background: var(--surface-container-high);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: -2px;
+  }
+}
+
+.rowIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+}
+
+.rowText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+.rowName {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.rowHint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+}
+
+.rowChevron {
+  flex: none;
+  color: var(--outline);
+}
+
+/* ── After adding on a phone: what came in, and the way back ── */
+.notice {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  /* Above the floating "add" button. */
+  bottom: calc(var(--safe-bottom, 0px) + 5.5rem);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-high);
+  box-shadow: var(--shadow-pop);
+  color: var(--on-surface);
+  animation: rise 0.22s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.noticeText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.noticeUndo {
+  flex: none;
+  min-height: var(--touch-min);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+}
+
+/* With a mouse a size can be pulled out onto the page as it is. */
+@media (hover: hover) and (pointer: fine) {
+  .cover[data-draggable] {
+    cursor: grab;
+  }
+}
+
+/* A row that is greyed but still opens. */
+.row[data-muted] .rowIcon {
+  opacity: 0.5;
+}

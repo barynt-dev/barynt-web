@@ -41,6 +41,7 @@ Where clicks take you, where you start, and how issues open.
 | **Start with the sidebar collapsed** | Only icons until you expand it. |
 | **Open issue** | What a click on an issue does: open a _side panel_, an _own page_, a _new tab in Barynt_ or a _new browser tab_. |
 | **"Open full page" in an issue** | What the button at the top of an issue (and the `O` key) does. |
+| **Comment order** | Newest (the default) or oldest comments on top. Also switchable with the button at the comments. |
 | **Default grouping, default order** | What boards and lists use until you choose something else in a view. |
 | **Show sub-issues on the board** | The default for views where you have not decided yet. |
 

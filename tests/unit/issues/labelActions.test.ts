@@ -24,7 +24,7 @@ mock.module("next/cache", () => ({
 }));
 
 import { revalidatePath } from "next/cache";
-import { deleteLabel, updateLabel } from "@/features/issues/actions";
+import { deleteLabel, updateLabel } from "@/features/issues/data/actions";
 import { db } from "@/lib/db";
 import { hasPermission } from "@/lib/permissions";
 

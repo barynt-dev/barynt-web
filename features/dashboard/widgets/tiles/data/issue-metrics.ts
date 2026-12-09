@@ -1,0 +1,304 @@
+import "server-only";
+import {
+  elementOf,
+  type GroupField,
+  type KpiMetric,
+  type Measure,
+  type Widget,
+} from "@/features/dashboard/widgets/widgets";
+import type { IssueFilter } from "@/features/issues/filters/filter";
+import {
+  filterToParams,
+  idToSlug,
+  mapFilterValues,
+} from "@/features/issues/filters/filter-url";
+import { bucketKey, truncate, type Window } from "@/lib/buckets";
+import { db } from "@/lib/db";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { type Ctx, DAY, filterWhere, type Where } from "./context";
+
+/** The issues a number counts, as a `where` — for its "second number" and
+ *  its mini list (elements). */
+export function metricWhere(ctx: Ctx, metric: KpiMetric): Where {
+  const open: Where = { status: { notIn: ctx.closed } };
+  const inWindow = { gte: ctx.window.from, lt: ctx.window.to };
+  switch (metric) {
+    case "open":
+      return open;
+    case "inProgress":
+      return { status: { in: ctx.started } };
+    case "inReview":
+      return { status: "in_review" };
+    case "created":
+      return { created: inWindow };
+    case "closed":
+    case "cycleTime":
+      return { closedAt: inWindow };
+    case "overdue":
+      return { ...open, dueDate: { lt: todayStart() } };
+    case "dueSoon":
+      return {
+        ...open,
+        dueDate: {
+          gte: todayStart(),
+          lt: new Date(todayStart().getTime() + 7 * DAY),
+        },
+      };
+    case "unassigned":
+      return { ...open, assigneeId: null };
+    case "urgent":
+      return { ...open, priority: { gte: 4 } };
+    case "total":
+      return {};
+  }
+}
+
+/** "Second number": the same set narrowed by an extra filter. */
+export async function secondNumber(
+  ctx: Ctx,
+  base: Where,
+  widget: Widget,
+  extra: [string, string][],
+  measure: Measure,
+): Promise<{ value: number; href: string | null } | null> {
+  const second = elementOf(widget, "second");
+  if (!second?.filter?.rules.length) return null;
+  const narrow = await filterWhere(second.filter);
+  const own = widget.config.filter;
+  const both: IssueFilter = {
+    op: "and",
+    rules: [...(own?.rules ?? []), ...second.filter.rules],
+  };
+  return {
+    value: await measureOf({ AND: [base, narrow] }, measure),
+    href: await boardHref(ctx, both, extra),
+  };
+}
+
+/**
+ * The board, filtered to exactly what a number counts: the dashboard's
+ * scope ("mine"), a view's filter, the widget's own filter and the metric's
+ * condition. Rules joined by AND — the board reads repeated keys as such.
+ */
+export async function boardHref(
+  ctx: Ctx,
+  own: IssueFilter | undefined,
+  extra: [string, string][],
+): Promise<string> {
+  const lookups = await ctx.slugs();
+  const params = new URLSearchParams();
+  const add = (filter: IssueFilter | null | undefined) => {
+    if (!filter?.rules.length) return;
+    for (const [key, value] of filterToParams(
+      mapFilterValues(filter, idToSlug(lookups)),
+    ))
+      params.append(key, value);
+  };
+  add(ctx.resolved.viewFilter);
+  add(own);
+  if (ctx.scope === "mine") params.append("assignee", "@me");
+  for (const [key, value] of extra) params.append(key, value);
+  const query = params.toString();
+  return query ? `${ctx.boardBase}?${query}` : ctx.boardBase;
+}
+
+export const OPEN_PARAM: [string, string] = [
+  "statusCategory.not",
+  "completed,canceled",
+];
+
+/** What a number counts, as board filter parameters. */
+/** Board params for a date column within `[from, to)`. The board's
+ *  "after" starts the day after, its "before" ends the day before — so
+ *  the day before `from`, and `to` itself. */
+export function between(
+  field: "created" | "updated" | "dueDate",
+  from: Date,
+  to?: Date,
+): [string, string][] {
+  const before = new Date(from);
+  before.setDate(before.getDate() - 1);
+  return [
+    [`${field}.after`, bucketKey(before)],
+    ...(to ? ([[`${field}.before`, bucketKey(to)]] as [string, string][]) : []),
+  ];
+}
+
+export function metricParams(ctx: Ctx, metric: KpiMetric): [string, string][] {
+  switch (metric) {
+    case "open":
+      return [OPEN_PARAM];
+    case "inProgress":
+      return [["statusCategory", "started"]];
+    case "inReview":
+      return [["status", "in_review"]];
+    case "created":
+      return between("created", ctx.window.from);
+    case "closed":
+    case "cycleTime":
+      return [
+        ["statusCategory", "completed"],
+        ...between("updated", ctx.window.from),
+      ];
+    case "overdue":
+      return [OPEN_PARAM, ["dueDate.within", "overdue"]];
+    case "dueSoon":
+      return [OPEN_PARAM, ["dueDate.within", "next_7_days"]];
+    case "unassigned":
+      return [OPEN_PARAM, ["assignee.empty", "1"]];
+    case "urgent": {
+      const top = [...ctx.priorities].sort((a, b) => b.id - a.id)[0];
+      return top ? [OPEN_PARAM, ["priority", top.key]] : [OPEN_PARAM];
+    }
+    case "total":
+      return [];
+  }
+}
+
+export const todayStart = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+};
+
+// ── Time series helpers ─────────────────────────────────────────────────────
+
+/** The fields every measured read needs — a weight and every group key. */
+export const AGG_SELECT = {
+  storyPoints: true,
+  estimateHours: true,
+  status: true,
+  priority: true,
+  type: true,
+  assigneeId: true,
+  projectId: true,
+  labels: true,
+} as const;
+
+type AggRow = Prisma.IssueGetPayload<{ select: typeof AGG_SELECT }>;
+
+/** What one issue adds to a measure (BARY-170). */
+export function weightOf(measure: Measure): (row: AggRow) => number {
+  if (measure === "storyPoints") return (row) => row.storyPoints ?? 0;
+  if (measure === "estimate") return (row) => row.estimateHours ?? 0;
+  return () => 1;
+}
+
+export const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Issues (or their points/hours) matching `where` — one number. */
+export async function measureOf(
+  where: Where,
+  measure: Measure,
+): Promise<number> {
+  if (measure === "count") return db.issue.count({ where });
+  const result = await db.issue.aggregate({
+    where,
+    _sum: { storyPoints: true, estimateHours: true },
+  });
+  return round1(
+    measure === "storyPoints"
+      ? (result._sum.storyPoints ?? 0)
+      : (result._sum.estimateHours ?? 0),
+  );
+}
+
+export interface Dated {
+  date: Date;
+  w: number;
+  row: AggRow;
+}
+
+/** Sum weights per bucket of `window`, every bucket present. */
+export function bucketSums(items: Dated[], window: Window): number[] {
+  const index = new Map(window.keys.map((key, i) => [key, i]));
+  const sums = window.keys.map(() => 0);
+  for (const item of items) {
+    const i = index.get(bucketKey(truncate(item.date, window.unit)));
+    if (i !== undefined) sums[i] += item.w;
+  }
+  return sums.map(round1);
+}
+
+/** Issues whose date `column` falls in `[from, to)`, weighted. */
+export async function datesIn(
+  where: Where,
+  column: "created" | "closedAt" | "dueDate",
+  from: Date,
+  to: Date,
+  measure: Measure = "count",
+): Promise<Dated[]> {
+  const rows = await db.issue.findMany({
+    where: { AND: [where, { [column]: { gte: from, lt: to } }] },
+    select: { ...AGG_SELECT, [column]: true },
+  });
+  const weight = weightOf(measure);
+  return rows.flatMap((row) => {
+    const date = (row as unknown as Record<string, Date | null>)[column];
+    return date ? [{ date, w: weight(row as AggRow), row: row as AggRow }] : [];
+  });
+}
+
+/** The group key(s) of an issue for a field — labels can be several. */
+export function keysOf(ctx: Ctx, row: AggRow, field: GroupField): string[] {
+  switch (field) {
+    case "status":
+      return [row.status];
+    case "statusCategory":
+      return [ctx.statusById.get(row.status)?.category ?? "backlog"];
+    case "priority":
+      return [String(row.priority)];
+    case "type":
+      return [row.type];
+    case "assignee":
+      return [row.assigneeId ?? "_none"];
+    case "project":
+      return [row.projectId];
+    case "label":
+      return row.labels.length ? row.labels : ["_none"];
+  }
+}
+
+/** Closed issues in a window with their cycle time in days. */
+export async function cyclesIn(
+  where: Where,
+  from: Date,
+  to: Date,
+  take = 2000,
+) {
+  const rows = await db.issue.findMany({
+    where: { AND: [where, { closedAt: { gte: from, lt: to } }] },
+    select: {
+      id: true,
+      key: true,
+      title: true,
+      projectId: true,
+      created: true,
+      closedAt: true,
+    },
+    orderBy: { closedAt: "desc" },
+    take,
+  });
+  return rows.flatMap((row) =>
+    row.closedAt
+      ? [
+          {
+            ...row,
+            closedAt: row.closedAt,
+            days:
+              Math.max(0, row.closedAt.getTime() - row.created.getTime()) / DAY,
+          },
+        ]
+      : [],
+  );
+}
+
+export const avg = (values: number[]) =>
+  values.length === 0
+    ? null
+    : Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
+
+export function percentile(sorted: number[], p: number): number | null {
+  if (sorted.length === 0) return null;
+  const i = Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1);
+  return Math.round(sorted[Math.max(0, i)] * 10) / 10;
+}

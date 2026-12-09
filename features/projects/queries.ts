@@ -182,7 +182,9 @@ export const getProjectSettingsView = cache(
         avatarKey: true,
         desc: true,
         visibility: true,
-        _count: { select: { issues: true, members: true } },
+        _count: {
+          select: { issues: { where: { archivedAt: null } }, members: true },
+        },
       },
     });
     if (!project) return null;

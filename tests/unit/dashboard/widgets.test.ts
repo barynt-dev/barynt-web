@@ -15,7 +15,6 @@ import {
   minSizeChoices,
   moveWidgetTo,
   newWidget,
-  normalizeLinkUrl,
   normalizeWidget,
   notePagesSchema,
   offeredOn,
@@ -32,7 +31,8 @@ import {
   WIDGETS,
   type Widget,
   widgetsSchema,
-} from "@/features/dashboard/widgets";
+} from "@/features/dashboard/widgets/widgets";
+import { normalizeLinkUrl } from "@/lib/richtext/link";
 
 // The dashboard's widget registry (BARY-169). Pure data and arithmetic — the
 // kind of code whose bugs show months later: a stored layout from an older
@@ -42,7 +42,7 @@ describe("The registry", () => {
   it("describes every kind, with a default size it offers", () => {
     for (const type of WIDGET_TYPES) {
       const def = WIDGETS[type];
-      expect(def.type).toBe(type);
+      expect(newWidget(type, "example").type).toBe(type);
       expect(def.sizes.length).toBeGreaterThan(0);
       expect(def.sizes).toContain(def.size);
     }
@@ -585,4 +585,23 @@ describe("external links among the shortcuts (BARY-182)", () => {
     );
     expect(parsed.success).toBe(false);
   });
+});
+
+it("keeps the colours of single parts, through a conversion too", () => {
+  const colored: Widget = {
+    id: "c",
+    type: "kpi",
+    size: "M",
+    config: { titleColor: "red", iconColor: "teal", textColor: "amber" },
+  };
+  expect(widgetsSchema.parse([colored])[0].config).toMatchObject({
+    titleColor: "red",
+    iconColor: "teal",
+    textColor: "amber",
+  });
+  const converted = toBlocks(colored);
+  expect(converted.config.titleColor).toBe("red");
+  expect(converted.config.textColor).toBe("amber");
+  // The colours are the widget's: a block holding them would be refused.
+  expect(widgetsSchema.safeParse([converted]).success).toBe(true);
 });

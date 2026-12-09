@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
-// `notify()` is the single write point shared by `features/issues/actions.ts`,
+// `notify()` is the single write point shared by `features/issues/data/actions.ts`,
 // `features/workspaces/actions.ts`, and `features/projects/actions.ts`. Only
 // it itself is tested here — the callers mock `@/lib/db`, not `@/lib/notify`
 // (see CLAUDE.md).

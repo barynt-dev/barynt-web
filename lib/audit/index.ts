@@ -172,7 +172,7 @@ export interface AuditFilter {
 /**
  * Issue events and project-bound label events carry `workspaceId` just as
  * much as `projectId` (see `recordIssueAudit` and `createLabel` in
- * `features/issues/actions.ts`) — not because they belong to the workspace
+ * `features/issues/data/actions.ts`) — not because they belong to the workspace
  * as a whole, but so they show up in the project feed, whose query only
  * knows `projectId`. In the workspace feed (`workspaceId` without
  * `projectId`), on the other hand, they'd be the day-to-day business of

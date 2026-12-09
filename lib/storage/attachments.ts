@@ -22,7 +22,7 @@ export type RequestAttachmentUploadResult =
 /**
  * Like `requestAvatarUpload`, just without a MIME allowlist — every file
  * type is permitted, only the size is limited. RBAC (permission to edit
- * the issue) stays outside this file, in `features/issues/actions.ts`.
+ * the issue) stays outside this file, in `features/issues/data/actions.ts`.
  */
 export async function requestAttachmentUpload(input: {
   issueId: string;

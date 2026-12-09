@@ -18,8 +18,8 @@ import {
   FilterOptions,
   FilterPopup,
   FilterRow,
-} from "@/features/issues/components/Topbar/components/FilterPopup";
-import type { FilterState } from "@/features/issues/components/Topbar/useTopbar";
+} from "@/features/issues/views/Topbar/components/FilterPopup";
+import type { FilterState } from "@/features/issues/views/Topbar/useTopbar";
 
 const empty: FilterState = {
   status: [],

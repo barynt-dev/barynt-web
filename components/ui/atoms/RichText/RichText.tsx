@@ -222,7 +222,7 @@ function renderNode(
 
     case "attachment": {
       // `url`/`name`/`mimeType`/`size` are already resolved — the caller
-      // (`features/issues/queries.ts`, `withResolvedAttachments`) enriches
+      // (`features/issues/data/mappers.ts`, `withResolvedAttachments`) enriches
       // them before the document reaches here. If `url` is missing
       // (attachment deleted), a quiet placeholder remains instead of a broken image.
       const src = safeUrl(node.attrs?.url);

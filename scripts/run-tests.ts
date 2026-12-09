@@ -58,6 +58,10 @@ const SEGMENTS: string[][] = [
   // mocks nothing). See the "always use `bun run test`" races in CLAUDE.md.
   ["tests/unit/realtime"],
   ["tests/unit/session"],
+  // Mocks `@/lib/permissions` and `@/lib/session` entirely, so it can't share
+  // segment 0 with the files that rely on the real ones.
+  ["tests/unit/issueLayout/actions.test.ts"],
+  ["tests/unit/issueLayout/widgetActions.test.ts"],
   ["tests/unit/richtext", "tests/unit/table", "tests/unit/ui"],
   // Release automation (scripts/release) and the published docs (docs/guide):
   // pure functions and file checks, no mocks.

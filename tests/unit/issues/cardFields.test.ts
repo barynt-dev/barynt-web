@@ -3,7 +3,7 @@ import {
   CARD_FIELD_KEYS,
   isCardFieldKey,
   visibleCardFields,
-} from "@/features/issues/card-fields";
+} from "@/features/issues/board/card-fields";
 
 describe("visibleCardFields() (BARY-33)", () => {
   it("shows everything when nothing is hidden", () => {

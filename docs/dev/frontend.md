@@ -108,7 +108,7 @@ Reading and writing are separate on purpose:
 - The editor is **never imported directly**, only through `next/dynamic` with
   `ssr: false`, otherwise its bundle would land on the read path too.
 - Suggestion data (`@` members, `#` issues) is passed in as props. The bridge to the
-  domain is `features/issues/components/IssueRichText`.
+  domain is `features/issues/editor/IssueRichText`.
 - Every document column has a derived text column (`descriptionText`, `bodyText`)
   for search, rewritten from `toPlainText(doc)` on **every** write.
 - `lib/richtext/` has no dependencies and runs everywhere (tests, seed, scripts):

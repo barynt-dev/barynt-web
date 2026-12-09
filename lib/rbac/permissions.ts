@@ -202,6 +202,11 @@ export const PERMISSIONS = {
     scopes: PROJECT_ONLY,
   },
 
+  "issue.layout.manage": {
+    desc: "Set the default issue layout for the project or workspace",
+    scopes: WORKSPACE_AND_PROJECT,
+  },
+
   // ── Dashboard ───────────────────────────────────────────────────────────────
   //
   // Without this permission, a person sees only what relates to them on the

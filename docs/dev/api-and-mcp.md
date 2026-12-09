@@ -125,7 +125,7 @@ migration. Then use it in the routes and tools, and describe it in the user guid
 1. Add the name to `WEBHOOK_EVENTS` in `lib/webhooks/events.ts`.
 2. Call `fireWebhookEvent(workspaceId, "<event>", data)` where the change happens, **after** it has
    succeeded, in **every** place that can cause it (a Server Function *and* the matching API/MCP
-   mutation; issues fire from both `features/issues/actions.ts` and `features/api-v1/mutations.ts`).
+   mutation; issues fire from both `features/issues/data/actions.ts` and `features/api-v1/mutations.ts`).
    Do not `await` it, and never let it throw into the caller.
 3. Use the public shape for `data` (`ApiIssue`, the comment shape, a view's stored shape) so
    receivers see what the REST API shows. A deleted object cannot be re-read, so send a small

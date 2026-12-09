@@ -1,12 +1,13 @@
 import "server-only";
+import { filterContext } from "@/features/issues/data/queries";
 import {
   EMPTY_FILTER,
   type IssueFilter,
+  namesArchive,
   narrowProjects,
   parseIssueFilter,
-} from "@/features/issues/filter";
-import { toIssueWhere } from "@/features/issues/filter-where";
-import { filterContext } from "@/features/issues/queries";
+} from "@/features/issues/filters/filter";
+import { toIssueWhere } from "@/features/issues/filters/filter-where";
 import { canEditView, canSeeView } from "@/features/views/access";
 import {
   createViewFor,
@@ -212,6 +213,8 @@ async function scopedWhere(
     AND: [
       where,
       projects,
+      // Archived issues only where the filter asks for them.
+      ...(namesArchive(filter) ? [] : [{ archivedAt: null }]),
       // "My issues" / "Created by me": the fixed condition sits behind the
       // filter, like in the app — it can't be widened.
       ...(systemKey === "my-issues" ? [{ assigneeId: userId }] : []),

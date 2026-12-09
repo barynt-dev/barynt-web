@@ -1,0 +1,31 @@
+/* A number widget is one big link to its board. */
+.widgetLink {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+
+  &:hover {
+    background: color-mix(in srgb, var(--on-surface) 5%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: -2px;
+  }
+}
+
+/* A bar that opens its issues. */
+.barLink {
+  display: block;
+  transition: filter 0.12s;
+
+  &:hover {
+    filter: brightness(1.2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+}

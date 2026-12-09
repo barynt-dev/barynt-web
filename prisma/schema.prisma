@@ -70,6 +70,7 @@ model Workspace {
   // Zeigt hierher, wenn dieser Workspace als globaler Default eingetragen ist
   // (SystemSettings.defaultWorkspaceId) — siehe dort.
   defaultForSystemSettings SystemSettings[]
+  issueLayouts             IssueLayoutSetting[]
 }
 
 /// Eine E-Mail-Domain, über die neue Konten automatisch in diesen Workspace
@@ -195,6 +196,8 @@ model User {
   oauthAuthorizationCodes OAuthAuthorizationCode[]
   oauthAccessTokens       OAuthAccessToken[]
   oauthRefreshTokens      OAuthRefreshToken[]
+  issueLayouts            IssueLayoutSetting[]
+  issueWatches            IssueWatch[]
 }
 
 /// Ein persönlicher API-Key ("bry_…"-Token) für die öffentliche REST-API
@@ -328,7 +331,7 @@ model OAuthRefreshToken {
 
 /// Ein Webhook-Endpunkt eines Workspace — schickt eine signierte HTTP-POST-
 /// Anfrage bei bestimmten Ereignissen (`lib/webhooks/events.ts`), ausgelöst
-/// aus `features/issues/actions.ts` und `features/api-v1/mutations.ts`
+/// aus `features/issues/data/actions.ts` und `features/api-v1/mutations.ts`
 /// (`lib/webhooks/deliver.ts#fireWebhookEvent`). Anders als bei `ApiKey`:
 /// gehört dem Workspace, nicht einer einzelnen Person — Integrationen wie
 /// Slack- oder CI-Benachrichtigungen sind workspaceweite Konfiguration, kein
@@ -411,6 +414,10 @@ model UserPreferences {
   /// Was der Knopf "Vollständig öffnen" im Issue-Detail tut: "tab" (neuer Tab
   /// in Barynt) | "browserTab" | "page" (gleicher Tab).
   issuePageOpenMode String @default("tab")
+
+  /// Wo die Kommentare eines Issues beginnen: "newest" | "oldest". Das
+  /// Eingabefeld steht immer darunter.
+  commentOrder String @default("newest")
 
   /// Gruppierung und Sortierung für Ansichten, in denen die URL nichts
   /// vorgibt — dieselben Schlüssel wie `?group=` und `?sort=`.
@@ -525,7 +532,7 @@ model WorkspaceDashboardPreference {
 /// Zwei Ebenen: eine Zeile ohne `userId` ist die Vorgabe für alle, die
 /// Projekt- bzw. Workspace-Admins einrichten; eine Zeile mit `userId` ist die
 /// eigene Anordnung einer Person und gewinnt. Ohne beide gilt die Vorgabe aus
-/// `features/dashboard/widgets.ts`. Dashboard-Views (`SavedView` mit
+/// `features/dashboard/widgets/widgets.ts`. Dashboard-Views (`SavedView` mit
 /// `layout = "dashboard"`) führen ihre Widgets in `display.widgets` statt hier.
 model DashboardLayout {
   /// "project:<id>" bzw. "workspace:<id>", dazu ":<userId>" für eine eigene —
@@ -623,7 +630,7 @@ model IssueViewPreference {
   showSubIssues Boolean @default(false)
   /// Eigene Reihenfolge der Spalten/Gruppen, Einträge "<groupKey>:<groupId>"
   /// wie `hiddenGroups` (BARY-165). Was fehlt, behält seinen Platz aus der
-  /// Vorgabe (`features/issues/group-order.ts`).
+  /// Vorgabe (`features/issues/views/group-order.ts`).
   groupOrder String[] @default([])
 
   /// Swimlanes (BARY-173): Bahnen ohne Aufgabe ausblenden.
@@ -631,7 +638,7 @@ model IssueViewPreference {
   /// Eingeklappte Bahnen dieser Person, Einträge "<laneKey>:<laneId>".
   collapsedLanes String[] @default([])
   /// Liste als Tabelle (BARY-175): gezeigte Spalten in ihrer Reihenfolge.
-  /// Leer = die Vorgabe (`features/issues/list-columns.ts`).
+  /// Leer = die Vorgabe (`features/issues/list/list-columns.ts`).
   columns        String[] @default([])
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -667,7 +674,7 @@ model MyIssuesViewPreference {
   /// Eingeklappte Bahnen dieser Person, Einträge "<laneKey>:<laneId>".
   collapsedLanes String[] @default([])
   /// Liste als Tabelle (BARY-175): gezeigte Spalten in ihrer Reihenfolge.
-  /// Leer = die Vorgabe (`features/issues/list-columns.ts`).
+  /// Leer = die Vorgabe (`features/issues/list/list-columns.ts`).
   columns        String[] @default([])
 
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -689,7 +696,7 @@ enum ViewVisibility {
 /// Eine gespeicherte Ansicht (BARY-8): benannte Abfrage plus Darstellung.
 /// Board, Liste und Dashboard bleiben eingebaute System-Views ohne Zeile hier.
 ///
-/// `filter` ist der Filterbaum aus `features/issues/filter.ts` (Ids, keine
+/// `filter` ist der Filterbaum aus `features/issues/filters/filter.ts` (Ids, keine
 /// Slugs), `display` die Anzeige (`features/views/schema.ts`). Beides wird
 /// beim Schreiben validiert, nie roh übernommen.
 model SavedView {
@@ -929,6 +936,8 @@ model Project {
   userStates    ProjectUserState[]
   notifications Notification[]
   inviteLinks   InviteLink[]
+
+  issueLayouts IssueLayoutSetting[]
 
   @@unique([workspaceId, prefix])
   @@unique([workspaceId, slug])
@@ -1313,11 +1322,11 @@ model Issue {
   description     Json   @default("{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}")
   // Aus `description` abgeleiteter Fließtext — `contains` arbeitet nicht auf
   // einer Json-Spalte, die Volltextsuche in `getProjectIssues` braucht ihn.
-  // Wird in `features/issues/actions.ts` bei jedem Schreibvorgang neu gesetzt.
+  // Wird in `features/issues/data/actions.ts` bei jedem Schreibvorgang neu gesetzt.
   descriptionText String @default("")
 
   /// Generierte tsvector-Spalte für die Postgres-Volltextsuche
-  /// (`searchIssueIds` in `features/issues/queries.ts`) — aus `title`
+  /// (`searchIssueIds` in `features/issues/data/search.ts`) — aus `title`
   /// (Gewicht A) und `descriptionText` (Gewicht B), von Postgres bei jedem
   /// INSERT/UPDATE selbst neu berechnet (siehe Migration), kann also nicht
   /// aus dem Tritt geraten wie ein von der App gepflegtes Duplikat.
@@ -1331,7 +1340,7 @@ model Issue {
 
   /// Wann die Aufgabe abgeschlossen wurde — gesetzt, sobald ihr Status auf
   /// „done" oder „canceled" wechselt, und wieder geleert, wenn sie zurück in die
-  /// Arbeit geht (`features/issues/actions.ts`).
+  /// Arbeit geht (`features/issues/data/actions.ts`).
   ///
   /// Eine eigene Spalte, obwohl `updated` beim Abschließen dasselbe Datum trägt:
   /// `updated` verschiebt sich bei jeder späteren Änderung mit — ein Kommentar,
@@ -1342,7 +1351,7 @@ model Issue {
 
   /// Fälligkeitsdatum (BARY-4) — optional, für Sprint-/Kapazitätsplanung.
   /// Nur der Kalendertag zählt; die Uhrzeit wird beim Setzen auf Mittag UTC
-  /// gestempelt (`features/issues/actions.ts`), damit ein Tag nicht je nach
+  /// gestempelt (`features/issues/data/actions.ts`), damit ein Tag nicht je nach
   /// Zeitzone des Betrachters auf den Vor- oder Folgetag rutscht.
   dueDate DateTime?
 
@@ -1360,11 +1369,17 @@ model Issue {
   /// davon, in welcher Einheit sie eingegeben wurde.
   estimateHours Float?
   /// In welcher Einheit `estimateHours` eingegeben wurde ("hours"/"days"/
-  /// "weeks"/"months"/"years", siehe `features/issues/estimate.ts`) — reine
+  /// "weeks"/"months"/"years", siehe `features/issues/fields/estimate.ts`) — reine
   /// Anzeige-Information für die Rückumrechnung (z. B. "2 Tage" statt "16
   /// Stunden"), verändert `estimateHours` selbst nicht. `null` genau dann,
   /// wenn `estimateHours` auch `null` ist.
   estimateUnit String?
+
+  /// Archiviert (aus dem Mehr-Menü des Issues): das Issue bleibt erhalten,
+  /// mit Kommentaren, Anhängen und Verlauf, fällt aber aus Board, Liste,
+  /// Suche, Dashboards und Widget-Listen heraus. `null` = aktiv. Über seinen
+  /// Link bleibt es erreichbar und lässt sich dort wiederherstellen.
+  archivedAt DateTime?
 
   /// Token für den öffentlichen Lese-Link (`issue.share.manage`). `null` heißt
   /// Teilen aus. Ein Feld statt eines eigenen Modells: es gibt nur einen
@@ -1415,6 +1430,8 @@ model Issue {
   /// Jeder Statuswechsel, ab der Anlage (BARY-171) — Grundlage der
   /// Flussmetriken.
   statusEvents  IssueStatusEvent[]
+  /// Wer das Issue beobachtet oder sich davon abgemeldet hat (`IssueWatch`).
+  watches       IssueWatch[]
 
   @@unique([projectId, key])
   @@index([projectId, status])
@@ -1425,14 +1442,33 @@ model Issue {
   // Für den Fälligkeitsdatum-Filter (BARY-4) — dieselbe Form wie der
   // closedAt-Index oben, nur fürs offene statt fürs abgeschlossene Issue.
   @@index([projectId, dueDate])
+  @@index([projectId, archivedAt])
   @@index([searchVector], type: Gin)
+}
+
+/// „Beobachten" aus dem Mehr-Menü eines Issues: Benachrichtigungen zu
+/// Kommentaren und Statuswechseln gehen an Zuständige und Ersteller — und an
+/// jeden mit `watching = true`. `watching = false` meldet eine Person ab,
+/// auch wenn sie zuständig ist oder das Issue erstellt hat. Ohne Zeile gilt
+/// der Standard.
+model IssueWatch {
+  issueId  String
+  userId   String
+  watching Boolean
+  created  DateTime @default(now())
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, userId])
+  @@index([userId])
 }
 
 /// Typisierte Beziehung zwischen zwei Issues (BARY-1) — Linear/Jira nennen
 /// das "Issue Links". Bei `BLOCKS` und `DUPLICATES` ist die Richtung Teil
 /// der Bedeutung ("issue blockiert related", nicht umgekehrt), deshalb zwei
 /// benannte Enden statt eines symmetrischen Paars. `RELATES_TO` hat keine
-/// Richtung — dort legt `addIssueRelation` (`features/issues/actions.ts`)
+/// Richtung — dort legt `addIssueRelation` (`features/issues/data/actions.ts`)
 /// `issueId`/`relatedId` kanonisch nach ID-Sortierung an, damit "A relates B"
 /// und "B relates A" nicht als zwei Zeilen enden.
 enum IssueRelationType {
@@ -1494,7 +1530,7 @@ model Comment {
 
 /// Eine Zeile je Person, Kommentar und Emoji — `@@unique` verhindert doppelte
 /// Reaktionen und ist zugleich der Konfliktpunkt, über den `toggleCommentReaction`
-/// (`features/issues/actions.ts`) das Umschalten race-sicher per
+/// (`features/issues/data/actions.ts`) das Umschalten race-sicher per
 /// „erst erstellen, bei Konflikt löschen" statt einer vorherigen Abfrage löst.
 model CommentReaction {
   id        String   @id
@@ -1763,4 +1799,21 @@ model SystemSettings {
   updatedAt DateTime @updatedAt
 
   @@index([defaultWorkspaceId])
+}
+
+/// Personal project layouts and shared project or workspace defaults.
+model IssueLayoutSetting {
+  key         String  @id
+  workspaceId String
+  projectId   String?
+  userId      String?
+  layout      Json
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([userId])
 }

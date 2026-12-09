@@ -1,13 +1,15 @@
 import { notFound, redirect } from "next/navigation";
 import { DashboardLoader } from "@/features/dashboard/components/DashboardLoader/DashboardLoader";
-import { Board } from "@/features/issues/components/Board/Board";
-import { IssuePeek } from "@/features/issues/components/IssuePeek/IssuePeek";
-import { ListView } from "@/features/issues/components/ListView/ListView";
-import { Topbar } from "@/features/issues/components/Topbar/Topbar";
-import { getIssueComposerData } from "@/features/issues/editor-data";
-import { groupKeyFromParam, laneKeyFromParam } from "@/features/issues/group";
-import { getIssuesByProject } from "@/features/issues/queries";
-import { sortKeyFromParam } from "@/features/issues/sort";
+import { Board } from "@/features/issues/board/Board/Board";
+import { getIssuesByProject } from "@/features/issues/data/queries";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
+import { ListView } from "@/features/issues/list/ListView/ListView";
+import {
+  groupKeyFromParam,
+  laneKeyFromParam,
+} from "@/features/issues/views/group";
+import { sortKeyFromParam } from "@/features/issues/views/sort";
+import { Topbar } from "@/features/issues/views/Topbar/Topbar";
 import { setViewCollapsedLanes } from "@/features/views/actions";
 import { BoardOrPhoneList } from "@/features/views/components/BoardOrPhoneList/BoardOrPhoneList";
 import { getViewBySlug } from "@/features/views/queries";
@@ -177,8 +179,6 @@ export default async function SavedViewPage({
       ) : (
         list
       )}
-      {/* Opens the clicked issue as a side panel (`?issue=` in the URL). */}
-      <IssuePeek data={composer} />
     </>
   );
 }

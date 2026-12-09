@@ -24,12 +24,12 @@ import {
   recordLabelsChangeAudit,
   recordStatusChangeAudit,
   relationKinds,
-} from "@/features/issues/audit";
+} from "@/features/issues/activity/audit";
 import {
   ESTIMATE_UNIT_ABBR,
   ESTIMATE_UNITS,
   hoursToEstimate,
-} from "@/features/issues/estimate";
+} from "@/features/issues/fields/estimate";
 import { DEFAULT_HIDDEN_DETAIL_FIELDS } from "@/features/projects/detail-fields";
 import type { ProjectVisibility } from "@/features/projects/types";
 import { recordAudit } from "@/lib/audit";
@@ -70,7 +70,7 @@ import {
 import type { EstimateUnit } from "@/types";
 
 // Thin, `userId`-parameterized write helpers for the public API
-// (`app/api/v1`) — deliberately NOT calls into `features/issues/actions.ts`.
+// (`app/api/v1`) — deliberately NOT calls into `features/issues/data/actions.ts`.
 // Those resolve the actor via `requirePermission()` → `currentUserId()` →
 // the cookie session, with no parameter to inject a token-resolved identity
 // through. This duplicates their minimal write logic instead, reusing the
@@ -83,14 +83,14 @@ import type { EstimateUnit } from "@/types";
 // closely enough (down to the diffing on update) that leaving it out would
 // make an API-authored `@handle` a chip that quietly never tells the person
 // it named, and the audit calls (`recordIssueAudit` & co., now shared via
-// `features/issues/audit.ts` instead of file-private to actions.ts) mirror
+// `features/issues/activity/audit.ts` instead of file-private to actions.ts) mirror
 // `updateIssue()`'s diff block field for field — otherwise an issue's
 // activity tab would silently miss whatever the MCP server or the API did
 // to it. Comments stay unaudited on both surfaces alike: there's no
 // `comment.*` action in `AUDIT_ACTIONS` at all yet.
 
 /** Who was newly mentioned in a document, minus whoever wrote it — mirrors
- *  `notifyMentions()` in `features/issues/actions.ts` (private there, so
+ *  `notifyMentions()` in `features/issues/data/actions.ts` (private there, so
  *  duplicated here rather than imported; see the file comment above). */
 async function notifyMentions(
   ids: string[],
@@ -131,7 +131,7 @@ function fail(status: 403 | 404 | 422): { ok: false; status: 403 | 404 | 422 } {
   return { ok: false, status };
 }
 
-/** Same rule as `closedPatch()` in `features/issues/actions.ts`: setting a
+/** Same rule as `closedPatch()` in `features/issues/data/actions.ts`: setting a
  *  closed status stamps `closedAt` only if it isn't already stamped (Done →
  *  Canceled keeps the original date); leaving a closed status clears it. */
 async function closedPatch(
@@ -171,7 +171,7 @@ function parseEstimateUnitInput(
     : "invalid";
 }
 
-/** Mirrors the private `chainContains` in `features/issues/actions.ts`:
+/** Mirrors the private `chainContains` in `features/issues/data/actions.ts`:
  *  walks the parent chain upward from `startId`, `true` as soon as `target`
  *  appears in it — guards `updateIssueForUser`'s `parentId` patch against
  *  creating a cycle. Bounded at 50 hops for the same reason as there. */
@@ -197,7 +197,7 @@ async function chainContains(
  * Validates a `parentId` patch: the parent must exist, be visible to the
  * caller, not be the issue itself, and not turn the issue into its own
  * (possibly indirect) ancestor. Mirrors `setIssueParent`'s checks
- * (`features/issues/actions.ts`) — `null` means valid, otherwise the
+ * (`features/issues/data/actions.ts`) — `null` means valid, otherwise the
  * `MutationResult` status to fail with.
  */
 async function validateParentId(
@@ -250,7 +250,7 @@ export async function createIssueForUser(
   projectId: string,
   rawInput: CreateIssueInput,
   /** Which of the two public-API surfaces made this call — never `APP`,
-   *  the web app's own `createIssue()` (`features/issues/actions.ts`)
+   *  the web app's own `createIssue()` (`features/issues/data/actions.ts`)
    *  doesn't go through here and leaves `Issue.source` at its `APP`
    *  default instead. */
   source: Exclude<ApiContentSource, "APP">,
@@ -527,7 +527,7 @@ export async function updateIssueForUser(
   }
 
   // ── Broadly log what changed ──
-  // Mirrors the diff block in `updateIssue()` (`features/issues/actions.ts`)
+  // Mirrors the diff block in `updateIssue()` (`features/issues/data/actions.ts`)
   // field for field, so an edit looks the same in the activity tab whether
   // it came from the app, the MCP server, or the public API.
   const auditCtx = {
@@ -681,7 +681,7 @@ export async function updateIssueForUser(
     patch.estimateHours !== issue.estimateHours
   ) {
     // Each side in the unit it actually had/gets, same as `updateIssue()`
-    // (`features/issues/actions.ts`).
+    // (`features/issues/data/actions.ts`).
     const fromUnit = (issue.estimateUnit as EstimateUnit | null) ?? "hours";
     const toUnit =
       (estimateUnit !== undefined
@@ -745,7 +745,7 @@ export async function updateIssueForUser(
 // Blocks/relates-to/duplicates edges — a separate resource from the issue
 // itself (like comments), not a patchable field on it, hence their own
 // add/remove functions instead of another `UpdateIssueInput` key. Mirrors
-// `addIssueRelation`/`removeIssueRelation` (`features/issues/actions.ts`),
+// `addIssueRelation`/`removeIssueRelation` (`features/issues/data/actions.ts`),
 // `userId`-parameterized the same way every other function in this file is.
 
 export interface AddIssueRelationInput {
@@ -823,7 +823,7 @@ export async function addIssueRelationForUser(
     }));
 
   // Only for an edge that's actually new — same as `addIssueRelation()`
-  // (`features/issues/actions.ts`), which this mirrors. Logged on both
+  // (`features/issues/data/actions.ts`), which this mirrors. Logged on both
   // issues it connects, each phrased from its own side.
   if (!existing) {
     const [ownCtx, relatedCtx] = await Promise.all([
@@ -901,7 +901,7 @@ export async function removeIssueRelationForUser(
   await db.issueRelation.delete({ where: { id: relationId } });
 
   // Same "shown on both ends" treatment as `removeIssueRelation()`
-  // (`features/issues/actions.ts`), which this mirrors.
+  // (`features/issues/data/actions.ts`), which this mirrors.
   const [fromCtx, toCtx] = await Promise.all([
     issueAuditCtx(relation.issueId),
     issueAuditCtx(relation.relatedId),
@@ -1040,7 +1040,7 @@ export async function updateCommentForUser(
   if (!body) return fail(422);
 
   // No mention notification here, deliberately — `updateComment()`
-  // (`features/issues/actions.ts`) doesn't send one on edit either
+  // (`features/issues/data/actions.ts`) doesn't send one on edit either
   // (only `addComment` does), so an edited comment stays consistent
   // between the two surfaces. The chips still resolve, just quietly.
   const doc = await richTextFromApiMarkdown(
@@ -1105,7 +1105,7 @@ export async function deleteCommentForUser(
 
 // ─── Labels ──────────────────────────────────────────────────────────────────
 
-/** Mirrors the private `uniqueLabelSlug` in `features/issues/actions.ts`. */
+/** Mirrors the private `uniqueLabelSlug` in `features/issues/data/actions.ts`. */
 async function uniqueLabelSlug(
   workspaceId: string,
   name: string,
@@ -1123,7 +1123,7 @@ async function uniqueLabelSlug(
   return slug;
 }
 
-/** Mirrors the private `labelScope` in `features/issues/actions.ts`: resolves
+/** Mirrors the private `labelScope` in `features/issues/data/actions.ts`: resolves
  *  whether a label is workspace- or project-scoped, so its permission check
  *  runs in the right context either way. */
 async function labelScope(labelId: string) {

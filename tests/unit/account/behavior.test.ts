@@ -112,6 +112,15 @@ describe("updateBehavior()", () => {
     ).toEqual({ error: "Invalid shortcut." });
   });
 
+  it("stores the comment order and refuses anything else", async () => {
+    expect(await updateBehavior({ commentOrder: "newest" })).toEqual({
+      ok: true,
+    });
+    expect(
+      await updateBehavior({ commentOrder: "random" as "newest" }),
+    ).toEqual({ error: "Unknown value for commentOrder." });
+  });
+
   it("writes nothing when nothing is given", async () => {
     expect(await updateBehavior({})).toEqual({ ok: true });
     expect(mockUpsert).not.toHaveBeenCalled();
@@ -144,6 +153,12 @@ describe("toBehavior()", () => {
     expect(toBehavior({ issuePageOpenMode: "popup" }).issuePageOpenMode).toBe(
       "tab",
     );
+  });
+
+  it("reads the comment order, oldest first unless it says newest", () => {
+    expect(toBehavior({ commentOrder: "oldest" }).commentOrder).toBe("oldest");
+    expect(toBehavior({ commentOrder: "random" }).commentOrder).toBe("newest");
+    expect(toBehavior({}).commentOrder).toBe("newest");
   });
 
   it("keeps valid choices", () => {

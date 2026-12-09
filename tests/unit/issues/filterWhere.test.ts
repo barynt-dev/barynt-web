@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import type { FilterRule, IssueFilter } from "@/features/issues/filter";
+import type { FilterRule, IssueFilter } from "@/features/issues/filters/filter";
 import {
   type FilterContext,
   toIssueWhere,
-} from "@/features/issues/filter-where";
+} from "@/features/issues/filters/filter-where";
 
 // A Wednesday, mid-afternoon local time.
 const NOW = new Date(2026, 9, 14, 15, 30);
@@ -167,6 +167,15 @@ describe("toIssueWhere", () => {
     expect(
       await one({ field: "updated", is: "after", value: "today" }),
     ).toEqual({ AND: [{ updated: { gte: day(15) } }] });
+  });
+
+  it("filters the archive", async () => {
+    expect(await one({ field: "archived", is: "notEmpty" })).toEqual({
+      AND: [{ archivedAt: { not: null } }],
+    });
+    expect(await one({ field: "archived", is: "empty" })).toEqual({
+      AND: [{ archivedAt: null }],
+    });
   });
 
   it("filters top-level issues and sub-issues by parent", async () => {

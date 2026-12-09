@@ -11,7 +11,7 @@ import {
   getStatuses,
   getUserWorkspaces,
   getWorkspace,
-} from "@/features/issues/queries";
+} from "@/features/issues/data/queries";
 import type { ProjectVisibility } from "@/features/projects/types";
 import type {
   InviteLinkView,
@@ -282,7 +282,9 @@ const workspaceProjectSelect = {
   avatarKey: true,
   desc: true,
   visibility: true,
-  _count: { select: { issues: true, members: true } },
+  _count: {
+    select: { issues: { where: { archivedAt: null } }, members: true },
+  },
   // Only the first four: the avatar stack doesn't show more anyway, and the
   // total count sits right next to it (`_count.members`).
   members: {
@@ -434,7 +436,7 @@ export const getWorkspaceProjectsView = cache(
  * On top, what applies everywhere and can be changed here. Below, what
  * belongs to individual projects: the same columns, but for reference
  * only — the `label.*` permissions are resolved here in workspace scope,
- * and that doesn't cover a project label (`features/issues/actions.ts`,
+ * and that doesn't cover a project label (`features/issues/data/actions.ts`,
  * `labelScope`).
  */
 export const getWorkspaceLabelsView = cache(
@@ -595,6 +597,7 @@ export const getWorkspaceTeamsView = cache(
       by: ["projectId"],
       where: {
         project: { workspaceId },
+        archivedAt: null,
         status: { notIn: await closedStatusIds() },
       },
       _count: { _all: true },

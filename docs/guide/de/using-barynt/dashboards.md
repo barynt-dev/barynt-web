@@ -37,7 +37,7 @@ Zwei Schalter oben steuern alles auf der Seite:
 
 ## Weitere Widgets
 
-Klicke auf **Bearbeiten**, dann auf **Widget hinzufügen**, um die Galerie zu öffnen. Du kannst sie durchsuchen, und jeder Eintrag zeigt eine Live-Vorschau mit deinen eigenen Zahlen.
+Klicke auf **Anpassen**, dann auf **Widget hinzufügen** (auf Tablet und Handy auf den schwebenden Plus-Knopf). Links öffnet sich ein Fenster, das nach dem Hinzufügen **offen bleibt**; das Dashboard rückt daneben ein und bleibt hell und bedienbar (unter 900 px Breite kommt das Fenster von unten). Auch die Einstellungen eines Widgets stehen daneben, ohne das Dashboard abzudunkeln. Ein Klick daneben schließt sie nicht (das tun **Fertig**, ✕ und `Esc`); ein Klick auf ein anderes Widget zeigt dessen Einstellungen. Jedes Widget ist eine Karte mit Name und Vorschau. Ein Klick darauf öffnet es im selben Fenster in Detail: eine große Vorschau, die Beschreibung, alle Größen zur Auswahl und die wichtigsten Einstellungen (Titel, was es zeigt, Hintergrund, alle Farben), die die Vorschau sofort zeigt; unter **Weitere Optionen** liegen Filter und Elemente; **Hinzufügen** setzt es ans Ende und führt zurück zu den Karten, ein Zähler zeigt, wie viele schon dazugekommen sind. Mit der Maus kannst du eine Karte, die große Vorschau im Detail oder eine der Größen (dann in dieser Größe) auch **aufs Dashboard ziehen**: Die Abdunklung verschwindet, eine gestrichelte Fläche in der Größe des Widgets zeigt, wo es landet (vor dem Widget unter dem Zeiger, ab dessen rechter Hälfte danach), und beim Loslassen steht es dort; aus dem Detail mit allem, was du eingestellt hast. Loslassen über dem Fenster oder `Esc` bricht ab. Das Suchfeld ist sofort aktiv: Tippen filtert, **↓** springt auf die Karten, die Pfeiltasten bewegen sich darüber, **Enter** öffnet die Karte, **Esc** geht einen Schritt zurück und schließt dann das Fenster. Mit den Reitern darüber wählst du eine Gruppe. Die Breite des Panels lässt sich am Rand ziehen; die Einstellungen eines Widgets haben immer dieselbe Breite (auch auf der Aufgabe), egal an welchem der beiden du ziehst, und der Browser merkt sie sich. Eigene Widgets stehen unter **Eigene Widgets**; dort bearbeitest, entfernst oder baust du sie (**Neues Widget**), alles im selben Fenster.
 
 | Gruppe | Widgets |
 | --- | --- |
@@ -51,14 +51,20 @@ Die meisten Widgets können einen **eigenen Filter** zusätzlich zu dem des Dash
 
 ## Mach es zu deinem
 
-Klicke oben rechts auf **Bearbeiten**. Jetzt kannst du:
+Klicke oben rechts auf **Anpassen** oder halte ein Widget etwa eine Sekunde gedrückt. Jetzt kannst du:
 
 - Ein Widget an eine neue Stelle **ziehen**.
 - Seine **Größe** mit den kleinen Schaltflächen darunter ändern: **S**, **M**, **L**, **T** (hoch), **XL** oder **W** (volle Breite).
+- Ein Widget anklicken und unter **Farben** den **Akzent** wählen, er färbt das ganze Widget. Danach lassen sich **Hintergrund** (außer bei **Standard** ohne Fläche), **Titel**, **Symbol** und **Text** einzeln färben; ein neuer Akzent setzt sie zurück. Die Palette bietet außerdem **On surface**, die neutrale Textfarbe. Ein Verlauf hat einen dünnen Rahmen und eine **Startfarbe** und **Endfarbe** mit jeweils eigener **Deckkraft**. Der Deckkraft-Regler steht unter den Farben des Reiters **Hintergrund** bzw. **Startfarbe**/**Endfarbe**; die der Endfarbe erscheint, sobald sie eine Farbe hat. Ein zweiter Klick auf die Farbe eines Teils nimmt sie wieder zurück.
 - Es mit dem **×** in der Ecke **entfernen**.
-- Mit _Widget hinzufügen_ weitere **hinzufügen**.
+- Mit _Widget hinzufügen_ weitere **hinzufügen**. Auf Tablet und Handy ist das der schwebende Plus-Knopf.
+- Mit **↶** und **↷** in der Mitte der Leiste Schritte **zurücknehmen** und **wiederholen**, auch mit `⌘Z` und `⇧⌘Z`.
+- Mit **Breit** und **Kompakt** prüfen, wie die Anordnung auf einem schmalen Bildschirm aussieht. Es ist dieselbe Anordnung, nur in der Breite eines Handys gezeigt.
 
-Wenn du fertig bist, wählst du, wie gespeichert wird:
+> [!NOTE]
+> Auf dem Handy fehlen ×, Pfeile und Größenwahl am Widget. Tippe stattdessen auf das Widget: Die Einstellungen haben **Größe**, die Pfeile zum Verschieben und **Entfernen**.
+
+Wenn du fertig bist, wählst du, wie gespeichert wird. Der Knopf zeigt den häufigsten Weg, die anderen liegen hinter dem Pfeil daneben; ein Punkt **Ungespeichert** zeigt, dass etwas offen ist:
 
 | Schaltfläche | Was sie bewirkt |
 | --- | --- |

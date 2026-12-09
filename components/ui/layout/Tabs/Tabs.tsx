@@ -1,3 +1,4 @@
+import { ScrollFade } from "@/components/ui/atoms/ScrollFade/ScrollFade";
 import { Link } from "@/i18n/navigation";
 import styles from "./tabs.module.scss";
 
@@ -23,13 +24,14 @@ export function Tabs({
   children,
 }: TabsProps) {
   return (
-    <nav
+    <ScrollFade
+      as="nav"
       className={[styles.tabs, className].filter(Boolean).join(" ")}
       data-indicator={indicator}
       aria-label={label}
     >
       {children}
-    </nav>
+    </ScrollFade>
   );
 }
 

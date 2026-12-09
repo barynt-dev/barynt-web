@@ -5,7 +5,7 @@ import {
   type FilterOp,
   NULLABLE_FIELDS,
   RELATIVE_DATES,
-} from "@/features/issues/filter";
+} from "@/features/issues/filters/filter";
 import type { DocText } from "./docText";
 import type { GuideRow } from "./GuideParts";
 
@@ -200,6 +200,13 @@ const FIELD_INFO: Record<FilterField, { what: DocText; values: DocText }> = {
       en: 'Issue ids (the internal id, not "WEB-42").',
       de: 'Issue-IDs (die interne ID, nicht "WEB-42").',
     },
+  },
+  archived: {
+    what: {
+      en: "Whether it is archived. Lists leave archived issues out; notEmpty = archived issues only, empty = says so explicitly.",
+      de: "Ob es archiviert ist. Listen lassen archivierte Issues weg; notEmpty = nur archivierte, empty = sagt es ausdrücklich.",
+    },
+    values: { en: "None.", de: "Keine." },
   },
   text: {
     what: {

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { IssueDetailPage } from "@/features/issues/components/IssueDetail/IssueDetailPage";
-import { getIssueComposerData } from "@/features/issues/editor-data";
-import { getIssueByRef } from "@/features/issues/queries";
+import { getIssueByRef } from "@/features/issues/data/queries";
+import { IssueDetailPage } from "@/features/issues/detail/IssueDetailPage";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
+import { loadIssueLayout } from "@/features/issues/widgets/issue-layout-actions";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,10 @@ export default async function IssuePage({
   ]);
   if (!issue || !data) notFound();
 
+  // Loaded here, not in the browser: otherwise the page would show the
+  // standard view first and then rearrange itself.
+  const layout = await loadIssueLayout(issue.project);
+
   // Locale-free — this page navigates via next-intl (auto-prefixed).
-  return <IssueDetailPage issue={issue} data={data} />;
+  return <IssueDetailPage issue={issue} data={data} initialLayout={layout} />;
 }

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_update } from "@/auth";
 import {
   type BehaviorPreferences,
+  COMMENT_ORDERS,
   DATE_FORMATS,
   GROUP_KEYS,
   ISSUE_OPEN_MODES,
@@ -23,7 +24,7 @@ import {
   type NotificationKey,
   type Theme,
 } from "@/features/account/types";
-import { sanitizeColumnWidths } from "@/features/issues/list-columns";
+import { sanitizeColumnWidths } from "@/features/issues/list/list-columns";
 import { getVisibleViewById } from "@/features/views/queries";
 import { type ApiScope, isApiScope } from "@/lib/api/scopes";
 import { hashApiToken } from "@/lib/api-auth";
@@ -231,6 +232,7 @@ const BEHAVIOR_CHOICES: Partial<
   startPage: START_PAGES,
   issueOpenMode: ISSUE_OPEN_MODES,
   issuePageOpenMode: ISSUE_PAGE_OPEN_MODES,
+  commentOrder: COMMENT_ORDERS,
   defaultGrouping: GROUP_KEYS,
   defaultSort: SORT_KEYS,
   projectOrder: PROJECT_ORDERS,
