@@ -26,6 +26,9 @@ import {
   createIssue,
   updateIssue,
 } from "@/features/issues/data/actions";
+import { IssueRichText } from "@/features/issues/editor/IssueRichText/IssueRichText";
+import { LabelPickerMenu } from "@/features/issues/editor/LabelPickerMenu/LabelPickerMenu";
+import { uploadIssueAttachment } from "@/features/issues/editor/uploadAttachment";
 import {
   LabelDots,
   LabelIcon,
@@ -34,9 +37,6 @@ import {
   TypeIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import type { IssueComposerData } from "@/features/issues/types";
-import { IssueRichText } from "@/features/issues/editor/IssueRichText/IssueRichText";
-import { LabelPickerMenu } from "@/features/issues/editor/LabelPickerMenu/LabelPickerMenu";
-import { uploadIssueAttachment } from "@/features/issues/editor/uploadAttachment";
 import { remapAttachmentIds } from "@/lib/richtext/attachments";
 import { emptyDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";

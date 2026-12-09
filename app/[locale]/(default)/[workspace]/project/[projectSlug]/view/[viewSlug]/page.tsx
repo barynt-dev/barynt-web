@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { DashboardLoader } from "@/features/dashboard/components/DashboardLoader/DashboardLoader";
 import { Board } from "@/features/issues/board/Board/Board";
 import { getIssuesByProject } from "@/features/issues/data/queries";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 import { ListView } from "@/features/issues/list/ListView/ListView";
 import {
   groupKeyFromParam,
@@ -9,7 +10,6 @@ import {
 } from "@/features/issues/views/group";
 import { sortKeyFromParam } from "@/features/issues/views/sort";
 import { Topbar } from "@/features/issues/views/Topbar/Topbar";
-import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 import { setViewCollapsedLanes } from "@/features/views/actions";
 import { BoardOrPhoneList } from "@/features/views/components/BoardOrPhoneList/BoardOrPhoneList";
 import { getViewBySlug } from "@/features/views/queries";

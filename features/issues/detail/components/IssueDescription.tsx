@@ -7,9 +7,9 @@ import {
   addIssueLinkAttachment,
   deleteIssueAttachment,
 } from "@/features/issues/data/actions";
-import type { IssueEditorData, IssuePatch } from "@/features/issues/types";
 import { IssueRichText } from "@/features/issues/editor/IssueRichText/IssueRichText";
 import { uploadIssueAttachment } from "@/features/issues/editor/uploadAttachment";
+import type { IssueEditorData, IssuePatch } from "@/features/issues/types";
 import { isEmptyDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";
 import { useCardCollapse } from "../../widgets/tiles/useCardCollapse";

@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/atoms/Input/Input";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { Stamp } from "@/components/ui/atoms/Stamp/Stamp";
+import { useIssuePatch } from "@/features/issues/editor/useIssuePatch";
+import { ValuePopover } from "@/features/issues/editor/ValuePopover/ValuePopover";
 import {
   ESTIMATE_UNIT_ABBR,
   formatEstimateValue,
@@ -21,8 +23,6 @@ import {
   StoryPointsBadge,
   TypeIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
-import { useIssuePatch } from "@/features/issues/editor/useIssuePatch";
-import { ValuePopover } from "@/features/issues/editor/ValuePopover/ValuePopover";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import type {
   Issue,

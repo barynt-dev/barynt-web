@@ -14,11 +14,11 @@ import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import type { UploadedAttachment } from "@/components/ui/layout/RichTextEditor/RichTextEditor";
-import type { IssueEditorData } from "@/features/issues/types";
 import {
   IssueRichText,
   useEditorSources,
 } from "@/features/issues/editor/IssueRichText/IssueRichText";
+import type { IssueEditorData } from "@/features/issues/types";
 import type { IssueCommentReplies } from "@/features/issues/widgets/model/issue-widgets";
 import { useModal } from "@/lib/context";
 import { emptyDoc, isEmptyDoc } from "@/lib/richtext/doc";

@@ -9,6 +9,9 @@ import {
   type CardFieldKey,
   visibleCardFields,
 } from "@/features/issues/board/card-fields";
+import { AssigneePicker } from "@/features/issues/editor/AssigneePicker/AssigneePicker";
+import { IssueTitleField } from "@/features/issues/editor/IssueTitleField/IssueTitleField";
+import { useIssuePatch } from "@/features/issues/editor/useIssuePatch";
 import {
   DueDateBadge,
   PriorityIcon,
@@ -18,9 +21,6 @@ import {
 import { isBrowserClick } from "@/features/issues/navigation/issue-links";
 import type { IssueLookups } from "@/features/issues/types";
 import type { GroupDef } from "@/features/issues/views/group";
-import { AssigneePicker } from "@/features/issues/editor/AssigneePicker/AssigneePicker";
-import { IssueTitleField } from "@/features/issues/editor/IssueTitleField/IssueTitleField";
-import { useIssuePatch } from "@/features/issues/editor/useIssuePatch";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
 import { onActivate } from "@/lib/a11y";
 import { useModal } from "@/lib/context";

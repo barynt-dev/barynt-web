@@ -3,10 +3,10 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
 import type { IssueComposerData } from "@/features/issues/types";
 import { GroupIcon } from "@/features/issues/views/GroupIcon/GroupIcon";
 import type { GroupDef } from "@/features/issues/views/group";
-import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
 import { useModal } from "@/lib/context";
 import styles from "../listView.module.scss";
 

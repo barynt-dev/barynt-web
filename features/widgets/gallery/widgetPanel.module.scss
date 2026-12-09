@@ -52,7 +52,9 @@
    being arranged — stays in sight and in reach. An issue window over the
    dashboard keeps its own way (above). */
 :global(
-  html:has(:is([data-issue-page], [data-dashboard-page])):not(:has([data-dock-overlay]))
+  html:has(:is([data-issue-page], [data-dashboard-page])):not(
+    :has([data-dock-overlay])
+  )
 ) {
   .overlay {
     pointer-events: none;
@@ -362,9 +364,9 @@
 .cards {
   display: grid;
   grid-template-columns: repeat(
-    auto-fill,
-    minmax(min(100%, var(--gallery-card-width, 9.5rem)), 1fr)
-  );
+      auto-fill,
+      minmax(min(100%, var(--gallery-card-width, 9.5rem)), 1fr)
+    );
   gap: 0.75rem 0.625rem;
 }
 

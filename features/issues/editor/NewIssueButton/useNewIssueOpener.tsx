@@ -1,7 +1,7 @@
 "use client";
 
-import type { IssueComposerData } from "@/features/issues/types";
 import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
+import type { IssueComposerData } from "@/features/issues/types";
 import { usePathname } from "@/i18n/navigation";
 import { useModal } from "@/lib/context";
 

@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
+import { ValuePopover } from "@/features/issues/editor/ValuePopover/ValuePopover";
 import {
   ESTIMATE_UNIT_MESSAGE_KEY,
   ESTIMATE_UNITS,
@@ -12,7 +13,6 @@ import {
   hoursToEstimate,
 } from "@/features/issues/fields/estimate";
 import type { IssuePatch } from "@/features/issues/types";
-import { ValuePopover } from "@/features/issues/editor/ValuePopover/ValuePopover";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import type { EstimateUnit, IssueDetail } from "@/types";
 import styles from "../issueDetail.module.scss";

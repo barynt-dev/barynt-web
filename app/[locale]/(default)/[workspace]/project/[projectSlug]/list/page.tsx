@@ -6,11 +6,11 @@ import {
   getIssueViewGroups,
   getIssueViewPreference,
 } from "@/features/issues/data/queries";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 import { ListView } from "@/features/issues/list/ListView/ListView";
 import { groupKeyFromParam } from "@/features/issues/views/group";
 import { sortKeyFromParam } from "@/features/issues/views/sort";
 import { Topbar } from "@/features/issues/views/Topbar/Topbar";
-import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 import { getWorkspaceProjects } from "@/features/workspaces/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 

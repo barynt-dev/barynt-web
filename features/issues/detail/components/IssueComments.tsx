@@ -26,10 +26,10 @@ import {
   toggleCommentReaction,
   updateComment,
 } from "@/features/issues/data/actions";
-import { issuePath } from "@/features/issues/navigation/issue-links";
-import type { IssueEditorData } from "@/features/issues/types";
 import { useEditorSources } from "@/features/issues/editor/IssueRichText/IssueRichText";
 import { uploadIssueAttachment } from "@/features/issues/editor/uploadAttachment";
+import { issuePath } from "@/features/issues/navigation/issue-links";
+import type { IssueEditorData } from "@/features/issues/types";
 import {
   FIELD_ICONS,
   issueFieldIcon,
