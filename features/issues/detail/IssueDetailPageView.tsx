@@ -102,6 +102,7 @@ export function IssueDetailPageView({
     isPhone ? "compact" : "wide",
     initialLayout,
     project?.hiddenDetailFields,
+    data.customFields,
   );
   // A field switched on in the editor counts at once.
   const { visibleFields } = layoutControls;

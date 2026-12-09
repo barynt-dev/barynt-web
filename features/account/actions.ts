@@ -7,6 +7,9 @@ import {
   type BehaviorPreferences,
   COMMENT_ORDERS,
   DATE_FORMATS,
+  FIELD_DATE_FORMATS,
+  FIELD_LABEL_MODES,
+  FIELD_TIME_FORMATS,
   GROUP_KEYS,
   ISSUE_OPEN_MODES,
   ISSUE_PAGE_OPEN_MODES,
@@ -238,12 +241,16 @@ const BEHAVIOR_CHOICES: Partial<
   projectOrder: PROJECT_ORDERS,
   dateFormat: DATE_FORMATS,
   weekStart: WEEK_STARTS,
+  fieldDateFormat: FIELD_DATE_FORMATS,
+  fieldTimeFormat: FIELD_TIME_FORMATS,
+  fieldLabelMode: FIELD_LABEL_MODES,
 };
 
 const BEHAVIOR_FLAGS = [
   "defaultShowSubIssues",
   "sidebarCollapsed",
   "confirmDestructive",
+  "releaseNotesAutoOpen",
 ] as const;
 
 /** A shortcut spec as `useShortcut` reads it: `c`, `mod+k`, `g+d`, `shift+?`. */

@@ -83,6 +83,7 @@ All in [`.github/workflows/`](../../.github/workflows/).
 | `docker-build.yml` | by hand, and called by `release.yml` | Builds per platform, scans with Trivy, pushes by digest, merges the manifest and signs it with cosign (keyless). |
 | `helm-release.yml` | by hand, and called by `release.yml` | Lints, packages and pushes the signed chart as an OCI artifact. |
 | `release.yml` | by hand | The release, below. |
+| `beta.yml` | by hand | A beta from any branch: its own image (`barynt-beta`) and a GitHub pre-release with the installer files, below. |
 
 Dependabot (`.github/dependabot.yml`) opens weekly updates for npm, GitHub Actions and Docker. Dev
 dependencies are grouped. Merge them with a full test run, especially anything near Bun, Next or Prisma.
@@ -110,6 +111,10 @@ file is rewritten on every run; never edit it, and never edit `package.json`'s `
 The logic is in `scripts/release/notes.ts` (tested in `tests/unit/release/`), the I/O in `scripts/release/cli.ts`.
 If `main` is protected, pushing needs a secret `RELEASE_TOKEN`.
 
+**Betas** go through `beta.yml` instead: an image of their own (`ghcr.io/barynt-dev/barynt-beta`, never `latest`)
+and, by default, a GitHub pre-release `vX.Y.Z-beta.N` with the installer's files and checksums. No notes, no commit.
+The release workflow skips beta tags when it looks for the last release. See [`releases/README.md`](../../releases/README.md#betas).
+
 The notes are also shown **inside the app** (`lib/releases`, `features/releases`). It reads the files at runtime
 and shows only the hand-written part, so write them for the person who upgraded.
 
@@ -129,10 +134,19 @@ see them in English with a notice. They stay plain Markdown that reads fine on G
 ## The installer
 
 [`install.sh`](../../install.sh) is a POSIX `sh` script (`shellcheck`ed, tested under `dash` and `bash`). It is
-also installed as the `barynt` command: `status`, `upgrade`, `backup`, `restore`, `logs`, `config`, `doctor`,
-`uninstall`. The whole script is wrapped in functions and only `main` at the very end runs anything, so a download
+also installed as the `barynt` command: `status`, `upgrade`, `channel`, `backup`, `restore`, `logs`, `config`,
+`doctor`, `uninstall`. The whole script is wrapped in functions and only `main` at the very end runs anything, so a download
 that breaks off halfway through `curl | sh` does nothing at all. It installs the release's compose file, Caddyfile and
 `.env`, then waits for `/api/health`. Tests: `tests/installer/test.sh`.
+
+**Channels.** `BARYNT_CHANNEL` in `.env` (`stable` by default, `barynt channel beta|stable`, or `--channel`/`--beta`
+on `install`/`upgrade`) decides what `upgrade` looks for. `stable` follows the `/releases/latest` redirect (no API
+call). `beta` lists the recent releases through the GitHub API and takes the highest version, pre-releases
+included, by semver precedence (`version_cmp`, so `1.1.0` beats `1.1.0-beta.9`). The version picks the image:
+a pre-release sets `BARYNT_IMAGE` to the beta image, a release clears it again, and an image that isn't one of
+the two official ones (a local test build) is left alone. Going back from a beta to an older release isn't an
+upgrade: on `stable` the CLI stays on the beta until a newer release is out. The app's update notice
+(`lib/update-check.ts`) reads the same `BARYNT_CHANNEL` and makes the same choice.
 
 ## The Helm chart
 
@@ -148,7 +162,7 @@ README is in German.** The chart is versioned with the app by the release workfl
 - **Single instance for now.** Besides the realtime store ([Backend services](backend-services.md#realtime-updates)),
   nothing else assumes one process. Run one replica of `app` unless you have moved that store.
 - **Outgoing calls.** The app calls out only to the SMTP server, S3, OAuth/OIDC providers, the webhooks you configured,
-  and GitHub for the update check (`UPDATE_CHECK=false` disables the last).
+  and GitHub for the update check (`UPDATE_CHECK=false` disables the last; `BARYNT_CHANNEL=beta` includes betas).
 - **Secrets** are environment variables (`AUTH_SECRET`, `AUTH_*_SECRET`, `S3_SECRET_ACCESS_KEY`, `SMTP_PASS`, database
   URLs). API keys and OAuth tokens are stored as hashes; webhook secrets in clear, by design.
 - **Backups** are the database and the S3 buckets. The installer and the chart offer ways to do both.

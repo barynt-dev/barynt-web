@@ -282,6 +282,7 @@ export function IssueDetailView({
     isPanel ? "compact" : "wide",
     undefined,
     project?.hiddenDetailFields,
+    data.customFields,
   );
   // A field switched on in the editor counts at once.
   const { visibleFields } = layoutControls;

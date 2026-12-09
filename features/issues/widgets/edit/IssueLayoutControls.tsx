@@ -3,8 +3,9 @@
 import { Icon } from "@iconify/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
+import { CustomFieldModal } from "@/features/custom-fields/components/CustomFieldModal/CustomFieldModal";
 import type { IssueComposerData } from "@/features/issues/types";
 import {
   loadIssueLayout,
@@ -19,8 +20,12 @@ import {
   normalizeIssuePropertyGroups,
   sameIssueLayout,
   withDiscussionGroup,
+  withIssueCustomFields,
 } from "@/features/issues/widgets/model/issue-layout";
-import { issueCustomKind } from "@/features/issues/widgets/model/issue-widgets";
+import {
+  issueCustomFieldWidget,
+  issueCustomKind,
+} from "@/features/issues/widgets/model/issue-widgets";
 import { setProjectFieldVisibility } from "@/features/projects/actions";
 import {
   type DetailFieldKey,
@@ -33,8 +38,10 @@ import {
   moveHistoryStep,
   recordHistoryStep,
 } from "@/features/widgets/edit/history";
-import { useHasOpenModal } from "@/lib/context";
+import { useHasOpenModal, useSideModals } from "@/lib/context";
+import type { FieldDefinition } from "@/lib/custom-fields";
 import { useUI } from "@/lib/ui-store";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
 import styles from "../../detail/issueDetail.module.scss";
 import { IssueWidgetPanel } from "../gallery/IssueWidgetPanel";
@@ -62,6 +69,8 @@ export function useIssueLayout(
   initial?: LoadedIssueLayout | null,
   /** The project's switched-off fields, as stored (BARY-31). */
   hiddenFields: readonly string[] = [],
+  /** The workspace's custom fields: each is a widget of its own. */
+  customFields: readonly FieldDefinition[] = [],
 ) {
   const t = useTranslations("issueLayout");
   const { toast } = useUI();
@@ -131,12 +140,44 @@ export function useIssueLayout(
     };
   }, [initial, projectId]);
 
-  const saved =
+  const loaded =
     stored?.projectId === projectId
       ? stored.result
       : initial === undefined
         ? (layoutCache.get(projectId) ?? null)
         : initial;
+  const fieldIds = customFields.map(({ id }) => id).join(",");
+  // A field made while arranging (or by someone else meanwhile) joins the
+  // open drafts too, not only the saved layouts.
+  const [draftFields, setDraftFields] = useState(fieldIds);
+  if (draftFields !== fieldIds) {
+    setDraftFields(fieldIds);
+    const ids = fieldIds ? fieldIds.split(",") : [];
+    const next = Object.fromEntries(
+      Object.entries(latest.current).map(([key, draft]) => [
+        key,
+        withIssueCustomFields(draft, ids),
+      ]),
+    );
+    latest.current = next;
+    setDrafts(next);
+  }
+  // New custom fields join their group, as if saved that way, so they
+  // don't count as a change. Kept while nothing changes: the layout's
+  // identity is what edit mode builds on.
+  const saved = useMemo(() => {
+    if (!loaded) return loaded;
+    const ids = fieldIds ? fieldIds.split(",") : [];
+    return {
+      ...loaded,
+      layouts: Object.fromEntries(
+        ISSUE_LAYOUT_VARIANTS.map((each) => [
+          each,
+          withIssueCustomFields(loaded.layouts[each], ids),
+        ]),
+      ) as LoadedIssueLayout["layouts"],
+    };
+  }, [loaded, fieldIds]);
   const savedLayout = saved?.layouts[variant];
   const layout =
     drafts[draftKey(variant)] ??
@@ -212,7 +253,12 @@ export function useIssueLayout(
         const key = draftKey(each);
         const before = next[key] ?? withDiscussionGroup(saved.layouts[each]);
         next[key] = normalizeIssuePropertyGroups(
-          withDiscussionGroup(layouts[each]),
+          withDiscussionGroup(
+            withIssueCustomFields(
+              layouts[each],
+              customFields.map(({ id }) => id),
+            ),
+          ),
         );
         history[key] = recordHistoryStep(
           history[key] ?? { past: [], future: [] },
@@ -229,13 +275,25 @@ export function useIssueLayout(
     /** Leaves edit mode and throws unsaved changes away. */
     cancel: stop,
     permissions: saved?.permissions,
-    /** The fields this project shows, with a switch just made counted. */
-    visibleFields: visibleDetailFields(hidden),
+    /** The fields this project shows, with a switch just made counted —
+     *  its custom ones as `cf:<id>`. Typed as the built-in ones: only
+     *  `isIssueLayoutFieldVisible` asks for those, everything else checks
+     *  a built-in field with `has`. */
+    visibleFields: new Set<string>([
+      ...visibleDetailFields(hidden),
+      ...customFields
+        .filter(
+          ({ id, projectId: own }) =>
+            (own === null || own === projectId) &&
+            !hidden.includes(issueCustomFieldWidget(id)),
+        )
+        .map(({ id }) => issueCustomFieldWidget(id)),
+    ]) as ReadonlySet<string> as Set<DetailFieldKey>,
     /**
      * Switches a field on or off for the whole project — the same setting
      * as the project's "Fields" page. A field switched on shows at once.
      */
-    switchField: async (field: DetailFieldKey, on: boolean) => {
+    switchField: async (field: string, on: boolean) => {
       const next = on
         ? hidden.filter((key) => key !== field)
         : [...hidden.filter((key) => key !== field), field];
@@ -347,7 +405,14 @@ export function IssueLayoutEditBar({
   const t = useTranslations();
   const [panelOpen, setPanelOpen] = useState(false);
   const hasOpenModal = useHasOpenModal();
+  // Beside the page like a widget's settings; a sheet on a phone.
+  const side = useSideModals();
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const router = useRouter();
   if (!controls.editing) return null;
+  /** Where a field made here lives: the project, or else the workspace —
+   *  whichever this person may define fields for. */
+  const fieldScope = controls.permissions?.customFields;
   const items = [
     ...(controls.permissions?.project
       ? [
@@ -421,6 +486,31 @@ export function IssueLayoutEditBar({
           switchFieldOn={
             controls.permissions?.fields
               ? (field) => controls.switchField(field, true)
+              : undefined
+          }
+          createCustomField={
+            fieldScope
+              ? () => {
+                  // The window opens over the page; the new field then
+                  // joins its group there (`withIssueCustomFields`).
+                  setPanelOpen(false);
+                  side.swap();
+                  side.open(
+                    ({ close }) => (
+                      <CustomFieldModal
+                        workspaceId={data.workspaceId}
+                        projectId={
+                          fieldScope === "project" ? issue.project : null
+                        }
+                        onDone={() => router.refresh()}
+                        close={close}
+                        sheet={isPhone}
+                        panel
+                      />
+                    ),
+                    isPhone ? { placement: "bottom" } : { placement: "left" },
+                  );
+                }
               : undefined
           }
         />

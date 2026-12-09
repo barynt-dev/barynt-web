@@ -83,7 +83,34 @@ export const GROUP_FIELDS = [
   "project",
 ] as const;
 
-export type GroupField = (typeof GROUP_FIELDS)[number];
+export type BuiltinGroupField = (typeof GROUP_FIELDS)[number];
+
+/** A custom field as a grouping or a measure: `cf:<fieldId>` (BARY-197),
+ *  the same form a filter rule names it by. Groupings take a field with a
+ *  list of answers — a choice, a person, a yes/no; a multi-choice, like
+ *  labels, not as a matrix axis. Measures take a number field. */
+export type CustomWidgetField = `cf:${string}`;
+export type GroupField = BuiltinGroupField | CustomWidgetField;
+
+export const CUSTOM_FIELD_REF = /^cf:[A-Za-z0-9_-]{1,100}$/;
+
+export function isCustomWidgetField(
+  value: string | undefined,
+): value is CustomWidgetField {
+  return value !== undefined && CUSTOM_FIELD_REF.test(value);
+}
+
+/** The custom fields a grouping can be by: a choice, several, a person, a
+ *  yes/no. */
+export function isGroupableCustomField(field: { type: string }): boolean {
+  return ["SELECT", "MULTI_SELECT", "USER", "CHECKBOX"].includes(field.type);
+}
+
+/** …and the ones a matrix axis can be — not a multi-choice, which would
+ *  count an issue in several cells. */
+export function isMatrixCustomField(field: { type: string }): boolean {
+  return isGroupableCustomField(field) && field.type !== "MULTI_SELECT";
+}
 
 export const MATRIX_FIELDS: GroupField[] = [
   "status",
@@ -177,7 +204,7 @@ export type WidgetSort = (typeof WIDGET_SORTS)[number];
  *  estimated hours. Custom number fields join here later (BARY-129). */
 export const MEASURES = ["count", "storyPoints", "estimate"] as const;
 
-export type Measure = (typeof MEASURES)[number];
+export type Measure = (typeof MEASURES)[number] | CustomWidgetField;
 
 /** The time axis of a time series: created and closed side by side (the
  *  classic), or one date alone — created, closed or due. */

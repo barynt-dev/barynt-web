@@ -24,6 +24,7 @@ import {
 } from "../actions";
 import styles from "../dashboard.module.scss";
 import { WidgetSettings } from "../settings/WidgetSettings";
+import { WidgetFieldsProvider } from "../tiles/fieldNames";
 import { useWidgetTitle } from "../tiles/Widget";
 import type { DashboardView, WidgetDataMap } from "../types";
 import {
@@ -317,21 +318,24 @@ export function useDashboardWidgetEdit({
     side.swap();
     side.open(
       ({ close }) => (
-        <WidgetSettings
-          widget={widget}
-          data={data[widget.id]}
-          title={titleOf(widget)}
-          lookups={lookups}
-          area={area}
-          sheet={isPhone}
-          onChange={update}
-          onRemove={() => {
-            remove(widget.id);
-            close();
-          }}
-          onMove={(by) => shift(widget.id, by)}
-          close={close}
-        />
+        // The modal renders outside the dashboard — the field names again.
+        <WidgetFieldsProvider fields={lookups.customFields}>
+          <WidgetSettings
+            widget={widget}
+            data={data[widget.id]}
+            title={titleOf(widget)}
+            lookups={lookups}
+            area={area}
+            sheet={isPhone}
+            onChange={update}
+            onRemove={() => {
+              remove(widget.id);
+              close();
+            }}
+            onMove={(by) => shift(widget.id, by)}
+            close={close}
+          />
+        </WidgetFieldsProvider>
       ),
       isPhone ? { placement: "bottom" } : { placement: "left" },
     );

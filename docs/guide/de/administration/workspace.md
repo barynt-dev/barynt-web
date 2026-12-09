@@ -34,6 +34,7 @@ Die übrigen Einträge der Workspace-Einstellungen:
 | --- | --- |
 | **Projekte** | Alle Projekte des Workspace in zwei Listen, öffentlich und privat. Ein Klick öffnet eines, der Stift bearbeitet seine Details, der Papierkorb löscht es. Workspace-Owner, -Admins und -Project-Leads sehen auch die privaten. Siehe [Projekte](../using-barynt/projects.md). |
 | **Labels** | Die Labels, die in **jedem** Projekt gelten, mit der Zahl der Aufgaben, die sie nutzen. Ein Workspace-Label kannst du in einzelnen Projekten ausblenden. Labels, die zu einem Projekt gehören, stehen zur Orientierung darunter. |
+| **Custom Felder** | Eigene Felder, die jede Aufgabe im Workspace tragen kann, siehe unten. |
 | **Webhooks** | Anderen Systemen sagen, was passiert, siehe [Webhooks](../integrations/webhooks.md). |
 | **Teams** | Siehe [Teams](teams.md). |
 | **Rollen & Rechte** | Siehe [Rollen und Berechtigungen](roles.md). |
@@ -43,6 +44,18 @@ Die übrigen Einträge der Workspace-Einstellungen:
 ### Workspace-Labels oder Projekt-Labels?
 
 Nimm ein **Workspace-Label** für Unterscheidungen, die überall dasselbe bedeuten, etwa `Bug`, `Customer` oder `Design`. Nimm ein **Projekt-Label** für Wörter, die nur in einem Projekt Sinn ergeben, etwa `Sprint 14`. Ein Workspace-Label legst du einmal an, und es steht in jedem Projekt zur Verfügung. Will ein Projekt es nicht, kann es dort ausgeblendet werden.
+
+### Custom Felder
+
+Neben Status, Priorität und den anderen eingebauten Feldern kann eine Aufgabe Felder tragen, die du selbst festlegst: einen Kunden, eine Version, einen Link, eine Person, eine Zahl. Lege sie unter **Custom Felder** mit **Neues Feld** an:
+
+- **Typ:** Text, Zahl, Datum, Einfachauswahl, Mehrfachauswahl, Kontrollkästchen, Link oder Person. Der Typ steht nach dem Speichern fest.
+- **Auswahlen** einer Einfach- oder Mehrfachauswahl können ein Icon, ein Bild oder eine Farbe tragen. Mit **Eigene Werte erlauben** darf man direkt an der Aufgabe einen Wert ergänzen.
+- **Zahlen** sind ganz, mit Komma oder frei, auf Wunsch mit einem Zusatz hinter dem Wert (`%`, `€`, `kg`).
+- **Daten** enthalten einen Tag, einen Tag mit Uhrzeit oder nur eine Uhrzeit.
+- **Links** lassen sich auf https und auf bestimmte Seiten beschränken; Icon und Titel einer Seite holt der Barynt-Server, die Seite sieht also nicht, wer sie anschaut.
+
+Ein Workspace-Feld gilt in jedem Projekt; ein Projekt kann eigene Felder ergänzen und einzelne ausschalten (_Projekteinstellungen → Felder_). Archiviere ein Feld, um es stillzulegen, ohne seine Werte zu verlieren. Custom Felder stehen auf der Aufgabenseite (Widget **Custom Felder**), auf Board-Karten und in Listenzeilen und lassen sich zum Filtern, zum Gruppieren von Board und Liste und in Dashboard-Widgets verwenden. Verwalten darf sie, wer das Recht `customfield.manage` hat (siehe [Rollen und Berechtigungen](roles.md)).
 
 ## Mit mehr als einem Workspace arbeiten
 

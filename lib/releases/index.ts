@@ -2,7 +2,7 @@ import "server-only";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fromMarkdown } from "@/lib/richtext/fromMarkdown";
-import type { PMDoc } from "@/lib/richtext/types";
+import type { PMDoc, PMNode } from "@/lib/richtext/types";
 import { compareVersions } from "@/scripts/release/notes";
 import { toAppMarkdown } from "./markdown";
 
@@ -52,10 +52,42 @@ export async function readReleaseNotes(
   for (const name of candidates) {
     try {
       const markdown = await readFile(path.join(dir, name), "utf8");
-      return fromMarkdown(toAppMarkdown(markdown));
+      return withVideos(fromMarkdown(toAppMarkdown(markdown)));
     } catch {
       // try the next one
     }
   }
   return null;
+}
+
+const VIDEO_TYPES: Record<string, string> = {
+  mp4: "video/mp4",
+  webm: "video/webm",
+};
+
+/**
+ * Videos in the notes are written like images, `![What it shows](assets/1.1.0/clip.mp4)`,
+ * on a line of their own. Markdown has no video, so such a paragraph becomes
+ * an attachment node the window plays as a muted loop, the alt text as its
+ * caption.
+ */
+export function withVideos(doc: PMDoc): PMDoc {
+  const content = (doc.content ?? []).map((node): PMNode => {
+    const only = node.type === "paragraph" ? node.content : undefined;
+    if (only?.length !== 1 || only[0].type !== "image") return node;
+    const src = String(only[0].attrs?.src ?? "");
+    const type = VIDEO_TYPES[src.split(/[?#]/)[0].split(".").pop() ?? ""];
+    if (!type) return node;
+    return {
+      type: "attachment",
+      attrs: {
+        url: src,
+        name: String(only[0].attrs?.alt ?? ""),
+        mimeType: type,
+        width: 2000,
+        loop: true,
+      },
+    };
+  });
+  return { ...doc, content };
 }

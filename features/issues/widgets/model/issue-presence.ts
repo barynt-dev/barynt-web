@@ -8,7 +8,9 @@ import {
   type IssueWidgetConfig,
   type IssueWidgetShow,
   isIssueAddedField,
+  isIssueCustomFieldWidget,
   issueAddedKind,
+  issueCustomFieldId,
 } from "@/features/issues/widgets/model/issue-widgets";
 import { isEmptyDoc } from "@/lib/richtext/doc";
 import { isClosedCategory } from "@/lib/status-category";
@@ -57,6 +59,11 @@ export function issueFieldPresent(
   if (isIssueDivider(field)) return true;
   if (isIssueAddedField(field))
     return !hasNothingToShow(issueAddedKind(field), issue, data, config);
+  if (isIssueCustomFieldWidget(field)) {
+    const value = issue.fieldValues[issueCustomFieldId(field)];
+    // An empty list of choices is no value either.
+    return value != null && !(Array.isArray(value) && value.length === 0);
+  }
   switch (issueBaseField(field)) {
     case "description":
       return !isEmptyDoc(issue.description);

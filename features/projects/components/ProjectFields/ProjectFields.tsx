@@ -7,6 +7,10 @@ import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import { Table, type TableColumn } from "@/components/ui/layout/Table/Table";
 import {
+  CUSTOM_FIELD_ICON,
+  CUSTOM_FIELD_TYPE_ICONS,
+} from "@/features/issues/widgets/model/field-icons";
+import {
   CONFIGURABLE_DETAIL_FIELDS,
   DETAIL_FIELD_MESSAGE,
 } from "@/features/projects/detail-fields";
@@ -61,6 +65,7 @@ const COLUMNS: TableColumn<FieldRow>[] = [
  */
 export function ProjectFields({
   hiddenDetailFields,
+  customFields,
   canUpdate,
   issuesHref,
   onChange,
@@ -106,6 +111,28 @@ export function ProjectFields({
     };
   });
 
+  // The custom fields, each with its own switch: `cf:<id>` in the same list.
+  const customRows: FieldRow[] = customFields.map((field) => {
+    const entry = `cf:${field.id}`;
+    return {
+      id: entry,
+      label: field.name,
+      icon:
+        field.icon ??
+        (CUSTOM_FIELD_TYPE_ICONS as Record<string, string>)[field.type] ??
+        CUSTOM_FIELD_ICON,
+      control: (
+        <Switch
+          checked={!hidden.has(entry)}
+          disabled={!canUpdate || isPending}
+          onChange={(next) => toggle(entry, next)}
+          label={field.name}
+          labelHidden
+        />
+      ),
+    };
+  });
+
   return (
     <>
       <PageHeader
@@ -129,6 +156,19 @@ export function ProjectFields({
           rows={rows}
           getRowKey={(row) => row.id}
         />
+
+        {customRows.length > 0 && (
+          <>
+            <h2 className={styles.sectionTitle}>{t("customFields.title")}</h2>
+            <Table
+              variant="card"
+              label={t("customFields.title")}
+              columns={COLUMNS}
+              rows={customRows}
+              getRowKey={(row) => row.id}
+            />
+          </>
+        )}
 
         {/* Where a field goes is the layout's business, not this page's. */}
         <p className={styles.layoutHint}>

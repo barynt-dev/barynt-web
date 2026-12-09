@@ -61,6 +61,10 @@ A switched-off field disappears for everyone from the issue page, the list, the 
 
 Where a field sits on the issue page is set in the issue's layout (**Customize** in an issue's header). You can switch a field off and back on right there too, without opening this page: in its widget's settings or under **Add widget**. See [Issues in detail](../using-barynt/issues.md#arranging-the-page).
 
+## Custom fields
+
+The project's own custom fields, next to the ones every project gets from the workspace (listed for reference; those are changed in the workspace settings). They work the same way, see [Custom fields](workspace.md#custom-fields). Under **Fields** each custom field that applies here has its own switch, so the project can turn off a workspace field it does not need.
+
 ## Activity
 
 A log of what happened in this project: issues created and deleted, status and assignee changes, members added and removed, role changes, visibility changes. It needs the permission _View the audit log_ in the project. See [Audit log](audit.md).

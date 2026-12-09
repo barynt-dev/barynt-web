@@ -59,6 +59,12 @@ Three optional fields help with planning. They are off by default and can be swi
 
 You can use one, both or neither. There is no conversion between them.
 
+### Custom fields
+
+If the workspace or project defines [custom fields](../administration/workspace.md#custom-fields), each of them is a widget of its own on the issue, like the status or the due date. Click a value to set or change it. New issues can get them right away in the create dialog.
+
+A new field joins the **Custom fields** group in every layout by itself, right after the **Planning** group. While customizing you treat each field like any other property: move it, put it into another group, show it as a **Card** (symbol, name and value on one line) and colour it. A field you remove stays off in that layout; **Add widget** lists every field under **Properties** to bring it back. Whoever may manage custom fields also finds **Create custom field** there: the new field belongs to the project (or, with the right for the workspace only, to the workspace) and shows in the group right away. **Switch off in the whole project** hides a field for the whole project, as on its [Fields](../administration/project-settings.md#custom-fields) page. Fields of another project don't show.
+
 ### Arranging the page
 
 Every field of an issue is a **widget**, as on a [dashboard](dashboards.md). There are two kinds: **properties** (type, status, priority, assignee, labels, the planning fields, and project, creator, created, updated and updated by) and **content** (title, description, sub-issues, relationships, attachments, comments, activity). The main column and the sidebar are each a grid of widgets.
@@ -135,7 +141,7 @@ The **…** menu at the top of the issue first lists the buttons that aren't in 
 - **Watch** sends you new comments and status changes even if you're neither assigned nor the creator; **Stop watching** opts you out, also as assignee or creator.
 - **Set parent issue…** (or **Change…**) searches, right in the menu, for the issue this one belongs under; **No parent issue** detaches it. **Create sub-issue…** opens the create window and puts the new issue right under this one.
 - **Clone…** makes a copy in the same project, with its own number. In the window you give it a title and pick what comes along: **Description**, **Assignee**, **Sub-issues** (each as a copy of its own under it) and **Relations**. Status, priority, type, labels, planning and the parent always come along; comments, attachments and history stay with the original.
-- **Move to another project…** takes the issue to another project of the workspace. It gets a new number there (old links stop working); comments, attachments, relations and sub-issues come along, labels of the old project only are dropped. It shows in the new project's layout – widgets belong to the project, not to the issue.
+- **Move to another project…** takes the issue to another project of the workspace. It gets a new number there (old links stop working); comments, attachments, relations and sub-issues come along, labels and custom fields of the old project only are dropped. It shows in the new project's layout – widgets belong to the project, not to the issue.
 - **Widgets & layout ›**
   - **Collapse all widgets** / **Expand all widgets** in one click.
   - **Show hidden widgets** shows widgets that a rule under **Show** hides right now (_When present_, _When empty_), with a dashed outline and their rule – until you hide them again.

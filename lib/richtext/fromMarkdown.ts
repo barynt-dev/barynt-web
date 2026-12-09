@@ -25,6 +25,8 @@ const BULLET = /^\s*[-*+]\s+(.*)$/;
 const ORDERED = /^\s*\d+[.)]\s+(.*)$/;
 const QUOTE = /^\s*>\s?(.*)$/;
 const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+/** A table's second line: `| --- | :-: |`, the outer pipes optional. */
+const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /** Order matters: longer markers must come before their shorter variants. */
 const INLINE_PATTERN = [
@@ -42,6 +44,56 @@ const LINK = /^(!?)\[([^\]]*)\]\(([^)\s]+)\)$/;
 
 function safeUrl(url: string): string | null {
   return /^(?:https?:\/\/|mailto:|\/|#)/i.test(url) ? url : null;
+}
+
+/**
+ * A row's cells: split at `|` outside code spans, `\|` stays a pipe — the
+ * way `toMarkdown` writes them. The outer pipes are optional.
+ */
+function tableCells(line: string): string[] {
+  const cells: string[] = [];
+  let cell = "";
+  let code = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (char === "\\" && line[i + 1] === "|") {
+      cell += "|";
+      i++;
+    } else if (char === "`") {
+      code = !code;
+      cell += char;
+    } else if (char === "|" && !code) {
+      cells.push(cell);
+      cell = "";
+    } else cell += char;
+  }
+  cells.push(cell);
+  const trimmed = line.trim();
+  if (trimmed.startsWith("|")) cells.shift();
+  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) cells.pop();
+  return cells.map((each) => each.trim());
+}
+
+/** A header line with a delimiter line under it, of as many columns. */
+function isTableStart(lines: string[], index: number): boolean {
+  const line = lines[index];
+  const next = lines[index + 1];
+  return (
+    !!next &&
+    line.includes("|") &&
+    TABLE_DELIMITER.test(next) &&
+    tableCells(line).length === tableCells(next).length
+  );
+}
+
+function tableRow(cells: string[], width: number, header: boolean): PMNode {
+  return {
+    type: "tableRow",
+    content: Array.from({ length: width }, (_, index) => ({
+      type: header ? "tableHeader" : "tableCell",
+      content: [paragraph(parseInline(cells[index] ?? ""))],
+    })),
+  };
 }
 
 function isBlockStart(line: string): boolean {
@@ -163,6 +215,20 @@ export function fromMarkdown(source: string): PMDoc {
       continue;
     }
 
+    // A table before a rule: its delimiter line looks like one.
+    if (isTableStart(lines, i)) {
+      const header = tableCells(line);
+      const rows = [tableRow(header, header.length, true)];
+      i += 2;
+      // As on GitHub: rows until a blank line or another block.
+      while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) {
+        rows.push(tableRow(tableCells(lines[i]), header.length, false));
+        i++;
+      }
+      content.push({ type: "table", content: rows });
+      continue;
+    }
+
     if (RULE.test(line)) {
       content.push({ type: "horizontalRule" });
       i++;
@@ -236,7 +302,12 @@ export function fromMarkdown(source: string): PMDoc {
     }
 
     const block: string[] = [];
-    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) {
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !isBlockStart(lines[i]) &&
+      !isTableStart(lines, i)
+    ) {
       block.push(lines[i]);
       i++;
     }

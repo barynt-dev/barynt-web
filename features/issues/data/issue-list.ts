@@ -6,9 +6,12 @@ import {
 } from "@/lib/permissions";
 import type { IssueDetail } from "@/types";
 import {
+  customFieldRef,
   type IssueFilter,
+  isCustomFilterField,
   namesArchive,
   narrowProjects,
+  rulesIn,
 } from "../filters/filter";
 import {
   mapFilterValues,
@@ -41,6 +44,8 @@ export interface IssueFilters {
    *  Matches OR'd together — "overdue or has no due date" is a valid
    *  combination, same as picking several statuses at once. */
   dueDate?: string;
+  /** `cf.<fieldKey>`: comma-separated answers of one custom field. */
+  [customField: `cf.${string}`]: string | undefined;
 }
 
 /**
@@ -64,43 +69,74 @@ export async function resolveUrlFilter(
   // parsed with slugs, then the slugs looked up in one query per kind.
   const parsed = parseFilterParams(filters as Record<string, string>);
   const slugs = slugsByField(parsed);
-  const users = [...(slugs.assignee ?? []), ...(slugs.reporter ?? [])];
+  // Custom fields by key (BARY-196); their values may be handles too.
+  const customKeys = [
+    ...new Set(
+      parsed.rules
+        .flatMap(rulesIn)
+        .flatMap((r) =>
+          isCustomFilterField(r.field) ? [customFieldRef(r.field)] : [],
+        ),
+    ),
+  ];
+  const users = [
+    ...(slugs.assignee ?? []),
+    ...(slugs.reporter ?? []),
+    ...Object.entries(slugs).flatMap(([field, values]) =>
+      isCustomFilterField(field) ? (values ?? []) : [],
+    ),
+  ];
   const inWorkspace = "workspaceId" in scope;
 
-  const [priorityRows, userRows, labelRows, projectRows] = await Promise.all([
-    slugs.priority?.length
-      ? db.priority.findMany({
-          where: { key: { in: slugs.priority } },
-          select: { id: true, key: true },
-        })
-      : Promise.resolve([]),
-    users.length
-      ? db.user.findMany({
-          where: { handle: { in: users } },
-          select: { id: true, handle: true },
-        })
-      : Promise.resolve([]),
-    slugs.label?.length
-      ? db.label.findMany({
-          where: {
-            slug: { in: slugs.label },
-            ...("projectId" in scope
-              ? { workspace: { projects: { some: { id: scope.projectId } } } }
-              : { workspaceId: scope.workspaceId }),
-          },
-          select: { id: true, slug: true },
-        })
-      : Promise.resolve([]),
-    slugs.project?.length && inWorkspace
-      ? db.project.findMany({
-          where: {
-            slug: { in: slugs.project },
-            workspaceId: scope.workspaceId,
-          },
-          select: { id: true, slug: true },
-        })
-      : Promise.resolve([]),
-  ]);
+  const [priorityRows, userRows, labelRows, projectRows, fieldRows] =
+    await Promise.all([
+      slugs.priority?.length
+        ? db.priority.findMany({
+            where: { key: { in: slugs.priority } },
+            select: { id: true, key: true },
+          })
+        : Promise.resolve([]),
+      users.length
+        ? db.user.findMany({
+            where: { handle: { in: users } },
+            select: { id: true, handle: true },
+          })
+        : Promise.resolve([]),
+      slugs.label?.length
+        ? db.label.findMany({
+            where: {
+              slug: { in: slugs.label },
+              ...("projectId" in scope
+                ? { workspace: { projects: { some: { id: scope.projectId } } } }
+                : { workspaceId: scope.workspaceId }),
+            },
+            select: { id: true, slug: true },
+          })
+        : Promise.resolve([]),
+      slugs.project?.length && inWorkspace
+        ? db.project.findMany({
+            where: {
+              slug: { in: slugs.project },
+              workspaceId: scope.workspaceId,
+            },
+            select: { id: true, slug: true },
+          })
+        : Promise.resolve([]),
+      customKeys.length
+        ? db.customField.findMany({
+            where: {
+              key: { in: customKeys },
+              ...("projectId" in scope
+                ? {
+                    workspace: { projects: { some: { id: scope.projectId } } },
+                    OR: [{ projectId: null }, { projectId: scope.projectId }],
+                  }
+                : { workspaceId: scope.workspaceId }),
+            },
+            select: { id: true, key: true, type: true },
+          })
+        : Promise.resolve([]),
+    ]);
 
   // A project's own board has nothing to narrow by project — those rules
   // drop out, as `?project=` always did there.
@@ -114,6 +150,7 @@ export async function resolveUrlFilter(
         ),
         labels: labelRows,
         projects: projectRows,
+        customFields: fieldRows,
       },
       { projects: inWorkspace },
     ),
@@ -139,6 +176,22 @@ export async function filterContext(userId?: string): Promise<FilterContext> {
     // `getIssuesByProject`): a search filters which rows show up, it
     // doesn't reshuffle a manually-ordered board.
     searchIds: async (q) => [...(await searchIssueIds(q)).keys()],
+    customFieldValues: async (fieldId) => {
+      const field = await db.customField.findUnique({
+        where: { id: fieldId },
+        select: {
+          type: true,
+          dateMode: true,
+          values: { select: { issueId: true, value: true } },
+        },
+      });
+      return field
+        ? {
+            field: { type: field.type, dateMode: field.dateMode },
+            rows: field.values,
+          }
+        : null;
+    },
   };
 }
 
@@ -179,6 +232,7 @@ export async function getIssuesByProject(
         orderBy: { created: "asc" },
         include: { reactions: true },
       },
+      fieldValues: { select: { fieldId: true, value: true, title: true } },
     },
     orderBy: [{ rank: "asc" }, { created: "asc" }],
   });
@@ -266,6 +320,7 @@ export async function getWorkspaceIssues(
         orderBy: { created: "asc" },
         include: { reactions: true },
       },
+      fieldValues: { select: { fieldId: true, value: true, title: true } },
     },
     // Same as within a project: by rank, so a dragged row stays where it
     // was dropped.

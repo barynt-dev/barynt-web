@@ -59,6 +59,12 @@ Drei optionale Felder helfen beim Planen. Sie sind standardmäßig aus und lasse
 
 Du kannst eines, beide oder keines nutzen. Zwischen ihnen wird nicht umgerechnet.
 
+### Custom Felder
+
+Legt der Workspace oder das Projekt [Custom Felder](../administration/workspace.md#custom-felder) an, ist jedes davon ein eigenes Widget auf der Aufgabe, wie der Status oder das Fälligkeitsdatum. Ein Klick auf einen Wert setzt oder ändert ihn. Neue Aufgaben bekommen sie schon im Anlegen-Dialog.
+
+Ein neues Feld kommt in jedem Layout von selbst in die Gruppe **Custom Felder**, direkt nach der Gruppe **Planung**. Beim Anpassen behandelst du jedes Feld wie jede andere Eigenschaft: verschieben, in eine andere Gruppe legen, als **Karte** zeigen (Symbol, Name und Wert in einer Zeile) und einfärben. Ein entferntes Feld bleibt in diesem Layout weg; **Widget hinzufügen** listet alle Felder unter **Eigenschaften**, um es zurückzuholen. Wer Custom Felder verwalten darf, findet dort auch **Custom Feld erstellen**: Das neue Feld gehört zum Projekt (oder, mit dem Recht nur für den Workspace, zum Workspace) und steht sofort in der Gruppe. **Im ganzen Projekt ausschalten** blendet ein Feld fürs ganze Projekt aus, wie auf seiner Seite [Felder](../administration/project-settings.md#custom-felder). Felder eines anderen Projekts erscheinen nicht.
+
 ### Die Seite anordnen
 
 Jedes Feld einer Aufgabe ist ein **Widget**, wie auf einem [Dashboard](dashboards.md). Es gibt zwei Arten: **Eigenschaften** (Typ, Status, Priorität, Zuständig, Labels, die Planungsfelder sowie Projekt, Ersteller, Erstellt, Aktualisiert und Aktualisiert von) und **Inhalte** (Titel, Beschreibung, Unteraufgaben, Beziehungen, Anhänge, Kommentare, Aktivität). Hauptspalte und Seitenleiste sind jeweils ein Widget-Raster.
@@ -135,7 +141,7 @@ Das **…**-Menü oben an der Aufgabe zeigt zuerst die Knöpfe, die nicht in dei
 - **Beobachten** schickt dir neue Kommentare und Statuswechsel, auch ohne dass du zuständig bist oder die Aufgabe erstellt hast; **Nicht mehr beobachten** meldet dich ab, auch als Zuständige oder Ersteller.
 - **Übergeordnetes Issue festlegen…** (oder **ändern…**) sucht im Menü nach der Aufgabe, unter die diese gehört; **Kein übergeordnetes Issue** löst sie wieder. **Unteraufgabe erstellen…** öffnet das Anlegen-Fenster und hängt die neue Aufgabe direkt darunter.
 - **Klonen…** legt eine Kopie im selben Projekt an, mit eigener Nummer. Im Fenster gibst du ihr einen Titel und wählst, was mitkommt: **Beschreibung**, **Zuständige Person**, **Unteraufgaben** (jeweils als eigene Kopie darunter) und **Beziehungen**. Status, Priorität, Typ, Labels, Planung und das übergeordnete Issue kommen immer mit; Kommentare, Anhänge und Verlauf bleiben beim Original.
-- **In anderes Projekt verschieben…** bringt die Aufgabe in ein anderes Projekt des Workspaces. Sie bekommt dort eine neue Nummer (alte Links laufen ins Leere); Kommentare, Anhänge, Beziehungen und Unteraufgaben ziehen mit, Labels nur des alten Projekts fallen weg. Sie erscheint im Layout des neuen Projekts – die Widgets gehören zum Projekt, nicht zur Aufgabe.
+- **In anderes Projekt verschieben…** bringt die Aufgabe in ein anderes Projekt des Workspaces. Sie bekommt dort eine neue Nummer (alte Links laufen ins Leere); Kommentare, Anhänge, Beziehungen und Unteraufgaben ziehen mit, Labels und Custom Felder nur des alten Projekts fallen weg. Sie erscheint im Layout des neuen Projekts – die Widgets gehören zum Projekt, nicht zur Aufgabe.
 - **Widgets & Layout ›**
   - **Alle Widgets einklappen** / **ausklappen** auf einen Klick.
   - **Ausgeblendete Widgets anzeigen** zeigt Widgets, die eine Regel unter **Anzeigen** gerade verbirgt (_Wenn vorhanden_, _Wenn leer_), gestrichelt umrandet und mit ihrer Regel – bis du sie wieder verbirgst.

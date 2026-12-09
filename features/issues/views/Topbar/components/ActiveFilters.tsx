@@ -10,13 +10,12 @@ import {
   isGroup,
   rulesIn,
 } from "@/features/issues/filters/filter";
-import { FILTER_ACCENT } from "../../../filters/filterAccent";
+import { filterAccent } from "../../../filters/filterAccent";
 import {
   type FilterLabelLookups,
   useFilterLabels,
 } from "../../../filters/filterLabels";
 import styles from "../topbar.module.scss";
-import type { FilterKey } from "../useTopbar";
 
 /** One rule in words — "is not" said by crossing it out. */
 function RuleText({
@@ -100,9 +99,9 @@ function GroupParts({
         className={styles.condChip}
         // The same outline as the field's own chip above.
         style={
-          node.field in FILTER_ACCENT
+          filterAccent(node.field)
             ? ({
-                "--filter-accent": FILTER_ACCENT[node.field as FilterKey],
+                "--filter-accent": filterAccent(node.field),
               } as React.CSSProperties)
             : undefined
         }

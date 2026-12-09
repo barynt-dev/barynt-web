@@ -12,6 +12,7 @@ sidebar:
 | --- | --- |
 | `barynt status` | Container, Version und Zustand |
 | `barynt upgrade` | Die neueste Version (oder `--version`), vorher mit Backup |
+| `barynt channel [stable\|beta]` | Zeigt oder wechselt den Update-Kanal — `beta` installiert auch Betas |
 | `barynt backup` | Datenbank, hochgeladene Dateien und `.env` in einem Archiv |
 | `barynt restore <archive>` | Die Daten durch ein Backup ersetzen |
 | `barynt logs [service]` | Den Logs von app, postgres, caddy … folgen |
@@ -31,26 +32,32 @@ Die App spielt Datenbank-Migrationen beim Start selbst ein. Mit `--no-backup` ü
 
 ## Eine Beta testen
 
-Eine Beta ist eine Version vor ihrem Release, zum Ausprobieren, was kommt. Sie ist ein eigenes Image, `ghcr.io/barynt-dev/barynt-beta` — mit ihrer Version als Tag (`1.1.0-beta.1`) und `beta` für die neueste —, und mischt sich so nie mit Releases oder `latest`.
+Eine Beta ist eine Version vor ihrem Release (`1.1.0-beta.1`), zum Ausprobieren, was kommt. Sie läuft auf einem eigenen Image, `ghcr.io/barynt-dev/barynt-beta`, und mischt sich so nie mit Releases oder `latest`. Eine Installation folgt einem von zwei **Kanälen**:
+
+- `stable` (Standard): `barynt upgrade` installiert nur Releases.
+- `beta`: `barynt upgrade` installiert die neueste Beta **oder** das neueste Release, je nachdem, was neuer ist. Ist das Release da, auf das eine Beta zuläuft, landest du darauf.
 
 ```bash
-barynt backup
-barynt config BARYNT_IMAGE=ghcr.io/barynt-dev/barynt-beta BARYNT_VERSION=1.1.0-beta.1
+barynt channel beta      # wechseln, danach bietet es gleich das Upgrade an
+barynt upgrade --beta    # dasselbe in einem Schritt
+barynt channel           # zeigt den aktuellen Kanal
 ```
 
-`barynt config` lädt das Image und startet neu. Für die nächste Beta setzt du ihre Version genauso.
+Das Upgrade macht zuerst ein Backup und stellt dann das Image selbst um. Der Kanal bleibt in der `.env` (`BARYNT_CHANNEL`), und der Update-Hinweis in der App folgt ihm — auf `beta` meldet er auch neue Betas. Auch eine neue Installation kann gleich mit Betas starten: `sh install.sh --beta`.
 
 > [!WARNING]
-> Teste eine Beta auf einer Kopie, nicht auf der Installation, mit der dein Team arbeitet. Datenbank-Migrationen gehen nur vorwärts: Zurück von einer Beta heißt, das Backup von vorher wiederherzustellen.
+> Teste eine Beta auf einer Kopie, nicht auf der Installation, mit der dein Team arbeitet. Betas können Fehler haben, und Datenbank-Migrationen gehen nur vorwärts: Zurück von einer Beta heißt, das Backup von vorher wiederherzustellen.
 
-Zurück zu den Releases:
+Zurück zu nur Releases:
 
 ```bash
-barynt config BARYNT_IMAGE=ghcr.io/barynt-dev/barynt BARYNT_VERSION={{version}}
-barynt restore <das Backup von vor der Beta>
+barynt channel stable
 ```
 
-`barynt upgrade` verlässt eine Beta nicht von selbst: Solange `BARYNT_IMAGE` auf das Beta-Image zeigt, stell zuerst das Image zurück.
+Ab dann wartet `barynt upgrade` auf das nächste Release über deiner Beta und ersetzt sie dann. Willst du sofort zurück auf das ältere Release, stell das Backup von vor der Beta wieder her (`barynt upgrade` hat es angelegt): `barynt restore <Archiv>`.
+
+> [!NOTE]
+> Kennt `barynt` den Befehl `channel` nicht, ist dein `barynt` älter als diese Seite — `barynt upgrade` bringt den neuen.
 
 Mit Helm setzt du `image.repository` auf `ghcr.io/barynt-dev/barynt-beta` und `image.tag` auf die Version der Beta.
 

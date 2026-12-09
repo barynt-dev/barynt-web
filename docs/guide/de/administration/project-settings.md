@@ -61,6 +61,10 @@ Ein ausgeschaltetes Feld verschwindet für alle von der Aufgabenseite, aus der L
 
 Wo ein Feld auf der Aufgabenseite steht, legst du im Layout der Aufgabe fest (**Anpassen** im Kopf einer Aufgabe). Dort lässt sich ein Feld auch direkt aus- und wieder einschalten, ohne diese Seite zu öffnen: in den Einstellungen seines Widgets bzw. unter **Widget hinzufügen**. Siehe [Aufgaben im Detail](../using-barynt/issues.md#die-seite-anordnen).
 
+## Custom Felder
+
+Die eigenen Custom Felder des Projekts, neben denen, die jedes Projekt aus dem Workspace bekommt (zur Orientierung aufgelistet; geändert werden sie in den Workspace-Einstellungen). Sie funktionieren gleich, siehe [Custom Felder](workspace.md#custom-felder). Unter **Felder** hat jedes Custom Feld, das hier gilt, einen eigenen Schalter, so kann das Projekt ein Workspace-Feld ausschalten, das es nicht braucht.
+
 ## Aktivität
 
 Ein Protokoll dessen, was in diesem Projekt passiert ist: angelegte und gelöschte Aufgaben, Status- und Zuständigkeitsänderungen, hinzugefügte und entfernte Mitglieder, Rollen- und Sichtbarkeitsänderungen. Es braucht die Berechtigung _Das Audit-Log ansehen_ im Projekt. Siehe [Audit-Log](audit.md).

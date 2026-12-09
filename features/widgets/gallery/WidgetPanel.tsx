@@ -37,6 +37,8 @@ export interface PanelItem {
   muted?: boolean;
   /** Its icon: a phone lists the widgets as rows, with it in front. */
   icon?: string;
+  /** Does this on a click instead of opening a detail ("Create …"). */
+  action?: () => void;
 }
 
 export interface PanelGroup {
@@ -328,7 +330,9 @@ export function WidgetPanel({
     : null;
 
   const openItem = (item: PanelItem) => {
-    if (!item.disabled) setSelected(item.id);
+    if (item.disabled) return;
+    if (item.action) item.action();
+    else setSelected(item.id);
   };
 
   const cards = () => [

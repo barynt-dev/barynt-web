@@ -4,12 +4,14 @@ import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Resizer } from "@/components/ui/layout/Resizer/Resizer";
+import { fieldsFor } from "@/features/custom-fields/format";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { FIELD_ICONS } from "@/features/issues/widgets/model/field-icons";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
 import { useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
 import styles from "../issueDetail.module.scss";
+import { IssueCustomFields } from "./IssueCustomFields";
 import { IssueLabels } from "./IssueLabels";
 import { IssueMeta } from "./IssueMeta";
 import { IssuePlanning } from "./IssuePlanning";
@@ -77,6 +79,8 @@ export function IssueSidebar({
     ["dueDate", "storyPoints", "estimateHours"] as const
   ).some((field) => visibleFields.has(field));
   const showLabels = visibleFields.has("labels");
+  const hasCustomFields =
+    fieldsFor(data.customFields, issue.project).length > 0;
 
   return (
     <>
@@ -119,6 +123,19 @@ export function IssueSidebar({
             />
 
             {showPlanning && <div className={styles.divider} />}
+
+            {hasCustomFields && (
+              <>
+                <IssueCustomFields
+                  issue={issue}
+                  data={data}
+                  layout="aside"
+                  onPatch={onPatch}
+                />
+
+                <div className={styles.divider} />
+              </>
+            )}
 
             {showLabels && (
               <>

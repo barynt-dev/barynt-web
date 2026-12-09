@@ -1,8 +1,10 @@
 "use client";
 
+import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { useModal } from "@/lib/context";
+import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { markReleaseSeen } from "../actions";
 import { ReleaseNotesModal } from "./ReleaseNotesModal";
 
@@ -17,9 +19,10 @@ interface ReleaseNotesLineProps {
 }
 
 /**
- * The "Release Notes" link in the footer under the user card: a click opens
+ * The release notes button (an icon) in the footer under the user card: a click opens
  * the release notes. After an update the window opens by itself the first time the app is
- * loaded, and not again — opening it, either way, marks the running version as
+ * loaded (only for an update with news, and only while the person's
+ * setting allows it), and not again — opening it, either way, marks the running version as
  * seen (`markReleaseSeen`, a cookie).
  */
 export function ReleaseNotesLine({
@@ -31,6 +34,7 @@ export function ReleaseNotesLine({
 }: ReleaseNotesLineProps) {
   const t = useTranslations("releases");
   const { openModal } = useModal();
+  const { releaseNotesAutoOpen } = usePreferences();
   const opened = useRef(false);
 
   const open = () => {
@@ -40,6 +44,7 @@ export function ReleaseNotesLine({
           versions={versions}
           current={version}
           githubUrl={githubUrl}
+          autoOpen={releaseNotesAutoOpen}
           close={close}
         />
       ),
@@ -64,8 +69,9 @@ export function ReleaseNotesLine({
       className={className}
       onClick={open}
       title={t("open")}
+      aria-label={t("open")}
     >
-      {t("title")}
+      <Icon icon="lucide:scroll-text" height={14} aria-hidden="true" />
     </button>
   );
 }
