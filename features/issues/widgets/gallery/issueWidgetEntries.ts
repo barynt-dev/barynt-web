@@ -16,7 +16,6 @@ import {
   isIssueLayoutFieldVisible,
   issueBaseField,
   issueLayoutFieldKind,
-  issueLayoutFieldMessage,
   issueProjectField,
   issueWidgetSizes,
   nextIssueCustomField,
@@ -29,8 +28,11 @@ import {
   ISSUE_RETIRED_KINDS,
   isIssueAddedField,
   issueAddedKind,
+  issueCustomFieldWidget,
 } from "@/features/issues/widgets/model/issue-widgets";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
+import type { FieldDefinition } from "@/lib/custom-fields";
+import { issueFieldName } from "../model/field-names";
 
 /** What has to be put together before it can be added. */
 export const COMPOSED = {
@@ -71,6 +73,8 @@ export interface Entry {
 export function issueGroupWidgetChoices(
   layout: IssueLayout,
   visibleFields: Set<DetailFieldKey>,
+  /** The workspace's: each one is a property of its own. */
+  customFields: readonly FieldDefinition[] = [],
 ): IssueLayoutField[] {
   const present = new Set(
     layout.fields.flatMap(({ field }) =>
@@ -90,6 +94,7 @@ export function issueGroupWidgetChoices(
     ...new Set([
       ...DEFAULT_ISSUE_FIELDS,
       ...layout.fields.map(({ field }) => field),
+      ...customFields.map(({ id }) => issueCustomFieldWidget(id)),
       ...fresh,
     ]),
   ].filter(
@@ -105,12 +110,15 @@ export function issueWidgetEntries(
   layout: IssueLayout,
   visibleFields: Set<DetailFieldKey>,
   t: ReturnType<typeof useTranslations<never>>,
+  /** The workspace's: the project's own and shared ones are properties. */
+  customFields: readonly FieldDefinition[] = [],
 ): Entry[] {
   const visible = (field: IssueLayoutField) =>
     isIssueLayoutFieldVisible(field, visibleFields);
   const builtin = DEFAULT_ISSUE_FIELDS.filter(visible);
   const present = new Set(layout.fields.map(({ field }) => field));
-  const name = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
+  const name = (field: IssueLayoutField) =>
+    issueFieldName(t, field, customFields);
 
   const widget = (
     id: string,
@@ -218,6 +226,22 @@ export function issueWidgetEntries(
       .map((field) =>
         again(field, "properties", t("issueWidgets.hint_property")),
       ),
+    // A custom field shows once; taken off, it can come back.
+    ...customFields.flatMap((custom): Entry[] => {
+      const field = issueCustomFieldWidget(custom.id);
+      if (!visible(field)) return [];
+      return [
+        {
+          ...widget(field, "properties", field, {
+            icon: issueFieldIcon(field, customFields),
+            name: custom.name,
+            hint: custom.description || t("issueWidgets.hint_customField"),
+            taken: present.has(field),
+          }),
+          count: present.has(field) ? 1 : 0,
+        },
+      ];
+    }),
     ...switchedOff("properties"),
     // Every content of the issue, taken out or not.
     ...builtin

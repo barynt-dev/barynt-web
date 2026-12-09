@@ -18,12 +18,6 @@ const addedWidgets = {
   people: { icon: "lucide:users", source: "issue" },
   watchers: { icon: "lucide:eye", source: "issue" },
   family: { icon: "lucide:git-fork", source: "issue", wide: true },
-  // The custom fields that apply to the issue's project, to read and edit.
-  customFields: {
-    icon: "lucide:text-cursor-input",
-    source: "issue",
-    wide: true,
-  },
   notice: {
     icon: "lucide:message-square-warning",
     source: "custom",
@@ -48,6 +42,28 @@ export type IssueCustomKind = KindsFrom<"custom">;
 export type IssueCustomField = `${IssueCustomKind}-${number}`;
 export type IssueInsightField = IssueInsight | `${IssueInsight}-${number}`;
 export type IssueAddedField = IssueInsightField | IssueCustomField;
+
+/** A custom field of the workspace or project as a widget of its own: a
+ *  property like the status, named `cf:<fieldId>` as filters and boards
+ *  name it. It shows once per layout, never numbered. */
+export type IssueCustomFieldWidget = `cf:${string}`;
+/** The most custom fields a layout holds. */
+export const ISSUE_CUSTOM_FIELD_WIDGET_MAX = 200;
+
+export function isIssueCustomFieldWidget(
+  field: string,
+): field is IssueCustomFieldWidget {
+  return /^cf:[A-Za-z0-9_-]{1,100}$/.test(field);
+}
+
+export function issueCustomFieldWidget(id: string): IssueCustomFieldWidget {
+  return `cf:${id}`;
+}
+
+/** The field a widget shows: `cf_123` for `cf:cf_123`. */
+export function issueCustomFieldId(field: IssueCustomFieldWidget): string {
+  return field.slice(3);
+}
 
 export const ISSUE_ADDED_WIDGETS: Readonly<
   Record<AddedKind, IssueWidgetDefinition>
@@ -282,11 +298,15 @@ export const ISSUE_SINGLE_VALUE_FIELDS = [
 ] as const;
 export type IssueSingleValueField = (typeof ISSUE_SINGLE_VALUE_FIELDS)[number];
 
+/** A custom field holds one value too — several choices count as one. */
 export function isIssueSingleValueField(
   field: string,
-): field is IssueSingleValueField {
-  return (ISSUE_SINGLE_VALUE_FIELDS as readonly string[]).includes(
-    field.replace(/-([2-9]|[1-9]\d)$/, ""),
+): field is IssueSingleValueField | IssueCustomFieldWidget {
+  return (
+    isIssueCustomFieldWidget(field) ||
+    (ISSUE_SINGLE_VALUE_FIELDS as readonly string[]).includes(
+      field.replace(/-([2-9]|[1-9]\d)$/, ""),
+    )
   );
 }
 

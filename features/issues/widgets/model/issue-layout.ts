@@ -14,15 +14,19 @@ import { ISSUE_GROUP_ICONS, type IssueGroupIcon } from "./field-icons";
 import {
   cleanIssueWidgetConfig,
   ISSUE_ADDED_WIDGETS,
+  ISSUE_CUSTOM_FIELD_WIDGET_MAX,
   ISSUE_CUSTOM_KINDS,
   ISSUE_CUSTOM_MAX,
   ISSUE_INSIGHTS,
   type IssueAddedField,
+  type IssueCustomFieldWidget,
   type IssueCustomKind,
   type IssueInsight,
   type IssueWidgetConfig,
   isIssueAddedField,
+  isIssueCustomFieldWidget,
   issueAddedKind,
+  issueCustomFieldWidget,
   issueCustomKind,
   issueWidgetConfigSchema,
 } from "./issue-widgets";
@@ -80,7 +84,8 @@ export type IssueLayoutField =
   | IssueBuiltinField
   | IssueNumberedField
   | IssueDividerField
-  | IssueAddedField;
+  | IssueAddedField
+  | IssueCustomFieldWidget;
 
 /** What a field stands for: `description` for `description-2`; anything else
  *  is its own. */
@@ -105,6 +110,7 @@ function isIssueLayoutField(value: unknown): value is IssueLayoutField {
     typeof value === "string" &&
     (isIssueDivider(value) ||
       isIssueAddedField(value) ||
+      isIssueCustomFieldWidget(value) ||
       ISSUE_LAYOUT_FIELDS.some((field) => field === issueBaseField(value)))
   );
 }
@@ -113,6 +119,7 @@ function isIssueLayoutField(value: unknown): value is IssueLayoutField {
 const ISSUE_FIELD_LIMIT =
   ISSUE_LAYOUT_FIELDS.length * ISSUE_CUSTOM_MAX +
   (ISSUE_INSIGHTS.length + ISSUE_CUSTOM_KINDS.length) * ISSUE_CUSTOM_MAX +
+  ISSUE_CUSTOM_FIELD_WIDGET_MAX +
   ISSUE_DIVIDER_MAX;
 
 /**
@@ -140,6 +147,7 @@ export function issueLayoutFieldKind(
   field: IssueLayoutField,
 ): IssueLayoutFieldKind {
   if (isIssueDivider(field)) return "structure";
+  if (isIssueCustomFieldWidget(field)) return "property";
   return (ISSUE_LAYOUT_PROPERTY_FIELDS as readonly string[]).includes(
     issueBaseField(field),
   )
@@ -442,7 +450,12 @@ export type IssuePropertyGroupOrientation =
 /** How a group lines its properties up, beyond its orientation. */
 /** Names the standard layouts give their groups: shown in the language
  *  of whoever looks, unlike a title typed in (`IssuePropertyGroupLayout`). */
-export const ISSUE_GROUP_TITLE_KEYS = ["planning", "details"] as const;
+export const ISSUE_GROUP_TITLE_KEYS = [
+  "planning",
+  "details",
+  // Where new custom fields join (`withIssueCustomFields`).
+  "customFields",
+] as const;
 export type IssueGroupTitleKey = (typeof ISSUE_GROUP_TITLE_KEYS)[number];
 
 export type IssuePropertyGroupLayout = {
@@ -520,17 +533,29 @@ export type IssueLayoutTab =
   | `tab:${IssueLayoutField}:${number}`;
 export type IssueLayoutRegion = "main" | "sidebar" | IssueLayoutTab;
 
+/** A tab's field and number: `tab:<field>` or `tab:<field>:<n>`. A custom
+ *  field's widget has a colon of its own (`tab:cf:abc:2`). */
+function parseTabId(
+  value: string,
+): { field: IssueLayoutField; number?: string } | undefined {
+  if (!value.startsWith("tab:")) return;
+  const rest = value.slice(4);
+  if (isIssueLayoutField(rest)) return { field: rest };
+  const match = /^(.+):([1-9]\d?)$/.exec(rest);
+  if (match && isIssueLayoutField(match[1]))
+    return { field: match[1], number: match[2] };
+}
+
 function isTabId(value: unknown): value is IssueLayoutTab {
   if (typeof value !== "string") return false;
   if (isDiscussionField(value)) return true;
-  const [prefix, field, suffix, ...rest] = value.split(":");
-  return (
-    prefix === "tab" &&
-    rest.length === 0 &&
-    isIssueLayoutField(field) &&
-    !isIssueDivider(field) &&
-    (suffix === undefined || /^[1-9]\d?$/.test(suffix))
-  );
+  const parsed = parseTabId(value);
+  return !!parsed && !isIssueDivider(parsed.field);
+}
+
+/** The number that tells a second tab of a field from the first. */
+export function issueLayoutTabNumber(tab: IssueLayoutTab): string | undefined {
+  return parseTabId(tab)?.number;
 }
 
 export function isIssueLayoutRegion(
@@ -574,6 +599,10 @@ export function removeIssueLayoutField(
     fields: layout.fields.filter((each) => each.field !== field),
     ...(isDiscussionField(field) && {
       noDiscussion: [...new Set([...(layout.noDiscussion ?? []), field])],
+    }),
+    // Else it would join its group again on the next load.
+    ...(isIssueCustomFieldWidget(field) && {
+      noCustomFields: [...new Set([...(layout.noCustomFields ?? []), field])],
     }),
   };
   return source && source.id !== "discussion"
@@ -656,8 +685,8 @@ export function setIssueLayoutTabIcon(
 
 /** The field a tab is named after. */
 export function issueLayoutTabField(tab: IssueLayoutTab): IssueLayoutField {
-  const [, field] = tab.split(":");
-  if (isIssueLayoutField(field)) return field;
+  const field = parseTabId(tab)?.field;
+  if (field) return field;
   return tab === "activity" ? "activity" : "comments";
 }
 
@@ -745,6 +774,7 @@ function liveTabIcons(
  */
 function splitIssueDetails(input: unknown): unknown {
   if (!input || typeof input !== "object" || !("fields" in input)) return input;
+  input = withoutCustomFieldsWidget(input);
   // A tab that held the widget is the first of them now, wherever the tab
   // is named: order, groups, names, looks, symbols.
   const raw = JSON.stringify(input).includes('"tab:details')
@@ -770,6 +800,25 @@ function splitIssueDetails(input: unknown): unknown {
     ...raw,
     fields: [...fields.slice(0, index), ...split, ...fields.slice(index + 1)],
   };
+}
+
+/**
+ * Layouts saved while the custom fields were one widget, "customFields",
+ * before each became a widget of its own: without it — the fields come
+ * back on their own, in their group (`withIssueCustomFields`).
+ */
+function withoutCustomFieldsWidget(input: object): object {
+  const { fields } = input as { fields: unknown };
+  if (!Array.isArray(fields)) return input;
+  const legacy = (entry: unknown) =>
+    !!entry &&
+    typeof entry === "object" &&
+    "field" in entry &&
+    typeof entry.field === "string" &&
+    /^customFields(-\d+)?$/.test(entry.field);
+  return fields.some(legacy)
+    ? { ...input, fields: fields.filter((entry) => !legacy(entry)) }
+    : input;
 }
 
 export const issueLayoutSchema = z.preprocess(
@@ -870,6 +919,16 @@ export const issueLayoutSchema = z.preprocess(
         .max(DISCUSSION_FIELDS.length)
         .optional()
         .catch(undefined),
+      noCustomFields: z
+        .array(
+          z.custom<IssueCustomFieldWidget>(
+            (value) =>
+              typeof value === "string" && isIssueCustomFieldWidget(value),
+          ),
+        )
+        .max(ISSUE_CUSTOM_FIELD_WIDGET_MAX)
+        .optional()
+        .catch(undefined),
     })
     .refine(
       ({ fields }) =>
@@ -885,6 +944,7 @@ export const issueLayoutSchema = z.preprocess(
         propertyGroups,
         tabLooks,
         noDiscussion,
+        noCustomFields,
       }): IssueLayout => {
         const all = [
           ...(!fields.some(({ field }) => field === "title")
@@ -913,6 +973,12 @@ export const issueLayoutSchema = z.preprocess(
               (field) => !fields.some((entry) => entry.field === field),
             );
             return gone.length ? { noDiscussion: gone } : {};
+          })(),
+          ...(() => {
+            const gone = [...new Set(noCustomFields)].filter(
+              (field) => !fields.some((entry) => entry.field === field),
+            );
+            return gone.length ? { noCustomFields: gone } : {};
           })(),
           ...(tabLooks && {
             tabLooks: Object.fromEntries(
@@ -967,6 +1033,9 @@ export type IssueLayout = {
   /** Comments and activity the layout has taken away; every other layout
    *  has them. */
   noDiscussion?: DiscussionField[];
+  /** Custom fields the layout has taken away: they don't join their group
+   *  again (`withIssueCustomFields`). */
+  noCustomFields?: IssueCustomFieldWidget[];
 };
 
 /** The issue's own fields in their standard order — what the widget
@@ -1148,10 +1217,6 @@ export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
         view: "card",
         chipSize: "large",
       },
-      region: "sidebar",
-    },
-    {
-      field: "customFields",
       region: "sidebar",
     },
     {
@@ -1366,10 +1431,6 @@ export const DEFAULT_COMPACT_ISSUE_LAYOUT: IssueLayout = {
       region: "main",
     },
     {
-      field: "customFields",
-      region: "main",
-    },
-    {
       field: "comments",
       region: "comments",
     },
@@ -1462,8 +1523,11 @@ const INSIGHT_NEEDS: Partial<
 
 export function isIssueLayoutFieldVisible(
   field: IssueLayoutField,
-  visibleFields: ReadonlySet<DetailFieldKey>,
+  /** The project's fields, its custom ones as `cf:<id>` among them. */
+  visibleFields: ReadonlySet<string>,
 ): boolean {
+  // Another project's field, or one this project switched off.
+  if (isIssueCustomFieldWidget(field)) return visibleFields.has(field);
   if (isIssueAddedField(field)) {
     const needs = INSIGHT_NEEDS[issueAddedKind(field)];
     return !needs || visibleFields.has(needs);
@@ -1488,14 +1552,22 @@ export function isIssueLayoutFieldVisible(
 export function issueProjectField(
   field: IssueLayoutField,
 ): DetailFieldKey | undefined {
-  if (isIssueAddedField(field) || isIssueDivider(field)) return;
+  if (
+    isIssueAddedField(field) ||
+    isIssueDivider(field) ||
+    isIssueCustomFieldWidget(field)
+  )
+    return;
   const base = issueBaseField(field);
   const key = base === "subIssues" ? "relations" : base;
   return CONFIGURABLE_DETAIL_FIELDS.find((each) => each.key === key)?.key;
 }
 
+/** A custom field's name is its own: this is only what stands in for it
+ *  (`issueFieldName`). */
 export function issueLayoutFieldMessage(field: IssueLayoutField) {
   if (isIssueDivider(field)) return "issueLayout.divider" as const;
+  if (isIssueCustomFieldWidget(field)) return "customFields.title" as const;
   if (isIssueAddedField(field))
     return `issueWidgets.name_${issueAddedKind(field)}` as const;
   const base = issueBaseField(field) as IssueBuiltinField;
@@ -1897,7 +1969,11 @@ function placeRestoredField(
     ? saved
     : DEFAULT_ISSUE_LAYOUT;
   const original = reference.fields.find((entry) => entry.field === field);
-  if (!original) return layout;
+  // A custom field with no place of its own joins the others.
+  if (!original)
+    return isIssueCustomFieldWidget(field)
+      ? joinIssueCustomFieldGroup(layout, [field])
+      : layout;
 
   const neighbors = reference.fields.filter(
     (entry) => entry.region === original.region,
@@ -2098,9 +2174,10 @@ export function addIssuePropertyToGroup(
   const members = issuePropertyGroupMembers(layout, id);
   const last = members.at(-1);
   if (!last || members.some((entry) => entry.field === added)) return layout;
-  const elsewhere = layout.fields.some(
-    (entry) => entry.field === added && entry.group !== id,
-  );
+  // A custom field shows once: it moves over instead.
+  const elsewhere =
+    !isIssueCustomFieldWidget(added) &&
+    layout.fields.some((entry) => entry.field === added && entry.group !== id);
   const copied = elsewhere
     ? copyIssueLayoutFields(layout, [added])
     : { layout, fields: [added] };
@@ -2432,8 +2509,10 @@ export function copyIssueLayoutFields(
   const placed: IssueLayoutField[] = [];
   for (const field of fields) {
     const entry = next.fields.find((other) => other.field === field);
+    // A custom field shows once.
     const copy =
       entry &&
+      !isIssueCustomFieldWidget(field) &&
       (isIssueAddedField(field)
         ? nextIssueCustomField(next, issueAddedKind(field))
         : nextIssueCustomField(
@@ -2566,4 +2645,114 @@ export function addIssueWidget(
   return layout.fields.some((entry) => entry.field === field)
     ? layout
     : { ...layout, fields: [...layout.fields, { field, region: "main" }] };
+}
+
+/** The group custom fields join: the one with their standard name. */
+function issueCustomFieldGroup(layout: IssueLayout) {
+  return Object.entries(layout.propertyGroups ?? {}).find(
+    ([id, group]) =>
+      group.titleKey === "customFields" &&
+      layout.fields.some((entry) => entry.group === id),
+  )?.[0];
+}
+
+/**
+ * Puts custom fields into their group, as its last members. Without one
+ * the group starts as a card — right after the planning group, or else
+ * after the last property.
+ */
+function joinIssueCustomFieldGroup(
+  layout: IssueLayout,
+  added: readonly IssueCustomFieldWidget[],
+): IssueLayout {
+  const fields = added.filter(
+    (field) => !layout.fields.some((entry) => entry.field === field),
+  );
+  if (!fields.length) return layout;
+  const existing = issueCustomFieldGroup(layout);
+  if (existing) {
+    const last = issuePropertyGroupMembers(layout, existing).at(-1);
+    if (last) {
+      const next = [...layout.fields];
+      next.splice(
+        next.indexOf(last) + 1,
+        0,
+        ...fields.map((field) => ({
+          field,
+          region: last.region,
+          group: existing,
+        })),
+      );
+      return normalizeIssuePropertyGroups({ ...layout, fields: next });
+    }
+  }
+  const planningId = Object.entries(layout.propertyGroups ?? {}).find(
+    ([id, group]) =>
+      group.titleKey === "planning" &&
+      layout.fields.some((entry) => entry.group === id),
+  )?.[0];
+  const anchor = planningId
+    ? issuePropertyGroupMembers(layout, planningId).at(-1)
+    : layout.fields.findLast(
+        ({ field, region }) =>
+          issueLayoutFieldKind(field) === "property" &&
+          !isIssueLayoutTab(region),
+      );
+  const region: IssueLayoutRegion =
+    anchor?.region ??
+    (layout.fields.some((entry) => entry.region === "sidebar")
+      ? "sidebar"
+      : "main");
+  const id = nextIssuePropertyGroupId(layout);
+  const next = [...layout.fields];
+  next.splice(
+    anchor ? next.indexOf(anchor) + 1 : next.length,
+    0,
+    ...fields.map((field) => ({ field, region, group: id })),
+  );
+  return normalizeIssuePropertyGroups({
+    ...layout,
+    fields: next,
+    propertyGroups: {
+      ...layout.propertyGroups,
+      // A card in the standard colours: the symbol in its tile, the
+      // fields' names and symbols plain.
+      [id]: cleanGroup({
+        orientation: region === "sidebar" ? "vertical" : "horizontal",
+        view: "card",
+        titleKey: "customFields",
+        icon: "lucide:text-cursor-input",
+      }),
+    },
+  });
+}
+
+/**
+ * A layout with the workspace's custom fields (`fieldIds`): a field that
+ * is new joins the "Custom fields" group, one that is gone leaves. A field
+ * taken off the layout stays off (`noCustomFields`). Which of them an issue
+ * shows is up to its project (`isIssueLayoutFieldVisible`).
+ */
+export function withIssueCustomFields(
+  layout: IssueLayout,
+  fieldIds: readonly string[],
+): IssueLayout {
+  const known = new Set(fieldIds.map(issueCustomFieldWidget));
+  const kept = layout.fields.filter(
+    ({ field }) => !isIssueCustomFieldWidget(field) || known.has(field),
+  );
+  let next =
+    kept.length === layout.fields.length
+      ? layout
+      : normalizeIssuePropertyGroups({ ...layout, fields: kept });
+  const skipped = layout.noCustomFields?.filter((field) => known.has(field));
+  if (skipped && skipped.length !== layout.noCustomFields?.length) {
+    const { noCustomFields: _, ...rest } = next;
+    next = skipped.length ? { ...rest, noCustomFields: skipped } : rest;
+  }
+  const missing = [...known].filter(
+    (field) =>
+      !kept.some((entry) => entry.field === field) && !skipped?.includes(field),
+  );
+  return missing.length ? joinIssueCustomFieldGroup(next, missing) : next;
 }

@@ -13,6 +13,7 @@ import { defaultIssueRowView } from "@/features/issues/widgets/model/issue-widge
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import {
   type PanelDrag,
+  type PanelItem,
   WidgetPanel,
 } from "@/features/widgets/gallery/WidgetPanel";
 import type { IssueDetail } from "@/types";
@@ -22,6 +23,9 @@ import { IssueWidgetPreview } from "./IssueWidgetPreview";
 import { GROUPS, issueWidgetEntries } from "./issueWidgetEntries";
 import styles from "./issueWidgetPanel.module.scss";
 import { sampleIssue } from "./sampleIssue";
+
+/** The card that makes a custom field instead of adding a widget. */
+const CREATE_CUSTOM_FIELD = "createCustomField";
 
 interface Props {
   open: boolean;
@@ -48,6 +52,8 @@ interface Props {
   /** Switching a field the project has off back on; unset without the
    *  right to. */
   switchFieldOn?: (field: DetailFieldKey) => Promise<boolean>;
+  /** Opens the window for a new custom field; unset without the right. */
+  createCustomField?: () => void;
 }
 
 /**
@@ -68,6 +74,7 @@ export function IssueWidgetPanel({
   onDragOut,
   onLeaveDetail,
   switchFieldOn,
+  createCustomField,
 }: Props) {
   const t = useTranslations();
   const [sample] = useState(() =>
@@ -77,7 +84,12 @@ export function IssueWidgetPanel({
       ([0, 1, 2, 3, 4, 5] as const).map((i) => t(`widgets.sampleTitle_${i}`)),
     ),
   );
-  const entries = issueWidgetEntries(layout, visibleFields, t);
+  const entries = issueWidgetEntries(
+    layout,
+    visibleFields,
+    t,
+    data.customFields,
+  );
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
 
   return (
@@ -90,22 +102,40 @@ export function IssueWidgetPanel({
         id,
         label: t(`issueWidgets.group_${id}`),
       }))}
-      items={entries.map((entry) => ({
-        id: entry.id,
-        name: entry.name,
-        hint: entry.hint,
-        group: entry.group,
-        disabled: entry.taken,
-        // Off in the project: there, greyed, to be switched on.
-        muted: !!entry.off,
-        icon: entry.icon,
-        // How often it is in the layout already.
-        note: entry.off
-          ? t("issueWidgets.offNote")
-          : entry.count
-            ? `${entry.count}×`
-            : undefined,
-      }))}
+      items={entries
+        .map(
+          (entry): PanelItem => ({
+            id: entry.id,
+            name: entry.name,
+            hint: entry.hint,
+            group: entry.group,
+            disabled: entry.taken,
+            // Off in the project: there, greyed, to be switched on.
+            muted: !!entry.off,
+            icon: entry.icon,
+            // How often it is in the layout already.
+            note: entry.off
+              ? t("issueWidgets.offNote")
+              : entry.count
+                ? `${entry.count}×`
+                : undefined,
+          }),
+        )
+        .concat(
+          // A field of one's own, defined right here; it joins the page.
+          createCustomField
+            ? [
+                {
+                  id: CREATE_CUSTOM_FIELD,
+                  name: t("issueWidgets.createCustomField"),
+                  hint: t("issueWidgets.hint_createCustomField"),
+                  group: "properties",
+                  icon: "lucide:circle-plus",
+                  action: createCustomField,
+                },
+              ]
+            : [],
+        )}
       renderThumb={(item) => {
         const entry = byId.get(item.id);
         const field = entry?.field;

@@ -11,7 +11,6 @@ import {
   isIssueDivider,
   issueBaseField,
   issueLayoutFieldKind,
-  issueLayoutFieldMessage,
 } from "@/features/issues/widgets/model/issue-layout";
 import {
   hasOwnIssueCard,
@@ -21,9 +20,11 @@ import {
   type IssueWidgetConfig,
   isIssueAddedField,
   isIssueCardWidget,
+  isIssueCustomFieldWidget,
   isIssueRowWidget,
   isIssueSingleValueField,
   issueAddedKind,
+  issueCustomFieldId,
   issueListStyle,
 } from "@/features/issues/widgets/model/issue-widgets";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
@@ -32,6 +33,7 @@ import appearanceStyles from "@/features/widgets/appearance.module.scss";
 import { ShortcutsPausedContext } from "@/lib/shortcuts/useShortcut";
 import type { IssueDetail } from "@/types";
 import { IssueAttachments } from "../../detail/components/IssueAttachments";
+import { IssueCustomFields } from "../../detail/components/IssueCustomFields";
 import { IssueDescription } from "../../detail/components/IssueDescription";
 import { IssueLabels } from "../../detail/components/IssueLabels";
 import { IssueMeta } from "../../detail/components/IssueMeta";
@@ -42,6 +44,7 @@ import {
   RelationCard,
 } from "../../detail/components/IssueRelations";
 import issueStyles from "../../detail/issueDetail.module.scss";
+import { issueFieldName } from "../model/field-names";
 import { IssueExtraWidget, issueWidgetViews } from "../tiles/IssueExtraWidget";
 import { IssuePropertyCard } from "../tiles/IssuePropertyCard";
 
@@ -104,7 +107,7 @@ export function IssueWidgetPreview({
 }: Props) {
   const t = useTranslations();
   const widgetText = useTranslations("issueWidgets");
-  const name = t(issueLayoutFieldMessage(field));
+  const name = issueFieldName(t, field, data.customFields);
   const property = issueLayoutFieldKind(field) === "property";
   const divider = isIssueDivider(field);
   const ownHead = field === "subIssues" || field === "relations";
@@ -129,6 +132,17 @@ export function IssueWidgetPreview({
         </div>
       );
     if (isIssueAddedField(field)) return added();
+    // The open issue's value: the field is the project's.
+    if (isIssueCustomFieldWidget(field))
+      return (
+        <IssueCustomFields
+          issue={issue}
+          data={data}
+          layout="aside"
+          only={issueCustomFieldId(field)}
+          onPatch={nothing}
+        />
+      );
     const base = issueBaseField(field);
     switch (base) {
       case "description":
@@ -280,7 +294,7 @@ export function IssueWidgetPreview({
     >
       {!divider && !ownHead && !inTab && !bare && (
         <header className={issueStyles.issueWidgetHead}>
-          <Icon icon={issueFieldIcon(field)} width={13} />
+          <Icon icon={issueFieldIcon(field, data.customFields)} width={13} />
           <span>{title || name}</span>
         </header>
       )}
@@ -299,7 +313,7 @@ export function IssueWidgetPreview({
           ) : plainCard ? (
             <RelationCard
               tone="widget"
-              icon={issueFieldIcon(field)}
+              icon={issueFieldIcon(field, data.customFields)}
               title={title || name}
             >
               <div className={issueStyles.widgetCardBody}>{body()}</div>

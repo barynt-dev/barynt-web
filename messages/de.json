@@ -611,7 +611,6 @@
     "name_watchers": "Beobachter",
     "name_parent": "Übergeordnet",
     "name_family": "Aufgabenfamilie",
-    "name_customFields": "Custom Felder",
     "name_note": "Notiz",
     "name_issues": "Aufgabenliste",
     "name_links": "Links",
@@ -625,7 +624,6 @@
     "hint_watchers": "Wer benachrichtigt wird – und selbst beobachten",
     "hint_parent": "Die Aufgabe, zu der diese gehört",
     "hint_family": "Elternaufgabe und Geschwister",
-    "hint_customFields": "Die Custom Felder des Projekts, zum Lesen und Ausfüllen",
     "hint_note": "Ein Text für alle Aufgaben, z. B. Definition of Done",
     "hint_issues": "Ähnliche offene Aufgaben",
     "hint_links": "Feste Adressen des Projekts",
@@ -691,6 +689,9 @@
     "group_hidden": "Ausgeblendet",
     "taken": "Bereits vorhanden",
     "hint_property": "Ein Wert dieser Aufgabe.",
+    "hint_customField": "Ein Custom Feld, zum Lesen und Ausfüllen.",
+    "createCustomField": "Custom Feld erstellen",
+    "hint_createCustomField": "Ein neues Feld anlegen; es erscheint gleich in der Gruppe „Custom Felder“.",
     "hint_content": "Ein Inhalt dieser Aufgabe.",
     "hint_hidden": "Gerade ausgeblendet – wieder anzeigen.",
     "sampleHeading": "Planung",
@@ -917,7 +918,6 @@
     "exampleBadge": "Beispiel",
     "exampleWhy_blockers": "Erscheint nur, wenn diese Aufgabe blockiert ist oder andere blockiert.",
     "exampleWhy_parent": "Erscheint nur bei Unteraufgaben.",
-    "exampleWhy_customFields": "Erscheint, sobald das Projekt Custom Felder hat.",
     "exampleWhy_links": "Noch keine Links – anklicken und welche eintragen.",
     "exampleWhy_progress": "Erscheint nur mit Unteraufgaben.",
     "exampleWhy_countdown": "Erscheint nur mit Fälligkeitsdatum.",
@@ -1208,7 +1208,8 @@
     "fieldOffConfirmLabel": "Ausschalten",
     "projectFields": "Alle Felder des Projekts",
     "groupTitle_planning": "Planung",
-    "groupTitle_details": "Details"
+    "groupTitle_details": "Details",
+    "groupTitle_customFields": "Custom Felder"
   },
   "issueActivity": {
     "filter": "Art der Änderung",

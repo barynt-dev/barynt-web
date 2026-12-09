@@ -61,7 +61,9 @@ You can use one, both or neither. There is no conversion between them.
 
 ### Custom fields
 
-If the workspace or project defines [custom fields](../administration/workspace.md#custom-fields), the **Custom fields** widget lists them with the issue's values. Click a value to set or change it. New issues can get them right away in the create dialog. The widget is part of the standard layouts; in a layout of your own add it under **Add widget**.
+If the workspace or project defines [custom fields](../administration/workspace.md#custom-fields), each of them is a widget of its own on the issue, like the status or the due date. Click a value to set or change it. New issues can get them right away in the create dialog.
+
+A new field joins the **Custom fields** group in every layout by itself, right after the **Planning** group. While customizing you treat each field like any other property: move it, put it into another group, show it as a **Card** (symbol, name and value on one line) and colour it. A field you remove stays off in that layout; **Add widget** lists every field under **Properties** to bring it back. Whoever may manage custom fields also finds **Create custom field** there: the new field belongs to the project (or, with the right for the workspace only, to the workspace) and shows in the group right away. **Switch off in the whole project** hides a field for the whole project, as on its [Fields](../administration/project-settings.md#custom-fields) page. Fields of another project don't show.
 
 ### Arranging the page
 

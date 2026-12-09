@@ -28,7 +28,6 @@ import {
   isIssueLayoutTab,
   issueBaseField,
   issueLayoutFieldKind,
-  issueLayoutFieldMessage,
   issueLayoutTabGroups,
   issueTabGroupDefaultIcons,
   issueWidgetColorParts,
@@ -67,6 +66,7 @@ import { projectSettingsPath } from "@/lib/nav";
 import type { IssueDetail } from "@/types";
 import issueStyles from "../../detail/issueDetail.module.scss";
 import type { IncomingIssueWidget } from "../edit/issueWidgetDrop";
+import { issueFieldName } from "../model/field-names";
 import {
   type GroupLookValue,
   IssueGroupLook,
@@ -227,7 +227,8 @@ export function IssueWidgetDetail({
   const visible = (field: IssueLayoutField) =>
     isIssueLayoutFieldVisible(field, visibleFields);
   const builtin = DEFAULT_ISSUE_FIELDS.filter(visible);
-  const name = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
+  const name = (field: IssueLayoutField) =>
+    issueFieldName(t, field, data.customFields);
 
   const { composed } = entry;
   const field = composed ? undefined : entry.field;
@@ -288,7 +289,7 @@ export function IssueWidgetDetail({
     : !entry.taken;
   const choices =
     composed === "group"
-      ? issueGroupWidgetChoices(layout, visibleFields)
+      ? issueGroupWidgetChoices(layout, visibleFields, data.customFields)
       : composed === "tabs"
         ? [
             ...new Set([
@@ -530,7 +531,10 @@ export function IssueWidgetDetail({
           {picked.map((member, index) => (
             <Tab key={member} active={index === 0}>
               {tabValue.icons === "shown" && (
-                <Icon icon={issueFieldIcon(member)} width={14} />
+                <Icon
+                  icon={issueFieldIcon(member, data.customFields)}
+                  width={14}
+                />
               )}
               {tabNames[member]?.trim() || name(member)}
             </Tab>
@@ -680,14 +684,14 @@ export function IssueWidgetDetail({
                 items={picked.map((member) => ({
                   field: member,
                   name: name(member),
-                  icon: issueFieldIcon(member),
+                  icon: issueFieldIcon(member, data.customFields),
                 }))}
                 addable={choices
                   .filter((choice) => !picked.includes(choice))
                   .map((choice) => ({
                     field: choice,
                     name: name(choice),
-                    icon: issueFieldIcon(choice),
+                    icon: issueFieldIcon(choice, data.customFields),
                   }))}
                 labels={{
                   add: t(`issueLayout.pickAdd_${composed}`),

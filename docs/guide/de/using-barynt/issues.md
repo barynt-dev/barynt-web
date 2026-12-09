@@ -61,7 +61,9 @@ Du kannst eines, beide oder keines nutzen. Zwischen ihnen wird nicht umgerechnet
 
 ### Custom Felder
 
-Legt der Workspace oder das Projekt [Custom Felder](../administration/workspace.md#custom-felder) an, listet das Widget **Custom Felder** sie mit den Werten der Aufgabe auf. Ein Klick auf einen Wert setzt oder ändert ihn. Neue Aufgaben bekommen sie schon im Anlegen-Dialog. Das Widget gehört zu den Standard-Layouts; in einem eigenen Layout fügst du es unter **Widget hinzufügen** hinzu.
+Legt der Workspace oder das Projekt [Custom Felder](../administration/workspace.md#custom-felder) an, ist jedes davon ein eigenes Widget auf der Aufgabe, wie der Status oder das Fälligkeitsdatum. Ein Klick auf einen Wert setzt oder ändert ihn. Neue Aufgaben bekommen sie schon im Anlegen-Dialog.
+
+Ein neues Feld kommt in jedem Layout von selbst in die Gruppe **Custom Felder**, direkt nach der Gruppe **Planung**. Beim Anpassen behandelst du jedes Feld wie jede andere Eigenschaft: verschieben, in eine andere Gruppe legen, als **Karte** zeigen (Symbol, Name und Wert in einer Zeile) und einfärben. Ein entferntes Feld bleibt in diesem Layout weg; **Widget hinzufügen** listet alle Felder unter **Eigenschaften**, um es zurückzuholen. Wer Custom Felder verwalten darf, findet dort auch **Custom Feld erstellen**: Das neue Feld gehört zum Projekt (oder, mit dem Recht nur für den Workspace, zum Workspace) und steht sofort in der Gruppe. **Im ganzen Projekt ausschalten** blendet ein Feld fürs ganze Projekt aus, wie auf seiner Seite [Felder](../administration/project-settings.md#custom-felder). Felder eines anderen Projekts erscheinen nicht.
 
 ### Die Seite anordnen
 

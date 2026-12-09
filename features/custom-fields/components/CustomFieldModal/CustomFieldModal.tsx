@@ -47,6 +47,8 @@ export interface CustomFieldModalProps {
   onDone: () => void;
   close: () => void;
   sheet?: boolean;
+  /** Beside the page, as a widget's settings open in the issue editor. */
+  panel?: boolean;
 }
 
 interface OptionDraft {
@@ -71,6 +73,7 @@ export function CustomFieldModal({
   onDone,
   close,
   sheet,
+  panel,
 }: CustomFieldModalProps) {
   const t = useTranslations();
   const [isPending, startTransition] = useTransition();
@@ -221,8 +224,8 @@ export function CustomFieldModal({
 
   return (
     <Modal
-      width={480}
-      variant={sheet ? "sheet" : "dialog"}
+      width={panel && !sheet ? 380 : 480}
+      variant={sheet ? "sheet" : panel ? "panel" : "dialog"}
       style={sheet ? swipe.style : undefined}
       {...(sheet ? swipe.handlers : {})}
     >

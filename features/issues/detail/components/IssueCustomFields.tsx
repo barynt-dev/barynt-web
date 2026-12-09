@@ -37,6 +37,8 @@ interface Props {
   data: IssueComposerData;
   layout: IssueDetailLayout;
   onPatch: (patch: IssuePatch) => void;
+  /** Just this field: a layout's widget shows one field each. */
+  only?: string;
 }
 
 function Row({
@@ -74,13 +76,21 @@ function Row({
  * the value against the field's definition and the person's right to edit
  * the issue.
  */
-export function IssueCustomFields({ issue, data, layout, onPatch }: Props) {
+export function IssueCustomFields({
+  issue,
+  data,
+  layout,
+  onPatch,
+  only,
+}: Props) {
   const t = useTranslations();
   const text = useFieldText();
   const confirm = useConfirm();
   const timeZone = useFieldTimeZone();
   const canEdit = issue.access.canEdit;
-  const fields = fieldsFor(data.customFields, issue.project);
+  const fields = fieldsFor(data.customFields, issue.project).filter(
+    (field) => only === undefined || field.id === only,
+  );
 
   if (fields.length === 0) return null;
 
@@ -417,42 +427,40 @@ export function IssueCustomFields({ issue, data, layout, onPatch }: Props) {
         icon={field.icon}
         hint={field.description}
       >
-        <span className={fieldStyles.linkRow}>
-          <InlinePicker width={260} stop trigger={trigger} title={field.name}>
-            {(close) => (
-              <ValuePopover<string>
-                initialValue={toInputString(field, value, timeZone)}
-                clearable={value !== null}
-                validate={(next) => {
-                  const problem = linkProblem(field, next);
-                  return problem ? t(`customFields.${problem}`) : null;
-                }}
-                onConfirm={(next) =>
-                  set(field, fromInputString(field, next, timeZone))
-                }
-                onClear={() => set(field, null)}
-                close={close}
-              >
-                {(pending, setPending) => (
-                  <Input
-                    variant={inputVariant(field)}
-                    step={inputStep(field)}
-                    iconRight={
-                      field.type === "NUMBER" && field.numberUnit ? (
-                        <span>{field.numberUnit}</span>
-                      ) : undefined
-                    }
-                    size="sm"
-                    value={pending}
-                    autoFocus
-                    aria-label={field.name}
-                    onChange={(e) => setPending(e.target.value)}
-                  />
-                )}
-              </ValuePopover>
-            )}
-          </InlinePicker>
-        </span>
+        <InlinePicker width={260} stop trigger={trigger} title={field.name}>
+          {(close) => (
+            <ValuePopover<string>
+              initialValue={toInputString(field, value, timeZone)}
+              clearable={value !== null}
+              validate={(next) => {
+                const problem = linkProblem(field, next);
+                return problem ? t(`customFields.${problem}`) : null;
+              }}
+              onConfirm={(next) =>
+                set(field, fromInputString(field, next, timeZone))
+              }
+              onClear={() => set(field, null)}
+              close={close}
+            >
+              {(pending, setPending) => (
+                <Input
+                  variant={inputVariant(field)}
+                  step={inputStep(field)}
+                  iconRight={
+                    field.type === "NUMBER" && field.numberUnit ? (
+                      <span>{field.numberUnit}</span>
+                    ) : undefined
+                  }
+                  size="sm"
+                  value={pending}
+                  autoFocus
+                  aria-label={field.name}
+                  onChange={(e) => setPending(e.target.value)}
+                />
+              )}
+            </ValuePopover>
+          )}
+        </InlinePicker>
       </Row>
     );
   };

@@ -34,12 +34,13 @@ import {
   FIELD_ICONS,
   issueFieldIcon,
 } from "@/features/issues/widgets/model/field-icons";
+import { issueTabFieldName } from "@/features/issues/widgets/model/field-names";
 import {
   DISCUSSION_FIELDS,
   type DiscussionField,
   type IssueLayoutTab,
   issueLayoutTabField,
-  issueLayoutTabMessage,
+  issueLayoutTabNumber,
 } from "@/features/issues/widgets/model/issue-layout";
 import type {
   IssueCommentReplies,
@@ -48,6 +49,7 @@ import type {
 } from "@/features/issues/widgets/model/issue-widgets";
 import type { AuditEntry } from "@/lib/audit/actions";
 import { useHasOpenModal } from "@/lib/context";
+import type { FieldDefinition } from "@/lib/custom-fields";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import { emptyDoc, isEmptyDoc } from "@/lib/richtext/doc";
@@ -784,6 +786,7 @@ export function IssueDiscussionTabs({
   iconOverrides,
   segmented = false,
   counts,
+  customFields,
 }: {
   tab: IssueLayoutTab;
   onSelect: (tab: IssueLayoutTab) => void;
@@ -814,15 +817,18 @@ export function IssueDiscussionTabs({
   segmented?: boolean;
   /** Behind a tab's name: how much it holds. */
   counts?: Partial<Record<IssueLayoutTab, string>>;
+  /** The workspace's, for a custom field's tab: its name and symbol. */
+  customFields?: readonly FieldDefinition[];
 }) {
   const t = useTranslations();
   const [renaming, setRenaming] = useState<IssueLayoutTab>();
   // The number only tells two tabs of the same name apart.
   const derived = (id: IssueLayoutTab) => {
-    const name = t(issueLayoutTabMessage(id));
-    const number = id.split(":")[2];
+    const name = issueTabFieldName(t, id, customFields);
+    const number = issueLayoutTabNumber(id);
     const twice = (tabs ?? DISCUSSION_FIELDS).some(
-      (other) => other !== id && t(issueLayoutTabMessage(other)) === name,
+      (other) =>
+        other !== id && issueTabFieldName(t, other, customFields) === name,
     );
     return number && twice ? `${name} (${number})` : name;
   };
@@ -844,7 +850,10 @@ export function IssueDiscussionTabs({
   const icon = (id: IssueLayoutTab) =>
     icons ? (
       <Icon
-        icon={iconOverrides?.[id] ?? issueFieldIcon(issueLayoutTabField(id))}
+        icon={
+          iconOverrides?.[id] ??
+          issueFieldIcon(issueLayoutTabField(id), customFields)
+        }
         width={15}
         aria-hidden="true"
       />

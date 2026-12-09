@@ -44,10 +44,8 @@ import {
   isProtectedIssueLayoutField,
   issueBaseField,
   issueLayoutFieldKind,
-  issueLayoutFieldMessage,
   issueLayoutTabField,
   issueLayoutTabGroups,
-  issueLayoutTabMessage,
   issueLayoutTabs,
   issueProjectField,
   issuePropertyGroupMembers,
@@ -84,10 +82,12 @@ import {
   hasOwnIssueCard,
   isIssueAddedField,
   isIssueCardWidget,
+  isIssueCustomFieldWidget,
   isIssueRowWidget,
   isIssueSingleValueField,
   issueAddedKind,
   issueCommentView,
+  issueCustomFieldId,
   issueInsightOf,
   issueListStyle,
 } from "@/features/issues/widgets/model/issue-widgets";
@@ -112,6 +112,7 @@ import {
   IssueCommentField,
   IssueDiscussionTabs,
 } from "../detail/components/IssueComments";
+import { IssueCustomFields } from "../detail/components/IssueCustomFields";
 import { IssueDescription } from "../detail/components/IssueDescription";
 import { IssueLabels } from "../detail/components/IssueLabels";
 import { IssueMeta } from "../detail/components/IssueMeta";
@@ -134,6 +135,7 @@ import {
   TAB_DROP_MARGIN,
 } from "./edit/issueWidgetDrop";
 import { issueGroupWidgetChoices } from "./gallery/issueWidgetEntries";
+import { issueFieldName, issueTabFieldName } from "./model/field-names";
 import type { TabsManager } from "./settings/IssueTabManager";
 import { IssueWidgetSettings } from "./settings/IssueWidgetSettings";
 import { IssueExtraWidget } from "./tiles/IssueExtraWidget";
@@ -269,11 +271,21 @@ export function CustomIssueBody({
           issue={issue}
           data={data}
           onRefresh={onRefresh}
-          onPatch={onPatch}
           examples={controls.editing && controls.examples}
         />
       );
     }
+    // One custom field, as a property row like the status.
+    if (isIssueCustomFieldWidget(key))
+      return (
+        <IssueCustomFields
+          issue={issue}
+          data={data}
+          layout="aside"
+          only={issueCustomFieldId(key)}
+          onPatch={onPatch}
+        />
+      );
     const base = issueBaseField(key);
     switch (base) {
       case "title":
@@ -585,7 +597,10 @@ export function CustomIssueBody({
     !!tabDrag && groups.filter((group) => group.tabs.length > 1).length > 1;
   const displayedTabDrop = useRef(tabDrag);
   displayedTabDrop.current = tabDrag;
-  const label = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
+  const label = (field: IssueLayoutField) =>
+    issueFieldName(t, field, data.customFields);
+  const icon = (field: IssueLayoutField) =>
+    issueFieldIcon(field, data.customFields);
 
   function move(
     field: IssueLayoutField,
@@ -629,9 +644,14 @@ export function CustomIssueBody({
    * project, and asked first.
    */
   function fieldOffFor(field: IssueLayoutField) {
-    const key = issueProjectField(field);
+    // A custom field is switched off in the project's list the same way.
+    const key = isIssueCustomFieldWidget(field)
+      ? field
+      : issueProjectField(field);
     if (!key || !controls.permissions?.fields) return;
-    const name = t(DETAIL_FIELD_MESSAGE[key]);
+    const name = isIssueCustomFieldWidget(field)
+      ? label(field)
+      : t(DETAIL_FIELD_MESSAGE[key as DetailFieldKey]);
     return {
       label: t("issueLayout.fieldOffAction"),
       hint: t("issueLayout.fieldOffHint", { field: name }),
@@ -763,13 +783,17 @@ export function CustomIssueBody({
     const member = (field: IssueLayoutField) => ({
       field,
       name: entries.get(field)?.title ?? label(field),
-      icon: issueFieldIcon(field),
+      icon: icon(field),
     });
     return {
       items: issuePropertyGroupMembers(current, id).map(({ field }) =>
         member(field),
       ),
-      available: issueGroupWidgetChoices(current, visibleFields)
+      available: issueGroupWidgetChoices(
+        current,
+        visibleFields,
+        data.customFields,
+      )
         .filter((field) => entries.get(field)?.group !== id)
         .map(member)
         .sort((a, b) => a.name.localeCompare(b.name)),
@@ -860,7 +884,7 @@ export function CustomIssueBody({
     const widget = (entry: { field: IssueLayoutField; title?: string }) => ({
       field: entry.field,
       name: entry.title ?? label(entry.field),
-      icon: issueFieldIcon(entry.field),
+      icon: icon(entry.field),
     });
     return {
       read: () => {
@@ -870,10 +894,10 @@ export function CustomIssueBody({
         return {
           tabs: tabs.map((tab) => ({
             id: tab,
-            placeholder: t(issueLayoutTabMessage(tab)),
+            placeholder: issueTabFieldName(t, tab, data.customFields),
             name: current.tabNames?.[tab] ?? "",
             icon: current.tabIcons?.[tab],
-            defaultIcon: issueFieldIcon(issueLayoutTabField(tab)),
+            defaultIcon: icon(issueLayoutTabField(tab)),
             widgets: shown.filter((e) => e.region === tab).map(widget),
           })),
           // Anything on the page outside this group, but the title and the
@@ -996,7 +1020,7 @@ export function CustomIssueBody({
           tabs={{
             names: group.tabs.map((tab) => ({
               id: tab,
-              placeholder: t(issueLayoutTabMessage(tab)),
+              placeholder: issueTabFieldName(t, tab, data.customFields),
               value: layout.tabNames?.[tab] ?? "",
             })),
             onRename: (id, name) => {
@@ -1975,7 +1999,7 @@ export function CustomIssueBody({
         !singleTab &&
         isIssueLayoutTab(region) &&
         !layout.tabNames?.[region] &&
-        issueLayoutTabMessage(region) === issueLayoutFieldMessage(field);
+        issueTabFieldName(t, region, data.customFields) === label(field);
       const size = issueWidgetSize(entry);
       const name = title ?? label(field);
       const colored = !!accent || !!background;
@@ -2149,7 +2173,7 @@ export function CustomIssueBody({
                   foldable ? () => toggleFolded(field) : undefined
                 }
               >
-                <Icon icon={issueFieldIcon(field)} width={13} />
+                <Icon icon={icon(field)} width={13} />
                 <span>{name}</span>
                 {foldable && (
                   <button
@@ -2223,11 +2247,7 @@ export function CustomIssueBody({
                       </IssuePropertyCard>
                     );
                   return plainCard ? (
-                    <RelationCard
-                      tone="widget"
-                      icon={issueFieldIcon(field)}
-                      title={name}
-                    >
+                    <RelationCard tone="widget" icon={icon(field)} title={name}>
                       <div className={styles.widgetCardBody}>{content}</div>
                     </RelationCard>
                   ) : (
@@ -2754,6 +2774,7 @@ export function CustomIssueBody({
             onSelect={(tab) => selectTab(group.id, tab)}
             names={layout.tabNames}
             iconOverrides={layout.tabIcons}
+            customFields={data.customFields}
             icons={issueTabGroupShowsIcons(look, group.tabs)}
             segmented={look?.style === "segmented"}
             counts={tabCounts(group)}

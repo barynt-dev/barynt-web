@@ -52,17 +52,26 @@ async function readIssueLayout(
 ) {
   const wide = Object.values(layoutKeys(access, "wide"));
   const compact = Object.values(layoutKeys(access, "compact"));
-  const [rows, project, workspace, fields] = await Promise.all([
-    db.issueLayoutSetting.findMany({
-      where: { key: { in: [...wide, ...compact] } },
-    }),
-    can(access.userId, "issue.layout.manage", { projectId: access.projectId }),
-    can(access.userId, "issue.layout.manage", {
-      workspaceId: access.workspaceId,
-    }),
-    // Turning a field on or off is the project's setting, not the layout's.
-    can(access.userId, "project.update", { projectId: access.projectId }),
-  ]);
+  const [rows, project, workspace, fields, projectFields, workspaceFields] =
+    await Promise.all([
+      db.issueLayoutSetting.findMany({
+        where: { key: { in: [...wide, ...compact] } },
+      }),
+      can(access.userId, "issue.layout.manage", {
+        projectId: access.projectId,
+      }),
+      can(access.userId, "issue.layout.manage", {
+        workspaceId: access.workspaceId,
+      }),
+      // Turning a field on or off is the project's setting, not the layout's.
+      can(access.userId, "project.update", { projectId: access.projectId }),
+      // Creating a custom field from the editor: for the project, or else
+      // for the whole workspace.
+      can(access.userId, "customfield.manage", { projectId: access.projectId }),
+      can(access.userId, "customfield.manage", {
+        workspaceId: access.workspaceId,
+      }),
+    ]);
   /** The first of these keys that holds a readable layout. */
   const first = (keys: string[]) => {
     for (const key of keys) {
@@ -80,7 +89,16 @@ async function readIssueLayout(
       wide: first(wide) ?? DEFAULT_ISSUE_LAYOUT,
       compact: first(compact) ?? DEFAULT_COMPACT_ISSUE_LAYOUT,
     },
-    permissions: { project, workspace, fields },
+    permissions: {
+      project,
+      workspace,
+      fields,
+      customFields: projectFields
+        ? ("project" as const)
+        : workspaceFields
+          ? ("workspace" as const)
+          : null,
+    },
   };
 }
 

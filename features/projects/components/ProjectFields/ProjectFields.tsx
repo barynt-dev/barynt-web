@@ -7,6 +7,10 @@ import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import { Table, type TableColumn } from "@/components/ui/layout/Table/Table";
 import {
+  CUSTOM_FIELD_ICON,
+  CUSTOM_FIELD_TYPE_ICONS,
+} from "@/features/issues/widgets/model/field-icons";
+import {
   CONFIGURABLE_DETAIL_FIELDS,
   DETAIL_FIELD_MESSAGE,
 } from "@/features/projects/detail-fields";
@@ -19,18 +23,6 @@ interface Props extends ProjectFieldsView {
   issuesHref: string;
   onChange: (hidden: string[]) => Promise<{ ok: true } | { error: string }>;
 }
-
-/** The icon of a custom field that has none of its own. */
-const CUSTOM_TYPE_ICON: Record<string, string> = {
-  TEXT: "lucide:type",
-  NUMBER: "lucide:hash",
-  DATE: "lucide:calendar",
-  SELECT: "lucide:list",
-  MULTI_SELECT: "lucide:list-checks",
-  CHECKBOX: "lucide:square-check",
-  URL: "lucide:link",
-  USER: "lucide:user-round",
-};
 
 /** A field as a row: icon and name on the left, the on/off switch on the right. */
 interface FieldRow {
@@ -127,8 +119,8 @@ export function ProjectFields({
       label: field.name,
       icon:
         field.icon ??
-        CUSTOM_TYPE_ICON[field.type] ??
-        "lucide:text-cursor-input",
+        (CUSTOM_FIELD_TYPE_ICONS as Record<string, string>)[field.type] ??
+        CUSTOM_FIELD_ICON,
       control: (
         <Switch
           checked={!hidden.has(entry)}

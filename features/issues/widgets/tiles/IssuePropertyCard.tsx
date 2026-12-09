@@ -3,13 +3,17 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { useFieldText } from "@/features/custom-fields/format";
 import {
   PriorityIcon,
   StatusIcon,
   TypeIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import type { IssueComposerData } from "@/features/issues/types";
-import { issueFieldIcon } from "@/features/issues/widgets/model/field-icons";
+import {
+  issueCustomFieldOf,
+  issueFieldIcon,
+} from "@/features/issues/widgets/model/field-icons";
 import {
   type IssueLayoutField,
   issueBaseField,
@@ -48,6 +52,7 @@ export function IssuePropertyCard({
   children,
 }: Props) {
   const t = useTranslations();
+  const fieldText = useFieldText();
   // The whole value on hover, in case two lines cut it.
   const whole = valueName();
   return (
@@ -67,7 +72,7 @@ export function IssuePropertyCard({
         aria-hidden="true"
       >
         {(heroIcon && valueHero()) || (
-          <Icon icon={issueFieldIcon(field)} width={24} />
+          <Icon icon={issueFieldIcon(field, data.customFields)} width={24} />
         )}
       </span>
       <div className={styles.propertyCardBody}>
@@ -90,6 +95,13 @@ export function IssuePropertyCard({
   /** A value as text, for the tooltip: only the names, which can be longer
    *  than the card is wide. Dates and numbers always fit. */
   function valueName(): string | undefined {
+    const custom = issueCustomFieldOf(field, data.customFields);
+    if (custom) {
+      const value = issue.fieldValues[custom.id] ?? null;
+      return value === null
+        ? undefined
+        : fieldText(custom, value, data.members);
+    }
     switch (issueBaseField(field)) {
       case "type":
         return data.issueTypes.find(({ id }) => id === issue.type)?.name;
