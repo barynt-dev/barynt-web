@@ -45,6 +45,9 @@ interface Props {
   undo?: { label: string; run: () => void };
   /** A widget pulled out onto the issue: the issue's side of it. */
   onDragOut?: (incoming: IncomingIssueWidget) => PanelDrag | null;
+  /** Switching a field the project has off back on; unset without the
+   *  right to. */
+  switchFieldOn?: (field: DetailFieldKey) => Promise<boolean>;
 }
 
 /**
@@ -64,6 +67,7 @@ export function IssueWidgetPanel({
   undo,
   onDragOut,
   onLeaveDetail,
+  switchFieldOn,
 }: Props) {
   const t = useTranslations();
   const [sample] = useState(() =>
@@ -92,9 +96,15 @@ export function IssueWidgetPanel({
         hint: entry.hint,
         group: entry.group,
         disabled: entry.taken,
+        // Off in the project: there, greyed, to be switched on.
+        muted: !!entry.off,
         icon: entry.icon,
         // How often it is in the layout already.
-        note: entry.count ? `${entry.count}×` : undefined,
+        note: entry.off
+          ? t("issueWidgets.offNote")
+          : entry.count
+            ? `${entry.count}×`
+            : undefined,
       }))}
       renderThumb={(item) => {
         const entry = byId.get(item.id);
@@ -136,7 +146,8 @@ export function IssueWidgetPanel({
         // A card comes as it is. A group or tab group keeps its place on
         // the page while its members are picked in the detail.
         const entry = byId.get(item.id);
-        if (!onDragOut || !entry || entry.taken) return;
+        // A field the project has off is switched on in its detail first.
+        if (!onDragOut || !entry || entry.taken || entry.off) return;
         const { composed } = entry;
         if (composed)
           return () =>
@@ -174,6 +185,7 @@ export function IssueWidgetPanel({
             back={api.back}
             drag={api.drag}
             onDragOut={onDragOut}
+            switchFieldOn={switchFieldOn}
           />
         );
       }}

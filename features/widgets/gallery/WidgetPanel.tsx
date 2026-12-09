@@ -32,6 +32,9 @@ export interface PanelItem {
   disabled?: boolean;
   /** A word beside the name, e.g. "there already". */
   note?: string;
+  /** Greyed, but still opens: something has to happen before it can be
+   *  added (its detail says what). */
+  muted?: boolean;
   /** Its icon: a phone lists the widgets as rows, with it in front. */
   icon?: string;
 }
@@ -490,6 +493,7 @@ export function WidgetPanel({
                             data-card
                             className={styles.row}
                             data-flash={flash === item.id || undefined}
+                            data-muted={item.muted || undefined}
                             disabled={item.disabled}
                             aria-label={labels.open(item.name)}
                             onClick={() => openItem(item)}
@@ -533,6 +537,7 @@ export function WidgetPanel({
                             data-drag-source
                             data-flash={flash === item.id || undefined}
                             data-disabled={item.disabled || undefined}
+                            data-muted={item.muted || undefined}
                           >
                             {/* A previewed widget holds buttons of its own, so
                               the one that opens it lies over it. */}

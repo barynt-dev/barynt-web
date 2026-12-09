@@ -8,6 +8,8 @@ import {
   copyIssueLayoutFields,
   createIssuePropertyGroup,
   createIssueTabs,
+  DEFAULT_COMPACT_ISSUE_LAYOUT,
+  DEFAULT_ISSUE_FIELDS,
   DEFAULT_ISSUE_LAYOUT,
   dissolveIssueTabGroup,
   groupIssueLayoutFields,
@@ -70,38 +72,31 @@ import {
   issueListStyle,
   issueWidgetConfigSchema,
 } from "@/features/issues/widgets/model/issue-widgets";
+import { BASIC_ISSUE_LAYOUT } from "./fixtures/basicIssueLayout";
 
 it("moves a field into a tab without duplicating it", () => {
-  const layout = moveIssueLayoutField(
-    DEFAULT_ISSUE_LAYOUT,
-    "status",
-    "activity",
-  );
+  const layout = moveIssueLayoutField(BASIC_ISSUE_LAYOUT, "status", "activity");
   expect(layout.fields.filter(({ field }) => field === "status")).toEqual([
     { field: "status", region: "activity" },
   ]);
-  expect(sameIssueLayout(layout, DEFAULT_ISSUE_LAYOUT)).toBe(false);
+  expect(sameIssueLayout(layout, BASIC_ISSUE_LAYOUT)).toBe(false);
 });
 
 it("detects reordering inside an area and ignores interleaving between areas", () => {
   const reordered = moveIssueLayoutField(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "status",
     "sidebar",
     "type",
   );
-  expect(sameIssueLayout(reordered, DEFAULT_ISSUE_LAYOUT)).toBe(false);
-  const same = moveIssueLayoutField(
-    DEFAULT_ISSUE_LAYOUT,
-    "attachments",
-    "main",
-  );
-  expect(sameIssueLayout(same, DEFAULT_ISSUE_LAYOUT)).toBe(true);
+  expect(sameIssueLayout(reordered, BASIC_ISSUE_LAYOUT)).toBe(false);
+  const same = moveIssueLayoutField(BASIC_ISSUE_LAYOUT, "attachments", "main");
+  expect(sameIssueLayout(same, BASIC_ISSUE_LAYOUT)).toBe(true);
 });
 
 it("derives a new tab from its content and preserves it when the layout is loaded", () => {
   const layout = moveIssueLayoutField(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "attachments",
     "tab:attachments",
   );
@@ -112,7 +107,7 @@ it("derives a new tab from its content and preserves it when the layout is loade
     "tab:attachments",
   ]);
   expect(issueLayoutSchema.parse(grouped)).toEqual(grouped);
-  expect(sameIssueLayout(grouped, DEFAULT_ISSUE_LAYOUT)).toBe(false);
+  expect(sameIssueLayout(grouped, BASIC_ISSUE_LAYOUT)).toBe(false);
   expect(
     issueLayoutTabs({
       fields: grouped.fields.filter(
@@ -124,7 +119,7 @@ it("derives a new tab from its content and preserves it when the layout is loade
 
 it("persists tab order separately from the fields in each tab", () => {
   const reordered = moveIssueLayoutTab(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "activity",
     "comments",
   );
@@ -132,8 +127,8 @@ it("persists tab order separately from the fields in each tab", () => {
     "activity",
     "comments",
   ]);
-  expect(reordered.fields).toEqual(DEFAULT_ISSUE_LAYOUT.fields);
-  expect(sameIssueLayout(reordered, DEFAULT_ISSUE_LAYOUT)).toBe(false);
+  expect(reordered.fields).toEqual(BASIC_ISSUE_LAYOUT.fields);
+  expect(sameIssueLayout(reordered, BASIC_ISSUE_LAYOUT)).toBe(false);
   const moved = moveIssueLayoutField(
     reordered,
     "attachments",
@@ -148,7 +143,7 @@ it("persists tab order separately from the fields in each tab", () => {
 
 it("moves a tab's fields out together in their existing order", () => {
   const layout = moveIssueLayoutField(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "attachments",
     "tab:attachments",
   );
@@ -175,7 +170,7 @@ it("moves a tab's fields out together in their existing order", () => {
 
 it("returns a removed field to its saved position, including its tab", () => {
   const saved = moveIssueLayoutField(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "attachments",
     "tab:attachments",
   );
@@ -191,14 +186,12 @@ it("returns a removed field to its saved position, including its tab", () => {
     ),
   ).toBe(true);
   const missing = {
-    fields: DEFAULT_ISSUE_LAYOUT.fields.filter(
-      ({ field }) => field !== "status",
-    ),
+    fields: BASIC_ISSUE_LAYOUT.fields.filter(({ field }) => field !== "status"),
   };
   expect(
     sameIssueLayout(
-      restoreIssueLayoutField(missing, "status"),
-      DEFAULT_ISSUE_LAYOUT,
+      restoreIssueLayoutField(missing, "status", BASIC_ISSUE_LAYOUT),
+      BASIC_ISSUE_LAYOUT,
     ),
   ).toBe(true);
 });
@@ -222,11 +215,7 @@ it("restores required fields in existing layouts and keeps their saved placement
     { field: "comments", region: "main" },
     { field: "activity", region: "activity" },
   ]);
-  const layout = moveIssueLayoutField(
-    DEFAULT_ISSUE_LAYOUT,
-    "title",
-    "tab:title",
-  );
+  const layout = moveIssueLayoutField(BASIC_ISSUE_LAYOUT, "title", "tab:title");
   const moved = moveIssueLayoutField(layout, "activity", "sidebar", "status");
   expect(issueLayoutSchema.parse(moved)).toEqual(moved);
   for (const field of ["title", "comments", "activity"] as const) {
@@ -248,7 +237,7 @@ it("rejects duplicate fields", () => {
 
 it("places a new group at the hovered field and derives tabs only from occupied regions", () => {
   const grouped = groupIssueLayoutFields(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "attachments",
     "description",
   );
@@ -319,20 +308,20 @@ it("splits fields into properties and content, and only groups content", () => {
     "updatedBy",
   ]);
   // The default layout keeps every property in the sidebar.
-  for (const { field, region } of DEFAULT_ISSUE_LAYOUT.fields) {
+  for (const { field, region } of BASIC_ISSUE_LAYOUT.fields) {
     if (issueLayoutFieldKind(field) === "property")
       expect(region).toBe("sidebar");
   }
   expect(properties.some(canGroupIssueLayoutField)).toBe(false);
   expect(canGroupIssueLayoutField("description")).toBe(true);
   expect(
-    groupIssueLayoutFields(DEFAULT_ISSUE_LAYOUT, "status", "description"),
-  ).toBe(DEFAULT_ISSUE_LAYOUT);
+    groupIssueLayoutFields(BASIC_ISSUE_LAYOUT, "status", "description"),
+  ).toBe(BASIC_ISSUE_LAYOUT);
 });
 
 it("renames a tab, keeps the name through a save and drops it with the tab", () => {
-  const tab = nextIssueLayoutTab(DEFAULT_ISSUE_LAYOUT, "dueDate");
-  const withTab = addIssueLayoutTab(DEFAULT_ISSUE_LAYOUT, "dueDate", tab);
+  const tab = nextIssueLayoutTab(BASIC_ISSUE_LAYOUT, "dueDate");
+  const withTab = addIssueLayoutTab(BASIC_ISSUE_LAYOUT, "dueDate", tab);
   const named = renameIssueLayoutTab(withTab, tab, "  Planning  ");
   expect(named.tabNames).toEqual({ [tab]: "Planning" });
   expect(sameIssueLayout(named, withTab)).toBe(false);
@@ -360,7 +349,7 @@ it("renames a tab, keeps the name through a save and drops it with the tab", () 
 
 it("ignores blank or orphaned tab names instead of rejecting the layout", () => {
   const parsed = issueLayoutSchema.safeParse({
-    fields: DEFAULT_ISSUE_LAYOUT.fields,
+    fields: BASIC_ISSUE_LAYOUT.fields,
     tabNames: { comments: "   ", activity: "History", "tab:labels": "Gone" },
   });
   expect(parsed.success).toBe(true);
@@ -374,7 +363,7 @@ const regionOf = (layout: IssueLayout, region: string) =>
 
 it("groups properties at the target, side by side in the main area and as rows in the sidebar", () => {
   const sidebar = groupIssueLayoutProperties(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "priority",
     "type",
   );
@@ -387,7 +376,7 @@ it("groups properties at the target, side by side in the main area and as rows i
   ]);
 
   const inMain = groupIssueLayoutProperties(
-    moveIssueLayoutField(DEFAULT_ISSUE_LAYOUT, "status", "main", "description"),
+    moveIssueLayoutField(BASIC_ISSUE_LAYOUT, "status", "main", "description"),
     "assignee",
     "status",
   );
@@ -409,13 +398,13 @@ it("groups properties at the target, side by side in the main area and as rows i
 
   // Content never joins a property group.
   expect(
-    groupIssueLayoutProperties(DEFAULT_ISSUE_LAYOUT, "description", "type"),
-  ).toBe(DEFAULT_ISSUE_LAYOUT);
+    groupIssueLayoutProperties(BASIC_ISSUE_LAYOUT, "description", "type"),
+  ).toBe(BASIC_ISSUE_LAYOUT);
 });
 
 it("keeps a group together and drops it once its last member leaves", () => {
   const grouped = groupIssueLayoutProperties(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "priority",
     "type",
   );
@@ -443,7 +432,7 @@ it("keeps a group together and drops it once its last member leaves", () => {
 
 it("moves, configures and dissolves a whole group", () => {
   const grouped = groupIssueLayoutProperties(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "priority",
     "type",
   );
@@ -519,7 +508,7 @@ it("offers every widget half or the whole width, a divider only the row", () => 
   expect(issueWidgetSize({ field: "labels" })).toBe("W");
   expect(issueWidgetSize({ field: "description" })).toBe("W");
   const stepped = stepIssueLayoutField(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "labels",
     -1,
     (field) =>
@@ -531,7 +520,7 @@ it("offers every widget half or the whole width, a divider only the row", () => 
 
 it("reads the sizes layouts were once saved with as the nearest of the two", () => {
   const parsed = issueLayoutSchema.parse({
-    ...JSON.parse(JSON.stringify(DEFAULT_ISSUE_LAYOUT)),
+    ...JSON.parse(JSON.stringify(BASIC_ISSUE_LAYOUT)),
     fields: [
       { field: "status", region: "sidebar", size: "XS" },
       { field: "priority", region: "sidebar", size: "S" },
@@ -544,14 +533,14 @@ it("reads the sizes layouts were once saved with as the nearest of the two", () 
   expect(widgetOf(parsed, "description")?.size).toBeUndefined(); // W, the default
   expect(widgetOf(parsed, "assignee")?.size).toBeUndefined();
   const wide = issueLayoutSchema.parse({
-    ...JSON.parse(JSON.stringify(DEFAULT_ISSUE_LAYOUT)),
+    ...JSON.parse(JSON.stringify(BASIC_ISSUE_LAYOUT)),
     fields: [{ field: "status", region: "sidebar", size: "L" }],
   });
   expect(widgetOf(wide, "status")?.size).toBe("W");
 });
 
 it("restores a removed widget with its saved look", () => {
-  const saved = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "status", {
+  const saved = updateIssueWidget(BASIC_ISSUE_LAYOUT, "status", {
     size: "W",
     accent: "red",
   });
@@ -566,7 +555,7 @@ it("restores a removed widget with its saved look", () => {
 
 it("lays a property group out and keeps that", () => {
   const grouped = groupIssueLayoutProperties(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "priority",
     "type",
   );
@@ -594,7 +583,7 @@ it("lays a property group out and keeps that", () => {
 });
 
 it("styles a tab group, keeps that and forgets it when reset", () => {
-  const changed = updateIssueTabGroup(DEFAULT_ISSUE_LAYOUT, "discussion", {
+  const changed = updateIssueTabGroup(BASIC_ISSUE_LAYOUT, "discussion", {
     style: "pills",
     stretch: true,
     accent: "teal",
@@ -603,7 +592,7 @@ it("styles a tab group, keeps that and forgets it when reset", () => {
     discussion: { style: "pills", stretch: true, accent: "teal" },
   });
   expect(issueLayoutSchema.parse(changed).tabLooks).toEqual(changed.tabLooks);
-  expect(sameIssueLayout(changed, DEFAULT_ISSUE_LAYOUT)).toBe(false);
+  expect(sameIssueLayout(changed, BASIC_ISSUE_LAYOUT)).toBe(false);
   const reset = updateIssueTabGroup(changed, "discussion", {
     style: undefined,
     stretch: undefined,
@@ -614,7 +603,7 @@ it("styles a tab group, keeps that and forgets it when reset", () => {
 
 it("does not hand a new tab group the look of an old one", () => {
   const stale = {
-    ...DEFAULT_ISSUE_LAYOUT,
+    ...BASIC_ISSUE_LAYOUT,
     tabLooks: { "tab:description": { style: "pills" as const } },
   };
   expect(nextIssueLayoutTab(stale, "description")).not.toBe("tab:description");
@@ -627,7 +616,7 @@ it("colours single parts, keeps them and forgets them when reset", () => {
     "iconColor",
     "textColor",
   ]);
-  const colored = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "status", {
+  const colored = updateIssueWidget(BASIC_ISSUE_LAYOUT, "status", {
     titleColor: "red",
     textColor: "teal",
   });
@@ -638,16 +627,16 @@ it("colours single parts, keeps them and forgets them when reset", () => {
   expect(widgetOf(issueLayoutSchema.parse(colored), "status")).toEqual(
     widgetOf(colored, "status"),
   );
-  expect(sameIssueLayout(colored, DEFAULT_ISSUE_LAYOUT)).toBe(false);
+  expect(sameIssueLayout(colored, BASIC_ISSUE_LAYOUT)).toBe(false);
   const reset = updateIssueWidget(colored, "status", {
     titleColor: undefined,
     textColor: undefined,
   });
-  expect(sameIssueLayout(reset, DEFAULT_ISSUE_LAYOUT)).toBe(true);
+  expect(sameIssueLayout(reset, BASIC_ISSUE_LAYOUT)).toBe(true);
 });
 
 it("gives a tab group a title colour but no icon or text colour", () => {
-  const changed = updateIssueTabGroup(DEFAULT_ISSUE_LAYOUT, "discussion", {
+  const changed = updateIssueTabGroup(BASIC_ISSUE_LAYOUT, "discussion", {
     titleColor: "pink",
   });
   expect(changed.tabLooks).toEqual({ discussion: { titleColor: "pink" } });
@@ -656,7 +645,7 @@ it("gives a tab group a title colour but no icon or text colour", () => {
 
 it("keeps a group's icon and drops one it does not offer", () => {
   const grouped = groupIssueLayoutProperties(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "status",
     "type",
   );
@@ -689,7 +678,7 @@ it("shows tab icons for the discussion and where a bar asks for them", () => {
   expect(issueTabGroupShowsIcons({ icons: "hidden" }, ["comments"])).toBe(
     false,
   );
-  const changed = updateIssueTabGroup(DEFAULT_ISSUE_LAYOUT, "discussion", {
+  const changed = updateIssueTabGroup(BASIC_ISSUE_LAYOUT, "discussion", {
     icons: "hidden",
   });
   expect(issueLayoutSchema.parse(changed).tabLooks).toEqual(changed.tabLooks);
@@ -700,7 +689,7 @@ const regionsOf = (layout: IssueLayout, ...names: string[]) =>
 
 it("turns the last tab of a group back into a widget, in place", () => {
   const tabbed = groupIssueLayoutFields(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "relations",
     "subIssues",
   );
@@ -723,15 +712,15 @@ it("turns the last tab of a group back into a widget, in place", () => {
 });
 
 it("starts with the parent as a quiet banner of its own", () => {
-  const parent = DEFAULT_ISSUE_LAYOUT.fields.find(
+  const parent = BASIC_ISSUE_LAYOUT.fields.find(
     ({ field }) => field === "parent",
   );
   expect(parent).toMatchObject({
     region: "main",
     config: { view: "banner" },
   });
-  expect(issueLayoutSchema.parse(DEFAULT_ISSUE_LAYOUT)).toEqual(
-    DEFAULT_ISSUE_LAYOUT,
+  expect(issueLayoutSchema.parse(BASIC_ISSUE_LAYOUT)).toEqual(
+    BASIC_ISSUE_LAYOUT,
   );
   expect(isIssueCardWidget("parent", undefined)).toBe(true);
   expect(isIssueCardWidget("parent", { view: "list" })).toBe(false);
@@ -739,7 +728,7 @@ it("starts with the parent as a quiet banner of its own", () => {
 
 it("keeps the tabs while two of them remain", () => {
   const two = groupIssueLayoutFields(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "relations",
     "subIssues",
   );
@@ -749,21 +738,21 @@ it("keeps the tabs while two of them remain", () => {
 });
 
 it("gives comments their own tab back after they have left it", () => {
-  const out = moveIssueLayoutField(DEFAULT_ISSUE_LAYOUT, "comments", "main");
+  const out = moveIssueLayoutField(BASIC_ISSUE_LAYOUT, "comments", "main");
   const tab = nextIssueLayoutTab(out, "comments");
   expect(tab).toBe("comments");
   const back = addIssueLayoutTab(out, "comments", tab);
   expect(widgetOf(back, "comments")?.region).toBe("comments");
   expect(issueLayoutTabGroups(back).at(-1)?.tabs).toContain("comments");
   // Still held by the default layout, the next one needs a number.
-  expect(nextIssueLayoutTab(DEFAULT_ISSUE_LAYOUT, "comments")).toBe(
+  expect(nextIssueLayoutTab(BASIC_ISSUE_LAYOUT, "comments")).toBe(
     "tab:comments:2",
   );
 });
 
 /** Description and attachments as tabs inside the main column. */
 const inlineTabs = () =>
-  groupIssueLayoutFields(DEFAULT_ISSUE_LAYOUT, "attachments", "description");
+  groupIssueLayoutFields(BASIC_ISSUE_LAYOUT, "attachments", "description");
 const tabsOf = (layout: IssueLayout, id: string) =>
   issueLayoutTabGroups(layout).find((group) => group.id === id)?.tabs;
 
@@ -824,15 +813,15 @@ it("moves a tab between two inline groups, which stay where they are", () => {
 });
 
 it("offers the dashboard's styles and drops the old card", () => {
-  const filled = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "status", {
+  const filled = updateIssueWidget(BASIC_ISSUE_LAYOUT, "status", {
     background: "fill",
   });
   expect(widgetOf(issueLayoutSchema.parse(filled), "status")).toMatchObject({
     background: "fill",
   });
   const old = {
-    ...DEFAULT_ISSUE_LAYOUT,
-    fields: DEFAULT_ISSUE_LAYOUT.fields.map((entry) =>
+    ...BASIC_ISSUE_LAYOUT,
+    fields: BASIC_ISSUE_LAYOUT.fields.map((entry) =>
       entry.field === "status" ? { ...entry, background: "plain" } : entry,
     ),
   };
@@ -842,7 +831,7 @@ it("offers the dashboard's styles and drops the old card", () => {
 });
 
 it("holds several dividers, up to the limit, and keeps them when stored", () => {
-  let layout = DEFAULT_ISSUE_LAYOUT;
+  let layout = BASIC_ISSUE_LAYOUT;
   for (let index = 0; index < ISSUE_DIVIDER_MAX + 2; index += 1)
     layout = addIssueDivider(layout, "sidebar");
   const dividers = layout.fields.filter(
@@ -862,7 +851,7 @@ it("holds several dividers, up to the limit, and keeps them when stored", () => 
 });
 
 it("keeps dividers out of tabs", () => {
-  const layout = addIssueDivider(DEFAULT_ISSUE_LAYOUT);
+  const layout = addIssueDivider(BASIC_ISSUE_LAYOUT);
   expect(moveIssueLayoutField(layout, "divider-1", "comments")).toBe(layout);
   expect(addIssueLayoutTab(layout, "divider-1", "tab:description")).toBe(
     layout,
@@ -874,8 +863,8 @@ it("keeps dividers out of tabs", () => {
 
 it("creates a group from picked properties and widgets, including hidden ones", () => {
   const without = {
-    ...DEFAULT_ISSUE_LAYOUT,
-    fields: DEFAULT_ISSUE_LAYOUT.fields.filter(
+    ...BASIC_ISSUE_LAYOUT,
+    fields: BASIC_ISSUE_LAYOUT.fields.filter(
       ({ field }) => field !== "priority",
     ),
   };
@@ -895,7 +884,7 @@ it("creates a group from picked properties and widgets, including hidden ones", 
 });
 
 it("starts a group with a fresh widget that has no saved placement", () => {
-  const layout = createIssuePropertyGroup(DEFAULT_ISSUE_LAYOUT, [
+  const layout = createIssuePropertyGroup(BASIC_ISSUE_LAYOUT, [
     "note-1",
     "status",
   ]);
@@ -909,9 +898,7 @@ it("starts a group with a fresh widget that has no saved placement", () => {
 });
 
 it("moves a content widget into an existing group and back out", () => {
-  const grouped = createIssuePropertyGroup(DEFAULT_ISSUE_LAYOUT, [
-    "description",
-  ]);
+  const grouped = createIssuePropertyGroup(BASIC_ISSUE_LAYOUT, ["description"]);
   const joined = moveIssueLayoutField(
     grouped,
     "attachments",
@@ -937,7 +924,7 @@ it("moves a content widget into an existing group and back out", () => {
 });
 
 it("creates one tab group from picked content, in the picked order", () => {
-  const layout = createIssueTabs(DEFAULT_ISSUE_LAYOUT, [
+  const layout = createIssueTabs(BASIC_ISSUE_LAYOUT, [
     "description",
     "attachments",
     "comments",
@@ -951,15 +938,15 @@ it("creates one tab group from picked content, in the picked order", () => {
     "tab:attachments",
     "comments",
   ]);
-  expect(createIssueTabs(DEFAULT_ISSUE_LAYOUT, ["description"])).toBe(
-    DEFAULT_ISSUE_LAYOUT,
+  expect(createIssueTabs(BASIC_ISSUE_LAYOUT, ["description"])).toBe(
+    BASIC_ISSUE_LAYOUT,
   );
 });
 
 it("stores added widgets with their content, also as tabs", () => {
-  const note = nextIssueCustomField(DEFAULT_ISSUE_LAYOUT, "note");
+  const note = nextIssueCustomField(BASIC_ISSUE_LAYOUT, "note");
   expect(note).toBe("note-1");
-  let layout = addIssueWidget(DEFAULT_ISSUE_LAYOUT, "note-1");
+  let layout = addIssueWidget(BASIC_ISSUE_LAYOUT, "note-1");
   layout = addIssueWidget(layout, "blockers");
   expect(addIssueWidget(layout, "blockers")).toBe(layout);
   expect(nextIssueCustomField(layout, "note")).toBe("note-2");
@@ -1015,7 +1002,7 @@ it("stores the title's extras only while they are on", () => {
   expect(cleanIssueWidgetConfig({ path: true, progress: undefined })).toEqual({
     path: true,
   });
-  const on = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+  const on = updateIssueWidget(BASIC_ISSUE_LAYOUT, "title", {
     config: { path: true },
   });
   expect(on.fields.find((e) => e.field === "title")?.config).toEqual({
@@ -1034,11 +1021,11 @@ it("keeps what the blocker banner warns about, and drops unknown values", () => 
 });
 
 it("keeps a background colour of its own, and drops it again", () => {
-  const colour = (layout: typeof DEFAULT_ISSUE_LAYOUT) =>
+  const colour = (layout: typeof BASIC_ISSUE_LAYOUT) =>
     issueLayoutSchema
       .parse(JSON.parse(JSON.stringify(layout)))
       .fields.find((entry) => entry.field === "title")?.backgroundColor;
-  const own = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+  const own = updateIssueWidget(BASIC_ISSUE_LAYOUT, "title", {
     background: "fill",
     backgroundColor: "red",
   });
@@ -1049,7 +1036,7 @@ it("keeps a background colour of its own, and drops it again", () => {
 });
 
 it("keeps the neutral on-surface colour", () => {
-  const neutral = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+  const neutral = updateIssueWidget(BASIC_ISSUE_LAYOUT, "title", {
     accent: "onSurface",
   });
   expect(
@@ -1069,12 +1056,12 @@ it("names the colour a widget without an accent is drawn in", () => {
 
 it("keeps a gradient's second colour and a lowered opacity", () => {
   const look = (patch: { backgroundOpacity?: number }) =>
-    updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+    updateIssueWidget(BASIC_ISSUE_LAYOUT, "title", {
       background: "gradient",
       gradientColor: "red",
       ...patch,
     });
-  const title = (layout: typeof DEFAULT_ISSUE_LAYOUT) =>
+  const title = (layout: typeof BASIC_ISSUE_LAYOUT) =>
     issueLayoutSchema
       .parse(JSON.parse(JSON.stringify(layout)))
       .fields.find((entry) => entry.field === "title");
@@ -1092,7 +1079,7 @@ it("keeps a gradient's second colour and a lowered opacity", () => {
 });
 
 it("keeps the strength of a gradient's end apart from its start's", () => {
-  const layout = updateIssueWidget(DEFAULT_ISSUE_LAYOUT, "title", {
+  const layout = updateIssueWidget(BASIC_ISSUE_LAYOUT, "title", {
     background: "gradient",
     gradientColor: "red",
     gradientOpacity: 50,
@@ -1125,7 +1112,7 @@ it("draws the details as a card only when asked", () => {
 
 it("keeps a property group's card style and takes it back", () => {
   const grouped = groupIssueLayoutProperties(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "status",
     "type",
   );
@@ -1271,7 +1258,7 @@ it("stores the labels widget's look and symbol, and draws it as a card on reques
 
 describe("a property group's members from its settings", () => {
   const grouped = groupIssueLayoutProperties(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "status",
     "type",
   );
@@ -1339,7 +1326,7 @@ describe("a property group's members from its settings", () => {
 });
 
 it("moves a whole tab group, its fields together, in the main column", () => {
-  const tabbed = createIssueTabs(DEFAULT_ISSUE_LAYOUT, [
+  const tabbed = createIssueTabs(BASIC_ISSUE_LAYOUT, [
     "description",
     "attachments",
   ]);
@@ -1367,7 +1354,7 @@ it("moves a whole tab group, its fields together, in the main column", () => {
 });
 
 it("gives a tab a symbol of its own, keeps it, and drops what doesn't hold", () => {
-  const tabbed = createIssueTabs(DEFAULT_ISSUE_LAYOUT, [
+  const tabbed = createIssueTabs(BASIC_ISSUE_LAYOUT, [
     "description",
     "attachments",
   ]);
@@ -1479,7 +1466,7 @@ describe("the details widget, split into its values", () => {
     ] as const) {
       expect(isIssueLayoutFieldVisible(field, new Set())).toBe(true);
       expect(
-        DEFAULT_ISSUE_LAYOUT.fields.find((e) => e.field === field)?.region,
+        BASIC_ISSUE_LAYOUT.fields.find((e) => e.field === field)?.region,
       ).toBe("sidebar");
     }
   });
@@ -1487,7 +1474,7 @@ describe("the details widget, split into its values", () => {
 
 it("keeps a vertical group's row height, normal unless chosen", () => {
   const grouped = groupIssueLayoutProperties(
-    DEFAULT_ISSUE_LAYOUT,
+    BASIC_ISSUE_LAYOUT,
     "status",
     "type",
   );
@@ -1576,16 +1563,16 @@ describe("the issue list's sources", () => {
 
 describe("the discussion while arranging", () => {
   it("becomes a group of its own and is the same layout as before", () => {
-    const layout = withDiscussionGroup(DEFAULT_ISSUE_LAYOUT);
+    const layout = withDiscussionGroup(BASIC_ISSUE_LAYOUT);
     expect(layout.tabGroups?.comments).toEqual(["comments", "activity"]);
-    expect(sameIssueLayout(layout, DEFAULT_ISSUE_LAYOUT)).toBe(true);
+    expect(sameIssueLayout(layout, BASIC_ISSUE_LAYOUT)).toBe(true);
     // Idempotent.
     expect(withDiscussionGroup(layout)).toEqual(layout);
   });
 
   it("keeps the look it had and its place last", () => {
     const layout = withDiscussionGroup({
-      ...DEFAULT_ISSUE_LAYOUT,
+      ...BASIC_ISSUE_LAYOUT,
       tabLooks: { discussion: { style: "segmented" } },
     });
     expect(layout.tabLooks).toEqual({ comments: { style: "segmented" } });
@@ -1594,7 +1581,7 @@ describe("the discussion while arranging", () => {
 
   it("can be dissolved into the main column, in order, where it stood", () => {
     const layout = dissolveIssueTabGroup(
-      withDiscussionGroup(DEFAULT_ISSUE_LAYOUT),
+      withDiscussionGroup(BASIC_ISSUE_LAYOUT),
       "comments",
     );
     const tail = layout.fields.slice(-2);
@@ -1614,7 +1601,7 @@ describe("taking comments and activity off", () => {
 
   it("is remembered, so loading doesn't bring them back", () => {
     const removed = removeIssueLayoutField(
-      withDiscussionGroup(DEFAULT_ISSUE_LAYOUT),
+      withDiscussionGroup(BASIC_ISSUE_LAYOUT),
       "activity",
     );
     expect(removed.fields.some(({ field }) => field === "activity")).toBe(
@@ -1630,7 +1617,7 @@ describe("taking comments and activity off", () => {
   });
 
   it("returns when the widget is added again", () => {
-    const removed = removeIssueLayoutField(DEFAULT_ISSUE_LAYOUT, "comments");
+    const removed = removeIssueLayoutField(BASIC_ISSUE_LAYOUT, "comments");
     const back = issueLayoutSchema.parse({
       ...removed,
       fields: [...removed.fields, { field: "comments", region: "main" }],
@@ -1640,8 +1627,8 @@ describe("taking comments and activity off", () => {
   });
 
   it("can never take the title", () => {
-    expect(removeIssueLayoutField(DEFAULT_ISSUE_LAYOUT, "title")).toBe(
-      DEFAULT_ISSUE_LAYOUT,
+    expect(removeIssueLayoutField(BASIC_ISSUE_LAYOUT, "title")).toBe(
+      BASIC_ISSUE_LAYOUT,
     );
   });
 });
@@ -1653,8 +1640,8 @@ describe("a property group on the phone", () => {
     pin: true as const,
   };
   const layout = {
-    ...DEFAULT_ISSUE_LAYOUT,
-    fields: DEFAULT_ISSUE_LAYOUT.fields.map((entry) =>
+    ...BASIC_ISSUE_LAYOUT,
+    fields: BASIC_ISSUE_LAYOUT.fields.map((entry) =>
       entry.field === "status" ? { ...entry, group: "g1" } : entry,
     ),
     propertyGroups: { g1: group },
@@ -1684,7 +1671,7 @@ describe("a property group on the phone", () => {
 
 describe("widgets added as often as you like", () => {
   it("numbers a second insight and reads it back as the same kind", () => {
-    let layout = DEFAULT_ISSUE_LAYOUT;
+    let layout = BASIC_ISSUE_LAYOUT;
     expect(nextIssueCustomField(layout, "blockers")).toBe("blockers");
     layout = addIssueWidget(layout, "blockers");
     expect(nextIssueCustomField(layout, "blockers")).toBe("blockers-2");
@@ -1698,7 +1685,7 @@ describe("widgets added as often as you like", () => {
 
   it("keeps such a layout through the schema", () => {
     const layout = addIssueWidget(
-      addIssueWidget(DEFAULT_ISSUE_LAYOUT, "blockers"),
+      addIssueWidget(BASIC_ISSUE_LAYOUT, "blockers"),
       "blockers-2",
     );
     const parsed = issueLayoutSchema.parse(JSON.parse(JSON.stringify(layout)));
@@ -1708,7 +1695,7 @@ describe("widgets added as often as you like", () => {
   });
 
   it("takes up to 99 of a kind", () => {
-    let layout = DEFAULT_ISSUE_LAYOUT;
+    let layout = BASIC_ISSUE_LAYOUT;
     for (let index = 0; index < 99; index += 1) {
       const field = nextIssueCustomField(layout, "notice");
       if (!field) throw new Error(`stopped at ${index}`);
@@ -1741,7 +1728,7 @@ describe("the issue's own fields, taken again", () => {
   });
 
   it("numbers the next one and keeps it through the schema", () => {
-    let layout = DEFAULT_ISSUE_LAYOUT;
+    let layout = BASIC_ISSUE_LAYOUT;
     expect(nextIssueCustomField(layout, "description")).toBe("description-2");
     layout = addIssueWidget(layout, "description-2");
     expect(nextIssueCustomField(layout, "description")).toBe("description-3");
@@ -1834,5 +1821,39 @@ it("a new version of an own content keeps what it holds", () => {
     field: "notice-2",
     region: "main",
     config: { text: "Hallo" },
+  });
+});
+
+describe("the default layout", () => {
+  it.each([
+    ["wide", DEFAULT_ISSUE_LAYOUT],
+    ["compact", DEFAULT_COMPACT_ISSUE_LAYOUT],
+  ])("is a valid %s layout and reads back unchanged", (_variant, layout) => {
+    const parsed = issueLayoutSchema.parse(layout);
+    expect(sameIssueLayout(parsed, layout)).toBe(true);
+  });
+
+  it.each([
+    ["wide", DEFAULT_ISSUE_LAYOUT],
+    ["compact", DEFAULT_COMPACT_ISSUE_LAYOUT],
+  ])("holds every field of the issue (%s)", (_variant, layout) => {
+    const placed = new Set(layout.fields.map(({ field }) => field));
+    for (const field of DEFAULT_ISSUE_FIELDS)
+      expect(placed.has(field)).toBe(true);
+    for (const field of ISSUE_LAYOUT_FIELDS)
+      expect(placed.has(field)).toBe(true);
+  });
+
+  it("restores a field taken out of it to its place", () => {
+    const missing = {
+      ...DEFAULT_ISSUE_LAYOUT,
+      fields: DEFAULT_ISSUE_LAYOUT.fields.filter(
+        ({ field }) => field !== "description",
+      ),
+    };
+    const restored = restoreIssueLayoutField(missing, "description");
+    expect(restored.fields.map(({ field }) => field)).toEqual(
+      DEFAULT_ISSUE_LAYOUT.fields.map(({ field }) => field),
+    );
   });
 });

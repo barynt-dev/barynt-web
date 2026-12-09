@@ -23,8 +23,8 @@ import type {
   IssueWidgetConfig,
   IssueWidgetShow,
 } from "@/features/issues/widgets/model/issue-widgets";
-import { WidgetMoreOptions } from "@/features/widgets/edit/AppearanceControls";
 import type { PartColor } from "@/features/widgets/appearance";
+import { WidgetMoreOptions } from "@/features/widgets/edit/AppearanceControls";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import { IssueGroupLook, IssueTabLook } from "./IssueGroupLook";
 import { IssueLookSettings } from "./IssueLookSettings";
@@ -104,6 +104,12 @@ interface Props {
   };
   /** Absent for widgets that can't leave the page. */
   remove?: { label: string; run: () => void };
+  /**
+   * Switches the widget's field off for the whole project — not the same
+   * as removing the widget: that is this layout only. `run` asks first and
+   * answers whether it happened.
+   */
+  fieldOff?: { label: string; hint: string; run: () => Promise<boolean> };
   close: () => void;
 }
 
@@ -143,6 +149,7 @@ export function IssueWidgetSettings({
   openGroup,
   members,
   remove,
+  fieldOff,
   close,
 }: Props) {
   const t = useTranslations("issueLayout");
@@ -376,6 +383,23 @@ export function IssueWidgetSettings({
               />
             )}
           </WidgetMoreOptions>
+        )}
+
+        {fieldOff && (
+          <div className={styles.fieldOff}>
+            <p>{fieldOff.hint}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className={styles.danger}
+              icon={<Icon icon="lucide:eye-off" width={14} />}
+              onClick={async () => {
+                if (await fieldOff.run()) close();
+              }}
+            >
+              {fieldOff.label}
+            </Button>
+          </div>
         )}
       </ModalBody>
 

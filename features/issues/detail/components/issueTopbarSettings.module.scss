@@ -40,7 +40,7 @@
 .sections {
   display: grid;
   gap: 0.75rem;
-  max-block-size: min(24rem, 52dvh);
+  max-block-size: min(34rem, 62dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-inline: 0.125rem;
@@ -65,12 +65,23 @@
   }
 }
 
+/* Each list takes rows dragged in from the other one, even when empty. */
 .list {
   display: grid;
   justify-self: stretch;
+  min-block-size: 2.5rem;
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.emptyRow {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+  padding-inline: 2.625rem 0.5rem;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
 }
 
 .row {
@@ -90,9 +101,23 @@
     box-shadow: var(--shadow-pop);
   }
 
+  /* "Customize topbar" is always the menu's last row: shown, not moved. */
+  &[data-fixed] {
+    opacity: 0.75;
+
+    &:hover {
+      background: none;
+    }
+  }
+
   /* An action this view can't show (no project, nothing to step through). */
   &[data-unavailable] > svg {
     opacity: var(--opacity-disabled);
+  }
+
+  /* Hidden: shown nowhere, so drawn faded here. */
+  &[data-hidden] > :is(svg, .nameCell) {
+    opacity: 0.6;
   }
 }
 
@@ -122,7 +147,10 @@
 
 .gripSpace {
   flex: none;
+  display: grid;
+  place-items: center;
   inline-size: 1.75rem;
+  color: var(--on-surface-variant);
 }
 
 .icon {

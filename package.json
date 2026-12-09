@@ -92,6 +92,7 @@
     "deepmerge-ts": "8.0.0",
     "pg": "8.23.1",
     "@types/pg": "8.23.1",
+    "prosemirror-model": "1.25.12",
     "prosemirror-view": "1.42.8",
     "fast-uri": "4.2.3",
     "lodash": "4.18.1",

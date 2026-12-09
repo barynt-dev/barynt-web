@@ -15,7 +15,7 @@ import {
   copyIssueLayoutFields,
   createIssuePropertyGroup,
   createIssueTabs,
-  DEFAULT_ISSUE_LAYOUT,
+  DEFAULT_ISSUE_FIELDS,
   ISSUE_LAYOUT_TAB_NAME_MAX,
   type IssueLayout,
   type IssueLayoutField,
@@ -51,9 +51,9 @@ import {
   issueListStyle,
 } from "@/features/issues/widgets/model/issue-widgets";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
-import { WidgetMoreOptions } from "@/features/widgets/edit/AppearanceControls";
 import { backgroundProps, type PartColor } from "@/features/widgets/appearance";
 import appearanceStyles from "@/features/widgets/appearance.module.scss";
+import { WidgetMoreOptions } from "@/features/widgets/edit/AppearanceControls";
 import {
   PanelChoices,
   PanelDesc,
@@ -62,6 +62,8 @@ import {
   type PanelDrag,
   PanelSection,
 } from "@/features/widgets/gallery/WidgetPanel";
+import { Link } from "@/i18n/navigation";
+import { projectSettingsPath } from "@/lib/nav";
 import type { IssueDetail } from "@/types";
 import issueStyles from "../../detail/issueDetail.module.scss";
 import type { IncomingIssueWidget } from "../edit/issueWidgetDrop";
@@ -111,6 +113,9 @@ interface Props {
   drag?: PanelDetailApi["drag"];
   /** The issue's side of such a pull. */
   onDragOut?: (incoming: IncomingIssueWidget) => PanelDrag | null;
+  /** Switches a field the project has off back on; unset without the
+   *  right to. */
+  switchFieldOn?: (field: DetailFieldKey) => Promise<boolean>;
 }
 
 /**
@@ -193,8 +198,15 @@ export function IssueWidgetDetail({
   back,
   drag,
   onDragOut,
+  switchFieldOn,
 }: Props) {
   const t = useTranslations();
+  const project = data.projects.find((each) => each.id === issue.project);
+  /** The project's own list of fields, for all of them at once. */
+  const fieldsHref =
+    project && projectSettingsPath(data.workspaceId, project.slug, "fields");
+  /** Switching the field on in the project is under way. */
+  const [switching, setSwitching] = useState(false);
   const [size, setSize] = useState<IssueWidgetSize>(entry.initialSize);
   /** The background explicitly picked in the add panel. */
   const [chosenBackground, setBackground] = useState<IssueWidgetBackground>();
@@ -214,9 +226,7 @@ export function IssueWidgetDetail({
 
   const visible = (field: IssueLayoutField) =>
     isIssueLayoutFieldVisible(field, visibleFields);
-  const builtin = DEFAULT_ISSUE_LAYOUT.fields
-    .map(({ field }) => field)
-    .filter(visible);
+  const builtin = DEFAULT_ISSUE_FIELDS.filter(visible);
   const name = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
 
   const { composed } = entry;
@@ -376,6 +386,24 @@ export function IssueWidgetDetail({
           config: { ...contentConfig, ...(show && { show }) },
         }),
       };
+  }
+
+  /**
+   * A field the project has off: switched on for the whole project, and
+   * put into the layout where it belongs — unless it is there already,
+   * kept while it was off, and then simply shows again.
+   */
+  async function switchOn() {
+    const off = entry.off;
+    if (!off || !field || !switchFieldOn || switching) return;
+    setSwitching(true);
+    const on = await switchFieldOn(off);
+    setSwitching(false);
+    if (!on) return;
+    const present = layout.fields.some((each) => each.field === field);
+    const next = present ? undefined : adding(size);
+    onAdd(next?.update ?? ((draft) => draft), field, next);
+    onDone();
   }
 
   function add(chosen: IssueWidgetSize) {
@@ -541,21 +569,32 @@ export function IssueWidgetDetail({
             {t("widgets.panelBack")}
           </Button>
           <span className={styles.spacer} />
-          <Button
-            variant="primary"
-            icon={<Icon icon="lucide:plus" width={15} />}
-            disabled={!ready}
-            onClick={() => add(size)}
-          >
-            {t("widgets.addSized", {
-              size: t(`issueLayout.size_${size}`),
-            })}
-          </Button>
+          {entry.off ? (
+            <Button
+              variant="primary"
+              icon={<Icon icon="lucide:eye" width={15} />}
+              disabled={!switchFieldOn || switching}
+              onClick={switchOn}
+            >
+              {t("issueWidgets.switchOn")}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              icon={<Icon icon="lucide:plus" width={15} />}
+              disabled={!ready}
+              onClick={() => add(size)}
+            >
+              {t("widgets.addSized", {
+                size: t(`issueLayout.size_${size}`),
+              })}
+            </Button>
+          )}
         </>
       }
     >
       {/* How it shows: first, for every widget. */}
-      {contentPart("view")}
+      {!entry.off && contentPart("view")}
       {composed === "group" && (
         <IssueGroupLook value={groupValue} set={changeGroup} part="view" />
       )}
@@ -564,9 +603,12 @@ export function IssueWidgetDetail({
           issue, it goes where it is dropped. */}
       <div
         className={styles.stage}
-        data-draggable={(!!drag && !!onDragOut && ready) || undefined}
+        data-draggable={
+          (!!drag && !!onDragOut && ready && !entry.off) || undefined
+        }
         onPointerDown={(event) => {
-          const next = adding(size);
+          // A field the project has off is switched on first.
+          const next = entry.off ? undefined : adding(size);
           if (!drag || !onDragOut || !next) return;
           drag(event, () => onDragOut(next));
         }}
@@ -583,176 +625,214 @@ export function IssueWidgetDetail({
         </span>
       </div>
 
-      <PanelDesc>
-        {entry.hint}
-        {entry.taken && ` · ${t("issueWidgets.taken")}`}
-      </PanelDesc>
-
-      {composed !== "tabs" && (
-        // Named like the other parts of the panel.
-        <div className={settingsStyles.group}>
-          <span className={settingsStyles.label} aria-hidden="true">
-            {t("issueLayout.title")}
+      {entry.off && (
+        <p className={styles.offNotice} role="note">
+          <Icon icon="lucide:eye-off" width={16} aria-hidden="true" />
+          <span>
+            {t(
+              switchFieldOn
+                ? "issueWidgets.offNotice"
+                : "issueWidgets.offNoticeReadOnly",
+            )}
+            {fieldsHref && (
+              <>
+                {" "}
+                {/* A tab of its own: the layout being arranged stays. */}
+                <Link href={fieldsHref} target="_blank" rel="noopener">
+                  {t("issueLayout.projectFields")}
+                </Link>
+              </>
+            )}
           </span>
-          <Input
-            aria-label={t("issueLayout.title")}
-            value={title}
-            placeholder={entry.name}
-            maxLength={80}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </div>
+        </p>
       )}
 
-      {/* What it holds: its content, or the group's or the tabs' widgets. */}
-      {kind && <div className={styles.content}>{contentPart("main")}</div>}
-      {composed && (
-        <PanelSection label={t(`issueLayout.pick_${composed}`)}>
-          <IssueMemberList
-            items={picked.map((member) => ({
-              field: member,
-              name: name(member),
-              icon: issueFieldIcon(member),
-            }))}
-            addable={choices
-              .filter((choice) => !picked.includes(choice))
-              .map((choice) => ({
-                field: choice,
-                name: name(choice),
-                icon: issueFieldIcon(choice),
-              }))}
-            labels={{
-              add: t(`issueLayout.pickAdd_${composed}`),
-              open: (member) => member,
-              up: (member) => t("issueLayout.memberUp", { name: member }),
-              down: (member) => t("issueLayout.memberDown", { name: member }),
-              remove: (member) =>
-                composed === "group"
-                  ? t("issueLayout.memberRemove", { name: member })
-                  : t("issueLayout.tabWidgetOut", { name: member }),
-            }}
-            onOpen={() => {}}
-            onAdd={(member) =>
-              setPicked((current) => [...current, member as IssueLayoutField])
-            }
-            onRemove={(member) =>
-              setPicked((current) =>
-                current.filter((other) => other !== member),
-              )
-            }
-            onMove={(member, by) =>
-              setPicked((current) => {
-                const index = current.indexOf(member as IssueLayoutField);
-                const to = index + by;
-                if (index < 0 || to < 0 || to >= current.length) return current;
-                const next = [...current];
-                [next[index], next[to]] = [next[to], next[index]];
-                return next;
-              })
-            }
-          />
-        </PanelSection>
-      )}
-      {composed === "group" && (
-        <IssueGroupLook value={groupValue} set={changeGroup} part="main" />
-      )}
-      {composed === "tabs" && (
-        <IssueTabLook value={tabValue} set={changeTabs} part="main" />
-      )}
+      {/* A field the project has off: switched on, not set up — it comes
+          back with the look it had. */}
+      {!entry.off && (
+        <>
+          <PanelDesc>
+            {entry.hint}
+            {entry.taken && ` · ${t("issueWidgets.taken")}`}
+          </PanelDesc>
 
-      <PanelSection label={t("issueLayout.size")}>
-        <PanelChoices
-          value={size}
-          onChange={setSize}
-          // Each size pulled out onto the issue comes in that size.
-          onDrag={(chosen, event) => {
-            const next = adding(chosen);
-            if (drag && onDragOut && next) drag(event, () => onDragOut(next));
-          }}
-          options={entry.sizes.map((s) => ({
-            value: s,
-            label: t(`issueLayout.size_${s}`),
-            node: (
-              <span
-                className={styles.frame}
-                data-detail
-                data-size={s}
-                data-narrow={narrow || undefined}
-                inert
-              >
-                {preview(s)}
+          {composed !== "tabs" && (
+            // Named like the other parts of the panel.
+            <div className={settingsStyles.group}>
+              <span className={settingsStyles.label} aria-hidden="true">
+                {t("issueLayout.title")}
               </span>
-            ),
-          }))}
-        />
-      </PanelSection>
-
-      <IssueLookSettings
-        value={look}
-        onChange={(patch) => setColors((current) => ({ ...current, ...patch }))}
-        background={divider ? null : background}
-        onBackground={setBackground}
-        parts={
-          composed === "group"
-            ? ["titleColor", "iconColor", "textColor"]
-            : composed === "tabs"
-              ? ["titleColor"]
-              : field
-                ? issueWidgetColorParts(field)
-                : []
-        }
-        card={card}
-        plain={divider}
-        bar={kind && { kind, config: content, onChange: changeContent }}
-      />
-
-      {/* What is rarely needed, folded away as in the settings window. */}
-      {hasMore && (
-        <WidgetMoreOptions>
-          {contentPart("more")}
-          {composed === "group" && (
-            <IssueGroupLook
-              value={groupValue}
-              set={changeGroup}
-              part="more"
-              title={title}
-            />
+              <Input
+                aria-label={t("issueLayout.title")}
+                value={title}
+                placeholder={entry.name}
+                maxLength={80}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </div>
           )}
-          {composed === "tabs" && picked.length > 0 && (
-            <fieldset className={settingsStyles.group}>
-              <legend className={settingsStyles.label}>
-                {t("issueLayout.tabNames")}
-              </legend>
-              {picked.map((member) => (
-                <input
-                  key={member}
-                  className={settingsStyles.input}
-                  value={tabNames[member] ?? ""}
-                  placeholder={name(member)}
-                  aria-label={t("issueLayout.renameTab", { tab: name(member) })}
-                  maxLength={ISSUE_LAYOUT_TAB_NAME_MAX}
-                  onChange={(event) =>
-                    setTabNames((current) => ({
-                      ...current,
-                      [member]: event.target.value,
-                    }))
-                  }
-                />
-              ))}
-            </fieldset>
+
+          {/* What it holds: its content, or the group's or the tabs' widgets. */}
+          {kind && <div className={styles.content}>{contentPart("main")}</div>}
+          {composed && (
+            <PanelSection label={t(`issueLayout.pick_${composed}`)}>
+              <IssueMemberList
+                items={picked.map((member) => ({
+                  field: member,
+                  name: name(member),
+                  icon: issueFieldIcon(member),
+                }))}
+                addable={choices
+                  .filter((choice) => !picked.includes(choice))
+                  .map((choice) => ({
+                    field: choice,
+                    name: name(choice),
+                    icon: issueFieldIcon(choice),
+                  }))}
+                labels={{
+                  add: t(`issueLayout.pickAdd_${composed}`),
+                  open: (member) => member,
+                  up: (member) => t("issueLayout.memberUp", { name: member }),
+                  down: (member) =>
+                    t("issueLayout.memberDown", { name: member }),
+                  remove: (member) =>
+                    composed === "group"
+                      ? t("issueLayout.memberRemove", { name: member })
+                      : t("issueLayout.tabWidgetOut", { name: member }),
+                }}
+                onOpen={() => {}}
+                onAdd={(member) =>
+                  setPicked((current) => [
+                    ...current,
+                    member as IssueLayoutField,
+                  ])
+                }
+                onRemove={(member) =>
+                  setPicked((current) =>
+                    current.filter((other) => other !== member),
+                  )
+                }
+                onMove={(member, by) =>
+                  setPicked((current) => {
+                    const index = current.indexOf(member as IssueLayoutField);
+                    const to = index + by;
+                    if (index < 0 || to < 0 || to >= current.length)
+                      return current;
+                    const next = [...current];
+                    [next[index], next[to]] = [next[to], next[index]];
+                    return next;
+                  })
+                }
+              />
+            </PanelSection>
+          )}
+          {composed === "group" && (
+            <IssueGroupLook value={groupValue} set={changeGroup} part="main" />
           )}
           {composed === "tabs" && (
-            <IssueTabLook value={tabValue} set={changeTabs} part="more" />
+            <IssueTabLook value={tabValue} set={changeTabs} part="main" />
           )}
-          {field && !divider && (
-            <IssueShowControl
-              className={settingsStyles.group}
-              legendClassName={settingsStyles.label}
-              value={show}
-              onChange={setShow}
+
+          <PanelSection label={t("issueLayout.size")}>
+            <PanelChoices
+              value={size}
+              onChange={setSize}
+              // Each size pulled out onto the issue comes in that size.
+              onDrag={(chosen, event) => {
+                const next = adding(chosen);
+                if (drag && onDragOut && next)
+                  drag(event, () => onDragOut(next));
+              }}
+              options={entry.sizes.map((s) => ({
+                value: s,
+                label: t(`issueLayout.size_${s}`),
+                node: (
+                  <span
+                    className={styles.frame}
+                    data-detail
+                    data-size={s}
+                    data-narrow={narrow || undefined}
+                    inert
+                  >
+                    {preview(s)}
+                  </span>
+                ),
+              }))}
             />
+          </PanelSection>
+
+          <IssueLookSettings
+            value={look}
+            onChange={(patch) =>
+              setColors((current) => ({ ...current, ...patch }))
+            }
+            background={divider ? null : background}
+            onBackground={setBackground}
+            parts={
+              composed === "group"
+                ? ["titleColor", "iconColor", "textColor"]
+                : composed === "tabs"
+                  ? ["titleColor"]
+                  : field
+                    ? issueWidgetColorParts(field)
+                    : []
+            }
+            card={card}
+            plain={divider}
+            bar={kind && { kind, config: content, onChange: changeContent }}
+          />
+
+          {/* What is rarely needed, folded away as in the settings window. */}
+          {hasMore && (
+            <WidgetMoreOptions>
+              {contentPart("more")}
+              {composed === "group" && (
+                <IssueGroupLook
+                  value={groupValue}
+                  set={changeGroup}
+                  part="more"
+                  title={title}
+                />
+              )}
+              {composed === "tabs" && picked.length > 0 && (
+                <fieldset className={settingsStyles.group}>
+                  <legend className={settingsStyles.label}>
+                    {t("issueLayout.tabNames")}
+                  </legend>
+                  {picked.map((member) => (
+                    <input
+                      key={member}
+                      className={settingsStyles.input}
+                      value={tabNames[member] ?? ""}
+                      placeholder={name(member)}
+                      aria-label={t("issueLayout.renameTab", {
+                        tab: name(member),
+                      })}
+                      maxLength={ISSUE_LAYOUT_TAB_NAME_MAX}
+                      onChange={(event) =>
+                        setTabNames((current) => ({
+                          ...current,
+                          [member]: event.target.value,
+                        }))
+                      }
+                    />
+                  ))}
+                </fieldset>
+              )}
+              {composed === "tabs" && (
+                <IssueTabLook value={tabValue} set={changeTabs} part="more" />
+              )}
+              {field && !divider && (
+                <IssueShowControl
+                  className={settingsStyles.group}
+                  legendClassName={settingsStyles.label}
+                  value={show}
+                  onChange={setShow}
+                />
+              )}
+            </WidgetMoreOptions>
           )}
-        </WidgetMoreOptions>
+        </>
       )}
     </PanelDetail>
   );

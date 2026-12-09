@@ -316,6 +316,19 @@
   outline: 1px solid var(--primary);
 }
 
+/* A row of "More" while dragged: its icon as a button, so the bar stays
+   in sight. A divider row has no icon and keeps its own shape. */
+.menuGhost {
+  box-sizing: content-box;
+  padding: 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  box-shadow: var(--shadow-pop);
+  outline: 1px solid var(--primary);
+  translate: -0.5rem -0.5rem;
+}
+
 .dropSlot {
   flex: none;
   box-sizing: border-box;
@@ -337,21 +350,92 @@
   background: var(--outline-variant);
 }
 
-/* The issue's own commands, in groups (`useIssueMenu`). */
-.menuSection {
-  display: contents;
+/* The rows of "More" that can be dragged: in their order, or into the bar. */
+.moreRows {
+  display: grid;
 }
 
-.menuEntry {
-  display: contents;
+/* A divider of the menu as a row, tall enough to take hold of. */
+.menuDividerRow {
+  padding-block: 0.25rem;
 
-  &[data-danger] > button {
+  > .menuDivider {
+    display: block;
+    margin-block: 0;
+  }
+}
+
+/* Where a dragged row would land in the menu. */
+.menuDropSlot {
+  display: block;
+  box-sizing: border-box;
+  margin: 0.125rem 0.25rem;
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+
+/* A row of More: the command, and on its right an eye that hides it and a
+   pin that puts it into the bar — shown on hover, always on touch. */
+.menuEntry {
+  position: relative;
+  display: grid;
+
+  &[data-danger] > button:first-child {
     color: var(--error);
 
     > svg {
       color: currentColor;
     }
   }
+
+  > button:first-child {
+    padding-inline-end: 4rem;
+  }
+}
+
+/* Hide and pin, on the row's right. */
+.menuTools {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.menuPin {
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--on-surface-variant);
+  opacity: 0;
+  cursor: pointer;
+
+  /* Only under the mouse: the row focused when the menu opens keeps none
+     (the buttons are out of the keyboard's way anyway). */
+  .menuEntry:hover & {
+    opacity: 1;
+  }
+
+  &:hover {
+    background: var(--surface-container-highest);
+    color: var(--primary);
+  }
+
+  @include bp.no-hover {
+    opacity: 1;
+  }
+}
+
+/* Delete, pinned to the bar, keeps its warning colour. */
+.trackItem[data-danger] > button {
+  color: var(--error);
 }
 
 /* A sub-menu in the menu's place (the parent search, the projects to move

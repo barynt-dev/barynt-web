@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  CONFIGURABLE_DETAIL_FIELDS,
   DETAIL_FIELD_KEYS,
   type DetailFieldKey,
 } from "@/features/projects/detail-fields";
@@ -332,6 +333,7 @@ function cleanGroup({
   dividers,
   titleDivider,
   icon,
+  titleKey,
   density,
   fold,
   pin,
@@ -339,6 +341,7 @@ function cleanGroup({
 }: IssuePropertyGroup): IssuePropertyGroup {
   return {
     orientation,
+    ...(titleKey && { titleKey }),
     ...(view && { view }),
     ...(columns && { columns }),
     ...(labels && { labels }),
@@ -384,6 +387,7 @@ function groupSignature(group: IssuePropertyGroup | undefined) {
     group?.dividers,
     group?.titleDivider,
     group?.icon,
+    group?.titleKey,
     group?.density,
     group?.fold,
     group?.pin,
@@ -436,7 +440,15 @@ export const ISSUE_PROPERTY_GROUP_ORIENTATIONS = [
 export type IssuePropertyGroupOrientation =
   (typeof ISSUE_PROPERTY_GROUP_ORIENTATIONS)[number];
 /** How a group lines its properties up, beyond its orientation. */
+/** Names the standard layouts give their groups: shown in the language
+ *  of whoever looks, unlike a title typed in (`IssuePropertyGroupLayout`). */
+export const ISSUE_GROUP_TITLE_KEYS = ["planning", "details"] as const;
+export type IssueGroupTitleKey = (typeof ISSUE_GROUP_TITLE_KEYS)[number];
+
 export type IssuePropertyGroupLayout = {
+  /** A standard name in place of a title, translated where it shows; a
+   *  title typed in wins. */
+  titleKey?: IssueGroupTitleKey;
   /** As a card like the sub-issues': tile, name and count, each property on
    *  a ground of its own. */
   view?: "card";
@@ -826,6 +838,10 @@ export const issueLayoutSchema = z.preprocess(
             dividers: z.literal(true).optional().catch(undefined),
             titleDivider: z.literal(true).optional().catch(undefined),
             icon: z.enum(ISSUE_GROUP_ICONS).optional().catch(undefined),
+            titleKey: z
+              .enum(ISSUE_GROUP_TITLE_KEYS)
+              .optional()
+              .catch(undefined),
             density: z
               .enum(["compact", "spacious"])
               .optional()
@@ -953,36 +969,477 @@ export type IssueLayout = {
   noDiscussion?: DiscussionField[];
 };
 
+/** The issue's own fields in their standard order — what the widget
+ *  gallery offers to add again. The default layout below arranges them
+ *  (and a few added widgets) its own way. */
+export const DEFAULT_ISSUE_FIELDS: readonly IssueLayoutField[] = [
+  "title",
+  "description",
+  "parent",
+  "subIssues",
+  "relations",
+  "attachments",
+  "type",
+  "status",
+  "priority",
+  "assignee",
+  "dueDate",
+  "storyPoints",
+  "estimateHours",
+  "labels",
+  ...ISSUE_META_FIELDS,
+  ...DISCUSSION_FIELDS,
+];
+
+/**
+ * The wide layout every issue starts with, until a person, project or
+ * workspace saves its own — taken from the Platform project's. Main
+ * column: blocker and parent banners, the title, description, sub-issues,
+ * relations and attachments, comments and activity as tabs. Sidebar:
+ * assignee, status, type and priority as one group, story points, estimate
+ * and due date as "Planung", labels, watchers, then the issue's details as
+ * a third group.
+ */
 export const DEFAULT_ISSUE_LAYOUT: IssueLayout = {
   fields: [
-    DEFAULT_TITLE_FIELD,
-    { field: "description" as const, region: "main" as const },
-    // One quiet line, where the parent used to head the relations.
     {
-      field: "parent" as const,
-      region: "main" as const,
-      config: { view: "banner" as const },
+      field: "blockers",
+      accent: "red",
+      config: {
+        list: "classic",
+        view: "banner",
+      },
+      region: "main",
+      background: "gradient",
+      gradientColor: "red",
+      backgroundOpacity: 30,
     },
-    ...(["subIssues", "relations", "attachments"] as const).map((field) => ({
-      field,
-      region: "main" as const,
-    })),
-    ...(
-      [
-        "type",
-        "status",
-        "priority",
-        "assignee",
-        "dueDate",
-        "storyPoints",
-        "estimateHours",
-        "labels",
-        ...ISSUE_META_FIELDS,
-      ] as const
-    ).map((field) => ({ field, region: "sidebar" as const })),
-    ...DEFAULT_DISCUSSION_FIELDS,
+    {
+      field: "parent",
+      accent: "amber",
+      config: {
+        view: "banner",
+      },
+      region: "main",
+      background: "gradient",
+      gradientColor: "amber",
+      backgroundOpacity: 30,
+    },
+    {
+      field: "title",
+      accent: "onSurface",
+      region: "main",
+      backgroundOpacity: 50,
+    },
+    {
+      field: "description",
+      accent: "blue",
+      config: {
+        view: "card",
+      },
+      region: "main",
+    },
+    {
+      field: "subIssues",
+      accent: "teal",
+      config: {
+        view: "card",
+      },
+      region: "main",
+      backgroundOpacity: 60,
+    },
+    {
+      field: "relations",
+      accent: "green",
+      config: {
+        view: "card",
+      },
+      region: "main",
+    },
+    {
+      field: "attachments",
+      accent: "lime",
+      config: {
+        view: "card",
+      },
+      region: "main",
+    },
+    {
+      field: "comments",
+      accent: "blue",
+      config: {
+        feed: "cards",
+      },
+      region: "comments",
+    },
+    {
+      field: "activity",
+      config: {
+        log: "timeline",
+        kindFilter: true,
+      },
+      region: "activity",
+      background: "tint",
+    },
+    {
+      field: "assignee",
+      group: "g1",
+      accent: "gray",
+      region: "sidebar",
+      background: "tint",
+      backgroundOpacity: 20,
+    },
+    {
+      field: "status",
+      group: "g1",
+      region: "sidebar",
+      background: "tint",
+      backgroundOpacity: 20,
+    },
+    {
+      field: "type",
+      group: "g1",
+      accent: "gray",
+      region: "sidebar",
+      background: "tint",
+      backgroundOpacity: 20,
+    },
+    {
+      field: "priority",
+      group: "g1",
+      region: "sidebar",
+      background: "tint",
+      backgroundOpacity: 20,
+    },
+    {
+      field: "storyPoints",
+      group: "g3",
+      accent: "onSurface",
+      region: "sidebar",
+      iconColor: "onSurface",
+      backgroundColor: "gray",
+      backgroundOpacity: 20,
+    },
+    {
+      field: "estimateHours",
+      group: "g3",
+      accent: "onSurface",
+      region: "sidebar",
+      iconColor: "onSurface",
+      backgroundColor: "gray",
+      backgroundOpacity: 20,
+    },
+    {
+      field: "dueDate",
+      group: "g3",
+      accent: "onSurface",
+      config: {
+        valueColor: true,
+      },
+      region: "sidebar",
+      iconColor: "onSurface",
+      backgroundColor: "gray",
+      backgroundOpacity: 20,
+    },
+    {
+      field: "labels",
+      accent: "amber",
+      config: {
+        view: "card",
+        chipSize: "large",
+      },
+      region: "sidebar",
+    },
+    {
+      size: "W",
+      field: "watchers",
+      accent: "pink",
+      config: {
+        view: "card",
+      },
+      region: "sidebar",
+    },
+    {
+      field: "divider-1",
+      config: {
+        line: "none",
+      },
+      region: "sidebar",
+    },
+    {
+      field: "updated",
+      group: "g2",
+      accent: "gray",
+      region: "sidebar",
+      iconColor: "onSurface",
+    },
+    {
+      field: "created",
+      group: "g2",
+      accent: "onSurface",
+      region: "sidebar",
+      iconColor: "onSurface",
+    },
+    {
+      field: "creator",
+      group: "g2",
+      accent: "gray",
+      region: "sidebar",
+      iconColor: "onSurface",
+    },
+    {
+      field: "project",
+      group: "g2",
+      accent: "gray",
+      region: "sidebar",
+      iconColor: "onSurface",
+    },
+    {
+      field: "updatedBy",
+      group: "g2",
+      region: "sidebar",
+      iconColor: "onSurface",
+    },
   ],
+  tabOrder: ["comments", "activity"],
+  tabGroups: {
+    comments: ["comments", "activity"],
+  },
+  propertyGroups: {
+    g1: {
+      fold: "open",
+      view: "card",
+      background: "gradient",
+      orientation: "horizontal",
+      backgroundColor: "green",
+      backgroundOpacity: 50,
+    },
+    g2: {
+      icon: "lucide:info",
+      view: "card",
+      titleKey: "details",
+      accent: "gray",
+      iconColor: "onSurface",
+      background: "tint",
+      titleColor: "onSurface",
+      orientation: "vertical",
+      backgroundColor: "onSurface",
+      backgroundOpacity: 20,
+    },
+    g3: {
+      icon: "lucide:clock",
+      view: "card",
+      titleKey: "planning",
+      accent: "gray",
+      iconColor: "purple",
+      background: "tint",
+      orientation: "vertical",
+      backgroundOpacity: 50,
+    },
+  },
 };
+
+/**
+ * The compact layout every issue starts with (a narrow panel, a tablet, a
+ * phone), until one is saved — taken from the Web App project's. One
+ * column: the banners, the title and attachments, assignee, status, type
+ * and priority as a pinned group, description, sub-issues and relations,
+ * story points, estimate and due date as "Planung", labels, and comments,
+ * activity and the issue's details as tabs. Separate from the wide one:
+ * saving that never changes this (`readIssueLayout`).
+ */
+export const DEFAULT_COMPACT_ISSUE_LAYOUT: IssueLayout = {
+  fields: [
+    {
+      field: "blockers",
+      config: {
+        view: "banner",
+      },
+      region: "main",
+      background: "gradient",
+      titleColor: "red",
+      gradientColor: "red",
+      backgroundColor: "red",
+      backgroundOpacity: 30,
+    },
+    {
+      field: "parent",
+      accent: "amber",
+      config: {
+        view: "banner",
+      },
+      region: "main",
+      background: "gradient",
+      gradientColor: "amber",
+      backgroundColor: "amber",
+      backgroundOpacity: 30,
+    },
+    {
+      field: "title",
+      region: "main",
+    },
+    {
+      field: "attachments",
+      accent: "lime",
+      config: {
+        view: "card",
+      },
+      region: "main",
+      backgroundOpacity: 50,
+    },
+    {
+      field: "type",
+      group: "g1",
+      region: "sidebar",
+    },
+    {
+      field: "status",
+      group: "g1",
+      region: "sidebar",
+    },
+    {
+      field: "priority",
+      group: "g1",
+      region: "sidebar",
+    },
+    {
+      field: "assignee",
+      group: "g1",
+      region: "sidebar",
+      backgroundOpacity: 20,
+    },
+    {
+      field: "description",
+      accent: "blue",
+      config: {
+        view: "card",
+      },
+      region: "sidebar",
+      backgroundOpacity: 40,
+    },
+    {
+      field: "subIssues",
+      accent: "teal",
+      config: {
+        view: "card",
+      },
+      region: "sidebar",
+    },
+    {
+      field: "relations",
+      accent: "green",
+      config: {
+        view: "card",
+      },
+      region: "sidebar",
+    },
+    {
+      field: "dueDate",
+      group: "g3",
+      config: {
+        valueColor: true,
+      },
+      region: "main",
+      iconColor: "gray",
+      titleColor: "gray",
+    },
+    {
+      field: "storyPoints",
+      group: "g3",
+      region: "main",
+    },
+    {
+      field: "estimateHours",
+      group: "g3",
+      region: "main",
+    },
+    {
+      field: "labels",
+      accent: "amber",
+      config: {
+        view: "card",
+      },
+      region: "main",
+    },
+    {
+      field: "comments",
+      region: "comments",
+    },
+    {
+      field: "activity",
+      region: "activity",
+    },
+    {
+      field: "updated",
+      group: "g2",
+      region: "tab:project",
+    },
+    {
+      field: "created",
+      group: "g2",
+      accent: "onSurface",
+      region: "tab:project",
+    },
+    {
+      field: "creator",
+      group: "g2",
+      accent: "onSurface",
+      region: "tab:project",
+    },
+    {
+      field: "project",
+      group: "g2",
+      accent: "onSurface",
+      region: "tab:project",
+    },
+    {
+      field: "updatedBy",
+      group: "g2",
+      region: "tab:project",
+    },
+  ],
+  tabIcons: {
+    "tab:project": "lucide:info",
+  },
+  tabNames: {
+    "tab:project": "Details",
+  },
+  tabOrder: ["comments", "activity", "tab:project"],
+  tabGroups: {
+    comments: ["comments", "activity", "tab:project"],
+  },
+  propertyGroups: {
+    g1: {
+      pin: true,
+      accent: "green",
+      background: "gradient",
+      orientation: "horizontal",
+      backgroundColor: "green",
+      backgroundOpacity: 50,
+    },
+    g2: {
+      background: "tint",
+      orientation: "vertical",
+    },
+    g3: {
+      icon: "lucide:clock",
+      view: "card",
+      titleKey: "planning",
+      accent: "purple",
+      background: "tint",
+      orientation: "horizontal",
+      backgroundColor: "gray",
+      backgroundOpacity: 20,
+    },
+  },
+};
+
+/** The standard layout of a variant. */
+export function defaultIssueLayout(variant: IssueLayoutVariant): IssueLayout {
+  return variant === "compact"
+    ? DEFAULT_COMPACT_ISSUE_LAYOUT
+    : DEFAULT_ISSUE_LAYOUT;
+}
 
 /** An insight about a field the project switched off has nothing to say. */
 const INSIGHT_NEEDS: Partial<
@@ -1013,6 +1470,20 @@ export function isIssueLayoutFieldVisible(
       (base === "subIssues" ? "relations" : base) as DetailFieldKey,
     )
   );
+}
+
+/**
+ * The project field a widget shows, when the project can switch that field
+ * off (BARY-31) — sub-issues go with relations. Unset for everything that
+ * is always there.
+ */
+export function issueProjectField(
+  field: IssueLayoutField,
+): DetailFieldKey | undefined {
+  if (isIssueAddedField(field) || isIssueDivider(field)) return;
+  const base = issueBaseField(field);
+  const key = base === "subIssues" ? "relations" : base;
+  return CONFIGURABLE_DETAIL_FIELDS.find((each) => each.key === key)?.key;
 }
 
 export function issueLayoutFieldMessage(field: IssueLayoutField) {

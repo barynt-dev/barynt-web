@@ -13,7 +13,6 @@ import {
   issueNavigation,
 } from "@/features/issues/navigation/issue-switcher";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
-import { visibleDetailFields } from "@/features/projects/detail-fields";
 import { useHasOpenModal } from "@/lib/context";
 import { projectPath } from "@/lib/nav";
 import type { PMDoc } from "@/lib/richtext/types";
@@ -41,6 +40,7 @@ import { IssueTopbar } from "./components/IssueTopbar";
 import { ComposerSlotProvider } from "./composerSlot";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
+import { IssuePrint } from "./print/IssuePrint";
 import { useIssueMenu } from "./useIssueMenu";
 
 /**
@@ -277,11 +277,14 @@ export function IssueDetailView({
   const project = data.projects.find((p) => p.id === issue.project);
   const identifier = `${project?.prefix ?? "?"}-${issue.key}`;
   // Field visibility (BARY-31) is a per-project setting.
-  const visibleFields = visibleDetailFields(project?.hiddenDetailFields ?? []);
   const layoutControls = useIssueLayout(
     issue.project,
     isPanel ? "compact" : "wide",
+    undefined,
+    project?.hiddenDetailFields,
   );
+  // A field switched on in the editor counts at once.
+  const { visibleFields } = layoutControls;
   const Frame = layoutControls.preview === "compact" ? PhonePreview : Fragment;
   const showRelations = visibleFields.has("relations");
   const showAttachments = visibleFields.has("attachments");
@@ -389,6 +392,7 @@ export function IssueDetailView({
           wrapper takes over the `flex: 1 1 auto` that `.body`/`.split`
           used to claim directly from `.modal`). */}
       <IssueArchivedNotice issue={issue} pick={menu.pick} />
+      <IssuePrint issue={issue} data={data} />
       <ComposerSlotProvider enabled={isPhone}>
         <div className={styles.contentWrap}>
           {/* The narrow side panel shows everything stacked, in the order you'd

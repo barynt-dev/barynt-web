@@ -51,6 +51,7 @@ export const getIssueEditorData = cache(
     if (!workspace || !me) return null;
     return {
       workspaceId: workspace.id,
+      workspaceName: workspace.name,
       me,
       projects,
       members,

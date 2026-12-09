@@ -27,6 +27,10 @@ import { useUI } from "@/lib/ui-store";
 import { startPointerDrag } from "@/lib/utils/pointerDrag";
 import type { User } from "@/types";
 import {
+  hideTopbarAction,
+  ISSUE_COMMANDS,
+  type IssueCommand,
+  isIssueCommand,
   isTopbarAction,
   isTopbarDivider,
   moveTopbarItem,
@@ -38,8 +42,9 @@ import {
   type TopbarAction,
   type TopbarItem,
   type TopbarLayout,
-  unpinnedTopbarActions,
+  type TopbarPlace,
   useIssueTopbarPreferences,
+  visibleTopbarItems,
 } from "../issue-topbar-preferences";
 import type { IssueMenu, IssueSubMenu } from "../useIssueMenu";
 import { IssueSharePanel } from "./IssueSharePanel";
@@ -209,6 +214,37 @@ function IssueShareMenu({
   );
 }
 
+/** One action as the bar and the menu show it. */
+interface TopbarActionView {
+  label: string;
+  icon: string;
+  run?: (event?: React.MouseEvent<HTMLElement>) => void;
+  available?: boolean;
+  render?: () => ReactNode;
+  /** Leads to a loss (delete): drawn in red. */
+  danger?: boolean;
+}
+
+/** Where a dragged item would land: before `before` (`null`: the end) in
+ *  the bar or the menu, on "More" itself, or nowhere (it stays). */
+interface DragAim {
+  place: TopbarPlace | "more" | null;
+  before: TopbarItem | null;
+}
+
+/** A command's icon where the issue does not offer it. */
+const COMMAND_ICONS: Record<IssueCommand, string> = {
+  watch: "lucide:eye",
+  parent: "lucide:corner-left-up",
+  subIssue: "lucide:list-plus",
+  clone: "lucide:copy-plus",
+  move: "lucide:folder-input",
+  widgets: "lucide:blocks",
+  export: "lucide:file-output",
+  archive: "lucide:archive",
+  delete: "lucide:trash-2",
+};
+
 export function IssueDetailTopbar({
   mode,
   title,
@@ -233,7 +269,13 @@ export function IssueDetailTopbar({
   const actionGroup = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
+  /** What the menu opens at: "More", or a command's own button in the bar
+   *  that leads to a sub-menu (widgets, export, move …). */
+  const menuAnchor = useRef<HTMLElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // For a drag, whose handlers outlive a render.
+  const moreOpenRef = useRef(moreOpen);
+  moreOpenRef.current = moreOpen;
   /** Sub-menus opened from the More menu, deepest last. */
   const [subMenus, setSubMenus] = useState<
     { value: string; render: IssueSubMenu }[]
@@ -250,14 +292,19 @@ export function IssueDetailTopbar({
   const [widths, setWidths] = useState<Record<string, number>>({});
   const { layout, save } = useIssueTopbarPreferences(userId);
   const [customizing, setCustomizing] = useState(false);
-  /** An item being dragged along the bar: where it would land (`before`
-   *  it; `null` the end), or onto "More", which takes it out of the bar. */
-  const [dragging, setDragging] = useState<{
-    item: TopbarItem;
-    width: number;
-    before: TopbarItem | null;
-    onMore: boolean;
-  } | null>(null);
+  /** An item being dragged — from the bar or from "More" — and where it
+   *  would land: in the bar or the menu (`before` that item; `null` the
+   *  end), on "More" itself (out of the bar), or nowhere (`place: null`,
+   *  it stays). */
+  const [dragging, setDragging] = useState<
+    | ({
+        item: TopbarItem;
+        from: TopbarPlace;
+        width: number;
+        height: number;
+      } & DragAim)
+    | null
+  >(null);
   const [history, setHistory] = useState<TopbarLayout[]>([]);
   /** Applies a change; `step` keeps the state before it for undo. */
   const apply = (next: TopbarLayout, step = true) => {
@@ -316,16 +363,51 @@ export function IssueDetailTopbar({
   });
 
   const projectHref = project?.href;
-  const actions: Record<
-    TopbarAction,
-    {
-      label: string;
-      icon: string;
-      run?: () => void;
-      available?: boolean;
-      render?: () => ReactNode;
-    }
-  > = {
+
+  /** Runs one of the issue's commands — from the menu, or from its button
+   *  in the bar, where a sub-menu opens at that button. */
+  const runCommand = (value: string, anchor?: HTMLElement | null) => {
+    const sub = menu?.pick(value);
+    if (!sub) return;
+    menuAnchor.current = anchor ?? moreButton.current;
+    setCustomizing(false);
+    setSubMenus([{ value, render: sub }]);
+    setMoreOpen(true);
+  };
+  /** The standard name of each command, where the issue gives none (it is
+   *  not offered here) and for the customize panel. */
+  const commandNames: Record<IssueCommand, string> = {
+    watch: t("issueMenu.watch"),
+    parent: t("issueTopbar.parentAction"),
+    subIssue: t("issueMenu.createSubIssue"),
+    clone: t("issueTopbar.cloneAction"),
+    move: t("issueTopbar.moveAction"),
+    widgets: t("issueMenu.widgets"),
+    export: t("issueMenu.export"),
+    archive: t("issueTopbar.archiveAction"),
+    delete: t("issueMenu.delete"),
+  };
+  const commandActions = Object.fromEntries(
+    ISSUE_COMMANDS.map((command) => {
+      const entry = menu?.commands[command];
+      return [
+        command,
+        {
+          label: entry?.label ?? commandNames[command],
+          icon: entry?.iconName ?? COMMAND_ICONS[command],
+          danger: entry?.danger,
+          available: !!entry,
+          run: entry
+            ? (event?: React.MouseEvent<HTMLElement>) =>
+                runCommand(entry.value, event?.currentTarget)
+            : undefined,
+        },
+      ];
+    }),
+  ) as Record<IssueCommand, TopbarActionView>;
+
+  const actions: Record<TopbarAction, TopbarActionView> = {
+    ...commandActions,
     back: {
       label: back?.label ?? t("issues.back"),
       icon: "lucide:arrow-left",
@@ -484,7 +566,9 @@ export function IssueDetailTopbar({
   // and dividers stay only between actions that are shown.
   const textLabels = layout.labels === "text";
   const button = capacity.button + 2;
-  let room = capacity.width - button;
+  // Room for the dividers first: they are thin, and few.
+  let room =
+    capacity.width - button - layout.bar.filter(isTopbarDivider).length * 10;
   const cost = (action: TopbarAction) => {
     // Project, ID and title shrink to fit: they take at least this much.
     const floor =
@@ -512,47 +596,32 @@ export function IssueDetailTopbar({
     shown.add(item);
     room -= price;
   }
-  const toolbar = layout.bar.filter((item, index) => {
-    if (isTopbarAction(item)) return shown.has(item);
-    if (item === TOPBAR_SPACER) return true;
-    // A divider between two shown actions, with room for it.
-    const before = layout.bar
-      .slice(0, index)
-      .some((other) => isTopbarAction(other) && shown.has(other));
-    const after = layout.bar
-      .slice(index + 1)
-      .some((other) => isTopbarAction(other) && shown.has(other));
-    if (!before || !after || room < 10) return false;
-    room -= 10;
+  const toolbar = visibleTopbarItems(
+    layout.bar,
+    (item) => isTopbarAction(item) && shown.has(item),
+  );
+  // What did not fit in the bar comes first in "More", then the menu as
+  // arranged.
+  const overflow = layout.bar.filter(
+    (item): item is TopbarAction =>
+      isTopbarAction(item) && isAvailable(item) && !shown.has(item),
+  );
+
+  /** The rows of "More": what did not fit, then the menu's own order,
+   *  dividers only between shown rows. The toolbar can show the ID as text
+   *  and as a copy icon; a menu offers that command once. */
+  const seenCommands = new Set<TopbarAction>();
+  const inMenu = (item: TopbarAction) => {
+    const command = item === "identifier" ? "copyId" : item;
+    if (!actions[item].run || seenCommands.has(command)) return false;
+    seenCommands.add(command);
     return true;
-  });
-  const parked = [
-    ...layout.bar.filter(
-      (item): item is TopbarAction =>
-        isTopbarAction(item) && isAvailable(item) && !shown.has(item),
-    ),
-    ...unpinnedTopbarActions(layout),
-  ];
-
-  const menuItems = (ids: readonly TopbarAction[]) => {
-    const seen = new Set<TopbarAction>();
-    return ids.flatMap((id) => {
-      // The toolbar can show the ID as text and as a separate copy icon,
-      // but those two controls offer the same command in a menu.
-      const command = id === "identifier" ? "copyId" : id;
-      if (!actions[id].run || seen.has(command)) return [];
-      seen.add(command);
-      return [
-        {
-          value: id,
-          label: name(id),
-          icon: <Icon icon={actions[id].icon} width={15} />,
-        },
-      ];
-    });
   };
-
-  const items = menuItems(parked);
+  const overflowRows = overflow.filter(inMenu);
+  const menuRows = visibleTopbarItems(
+    layout.menu,
+    (item) => isTopbarAction(item) && inMenu(item),
+  );
 
   const openShare = (view: ShareIssueView, url: string | null = null) => {
     if (!share) return;
@@ -619,19 +688,24 @@ export function IssueDetailTopbar({
   }
 
   const pickMore = (value: string | number | null) => {
-    if (isTopbarAction(value) || value === "customize") {
+    const picked = String(value);
+    if (picked === "customize") {
       setMoreOpen(false);
       focusMore();
-      if (value === "customize") {
-        setHistory([]);
-        setCustomizing(true);
-      } else actions[value].run?.();
+      setHistory([]);
+      setCustomizing(true);
+      return;
+    }
+    if (isTopbarAction(picked) && !isIssueCommand(picked)) {
+      setMoreOpen(false);
+      focusMore();
+      actions[picked].run?.();
       return;
     }
     // The issue's own commands: one runs, one opens its sub-menu in place.
-    const sub = menu?.pick(String(value));
+    const sub = menu?.pick(picked);
     if (sub) {
-      setSubMenus([{ value: String(value), render: sub }]);
+      setSubMenus([{ value: picked, render: sub }]);
       return;
     }
     setMoreOpen(false);
@@ -652,79 +726,149 @@ export function IssueDetailTopbar({
     requestAnimationFrame(focusMore);
   };
 
+  /** Where a drag would land, from the element under the pointer. */
+  const aim = (
+    item: TopbarItem,
+    from: TopbarPlace,
+    x: number,
+    y: number,
+    target: Element | null,
+  ): DragAim => {
+    if (target && moreButton.current?.contains(target))
+      return from === "bar"
+        ? { place: "more", before: null }
+        : { place: null, before: null };
+    const menuList = target?.closest<HTMLElement>("[data-more-rows]");
+    if (menuList) {
+      const next = [
+        ...menuList.querySelectorAll<HTMLElement>("[data-menu-slot]"),
+      ].find((slot) => {
+        if (slot.dataset.menuSlot === item) return false;
+        const r = slot.getBoundingClientRect();
+        return y < r.top + r.height / 2;
+      });
+      return {
+        place: "menu",
+        before: (next?.dataset.menuSlot as TopbarItem | undefined) ?? null,
+      };
+    }
+    const box = track.current?.getBoundingClientRect();
+    // Off the bar and the menu: it stays where it is.
+    if (!box || y < box.top - 24 || y > box.bottom + 24)
+      return { place: null, before: null };
+    const next = [
+      ...(track.current?.querySelectorAll<HTMLElement>("[data-topbar-slot]") ??
+        []),
+    ].find((slot) => {
+      if (slot.dataset.topbarSlot === item) return false;
+      const r = slot.getBoundingClientRect();
+      return x < r.left + r.width / 2;
+    });
+    return {
+      place: "bar",
+      before: (next?.dataset.topbarSlot as TopbarItem | undefined) ?? null,
+    };
+  };
+
+  /** Puts a dragged item where it was dropped. */
+  const drop = (item: TopbarItem, at: DragAim) => {
+    if (at.place === "more") {
+      apply(
+        isTopbarAction(item)
+          ? pinTopbarAction(layout, item, false)
+          : isTopbarDivider(item)
+            ? removeTopbarDivider(layout, item)
+            : layout,
+      );
+      return;
+    }
+    if (!at.place) return;
+    // The index in the whole list (hidden entries included): before the
+    // item it was dropped before, or right after the last one shown.
+    const list = at.place === "bar" ? layout.bar : layout.menu;
+    const rest = list.filter((entry) => entry !== item);
+    const shownRest = (at.place === "bar" ? toolbar : menuRows).filter(
+      (entry) => entry !== item,
+    );
+    const last =
+      shownRest.at(-1) ?? (at.place === "bar" ? TOPBAR_SPACER : null);
+    const index =
+      at.before !== null
+        ? rest.indexOf(at.before as never)
+        : last === null
+          ? rest.length
+          : rest.indexOf(last as never) + 1;
+    apply(moveTopbarItem(layout, item, index, at.place));
+  };
+
   /**
-   * Drags an item along the bar, as in a browser's toolbar — with a mouse
-   * or a pen, any time; a click stays a click. A slot as wide as the item
-   * shows where it lands; dropped on "More" it leaves the bar.
+   * Drags an item of the bar or of "More", as in a browser's toolbar —
+   * with a mouse or a pen, any time; a click stays a click. A slot as big
+   * as the item shows where it lands. Held over "More", the menu opens, to
+   * drop it at a place there; dropped on "More" itself it goes on top.
    */
-  const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+  const startDrag = (
+    event: React.PointerEvent<HTMLElement>,
+    from: TopbarPlace,
+  ) => {
     if (event.pointerType === "touch" || event.button !== 0) return;
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
       return;
-    const source = (event.target as Element).closest<HTMLElement>(
-      "[data-topbar-slot]",
+    const pressed = event.target as Element;
+    if (pressed.closest(`.${styles.menuPin}`)) return;
+    const source = pressed.closest<HTMLElement>(
+      from === "bar" ? "[data-topbar-slot]" : "[data-menu-drag]",
     );
-    const item = source?.dataset.topbarSlot as TopbarItem | undefined;
+    const item = (
+      from === "bar" ? source?.dataset.topbarSlot : source?.dataset.menuDrag
+    ) as TopbarItem | undefined;
     if (!source || !item || item === TOPBAR_SPACER) return;
-    const width = source.getBoundingClientRect().width;
-    const origin = toolbar[toolbar.indexOf(item) + 1] ?? null;
-    const aim = (x: number, y: number, target: Element | null) => {
-      if (target && moreButton.current?.contains(target))
-        return { before: origin, onMore: true };
-      const box = track.current?.getBoundingClientRect();
-      // Off the bar: it would stay where it is.
-      if (!box || y < box.top - 24 || y > box.bottom + 24)
-        return { before: origin, onMore: false };
-      const slots = [
-        ...(track.current?.querySelectorAll<HTMLElement>(
-          "[data-topbar-slot]",
-        ) ?? []),
-      ];
-      const next = slots.find((slot) => {
-        if (slot.dataset.topbarSlot === item) return false;
-        const r = slot.getBoundingClientRect();
-        return x < r.left + r.width / 2;
-      });
-      return {
-        before: (next?.dataset.topbarSlot as TopbarItem | undefined) ?? null,
-        onMore: false,
-      };
-    };
+    // A row of "More" that is in the bar and only lacked room there.
+    const home: TopbarPlace = layout.bar.includes(item) ? "bar" : "menu";
+    const rect = source.getBoundingClientRect();
+    // From the menu into the bar it takes a button's room there.
+    const width =
+      home === "bar" && from === "bar"
+        ? rect.width
+        : isTopbarAction(item)
+          ? cost(item) - 2
+          : 8;
     startPointerDrag(event, {
       source,
-      ghostClass: styles.actionGhost,
+      ghostClass: from === "bar" ? styles.actionGhost : styles.menuGhost,
+      // From the menu only its icon follows, centred on the pointer — as it
+      // would sit in the bar, and without covering the bar.
+      previewSource:
+        from === "menu"
+          ? (source.querySelector<HTMLElement>("svg") ?? undefined)
+          : undefined,
       onStart: () =>
-        setDragging({ item, width, before: origin, onMore: false }),
+        setDragging({
+          item,
+          from: home,
+          width,
+          height: rect.height,
+          place: null,
+          before: null,
+        }),
       onMove: (x, y, target) => {
-        const at = aim(x, y, target);
+        const at = aim(item, home, x, y, target);
+        if (at.place === "more" && !moreOpenRef.current) {
+          menuAnchor.current = moreButton.current;
+          setCustomizing(false);
+          setSubMenus([]);
+          setMoreOpen(true);
+        }
         setDragging((current) =>
           current &&
-          (current.before !== at.before || current.onMore !== at.onMore)
+          (current.before !== at.before || current.place !== at.place)
             ? { ...current, ...at }
             : current,
         );
       },
       onDrop: (x, y, target) => {
         setDragging(null);
-        const at = aim(x, y, target);
-        if (at.onMore) {
-          apply(
-            isTopbarAction(item)
-              ? pinTopbarAction(layout, item, false)
-              : isTopbarDivider(item)
-                ? removeTopbarDivider(layout, item)
-                : layout,
-          );
-          return;
-        }
-        if (at.before === origin) return;
-        const rest = layout.bar.filter((entry) => entry !== item);
-        const shownRest = toolbar.filter((entry) => entry !== item);
-        const index =
-          at.before === null
-            ? rest.indexOf(shownRest.at(-1) ?? TOPBAR_SPACER) + 1
-            : rest.indexOf(at.before);
-        apply(moveTopbarItem(layout, item, index));
+        drop(item, aim(item, home, x, y, target));
       },
       onCancel: () => setDragging(null),
     });
@@ -732,7 +876,7 @@ export function IssueDetailTopbar({
 
   // What the bar shows while dragging: the item lifted out, a slot of its
   // width where it would land.
-  const slot = dragging && !dragging.onMore && (
+  const slot = dragging?.place === "bar" && (
     <span
       key="drop-slot"
       className={styles.dropSlot}
@@ -743,6 +887,22 @@ export function IssueDetailTopbar({
   const shownItems = dragging
     ? toolbar.filter((item) => item !== dragging.item)
     : toolbar;
+
+  // The same in "More": the row lifted out, a slot of its height.
+  const menuSlot = dragging?.place === "menu" && (
+    <span
+      key="menu-drop-slot"
+      className={styles.menuDropSlot}
+      style={{ blockSize: dragging.from === "menu" ? dragging.height : 32 }}
+      aria-hidden="true"
+    />
+  );
+  const shownOverflow = dragging
+    ? overflowRows.filter((item) => item !== dragging.item)
+    : overflowRows;
+  const shownMenu = dragging
+    ? menuRows.filter((item) => item !== dragging.item)
+    : menuRows;
 
   const renderItem = (item: TopbarItem) => {
     if (item === TOPBAR_SPACER)
@@ -796,13 +956,14 @@ export function IssueDetailTopbar({
         </div>
       );
     }
-    const { icon, run, render } = actions[item];
+    const { icon, run, render, danger } = actions[item];
     return (
       <div
         key={item}
         className={styles.trackItem}
         data-topbar-item={item}
         data-topbar-slot={item}
+        data-danger={danger || undefined}
       >
         {render ? (
           render()
@@ -824,6 +985,66 @@ export function IssueDetailTopbar({
     );
   };
 
+  /** A row of "More": the command, a pin that puts it into the bar
+   *  (`pinnable`; not for what is in the bar already and only lacked room),
+   *  and an eye that hides it — shown nowhere until "Customize topbar"
+   *  shows it again. */
+  const menuRow = (action: TopbarAction, pinnable: boolean) => {
+    const entry = isIssueCommand(action) ? menu?.commands[action] : undefined;
+    const label = layout.names[action] ?? entry?.label ?? name(action);
+    return (
+      <span
+        key={action}
+        className={styles.menuEntry}
+        data-danger={actions[action].danger || undefined}
+        data-menu-drag={action}
+        // Only the menu's own rows are places to drop before.
+        data-menu-slot={pinnable ? action : undefined}
+      >
+        <SelectItem
+          it={{
+            value: entry?.value ?? action,
+            label,
+            hint: entry?.hint,
+            icon: <Icon icon={actions[action].icon} width={15} />,
+          }}
+          isSel={() => false}
+          onPick={pickMore}
+        />
+        <span className={styles.menuTools}>
+          <button
+            type="button"
+            className={styles.menuPin}
+            tabIndex={-1}
+            aria-label={t("issueTopbar.hide", { item: label })}
+            title={t("issueTopbar.hide", { item: label })}
+            onClick={(event) => {
+              event.stopPropagation();
+              apply(hideTopbarAction(layout, action, true));
+            }}
+          >
+            <Icon icon="lucide:eye-off" width={14} aria-hidden="true" />
+          </button>
+          {pinnable && (
+            <button
+              type="button"
+              className={styles.menuPin}
+              tabIndex={-1}
+              aria-label={t("issueTopbar.pin", { item: label })}
+              title={t("issueTopbar.pin", { item: label })}
+              onClick={(event) => {
+                event.stopPropagation();
+                apply(pinTopbarAction(layout, action, true));
+              }}
+            >
+              <Icon icon="lucide:pin" width={14} aria-hidden="true" />
+            </button>
+          )}
+        </span>
+      </span>
+    );
+  };
+
   return (
     <header className={styles.header} data-issue-topbar={mode}>
       <div
@@ -837,7 +1058,7 @@ export function IssueDetailTopbar({
           aria-label={t("issueTopbar.title")}
           ref={track}
           className={styles.track}
-          onPointerDown={startDrag}
+          onPointerDown={(event) => startDrag(event, "bar")}
           onDragStart={(event) => event.preventDefault()}
         >
           {shownItems.flatMap((item) =>
@@ -848,7 +1069,7 @@ export function IssueDetailTopbar({
           {dragging?.before === null && slot}
           <div
             className={styles.trackItem}
-            data-topbar-drop={dragging?.onMore || undefined}
+            data-topbar-drop={dragging?.place === "more" || undefined}
           >
             <Button
               ref={moreButton}
@@ -862,6 +1083,7 @@ export function IssueDetailTopbar({
               aria-expanded={moreOpen}
               title={t("actions.moreActions")}
               onClick={() => {
+                menuAnchor.current = moreButton.current;
                 setCustomizing(false);
                 setSubMenus([]);
                 setMoreOpen(!moreOpen);
@@ -913,6 +1135,7 @@ export function IssueDetailTopbar({
                         editLayout: t("issueTopbar.issueLayout"),
                         share: t("share.menu"),
                         copyId: t("issueTopbar.copyIdAction"),
+                        ...commandNames,
                       }[action as string] ?? actions[action].label,
                   },
                 ]),
@@ -927,7 +1150,7 @@ export function IssueDetailTopbar({
           />
         </Popover>
         <Popover
-          anchorRef={moreButton}
+          anchorRef={menuAnchor}
           portalRoot={actionGroup.current?.closest<HTMLElement>(
             '[role="dialog"][aria-modal="true"]',
           )}
@@ -937,7 +1160,8 @@ export function IssueDetailTopbar({
             closeMore();
           }}
           align="end"
-          width={subMenu?.value === "parent" ? 320 : 272}
+          // The menu itself has room for its rows' hide and pin buttons.
+          width={subMenu ? (subMenu.value === "parent" ? 320 : 272) : 312}
           className={styles.morePopup}
         >
           {subMenu ? (
@@ -961,42 +1185,53 @@ export function IssueDetailTopbar({
             </div>
           ) : (
             <SelectMenu
-              items={items}
+              items={[]}
               value={null}
               onPick={pickMore}
               onClose={closeMore}
-              // The issue's commands in their groups, then — always last,
+              emptyState={() => null}
+              // What did not fit, the menu as arranged, then — always last,
               // set apart — arranging the bar, which is no action on it.
               footer={
                 <>
-                  {menu?.sections.map((section, index) => (
-                    <div
-                      // biome-ignore lint/suspicious/noArrayIndexKey: The groups are fixed and never reorder.
-                      key={index}
-                      role="presentation"
-                      className={styles.menuSection}
-                    >
-                      {(items.length > 0 || index > 0) && (
+                  {/* biome-ignore lint/a11y/noStaticElementInteractions: Dragging is a mouse extra; every row has its keyboard way in "Customize topbar". */}
+                  <div
+                    className={styles.moreRows}
+                    data-more-rows
+                    onPointerDown={(event) => startDrag(event, "menu")}
+                    onDragStart={(event) => event.preventDefault()}
+                  >
+                    {shownOverflow.map((action) => menuRow(action, false))}
+                    {shownOverflow.length > 0 &&
+                      (shownMenu.length > 0 || menuSlot) && (
                         <div
                           className={styles.menuDivider}
                           aria-hidden="true"
                         />
                       )}
-                      {section.map((item) => (
-                        <span
-                          key={item.value}
-                          className={styles.menuEntry}
-                          data-danger={item.danger || undefined}
+                    {shownMenu.flatMap((item) => {
+                      const row = isTopbarAction(item) ? (
+                        menuRow(item, true)
+                      ) : (
+                        <div
+                          key={item}
+                          className={styles.menuDividerRow}
+                          data-menu-drag={item}
+                          data-menu-slot={item}
+                          aria-hidden="true"
                         >
-                          <SelectItem
-                            it={item}
-                            isSel={() => false}
-                            onPick={pickMore}
-                          />
-                        </span>
-                      ))}
-                    </div>
-                  ))}
+                          <span className={styles.menuDivider} />
+                        </div>
+                      );
+                      return dragging?.place === "menu" &&
+                        dragging.before === item
+                        ? [menuSlot, row]
+                        : [row];
+                    })}
+                    {dragging?.place === "menu" &&
+                      dragging.before === null &&
+                      menuSlot}
+                  </div>
                   <div className={styles.menuDivider} aria-hidden="true" />
                   <SelectItem
                     it={{

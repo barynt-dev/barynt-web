@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@iconify/react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
@@ -10,7 +11,7 @@ import {
   saveIssueLayout,
 } from "@/features/issues/widgets/issue-layout-actions";
 import {
-  DEFAULT_ISSUE_LAYOUT,
+  defaultIssueLayout,
   ISSUE_LAYOUT_VARIANTS,
   type IssueLayout,
   type IssueLayoutField,
@@ -20,7 +21,11 @@ import {
   withDiscussionGroup,
 } from "@/features/issues/widgets/model/issue-layout";
 import { issueCustomKind } from "@/features/issues/widgets/model/issue-widgets";
-import type { DetailFieldKey } from "@/features/projects/detail-fields";
+import { setProjectFieldVisibility } from "@/features/projects/actions";
+import {
+  type DetailFieldKey,
+  visibleDetailFields,
+} from "@/features/projects/detail-fields";
 import { EditBar } from "@/features/widgets/edit/EditBar";
 import {
   HISTORY_MERGE_MS,
@@ -55,9 +60,27 @@ export function useIssueLayout(
   /** The version this screen shows. */
   screen: IssueLayoutVariant,
   initial?: LoadedIssueLayout | null,
+  /** The project's switched-off fields, as stored (BARY-31). */
+  hiddenFields: readonly string[] = [],
 ) {
   const t = useTranslations("issueLayout");
   const { toast } = useUI();
+  const router = useRouter();
+  /**
+   * A field just switched on or off from the editor: shown that way at once,
+   * until the project's stored list (`from`) changes — then that is the
+   * truth again, normally the same list.
+   */
+  const [fieldWish, setFieldWish] = useState<{
+    projectId: string;
+    from: string;
+    hidden: string[];
+  }>();
+  const storedFields = hiddenFields.join(",");
+  const hidden =
+    fieldWish?.projectId === projectId && fieldWish.from === storedFields
+      ? fieldWish.hidden
+      : [...hiddenFields];
   const [stored, setStored] = useState<{
     projectId: string;
     result: LoadedIssueLayout;
@@ -206,6 +229,32 @@ export function useIssueLayout(
     /** Leaves edit mode and throws unsaved changes away. */
     cancel: stop,
     permissions: saved?.permissions,
+    /** The fields this project shows, with a switch just made counted. */
+    visibleFields: visibleDetailFields(hidden),
+    /**
+     * Switches a field on or off for the whole project — the same setting
+     * as the project's "Fields" page. A field switched on shows at once.
+     */
+    switchField: async (field: DetailFieldKey, on: boolean) => {
+      const next = on
+        ? hidden.filter((key) => key !== field)
+        : [...hidden.filter((key) => key !== field), field];
+      const wish = { projectId, from: storedFields, hidden: next };
+      setFieldWish(wish);
+      const result = await setProjectFieldVisibility(projectId, next).catch(
+        () => null,
+      );
+      if (!result || "error" in result) {
+        // Back to what the project holds.
+        setFieldWish((current) => (current === wish ? undefined : current));
+        toast(t("fieldSwitchError"));
+        return false;
+      }
+      toast(t(on ? "fieldOn" : "fieldOff"));
+      // Board, list and filters read it from the server.
+      router.refresh();
+      return true;
+    },
     dirty: changed.length > 0,
     canUndo: !!current?.past.length,
     canRedo: !!current?.future.length,
@@ -369,6 +418,11 @@ export function IssueLayoutEditBar({
             };
           }}
           undo={{ label: t("issueLayout.undo"), run: controls.undo }}
+          switchFieldOn={
+            controls.permissions?.fields
+              ? (field) => controls.switchField(field, true)
+              : undefined
+          }
         />
       )}
       <EditBar
@@ -434,7 +488,7 @@ export function IssueLayoutEditBar({
           onPick: (value) => {
             if (value === "examples") controls.setExamples(!controls.examples);
             else if (value === "reset")
-              controls.change(() => DEFAULT_ISSUE_LAYOUT);
+              controls.change(() => defaultIssueLayout(controls.variant));
           },
         }}
       />

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
   addIssueWidget,
-  DEFAULT_ISSUE_LAYOUT,
   issueLayoutSchema,
   sameIssueLayout,
   updateIssueWidget,
@@ -12,6 +11,7 @@ import {
   type IssueWidgetConfig,
   issueWidgetConfigSchema,
 } from "@/features/issues/widgets/model/issue-widgets";
+import { BASIC_ISSUE_LAYOUT } from "./fixtures/basicIssueLayout";
 
 describe("the links widget's settings", () => {
   it("keeps its look and the options that differ from the default", () => {
@@ -37,7 +37,7 @@ describe("the links widget's settings", () => {
   it("keeps changes to existing links across a layout save and reload", () => {
     const field = "links-1";
     const original = updateIssueWidget(
-      addIssueWidget(DEFAULT_ISSUE_LAYOUT, field),
+      addIssueWidget(BASIC_ISSUE_LAYOUT, field),
       field,
       {
         config: { links: [{ label: "Docs", url: "https://example.com/docs" }] },

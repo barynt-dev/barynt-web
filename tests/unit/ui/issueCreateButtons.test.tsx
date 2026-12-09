@@ -30,9 +30,9 @@ mock.module("@/i18n/navigation", () => ({
 }));
 
 import { BoardColumn } from "@/features/issues/board/BoardColumn/BoardColumn";
+import { NewIssueButton } from "@/features/issues/editor/NewIssueButton/NewIssueButton";
 import { ListGroupHeader } from "@/features/issues/list/ListView/components/ListGroupHeader";
 import type { IssueComposerData } from "@/features/issues/types";
-import { NewIssueButton } from "@/features/issues/editor/NewIssueButton/NewIssueButton";
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -70,6 +70,7 @@ const PROJECTS = [
 function composer(...creatableProjectIds: string[]): IssueComposerData {
   return {
     workspaceId: "acme",
+    workspaceName: "Acme",
     me: {
       id: "u-1",
       firstName: "Ada",

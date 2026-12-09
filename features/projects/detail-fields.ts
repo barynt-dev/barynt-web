@@ -59,6 +59,27 @@ export const DETAIL_FIELDS: DetailFieldDef[] = [
 export const CONFIGURABLE_DETAIL_FIELDS: DetailFieldDef[] =
   DETAIL_FIELDS.filter((field) => !field.permanent);
 
+/**
+ * `t(...)` key per field — a lookup object rather than a computed template
+ * string so next-intl's `t()` can still typecheck the result as one of its
+ * known message keys. Reuses existing labels field-for-field instead of
+ * introducing duplicates (`attachments`/`relations` already have their own
+ * section titles elsewhere in the app).
+ */
+export const DETAIL_FIELD_MESSAGE = {
+  type: "fields.type",
+  status: "fields.status",
+  priority: "fields.priority",
+  assignee: "fields.assignee",
+  description: "fields.description",
+  attachments: "attachments.title",
+  labels: "fields.labels",
+  relations: "relations.title",
+  dueDate: "fields.dueDate",
+  storyPoints: "fields.storyPoints",
+  estimateHours: "fields.estimateHours",
+} as const satisfies Record<DetailFieldKey, string>;
+
 const BY_KEY = new Map(DETAIL_FIELDS.map((field) => [field.key, field]));
 
 export function detailFieldDef(key: DetailFieldKey): DetailFieldDef {

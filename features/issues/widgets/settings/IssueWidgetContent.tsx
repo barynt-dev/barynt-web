@@ -200,7 +200,7 @@ export function IssueWidgetContent({
   /** Standard or card, as every widget but the title and dividers offers.
    *  The standard is what a widget is without asking: not stored. */
   const viewChoice =
-    hasIssueWidgetView(kind) && !grouped
+    hasIssueWidgetView(kind) && (!grouped || isIssueSingleValueField(kind))
       ? choice(
           t("view"),
           config.view === "card" ? "card" : "standard",
@@ -805,7 +805,7 @@ export function IssueWidgetContent({
         return parts(
           viewChoice,
           <>
-            {!grouped && config.view === "card" && hasIssueValueIcon(kind) && (
+            {config.view === "card" && hasIssueValueIcon(kind) && (
               <div className={styles.group}>
                 <Switch
                   checked={!!config.heroIcon}

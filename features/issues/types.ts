@@ -35,6 +35,8 @@ export interface IssueLookups {
  */
 export interface IssueEditorData {
   workspaceId: string;
+  /** For headings that name the workspace, e.g. the printed issue. */
+  workspaceName: string;
   me: User;
   projects: Project[];
   members: User[];

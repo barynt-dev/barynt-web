@@ -380,6 +380,16 @@
     opacity: 0.5;
   }
 
+  /* Greyed, still to be opened: its detail says what is missing. */
+  &[data-muted] .thumb {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+
+  &[data-muted] .nameText {
+    color: var(--on-surface-variant);
+  }
+
   &[data-flash] .thumb {
     outline: 2px solid var(--primary);
   }
@@ -739,4 +749,9 @@
   .cover[data-draggable] {
     cursor: grab;
   }
+}
+
+/* A row that is greyed but still opens. */
+.row[data-muted] .rowIcon {
+  opacity: 0.5;
 }

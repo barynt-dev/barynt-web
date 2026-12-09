@@ -224,6 +224,18 @@ export function IssueCommentField({
   const [round, setRound] = useState(0);
   const hasOpenModal = useHasOpenModal();
   const editorHandle = useRef<RichTextEditorHandle>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  /** The whole composer in view — field and buttons, not cut off at the
+   *  bottom edge; no further than needed. A frame later: focusing, the
+   *  editor first scrolls just its cursor into view, at once, which would
+   *  cut a smooth scroll begun before it short. */
+  const revealComposer = () =>
+    requestAnimationFrame(() =>
+      composerRef.current?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      }),
+    );
   // Phone and tablet: the composer rests as one line, like a messenger's;
   // tapping the line opens the editor in place, at a capped height — the
   // issue above stays in view and keeps scrolling (`.composerSlot`).
@@ -241,10 +253,19 @@ export function IssueCommentField({
   // A phone answers from the fixed composer below, not inside the thread.
   const dockedReply = !!useComposerSlot();
   const [replyTo, setReplyToState] = useState<string | null>(null);
-  // "m" ("comment" — Linear's own binding): open the composer, or focus it.
+  // "m" ("comment" — Linear's own binding): open the composer, or focus
+  // it — and scroll down to it, wherever the issue was scrolled to. The
+  // editor focuses itself on opening (`autoFocus`), which reveals it.
   useShortcut(
     "m",
-    () => (isOpen ? editorHandle.current?.focus() : startWriting()),
+    () => {
+      if (!isOpen) {
+        startWriting();
+        return;
+      }
+      editorHandle.current?.focus();
+      revealComposer();
+    },
     { enabled: active && !hasOpenModal },
   );
   const [flashId, setFlashId] = useState<string | null>(null);
@@ -552,6 +573,7 @@ export function IssueCommentField({
                 empty — once there's real multi-line text, ArrowUp goes back to
                 being the cursor's, same as the description once editing. */}
             <div
+              ref={composerRef}
               className={styles.composerMain}
               style={quoteColor(answered)}
               data-quoting={dockedTarget ? true : undefined}
@@ -600,11 +622,15 @@ export function IssueCommentField({
                   )}
                 </div>
               ) : (
+                // biome-ignore lint/a11y/noStaticElementInteractions: only listens for focus bubbling up from the editor inside; nothing is clicked or typed here
                 <div
                   className={styles.composerBox}
                   data-comment-editor
                   data-writing={isCompact || undefined}
                   data-editor-frame
+                  // Focused — on opening, by a click, by "m" — the field
+                  // comes fully into view.
+                  onFocus={revealComposer}
                 >
                   <RichTextEditor
                     key={round}

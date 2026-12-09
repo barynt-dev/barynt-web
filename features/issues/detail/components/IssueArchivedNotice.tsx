@@ -36,7 +36,6 @@ export function IssueArchivedNotice({
           type="button"
           variant="outline"
           size="sm"
-          data-print-hide
           icon={
             <Icon icon="lucide:archive-restore" width={14} aria-hidden="true" />
           }

@@ -5,7 +5,7 @@ import {
 } from "@/features/issues/widgets/model/field-icons";
 import {
   canJoinIssuePropertyGroup,
-  DEFAULT_ISSUE_LAYOUT,
+  DEFAULT_ISSUE_FIELDS,
   defaultIssueWidgetSize,
   ISSUE_PROPERTY_GROUP_SIZES,
   ISSUE_TAB_GROUP_SIZES,
@@ -17,6 +17,7 @@ import {
   issueBaseField,
   issueLayoutFieldKind,
   issueLayoutFieldMessage,
+  issueProjectField,
   issueWidgetSizes,
   nextIssueCustomField,
   nextIssueDivider,
@@ -62,6 +63,8 @@ export interface Entry {
   taken?: boolean;
   /** How many of it the layout holds already. */
   count?: number;
+  /** The project has this field switched off: it can be switched on here. */
+  off?: DetailFieldKey;
 }
 
 /** Built-ins, configured widgets, and widget types that can be added fresh. */
@@ -85,7 +88,7 @@ export function issueGroupWidgetChoices(
   });
   return [
     ...new Set([
-      ...DEFAULT_ISSUE_LAYOUT.fields.map(({ field }) => field),
+      ...DEFAULT_ISSUE_FIELDS,
       ...layout.fields.map(({ field }) => field),
       ...fresh,
     ]),
@@ -105,9 +108,7 @@ export function issueWidgetEntries(
 ): Entry[] {
   const visible = (field: IssueLayoutField) =>
     isIssueLayoutFieldVisible(field, visibleFields);
-  const builtin = DEFAULT_ISSUE_LAYOUT.fields
-    .map(({ field }) => field)
-    .filter(visible);
+  const builtin = DEFAULT_ISSUE_FIELDS.filter(visible);
   const present = new Set(layout.fields.map(({ field }) => field));
   const name = (field: IssueLayoutField) => t(issueLayoutFieldMessage(field));
 
@@ -145,6 +146,29 @@ export function issueWidgetEntries(
       count,
     };
   };
+
+  /** A field the project switched off: offered to switch back on, where
+   *  it belongs. */
+  const switchedOff = (group: Entry["group"]) =>
+    DEFAULT_ISSUE_FIELDS.filter(
+      (field) =>
+        !visible(field) &&
+        (issueLayoutFieldKind(field) === "property") ===
+          (group === "properties"),
+    ).flatMap((field): Entry[] => {
+      const off = issueProjectField(field);
+      if (!off) return [];
+      return [
+        {
+          ...widget(field, group, field, {
+            icon: issueFieldIcon(field),
+            name: name(field),
+            hint: t("issueWidgets.hint_off"),
+          }),
+          off,
+        },
+      ];
+    });
 
   const divider = nextIssueDivider(layout);
   return [
@@ -194,6 +218,7 @@ export function issueWidgetEntries(
       .map((field) =>
         again(field, "properties", t("issueWidgets.hint_property")),
       ),
+    ...switchedOff("properties"),
     // Every content of the issue, taken out or not.
     ...builtin
       .filter(
@@ -201,5 +226,6 @@ export function issueWidgetEntries(
           issueLayoutFieldKind(field) !== "property" && field !== "title",
       )
       .map((field) => again(field, "content", t("issueWidgets.hint_content"))),
+    ...switchedOff("content"),
   ];
 }

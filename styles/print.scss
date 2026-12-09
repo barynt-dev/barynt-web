@@ -1,37 +1,62 @@
-/* Printing an issue from its "More" menu (`printIssue` in
-   `features/issues/detail/useIssueMenu.tsx`): only the issue's own box is
-   printed — the one holding its topbar — in the flow of the page, so it
-   runs over as many sheets as it needs. Everything beside it goes; the
-   topbar's buttons and the layout tools too. */
+/* Printing an issue (`features/issues/detail/print/IssuePrint.tsx`): while
+   `html[data-printing-issue]` is set, the page prints its issue document —
+   drawn straight under `<body>` — and nothing else. The document has its
+   own sheets: A4 margins and page numbers at the bottom right. */
 @media print {
   html[data-printing-issue] {
-    body :not(:has([data-issue-topbar])):not(:has(> [data-issue-topbar]) *) {
-      display: none !important;
-    }
+    print-color-adjust: exact;
 
-    body,
-    body :has([data-issue-topbar]) {
-      position: static !important;
-      inset: auto !important;
-      transform: none !important;
-      inline-size: auto !important;
-      max-inline-size: none !important;
+    &,
+    body {
       block-size: auto !important;
-      max-block-size: none !important;
+      min-block-size: 0 !important;
       overflow: visible !important;
-      box-shadow: none !important;
-      border: 0 !important;
-      background: none !important;
+      background: #fff !important;
     }
 
-    :has(> [data-issue-topbar]) * {
-      max-block-size: none !important;
-      overflow: visible !important;
-    }
-
-    [data-issue-topbar],
-    [data-print-hide] {
+    body > :not([data-issue-print]) {
       display: none !important;
     }
+  }
+
+  [data-issue-print] {
+    page: issue;
+  }
+
+  @page issue {
+    margin: 16mm 15mm 18mm;
+
+    /* The text of the other margins depends on the issue: set by
+       `IssuePrintDocument`. Margin boxes only print in browsers that
+       support them (Chrome, Edge); the document's own footer covers the
+       rest. */
+    @top-left {
+      color: #6b7280;
+      font:
+        8pt system-ui,
+        sans-serif;
+    }
+
+    @bottom-left {
+      color: #6b7280;
+      font:
+        8pt system-ui,
+        sans-serif;
+    }
+
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      color: #6b7280;
+      font:
+        8pt system-ui,
+        sans-serif;
+    }
+  }
+}
+
+/* Never on screen. */
+@media screen {
+  [data-issue-print] {
+    display: none !important;
   }
 }

@@ -2011,6 +2011,8 @@
   flex-direction: column;
   gap: 0.5rem;
   min-width: 0;
+  /* Scrolled into view (focus, "m"): a little room below the buttons. */
+  scroll-margin-block: 1rem;
 }
 
 .replyChip {
@@ -4949,27 +4951,64 @@
   }
 }
 
-/* Narrow, as in half a sidebar: a smaller tile and less room around, so the
-   value keeps most of the width. */
+/* Narrow, as in half a sidebar: a little less gap, so the value keeps most
+   of the width. Tile and padding stay as at full width, so half and full
+   cards line up under each other; only a card with a ground of its own
+   gives up some room around. */
 @container property-card (max-width: 12rem) {
   [data-layout-field] .relationCard.propertyCard.propertyCard {
     gap: 0.625rem;
-    padding: 0.75rem 0.625rem 0.75rem 0.75rem;
+  }
+
+  [data-layout-field][data-card-bg]:not([data-card-bg="none"])
+    .relationCard.propertyCard.propertyCard {
+    padding: 0.75rem 0.625rem 0.75rem 0.875rem;
+  }
+}
+
+/* A card in a property group: its cell's width decides, as above. */
+.issueLayoutField[data-layout-placement="group"]
+  > .issueWidgetBody:has(> .propertyCard) {
+  container: property-card / inline-size;
+}
+
+/* Narrower still, as a member of a group three to a row: no room beside the
+   tile, so a small tile on top and name and value under it, one line each,
+   cut with an ellipsis. */
+@container property-card (max-width: 9.5rem) {
+  [data-layout-field] .relationCard.propertyCard.propertyCard {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.375rem;
+    padding: 0.625rem 0.625rem 0.5rem;
 
     > .relationCardTile {
-      width: 2.5rem;
-      height: 2.5rem;
-      border-radius: 0.6875rem;
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 0.5rem;
 
       > svg {
-        width: 1.375rem;
-        height: 1.375rem;
+        width: 1rem;
+        height: 1rem;
       }
 
-      /* The avatar sets its own size inline: 44px down to the tile's 40. */
+      /* The avatar sets its own size inline: 44px down to the tile's 28. */
       &[data-value-hero="assignee"] > * {
-        zoom: 0.909;
+        zoom: 0.636;
       }
+    }
+
+    .propertyCardName {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .propertyCardValue .row :is(.valueBtn, .value) > .valueText {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 }

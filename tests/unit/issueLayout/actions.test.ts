@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, mock } from "bun:test";
 import {
+  DEFAULT_COMPACT_ISSUE_LAYOUT,
   DEFAULT_ISSUE_LAYOUT,
   type IssueLayout,
   updateIssueWidget,
@@ -84,10 +85,11 @@ it("keeps the view when a project default outranks the workspace one", async () 
   expect(accentOf(result?.layouts.wide)).toBe("red");
 });
 
-it("keeps the two versions apart once the compact one is saved", async () => {
-  // Until then the panel and phone follow the wide one.
+it("keeps the two versions apart", async () => {
+  // Saving the wide one leaves the compact one as it was.
   const first = await saveIssueLayout("p1", "personal", own, "wide");
-  expect(accentOf(first?.layouts.compact)).toBe("red");
+  expect(accentOf(first?.layouts.wide)).toBe("red");
+  expect(first?.layouts.compact).toBe(DEFAULT_COMPACT_ISSUE_LAYOUT);
 
   const result = await saveIssueLayout(
     "p1",
@@ -106,6 +108,12 @@ it("sets a default for one version without touching the other", async () => {
   expect([...rows.keys()].sort()).toEqual(
     [PERSONAL, JSON.stringify(["project", "p1", "compact"])].sort(),
   );
+});
+
+it("starts with the standard wide and compact layouts", async () => {
+  const result = await loadIssueLayout("p1");
+  expect(result?.layouts.wide).toBe(DEFAULT_ISSUE_LAYOUT);
+  expect(result?.layouts.compact).toBe(DEFAULT_COMPACT_ISSUE_LAYOUT);
 });
 
 it("refuses an unknown version", async () => {

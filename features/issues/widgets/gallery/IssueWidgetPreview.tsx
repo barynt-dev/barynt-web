@@ -14,12 +14,15 @@ import {
   issueLayoutFieldMessage,
 } from "@/features/issues/widgets/model/issue-layout";
 import {
+  hasOwnIssueCard,
   type IssueBannerWarning,
   type IssueBlockerView,
   type IssueListStyle,
   type IssueWidgetConfig,
   isIssueAddedField,
+  isIssueCardWidget,
   isIssueRowWidget,
+  isIssueSingleValueField,
   issueAddedKind,
   issueListStyle,
 } from "@/features/issues/widgets/model/issue-widgets";
@@ -34,9 +37,13 @@ import { IssueLabels } from "../../detail/components/IssueLabels";
 import { IssueMeta } from "../../detail/components/IssueMeta";
 import { IssuePlanning } from "../../detail/components/IssuePlanning";
 import { IssueProperties } from "../../detail/components/IssueProperties";
-import { IssueRelations } from "../../detail/components/IssueRelations";
+import {
+  IssueRelations,
+  RelationCard,
+} from "../../detail/components/IssueRelations";
 import issueStyles from "../../detail/issueDetail.module.scss";
 import { IssueExtraWidget, issueWidgetViews } from "../tiles/IssueExtraWidget";
+import { IssuePropertyCard } from "../tiles/IssuePropertyCard";
 
 interface Props {
   field: IssueLayoutField;
@@ -101,8 +108,14 @@ export function IssueWidgetPreview({
   const property = issueLayoutFieldKind(field) === "property";
   const divider = isIssueDivider(field);
   const ownHead = field === "subIssues" || field === "relations";
-  // As on the issue: a blocker card or banner is its own frame.
-  const bare = isIssueRowWidget(field) && view !== "list";
+  // As on the issue: a card is its own frame — a blocker card or banner,
+  // and every other widget set to one (a single value in a group too).
+  const cardView =
+    !isIssueRowWidget(field) &&
+    (!grouped || isIssueSingleValueField(field)) &&
+    isIssueCardWidget(field, content);
+  const plainCard = cardView && !hasOwnIssueCard(field);
+  const bare = isIssueRowWidget(field) ? view !== "list" : cardView;
   const painted = background === "none" ? undefined : background;
   // A widget that draws its card itself, set to one in the add panel.
   const ownCard =
@@ -257,6 +270,7 @@ export function IssueWidgetPreview({
       data-widget-framed={
         (!(grouped && property) && !divider && !bare) || undefined
       }
+      data-widget-card={plainCard || undefined}
       data-widget-headed={
         (!divider && !ownHead && !inTab && !bare) || undefined
       }
@@ -272,7 +286,27 @@ export function IssueWidgetPreview({
       )}
       <div className={issueStyles.issueWidgetBody}>
         <ShortcutsPausedContext.Provider value>
-          {body()}
+          {plainCard && isIssueSingleValueField(field) ? (
+            <IssuePropertyCard
+              field={field}
+              issue={issue}
+              data={data}
+              name={title || name}
+              heroIcon={content?.heroIcon}
+            >
+              {body()}
+            </IssuePropertyCard>
+          ) : plainCard ? (
+            <RelationCard
+              tone="widget"
+              icon={issueFieldIcon(field)}
+              title={title || name}
+            >
+              <div className={issueStyles.widgetCardBody}>{body()}</div>
+            </RelationCard>
+          ) : (
+            body()
+          )}
         </ShortcutsPausedContext.Provider>
       </div>
     </div>

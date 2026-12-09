@@ -57,7 +57,9 @@ Not every team wants every field. Switch them on and off for this project:
 | Story points | off |
 | Time estimate | off |
 
-A switched-off field disappears from the issue page, the list, the board cards and the filter menu. Data already entered is kept, so you can switch it back on later. See [Issues in detail](../using-barynt/issues.md).
+A switched-off field disappears for everyone from the issue page, the list, the board cards, the filter menu and print. Data already entered is kept, so you can switch it back on later.
+
+Where a field sits on the issue page is set in the issue's layout (**Customize** in an issue's header). You can switch a field off and back on right there too, without opening this page: in its widget's settings or under **Add widget**. See [Issues in detail](../using-barynt/issues.md#arranging-the-page).
 
 ## Activity
 

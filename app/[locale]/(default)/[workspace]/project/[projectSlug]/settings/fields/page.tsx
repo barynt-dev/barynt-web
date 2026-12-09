@@ -4,6 +4,7 @@ import { ProjectFields } from "@/features/projects/components/ProjectFields/Proj
 import { getProjectFieldsView } from "@/features/projects/queries";
 import { getWorkspaceProjects } from "@/features/workspaces/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
+import { projectPath } from "@/lib/nav";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function ProjectFieldsPage({
   return (
     <ProjectFields
       {...view}
+      issuesHref={projectPath(workspace, projectSlug, "list")}
       onChange={setProjectFieldVisibility.bind(null, project.id)}
     />
   );

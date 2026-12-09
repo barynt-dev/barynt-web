@@ -43,13 +43,20 @@ import {
   SaveLayoutTemplateDialog,
 } from "./components/IssueMenuDialogs";
 import { toItems } from "./components/IssueRelations";
+import type { IssueCommand } from "./issue-topbar-preferences";
 import { issueToMarkdown } from "./issueMarkdown";
+import { printIssue } from "./print/IssuePrint";
+import { IssuePrintPreview } from "./print/IssuePrintPreview";
 
 /** One entry of the issue's own part of the "More" menu. */
 export interface IssueMenuItem extends ISelectItem {
   value: string;
+  /** The icon's name, for a button in the topbar. */
+  iconName: string;
   /** Leads to a loss (delete): shown in red. */
   danger?: boolean;
+  /** Opens a sub-menu instead of running. */
+  submenu?: boolean;
 }
 
 /** A sub-menu shown in the menu's place; `done` closes the whole menu,
@@ -60,13 +67,15 @@ export type IssueSubMenu = (
 ) => ReactNode;
 
 /**
- * The issue's own commands in its "More" menu, in groups the menu sets
- * apart. A picked entry either runs, or answers with a sub-menu (a search
- * for the parent, the projects to move to, the widget commands) shown in
- * the menu's place.
+ * The issue's own commands, each placed by the person like any topbar
+ * action — in the bar or in the "More" menu (`issue-topbar-preferences`).
+ * A command missing here is not offered on this issue (no right to it, no
+ * project to move to). A picked one either runs, or answers with a
+ * sub-menu (a search for the parent, the projects to move to, the widget
+ * commands) shown in the menu's place.
  */
 export interface IssueMenu {
-  sections: IssueMenuItem[][];
+  commands: Partial<Record<IssueCommand, IssueMenuItem>>;
   pick: (value: string) => IssueSubMenu | undefined;
   /** Name of a sub-menu, for its "back" row. */
   title: (value: string) => string;
@@ -150,56 +159,54 @@ export function useIssueMenu({
   ): IssueMenuItem => ({
     value,
     label,
+    iconName: icon,
     icon: <Icon icon={icon} width={15} />,
     ...extra,
   });
   const when = <T,>(on: unknown, ...items: T[]) => (on ? items : []);
 
-  const sections: IssueMenuItem[][] = [
-    [
-      issue.watching
-        ? item("unwatch", t("unwatch"), "lucide:eye-off")
-        : item("watch", t("watch"), "lucide:eye"),
-      ...when(
-        canEdit,
-        item(
+  const commands: IssueMenu["commands"] = {
+    watch: issue.watching
+      ? item("unwatch", t("unwatch"), "lucide:eye-off")
+      : item("watch", t("watch"), "lucide:eye"),
+    parent: canEdit
+      ? item(
           "parent",
           issue.parent ? t("changeParent") : t("setParent"),
           "lucide:corner-left-up",
-        ),
-      ),
-      ...when(
-        canEdit && canCreate && initialStatus,
-        item("subIssue", t("createSubIssue"), "lucide:list-plus"),
-      ),
-      ...when(canCreate, item("clone", t("clone"), "lucide:copy-plus")),
-      ...when(
-        canEdit && targets.length > 0,
-        item("move", t("move"), "lucide:folder-input"),
-      ),
-    ],
-    [
-      ...when(
-        shownLayout,
-        item("widgets", t("widgets"), "lucide:layout-dashboard", {
+          { submenu: true },
+        )
+      : undefined,
+    subIssue:
+      canEdit && canCreate && initialStatus
+        ? item("subIssue", t("createSubIssue"), "lucide:list-plus")
+        : undefined,
+    clone: canCreate
+      ? item("clone", t("clone"), "lucide:copy-plus")
+      : undefined,
+    move:
+      canEdit && targets.length > 0
+        ? item("move", t("move"), "lucide:folder-input", { submenu: true })
+        : undefined,
+    widgets: shownLayout
+      ? item("widgets", t("widgets"), "lucide:blocks", {
           hint: "›",
-        }),
-      ),
-      item("export", t("export"), "lucide:file-output", { hint: "›" }),
-    ],
-    [
-      ...when(
-        canEdit,
-        archived
-          ? item("unarchive", t("unarchive"), "lucide:archive-restore")
-          : item("archive", t("archive"), "lucide:archive"),
-      ),
-      ...when(
-        issue.access.canDelete,
-        item("delete", t("delete"), "lucide:trash-2", { danger: true }),
-      ),
-    ],
-  ].filter((section) => section.length > 0);
+          submenu: true,
+        })
+      : undefined,
+    export: item("export", t("export"), "lucide:file-output", {
+      hint: "›",
+      submenu: true,
+    }),
+    archive: canEdit
+      ? archived
+        ? item("unarchive", t("unarchive"), "lucide:archive-restore")
+        : item("archive", t("archive"), "lucide:archive")
+      : undefined,
+    delete: issue.access.canDelete
+      ? item("delete", t("delete"), "lucide:trash-2", { danger: true })
+      : undefined,
+  };
 
   const archive = async (value: boolean) => {
     const result = await setIssueArchived(issue.id, value);
@@ -348,13 +355,20 @@ export function useIssueMenu({
         downloadMarkdown();
         return;
       case "print":
-        printIssue();
+        openModal(({ close }) => (
+          <IssuePrintPreview
+            issue={issue}
+            data={data}
+            close={close}
+            onPrint={printIssue}
+          />
+        ));
         return;
     }
   };
 
   /** A plain list of commands; one may open a further sub-menu. */
-  const commands =
+  const commandList =
     (items: IssueMenuItem[]): IssueSubMenu =>
     (done, open) => (
       <SelectMenu
@@ -373,7 +387,7 @@ export function useIssueMenu({
       />
     );
 
-  const widgetsMenu = commands([
+  const widgetsMenu = commandList([
     item("collapseAll", t("collapseAll"), "lucide:chevrons-down-up"),
     item("expandAll", t("expandAll"), "lucide:chevrons-up-down"),
     ...when(
@@ -394,7 +408,7 @@ export function useIssueMenu({
     ),
   ]);
 
-  const exportMenu = commands([
+  const exportMenu = commandList([
     item("copyMarkdown", t("copyMarkdown"), "lucide:clipboard-copy"),
     item("downloadMarkdown", t("downloadMarkdown"), "lucide:download"),
     item("print", t("print"), "lucide:printer"),
@@ -537,7 +551,7 @@ export function useIssueMenu({
   };
 
   return {
-    sections,
+    commands,
     pick,
     title: (value) =>
       ({
@@ -547,20 +561,4 @@ export function useIssueMenu({
         applyLayout: t("applyLayout"),
       })[value] ?? t("setParent"),
   };
-}
-
-/**
- * Prints the issue alone: the page marks itself, the print styles
- * (`styles/print.scss`) hide everything but the issue's body.
- */
-export function printIssue() {
-  const root = document.documentElement;
-  root.dataset.printingIssue = "";
-  const done = () => {
-    delete root.dataset.printingIssue;
-    window.removeEventListener("afterprint", done);
-  };
-  window.addEventListener("afterprint", done);
-  // Lets the menu close before the print dialog freezes the page.
-  requestAnimationFrame(() => window.print());
 }

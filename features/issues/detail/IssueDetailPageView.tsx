@@ -12,7 +12,6 @@ import {
   projectIssueOptions,
 } from "@/features/issues/navigation/issue-switcher";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
-import { visibleDetailFields } from "@/features/projects/detail-fields";
 import { useRouter } from "@/i18n/navigation";
 import { useHasOpenModal } from "@/lib/context";
 import type { PMDoc } from "@/lib/richtext/types";
@@ -40,6 +39,7 @@ import { ComposerSlotProvider } from "./composerSlot";
 import { useFieldNav } from "./IssueDetailView";
 import { IssueStackedBody } from "./IssueStackedBody";
 import styles from "./issueDetail.module.scss";
+import { IssuePrint } from "./print/IssuePrint";
 import { useIssueMenu } from "./useIssueMenu";
 
 interface IssueDetailPageViewProps {
@@ -95,14 +95,16 @@ export function IssueDetailPageView({
     setOrigin(issueOrigin(identifier));
   }, [identifier]);
   // Field visibility (BARY-31) is a per-project setting.
-  const visibleFields = visibleDetailFields(project?.hiddenDetailFields ?? []);
   // Without a side column (`isPhone`, tablets included) it is the phone's
   // version of the view.
   const layoutControls = useIssueLayout(
     issue.project,
     isPhone ? "compact" : "wide",
     initialLayout,
+    project?.hiddenDetailFields,
   );
+  // A field switched on in the editor counts at once.
+  const { visibleFields } = layoutControls;
   const Frame = layoutControls.preview === "compact" ? PhonePreview : Fragment;
   const showRelations = visibleFields.has("relations");
   const showAttachments = visibleFields.has("attachments");
@@ -193,6 +195,7 @@ export function IssueDetailPageView({
       />
 
       <IssueArchivedNotice issue={issue} pick={menu.pick} />
+      <IssuePrint issue={issue} data={data} />
       <IssueLayoutEditBar
         controls={layoutControls}
         visibleFields={visibleFields}

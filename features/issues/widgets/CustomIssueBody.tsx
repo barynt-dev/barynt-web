@@ -12,16 +12,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
-import {
-  PriorityIcon,
-  StatusIcon,
-  TypeIcon,
-} from "@/features/issues/fields/IssueIcons/IssueIcons";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import {
   ISSUE_GROUP_ICONS,
@@ -42,6 +36,7 @@ import {
   type IssueLayoutField,
   type IssueLayoutRegion,
   type IssueLayoutTab,
+  type IssuePropertyGroup,
   type IssueWidgetSize,
   isIssueDivider,
   isIssueLayoutFieldVisible,
@@ -54,6 +49,7 @@ import {
   issueLayoutTabGroups,
   issueLayoutTabMessage,
   issueLayoutTabs,
+  issueProjectField,
   issuePropertyGroupMembers,
   issueTabGroupColumn,
   issueTabGroupDefaultIcons,
@@ -85,7 +81,6 @@ import {
 } from "@/features/issues/widgets/model/issue-presence";
 import {
   hasIssueValueColor,
-  hasIssueValueIcon,
   hasOwnIssueCard,
   isIssueAddedField,
   isIssueCardWidget,
@@ -96,7 +91,10 @@ import {
   issueInsightOf,
   issueListStyle,
 } from "@/features/issues/widgets/model/issue-widgets";
-import type { DetailFieldKey } from "@/features/projects/detail-fields";
+import {
+  DETAIL_FIELD_MESSAGE,
+  type DetailFieldKey,
+} from "@/features/projects/detail-fields";
 import { backgroundProps } from "@/features/widgets/appearance";
 import appearanceStyles from "@/features/widgets/appearance.module.scss";
 import { useHoldToEdit } from "@/features/widgets/edit/useHoldToEdit";
@@ -105,7 +103,6 @@ import type { PMDoc } from "@/lib/richtext/types";
 import { ShortcutsPausedContext } from "@/lib/shortcuts/useShortcut";
 import { isClosedCategory } from "@/lib/status-category";
 import { type DragPointer, startPointerDrag } from "@/lib/utils/pointerDrag";
-import { fullName } from "@/lib/utils/string";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { IssueDetail } from "@/types";
 import { useDragAutoScroll } from "../board/Board/useDragAutoScroll";
@@ -140,6 +137,7 @@ import { issueGroupWidgetChoices } from "./gallery/issueWidgetEntries";
 import type { TabsManager } from "./settings/IssueTabManager";
 import { IssueWidgetSettings } from "./settings/IssueWidgetSettings";
 import { IssueExtraWidget } from "./tiles/IssueExtraWidget";
+import { IssuePropertyCard } from "./tiles/IssuePropertyCard";
 import {
   useFoldAll,
   useHiddenWidgetsRevealed,
@@ -505,57 +503,6 @@ export function CustomIssueBody({
     return !!entry?.group && !!layout.propertyGroups?.[entry.group];
   }
 
-  /** A value as text, for a card's tooltip: only the names, which can be
-   *  longer than the card is wide. Dates and numbers always fit. */
-  function valueName(field: IssueLayoutField): string | undefined {
-    switch (issueBaseField(field)) {
-      case "type":
-        return data.issueTypes.find(({ id }) => id === issue.type)?.name;
-      case "status":
-        return data.statuses.find(({ id }) => id === issue.status)?.name;
-      case "priority":
-        return data.priorities.find(({ id }) => id === issue.priority)?.name;
-      case "assignee": {
-        const member = data.members.find(({ id }) => id === issue.assignee);
-        return member ? fullName(member) : t("fields.unassigned");
-      }
-    }
-  }
-
-  /** A value's own symbol, large, for a card's tile. */
-  function valueHero(field: IssueLayoutField) {
-    switch (issueBaseField(field)) {
-      case "type":
-        return (
-          <TypeIcon
-            type={issue.type}
-            size={24}
-            color={data.issueTypes.find(({ id }) => id === issue.type)?.color}
-          />
-        );
-      case "status":
-        return (
-          <StatusIcon
-            status={issue.status}
-            size={24}
-            color={data.statuses.find(({ id }) => id === issue.status)?.color}
-          />
-        );
-      case "priority":
-        return <PriorityIcon priority={issue.priority} size={24} />;
-      case "assignee":
-        return (
-          <Avatar
-            avatar={
-              data.members.find(({ id }) => id === issue.assignee) ?? null
-            }
-            size={44}
-            placeholder
-          />
-        );
-    }
-  }
-
   /** What a widget says beyond its value, where its size has room. */
   function renderExtra(field: IssueLayoutField) {
     if (field === "dueDate") {
@@ -674,6 +621,34 @@ export function CustomIssueBody({
   const removeField = (field: IssueLayoutField) =>
     controls.change((draft) => removeIssueLayoutField(draft, field));
 
+  /**
+   * "Switch off in the whole project", beside "Remove widget": not this
+   * layout, the project's field (BARY-31) — gone from every layout, the
+   * board, the list, filters and print. Only for whoever may manage the
+   * project, and asked first.
+   */
+  function fieldOffFor(field: IssueLayoutField) {
+    const key = issueProjectField(field);
+    if (!key || !controls.permissions?.fields) return;
+    const name = t(DETAIL_FIELD_MESSAGE[key]);
+    return {
+      label: t("issueLayout.fieldOffAction"),
+      hint: t("issueLayout.fieldOffHint", { field: name }),
+      run: async () => {
+        const sure = await confirm({
+          title: t("issueLayout.fieldOffTitle", { field: name }),
+          description: t("issueLayout.fieldOffConfirm", { field: name }),
+          confirmLabel: t("issueLayout.fieldOffConfirmLabel"),
+          cancelLabel: t("issueLayout.cancel"),
+          danger: true,
+          always: true,
+        });
+        if (!sure) return false;
+        return controls.switchField(key, false);
+      },
+    };
+  }
+
   function openFieldSettings(field: IssueLayoutField) {
     const entry = fields.find((entry) => entry.field === field);
     if (!entry) return;
@@ -741,6 +716,7 @@ export function CustomIssueBody({
                   run: () => removeField(field),
                 }
           }
+          fieldOff={fieldOffFor(field)}
           close={close}
         />
       ),
@@ -799,6 +775,16 @@ export function CustomIssueBody({
     };
   }
 
+  /** A group's title: the one typed in, else its standard name in this
+   *  language (`titleKey`). */
+  function groupTitle(config: IssuePropertyGroup | undefined) {
+    return (
+      config?.title?.trim() ||
+      (config?.titleKey && t(`issueLayout.groupTitle_${config.titleKey}`)) ||
+      undefined
+    );
+  }
+
   function openGroupSettings(id: string) {
     const config = layout.propertyGroups?.[id];
     if (!config) return;
@@ -810,13 +796,23 @@ export function CustomIssueBody({
       ({ close }) => (
         <IssueWidgetSettings
           name={t("issueLayout.propertyGroup")}
-          value={{ ...config, size: config.size ?? "W" }}
+          // A standard name shows as the title, in this language.
+          value={{
+            ...config,
+            title: groupTitle(config),
+            size: config.size ?? "W",
+          }}
           sizes={ISSUE_PROPERTY_GROUP_SIZES}
           colorParts={["titleColor", "iconColor", "textColor"]}
           sheet={isPhone}
           onChange={(patch) =>
             controls.change((draft) =>
-              updateIssuePropertyGroup(draft, id, patch),
+              updateIssuePropertyGroup(
+                draft,
+                id,
+                // A title typed in replaces the standard name for good.
+                "title" in patch ? { ...patch, titleKey: undefined } : patch,
+              ),
             )
           }
           members={{
@@ -1422,7 +1418,7 @@ export function CustomIssueBody({
       onStart: (preview) => {
         ghost = preview;
         ghost.dataset.layoutFieldLabel = groupId
-          ? (layout.propertyGroups?.[groupId]?.title ??
+          ? (groupTitle(layout.propertyGroups?.[groupId]) ??
             t("issueLayout.propertyGroup"))
           : tabGroupId
             ? t("issueLayout.tabGroup")
@@ -1984,8 +1980,11 @@ export function CustomIssueBody({
       const colored = !!accent || !!background;
       // Compact properties use the group's row styling. Content widgets
       // carry their own standard or card appearance into the group.
+      // A single value can be a card in a group too: a tile among its
+      // members.
       const cardView =
-        !groupedProperty && isIssueCardWidget(field, entry.config);
+        (!groupedProperty || isIssueSingleValueField(field)) &&
+        isIssueCardWidget(field, entry.config);
       const plainCard = cardView && !hasOwnIssueCard(field);
       // A card or banner is its own frame, which takes the widget's
       // background: no frame around it, and no heading unless named.
@@ -2209,51 +2208,19 @@ export function CustomIssueBody({
                     </>
                   );
                   // A single value: tile, name and value on one line.
-                  if (plainCard && isIssueSingleValueField(field)) {
-                    // The whole value on hover, in case two lines cut it.
-                    const whole = valueName(field);
+                  if (plainCard && isIssueSingleValueField(field))
                     return (
-                      <section
-                        className={`${styles.relationCard} ${styles.propertyCard}`}
-                        data-tone="property"
-                        data-property-card
-                        title={whole ? `${name}: ${whole}` : undefined}
+                      <IssuePropertyCard
+                        field={field}
+                        issue={issue}
+                        data={data}
+                        name={name}
+                        heroIcon={entry.config?.heroIcon}
+                        overdue={overdue}
                       >
-                        {entry.config?.heroIcon && hasIssueValueIcon(field) ? (
-                          <span
-                            className={styles.relationCardTile}
-                            data-value-hero={field}
-                            aria-hidden="true"
-                          >
-                            {valueHero(field)}
-                          </span>
-                        ) : (
-                          <span
-                            className={styles.relationCardTile}
-                            aria-hidden="true"
-                          >
-                            <Icon icon={issueFieldIcon(field)} width={24} />
-                          </span>
-                        )}
-                        <div className={styles.propertyCardBody}>
-                          <span className={styles.propertyCardName}>
-                            {name}
-                            {overdue && (
-                              <span
-                                className={styles.issueWidgetOverdue}
-                                suppressHydrationWarning
-                              >
-                                {t("issueLayout.overdue")}
-                              </span>
-                            )}
-                          </span>
-                          <div className={styles.propertyCardValue}>
-                            {content}
-                          </div>
-                        </div>
-                      </section>
+                        {content}
+                      </IssuePropertyCard>
                     );
-                  }
                   return plainCard ? (
                     <RelationCard
                       tone="widget"
@@ -2480,7 +2447,7 @@ export function CustomIssueBody({
     const config = layout.propertyGroups?.[id];
     const anchor = members[0]?.field;
     if (!config || !anchor) return null;
-    const title = config.title?.trim();
+    const title = groupTitle(config);
     const card = config.view === "card";
     const horizontal = config.orientation === "horizontal";
     const name = title || t("issueLayout.propertyGroup");

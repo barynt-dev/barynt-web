@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import {
+  DEFAULT_COMPACT_ISSUE_LAYOUT,
   DEFAULT_ISSUE_LAYOUT,
   ISSUE_LAYOUT_VARIANTS,
   type IssueLayoutVariant,
@@ -51,7 +52,7 @@ async function readIssueLayout(
 ) {
   const wide = Object.values(layoutKeys(access, "wide"));
   const compact = Object.values(layoutKeys(access, "compact"));
-  const [rows, project, workspace] = await Promise.all([
+  const [rows, project, workspace, fields] = await Promise.all([
     db.issueLayoutSetting.findMany({
       where: { key: { in: [...wide, ...compact] } },
     }),
@@ -59,6 +60,8 @@ async function readIssueLayout(
     can(access.userId, "issue.layout.manage", {
       workspaceId: access.workspaceId,
     }),
+    // Turning a field on or off is the project's setting, not the layout's.
+    can(access.userId, "project.update", { projectId: access.projectId }),
   ]);
   /** The first of these keys that holds a readable layout. */
   const first = (keys: string[]) => {
@@ -69,14 +72,15 @@ async function readIssueLayout(
       if (parsed.success) return parsed.data;
     }
   };
-  const wideLayout = first(wide) ?? DEFAULT_ISSUE_LAYOUT;
   return {
+    // Two separate versions: arranging the wide one never changes the
+    // compact one (panel, tablet, phone) and the other way round. Without
+    // a saved one of its own, each starts from its own standard.
     layouts: {
-      wide: wideLayout,
-      // Without a compact version anywhere, it looks like the wide one.
-      compact: first(compact) ?? wideLayout,
+      wide: first(wide) ?? DEFAULT_ISSUE_LAYOUT,
+      compact: first(compact) ?? DEFAULT_COMPACT_ISSUE_LAYOUT,
     },
-    permissions: { project, workspace },
+    permissions: { project, workspace, fields },
   };
 }
 
