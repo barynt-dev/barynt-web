@@ -1,7 +1,9 @@
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import type { PersonAvatarData } from "@/components/ui/atoms/Avatar/Avatar";
+import { getMyPreferences } from "@/features/account/queries";
 import { getUnreadNotificationCount } from "@/features/notifications/queries";
+import { shouldAutoOpenReleaseNotes } from "@/features/releases/autoOpen";
 import { SEEN_RELEASE_COOKIE } from "@/features/releases/constants";
 import { getMyWorkspaces } from "@/features/workspaces/queries";
 import { APP_VERSION, GITHUB_URL } from "@/lib/app-info";
@@ -62,11 +64,17 @@ export async function UserMenu() {
   const update = adminHref ? await getAvailableUpdate() : null;
 
   // The release notes up to the running version. The window opens on its own
-  // when the running version has notes this browser hasn't seen yet.
+  // after an update with news this browser hasn't seen yet — not for bug-fix
+  // releases, and never for someone who turned it off.
   const releaseVersions = await listReleaseVersions(APP_VERSION);
-  const seenRelease = (await cookies()).get(SEEN_RELEASE_COOKIE)?.value;
+  const { releaseNotesAutoOpen } = await getMyPreferences();
   const showReleaseNotes =
-    releaseVersions.includes(APP_VERSION) && seenRelease !== APP_VERSION;
+    releaseNotesAutoOpen &&
+    shouldAutoOpenReleaseNotes({
+      versions: releaseVersions,
+      current: APP_VERSION,
+      seen: (await cookies()).get(SEEN_RELEASE_COOKIE)?.value,
+    });
 
   return (
     <UserMenuClient

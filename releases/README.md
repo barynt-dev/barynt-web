@@ -58,11 +58,15 @@ empty — images are linked as `![Board](assets/0.2.0/board.png)`.
 major (below 1.0: the minor). With only `chore:`, `docs:`, `test:` since the
 last tag there is nothing to propose — give a `version` to release anyway.
 
-The part you write is also what the app shows: the version line under the user
-card opens a window with these notes, one tab per version, in the viewer's
+The part you write is also what the app shows: the notes button under the user
+card opens a window with these notes, one entry per version, in the viewer's
 language. The generated change block, the heading and HTML comments stay out of
-it; images are served from `releases/assets/`. After an update the window opens
-once by itself.
+it; images are served from `releases/assets/`. The window labels each version
+by its number: `x.0.0` a major update, `x.y.0` new features, `x.y.z` fixes and
+small improvements (1.0.1 and 1.0.2 are listed as feature updates in
+`features/releases/kind.ts`). After an update with news the window opens once
+by itself; a bug-fix release alone doesn't open it, and neither does anything
+for someone who switched it off (`releaseNotesAutoOpen`).
 
 Some things belong in the GitHub release but not in the app's window, for
 example how to install Barynt: the people reading the window already run it.

@@ -580,6 +580,7 @@ export const SEARCHABLE_SETTINGS: Record<
       "behavior.startPage",
       "behavior.projectOrder",
       "behavior.sidebarCollapsed",
+      "behavior.releaseNotesAutoOpen",
       "behavior.issueOpenMode",
       "behavior.issuePageOpenMode",
       "behavior.defaultGrouping",

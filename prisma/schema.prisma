@@ -469,6 +469,10 @@ model UserPreferences {
   /// Vor dem Löschen und anderen unumkehrbaren Aktionen nachfragen.
   confirmDestructive Boolean @default(true)
 
+  /// Die Release Notes nach einem Update von selbst öffnen (nicht bei reinen
+  /// Fehlerbehebungen, siehe `features/releases/autoOpen.ts`).
+  releaseNotesAutoOpen Boolean @default(true)
+
   // Benachrichtigungen, je Anlass einmal für die App und einmal für die Mail.
   // Es gibt noch keinen Mailversand; die Spalten stehen trotzdem hier, damit die
   // Wahl schon getroffen werden kann und nicht später nachgeholt werden muss.

@@ -7,7 +7,11 @@
     "close": "Close",
     "loading": "Loading …",
     "empty": "There are no release notes for this version.",
-    "allChanges": "All changes on GitHub"
+    "allChanges": "All changes on GitHub",
+    "kind_major": "Major update",
+    "kind_minor": "New features",
+    "kind_patch": "Bug fixes",
+    "dontAutoOpen": "Don’t show automatically after updates"
   },
   "nav": {
     "openMenu": "Open menu",
@@ -2362,6 +2366,8 @@
     "startDashboard": "Dashboard",
     "sidebarCollapsed": "Start with the sidebar collapsed",
     "sidebarCollapsedDesc": "Show only the icons until you expand it. Applies to new devices and browsers; here, immediately.",
+    "releaseNotesAutoOpen": "Show release notes after updates",
+    "releaseNotesAutoOpenDesc": "Opens what’s new once on its own when an update brings new features. Bug-fix releases never do.",
     "projectOrder": "Project order",
     "projectOrderDesc": "How projects are sorted in the sidebar.",
     "orderName": "Alphabetical",

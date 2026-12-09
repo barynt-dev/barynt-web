@@ -43,6 +43,25 @@ function stripGithubOnly(markdown: string): string {
   }
 }
 
+/**
+ * The first section is the highlights, which the window shows as cards with
+ * the bold name on a line of its own: the dash that joins name and text in
+ * `- **Name** — text` has nothing left to join there.
+ */
+function highlightCards(markdown: string): string {
+  const start = markdown.search(/^## /m);
+  if (start === -1) return markdown;
+  const next = markdown.slice(start + 3).search(/^## /m);
+  const end = next === -1 ? markdown.length : start + 3 + next;
+  return (
+    markdown.slice(0, start) +
+    markdown
+      .slice(start, end)
+      .replace(/^(\s*[-*+]\s+\*\*[^*\n]+\*\*)\s+[—–]\s+/gm, "$1 ") +
+    markdown.slice(end)
+  );
+}
+
 export function toAppMarkdown(markdown: string): string {
   let text = stripGithubOnly(markdown);
   const start = text.indexOf(CHANGES_START);
@@ -50,7 +69,7 @@ export function toAppMarkdown(markdown: string): string {
   if (start !== -1 && end > start) {
     text = text.slice(0, start) + text.slice(end + CHANGES_END.length);
   }
-  return stripComments(text)
+  return highlightCards(stripComments(text))
     .replace(/^# .*\n+/, "")
     .replaceAll("](./assets/", `](${ASSET_ROUTE}/`)
     .replaceAll("](assets/", `](${ASSET_ROUTE}/`)

@@ -92,6 +92,7 @@ export const getMyPreferences = cache(async (): Promise<Preferences> => {
     fieldLabelMode,
     shortcutOverrides,
     confirmDestructive,
+    releaseNotesAutoOpen,
     listColumnWidths,
     ...notifications
   } = row;
@@ -117,6 +118,7 @@ export const getMyPreferences = cache(async (): Promise<Preferences> => {
       fieldLabelMode,
       shortcutOverrides,
       confirmDestructive,
+      releaseNotesAutoOpen,
       listColumnWidths,
     }),
     theme: theme as Preferences["theme"],

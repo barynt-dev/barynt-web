@@ -250,6 +250,7 @@ const BEHAVIOR_FLAGS = [
   "defaultShowSubIssues",
   "sidebarCollapsed",
   "confirmDestructive",
+  "releaseNotesAutoOpen",
 ] as const;
 
 /** A shortcut spec as `useShortcut` reads it: `c`, `mod+k`, `g+d`, `shift+?`. */

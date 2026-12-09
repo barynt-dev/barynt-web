@@ -119,6 +119,8 @@ export interface BehaviorPreferences {
   fieldLabelMode: FieldLabelMode;
   shortcutOverrides: ShortcutOverrides;
   confirmDestructive: boolean;
+  /** Open the release notes on their own after an update with news. */
+  releaseNotesAutoOpen: boolean;
   /** The list's column widths in px (BARY-175) — the same in every list. */
   listColumnWidths: Record<string, number>;
 }
@@ -143,6 +145,7 @@ export const DEFAULT_BEHAVIOR: BehaviorPreferences = {
   fieldLabelMode: "icon",
   shortcutOverrides: {},
   confirmDestructive: true,
+  releaseNotesAutoOpen: true,
   listColumnWidths: {},
 };
 
@@ -219,6 +222,10 @@ export function toBehavior(
       typeof row.confirmDestructive === "boolean"
         ? row.confirmDestructive
         : d.confirmDestructive,
+    releaseNotesAutoOpen:
+      typeof row.releaseNotesAutoOpen === "boolean"
+        ? row.releaseNotesAutoOpen
+        : d.releaseNotesAutoOpen,
     listColumnWidths: sanitizeColumnWidths(row.listColumnWidths),
   };
 }

@@ -41,6 +41,7 @@ Wohin Klicks führen, wo du startest und wie sich Aufgaben öffnen.
 | **Startseite nach der Anmeldung** | Wo du landest: der _Workspace_ (die Übersicht), _Meine Issues_, die _Inbox_, das _Dashboard_ oder eine View deiner Wahl. |
 | **Reihenfolge der Projekte** | Alphabetisch oder neueste zuerst. |
 | **Seitenleiste eingeklappt starten** | Nur Symbole, bis du sie ausklappst. |
+| **Release Notes nach Updates zeigen** | Nach einem Update mit neuen Funktionen öffnen sich die Neuigkeiten einmal von selbst. Reine Fehlerbehebungen öffnen sie nie. Der Schalter unten im Release-Notes-Fenster schaltet das ebenfalls ab. |
 | **Issue öffnen** | Was ein Klick auf eine Aufgabe tut: ein _Seitenpanel_, eine _eigene Seite_, einen _neuen Tab in Barynt_ oder einen _neuen Browser-Tab_ öffnen. |
 | **„Vollständig öffnen“ im Issue** | Was die Schaltfläche oben in einer Aufgabe (und die Taste `O`) tut. |
 | **Reihenfolge der Kommentare** | Neueste (Standard) oder älteste Kommentare oben. Auch mit dem Knopf bei den Kommentaren umschaltbar. |

@@ -41,6 +41,7 @@ Where clicks take you, where you start, and how issues open.
 | **Start page after signing in** | Where you land: the _Workspace_ overview, _My issues_, the _Inbox_, the _Dashboard_ or a view of your choice. |
 | **Project order** | Alphabetical or newest first. |
 | **Start with the sidebar collapsed** | Only icons until you expand it. |
+| **Show release notes after updates** | After an update with new features, what's new opens once on its own. Bug-fix releases never open it. The switch at the foot of the release notes turns this off too. |
 | **Open issue** | What a click on an issue does: open a _side panel_, an _own page_, a _new tab in Barynt_ or a _new browser tab_. |
 | **"Open full page" in an issue** | What the button at the top of an issue (and the `O` key) does. |
 | **Comment order** | Newest (the default) or oldest comments on top. Also switchable with the button at the comments. |

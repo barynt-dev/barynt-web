@@ -46,3 +46,10 @@ describe("toMarkdown", () => {
     expect(toMarkdown({ nope: true })).toBe("");
   });
 });
+
+describe("toMarkdown tables", () => {
+  test("a table survives the round trip", () => {
+    const md = "| Keys | Action |\n| --- | --- |\n| `W` | x \\| y |";
+    expect(roundTrip(md)).toBe(md);
+  });
+});

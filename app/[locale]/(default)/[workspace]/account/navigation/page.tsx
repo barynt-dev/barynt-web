@@ -33,6 +33,7 @@ export default async function AccountNavigationPage({
         defaultShowSubIssues: preferences.defaultShowSubIssues,
         sidebarCollapsed: preferences.sidebarCollapsed,
         projectOrder: preferences.projectOrder,
+        releaseNotesAutoOpen: preferences.releaseNotesAutoOpen,
       }}
       viewChoices={viewChoices}
     />

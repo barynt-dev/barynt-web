@@ -7,7 +7,11 @@
     "close": "Schließen",
     "loading": "Lädt …",
     "empty": "Zu dieser Version gibt es keine Release Notes.",
-    "allChanges": "Alle Änderungen auf GitHub"
+    "allChanges": "Alle Änderungen auf GitHub",
+    "kind_major": "Großes Update",
+    "kind_minor": "Neue Funktionen",
+    "kind_patch": "Fehlerbehebungen",
+    "dontAutoOpen": "Nach Updates nicht mehr automatisch anzeigen"
   },
   "nav": {
     "openMenu": "Menü öffnen",
@@ -2362,6 +2366,8 @@
     "startDashboard": "Dashboard",
     "sidebarCollapsed": "Seitenleiste eingeklappt starten",
     "sidebarCollapsedDesc": "Nur die Symbole zeigen, bis du sie wieder aufklappst. Gilt für neue Geräte und Browser; auf diesem hier sofort.",
+    "releaseNotesAutoOpen": "Release Notes nach Updates zeigen",
+    "releaseNotesAutoOpenDesc": "Öffnet die Neuigkeiten einmal von selbst, wenn ein Update neue Funktionen bringt. Reine Fehlerbehebungen öffnen sie nie.",
     "projectOrder": "Reihenfolge der Projekte",
     "projectOrderDesc": "Wie die Projekte in der Seitenleiste sortiert sind.",
     "orderName": "Alphabetisch",

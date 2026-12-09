@@ -167,3 +167,74 @@ describe("fromMarkdown", () => {
     expect(node.content?.[0]).not.toHaveProperty("content");
   });
 });
+
+describe("fromMarkdown tables", () => {
+  const cells = (row: PMNode) =>
+    (row.content ?? []).map((cell) => [cell.type, text(cell)]);
+
+  test("reads a table: the first line is its header", () => {
+    const table = first(
+      "| Keys | Action |\n| --- | :-: |\n| `W` | New workspace |\n| `G` `N` | Inbox |",
+    );
+    expect(table.type).toBe("table");
+    const [head, ...rows] = table.content ?? [];
+    expect(cells(head)).toEqual([
+      ["tableHeader", "Keys"],
+      ["tableHeader", "Action"],
+    ]);
+    expect(rows.map(cells)).toEqual([
+      [
+        ["tableCell", "W"],
+        ["tableCell", "New workspace"],
+      ],
+      [
+        ["tableCell", "G N"],
+        ["tableCell", "Inbox"],
+      ],
+    ]);
+    // Inline marks work in a cell.
+    expect(rows[0].content?.[0].content?.[0].content?.[0].marks).toEqual([
+      { type: "code" },
+    ]);
+  });
+
+  test("works without the outer pipes and evens out the columns", () => {
+    const table = first("a | b\n--- | ---\nonly one\n1 | 2 | 3");
+    expect(table.content?.map(cells)).toEqual([
+      [
+        ["tableHeader", "a"],
+        ["tableHeader", "b"],
+      ],
+      [
+        ["tableCell", "only one"],
+        ["tableCell", ""],
+      ],
+      [
+        ["tableCell", "1"],
+        ["tableCell", "2"],
+      ],
+    ]);
+  });
+
+  test("keeps escaped pipes and pipes in code", () => {
+    const table = first("| a |\n| --- |\n| x \\| y |\n| `p|q` |");
+    expect(table.content?.slice(1).map(cells)).toEqual([
+      [["tableCell", "x | y"]],
+      [["tableCell", "p|q"]],
+    ]);
+  });
+
+  test("ends a paragraph above it and itself at a blank line", () => {
+    const doc = blocks("Intro text\n| a | b |\n|---|---|\n| 1 | 2 |\n\nAfter");
+    expect(doc.map((node) => node.type)).toEqual([
+      "paragraph",
+      "table",
+      "paragraph",
+    ]);
+  });
+
+  test("a pipe without a delimiter line is just text", () => {
+    expect(first("a | b\nc | d").type).toBe("paragraph");
+    expect(first("a | b\n---").type).toBe("paragraph");
+  });
+});

@@ -39,6 +39,7 @@ type Values = Pick<
   | "defaultShowSubIssues"
   | "sidebarCollapsed"
   | "projectOrder"
+  | "releaseNotesAutoOpen"
 >;
 
 interface Props {
@@ -201,6 +202,19 @@ export function AccountNavigation({ values, viewChoices }: Props) {
           checked={current.sidebarCollapsed}
           onChange={setCollapsed}
           label={t("behavior.sidebarCollapsed")}
+          labelHidden
+        />
+      ),
+    },
+    {
+      id: "releaseNotesAutoOpen",
+      label: t("behavior.releaseNotesAutoOpen"),
+      desc: t("behavior.releaseNotesAutoOpenDesc"),
+      control: (
+        <Switch
+          checked={current.releaseNotesAutoOpen}
+          onChange={(checked) => set({ releaseNotesAutoOpen: checked })}
+          label={t("behavior.releaseNotesAutoOpen")}
           labelHidden
         />
       ),
