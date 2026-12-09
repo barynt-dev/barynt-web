@@ -78,3 +78,15 @@ example how to install Barynt: the people reading the window already run it.
 Put them between `<!-- github-only:start -->` and `<!-- github-only:end -->`
 (the markers are comments, so they never show). The GitHub release (and the
 website) keep the block, the window leaves it out, content included.
+
+## Betas
+
+A beta (`1.1.0-beta.3`) is no release here: no notes file, no commit to
+`main`. Actions → **Beta** (`beta.yml`) builds it from any branch into its own
+image, `ghcr.io/barynt-dev/barynt-beta` (`<version>` and `beta`), and — with
+`prerelease` on, the default — creates a GitHub **pre-release** `v<version>`
+with the same installer files, `SHA256SUMS` and signature as a release. That
+pre-release is what the CLI's beta channel installs (`barynt channel beta`,
+`barynt upgrade --beta`); it is never `latest`, so stable installations and
+`/releases/latest` don't see it. The release workflow counts changes from the
+last *release* tag and skips beta tags (`scripts/release/cli.ts`, `lastTag`).

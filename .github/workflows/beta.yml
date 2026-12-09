@@ -4,8 +4,16 @@ name: Beta
 # Run workflow), mit dem Branch, der gebaut werden soll. Es landet in einem
 # eigenen Image, ghcr.io/<owner>/barynt-beta — mit der Version als Tag
 # (1.1.0-beta.3) und dem wandernden Tag `beta`. Das Release-Image
-# (ghcr.io/<owner>/barynt) und sein `latest` bleiben unberührt; es gibt kein
-# Git-Tag, kein GitHub-Release, keine Release Notes.
+# (ghcr.io/<owner>/barynt) und sein `latest` bleiben unberührt.
+#
+# Mit `prerelease` (Standard) gibt es dazu ein GitHub-**Prerelease**
+# v<version> mit den Installer-Dateien, ihren SHA256SUMS und der Signatur von
+# install.sh — daraus installiert `barynt upgrade --beta` bzw. eine
+# Installation im Kanal beta (`barynt channel beta`). Ein Prerelease ist nie
+# „latest“: Stable-Installationen und /releases/latest sehen es nicht, und
+# release.yml zählt Änderungen weiter ab dem letzten echten Release
+# (scripts/release/cli.ts, lastTag). Release Notes in releases/ gibt es für
+# Betas nicht.
 #
 # Ohne Version: die nächste Minor-Version des Branches plus -beta.<Lauf>,
 # z. B. 1.0.2 → 1.1.0-beta.12. Die Version steht im Image (package.json), die
@@ -29,6 +37,11 @@ on:
         required: false
         type: string
         default: "linux/amd64,linux/arm64"
+      prerelease:
+        description: "Als GitHub-Prerelease veröffentlichen (für `barynt upgrade --beta`)"
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
   group: beta
@@ -85,9 +98,75 @@ jobs:
       channel: beta
       platforms: ${{ inputs.platforms }}
 
+  # Das Prerelease: dieselben Dateien wie ein Release (install.sh:
+  # RELEASE_FILES) aus genau dem gebauten Commit, plus Prüfsummen und
+  # Signatur — erst nach dem Image, damit `barynt upgrade --beta` nie ein
+  # Release findet, dessen Image fehlt.
+  release:
+    name: GitHub pre-release
+    if: ${{ inputs.prerelease }}
+    needs: [version, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # Keyless-Signatur von install.sh (cosign, OIDC-Token von GitHub).
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Installer files and checksums
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            echo "::error::v${VERSION} existiert schon."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/assets"
+          cp install.sh docker-compose.yml Caddyfile example.env "$RUNNER_TEMP/assets/"
+          cd "$RUNNER_TEMP/assets"
+          sha256sum install.sh docker-compose.yml Caddyfile example.env > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign install.sh (keyless)
+        working-directory: ${{ runner.temp }}/assets
+        run: cosign sign-blob --yes --bundle install.sh.sigstore.json install.sh
+
+      - name: Create the pre-release
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          REF: ${{ inputs.ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "**Beta** — a preview of what's coming, built from \`$REF\`. It can have bugs, and its database migrations can't be undone: back up first."
+            echo
+            echo '```bash'
+            echo "barynt channel beta      # follow betas from now on"
+            echo "barynt upgrade --version $VERSION"
+            echo '```'
+            echo
+            echo "Back to releases only: \`barynt channel stable\` — the next release above this beta replaces it."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "v${VERSION}" \
+            --target "$(git rev-parse HEAD)" \
+            --title "v${VERSION} (beta)" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --prerelease \
+            --latest=false \
+            "$RUNNER_TEMP"/assets/*
+
   summary:
     name: How to test it
-    needs: [version, image]
+    needs: [version, image, release]
+    if: ${{ !cancelled() && needs.image.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Summary
@@ -95,6 +174,7 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
           OWNER: ${{ github.repository_owner }}
           REF: ${{ inputs.ref }}
+          RELEASED: ${{ needs.release.result == 'success' }}
         run: |
           image="ghcr.io/${OWNER,,}/barynt-beta"
           {
@@ -102,10 +182,19 @@ jobs:
             echo
             echo "Built from \`$REF\` into \`$image:$VERSION\` and \`$image:beta\`."
             echo
-            echo "To test it on an installation (back up first — migrations only go forward):"
-            echo
-            echo '```bash'
-            echo "barynt backup"
-            echo "barynt config BARYNT_IMAGE=$image BARYNT_VERSION=$VERSION"
-            echo '```'
+            if [ "$RELEASED" = true ]; then
+              echo "Published as the GitHub pre-release \`v$VERSION\`. On an installation (\`barynt upgrade\` backs up first — migrations only go forward):"
+              echo
+              echo '```bash'
+              echo "barynt channel beta             # follow betas, offers to upgrade right away"
+              echo "barynt upgrade --version $VERSION   # or just this one"
+              echo '```'
+            else
+              echo "No GitHub pre-release (\`prerelease\` off), so the CLI can't find it. Test the image by hand (back up first — migrations only go forward):"
+              echo
+              echo '```bash'
+              echo "barynt backup"
+              echo "barynt config BARYNT_IMAGE=$image BARYNT_VERSION=$VERSION"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

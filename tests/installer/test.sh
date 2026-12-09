@@ -39,7 +39,7 @@ BARYNT_SOURCED=1
 
 # The defaults `main` would set.
 reset() {
-  COMMAND='' DIR="$WORK/$1" VERSION=1.0.0 DOMAIN='' FILES_DOMAIN='' SOURCE='' IMAGE='' OUTPUT=''
+  COMMAND='' DIR="$WORK/$1" VERSION=1.0.0 DOMAIN='' FILES_DOMAIN='' SOURCE='' IMAGE='' OUTPUT='' CHANNEL=''
   ASSUME_YES=1 DRY_RUN=0 NO_START=0 NO_BACKUP=0 PURGE=0 FORCE=0 INSTALL_DOCKER=0
   DOCKER='' CLI=barynt OS='' ARCH='' TMP="$WORK/tmp-$1"
   mkdir -p "$DIR" "$TMP"
@@ -99,6 +99,68 @@ if valid_version 1.0.0; then pass; else fail "1.0.0 is a version"; fi
 if valid_version 1.0; then fail "1.0 isn't a version"; else pass; fi
 if valid_version v1.0.0; then fail "v1.0.0 isn't (the v is stripped earlier)"; else pass; fi
 if valid_version "1.0.0; rm -rf /"; then fail "injection isn't a version"; else pass; fi
+if valid_version 1.1.0-beta.3; then pass; else fail "1.1.0-beta.3 is a version"; fi
+if valid_version 1.1.0-rc.1.x-y; then pass; else fail "dotted pre-release is a version"; fi
+if valid_version 1.1.0-; then fail "empty pre-release isn't a version"; else pass; fi
+if valid_version "1.1.0-beta 1"; then fail "a space isn't allowed"; else pass; fi
+if valid_version "1.1.0-beta.1/../x"; then fail "a path isn't a version"; else pass; fi
+
+eq "equal" "0" "$(version_cmp 1.0.0 1.0.0)"
+eq "patch" "1" "$(version_cmp 1.0.10 1.0.9)"
+eq "minor beats patch" "-1" "$(version_cmp 1.0.9 1.1.0)"
+eq "beta below its release" "-1" "$(version_cmp 1.1.0-beta.5 1.1.0)"
+eq "beta above the release before" "1" "$(version_cmp 1.1.0-beta.1 1.0.2)"
+eq "beta.10 above beta.9" "1" "$(version_cmp 1.1.0-beta.10 1.1.0-beta.9)"
+eq "rc above beta" "1" "$(version_cmp 1.1.0-rc.1 1.1.0-beta.9)"
+eq "numeric below text" "-1" "$(version_cmp 1.1.0-1 1.1.0-beta)"
+eq "longer pre-release above" "1" "$(version_cmp 1.1.0-beta.1.1 1.1.0-beta.1)"
+eq "equal betas" "0" "$(version_cmp 1.1.0-beta.2 1.1.0-beta.2)"
+
+eq "newest of a mix" "1.1.0-beta.10" "$(printf '1.0.2\n1.1.0-beta.9\n1.1.0-beta.10\n1.0.10\n' | newest_of)"
+eq "a release beats its betas" "1.1.0" "$(printf '1.1.0-beta.10\n1.1.0\n1.0.2\n' | newest_of)"
+eq "garbage is skipped" "1.0.0" "$(printf 'nightly\n1.0.0\n\n' | newest_of)"
+eq "nothing valid" "" "$(printf 'x\n' | newest_of)"
+
+if is_prerelease 1.1.0-beta.1; then pass; else fail "beta is a pre-release"; fi
+if is_prerelease 1.1.0; then fail "1.1.0 isn't a pre-release"; else pass; fi
+
+# ─── channels and images ─────────────────────────────────────────────────────
+
+eq "beta runs on the beta image" "$BETA_IMAGE" "$(image_for 1.1.0-beta.1 "")"
+eq "stable stays on the default" "" "$(image_for 1.1.0 "")"
+eq "back from beta to the default" "" "$(image_for 1.1.0 "$BETA_IMAGE")"
+eq "explicit stable image is cleared" "" "$(image_for 1.1.0 "$STABLE_IMAGE")"
+eq "stable image to beta" "$BETA_IMAGE" "$(image_for 1.2.0-rc.1 "$STABLE_IMAGE")"
+eq "a local test image is kept" "barynt" "$(image_for 1.1.0-beta.1 barynt)"
+
+reset channel
+write_env >/dev/null
+eq "new install is on stable" "stable" "$(env_get BARYNT_CHANNEL)"
+CHANNEL='' && resolve_channel
+eq "channel read from .env" "stable" "$CHANNEL"
+env_set BARYNT_CHANNEL beta
+CHANNEL='' && resolve_channel
+eq "switched channel read back" "beta" "$CHANNEL"
+CHANNEL=stable && resolve_channel
+eq "flag wins over .env" "stable" "$CHANNEL"
+if (CHANNEL=nightly && resolve_channel 2>/dev/null); then fail "unknown channel must fail"; else pass; fi
+
+reset betainstall
+CHANNEL=beta VERSION=1.1.0-beta.2 IMAGE=$(image_for 1.1.0-beta.2 "")
+write_env >/dev/null
+eq "beta install records the channel" "beta" "$(env_get BARYNT_CHANNEL)"
+eq "beta install records the image" "$BETA_IMAGE" "$(env_get BARYNT_IMAGE)"
+
+reset channelcmd
+write_env >/dev/null
+: >"$DIR/docker-compose.yml"
+ASSUME_YES=0
+eq "channel shows the current one" "stable" "$(cmd_channel </dev/null 2>/dev/null)"
+cmd_channel beta </dev/null >/dev/null 2>&1
+eq "channel beta is stored" "beta" "$(env_get BARYNT_CHANNEL)"
+cmd_channel stable </dev/null >/dev/null 2>&1
+eq "channel stable is stored" "stable" "$(env_get BARYNT_CHANNEL)"
+if (cmd_channel nightly >/dev/null 2>&1); then fail "channel nightly must fail"; else pass; fi
 
 # ─── fetch_release from a local source ───────────────────────────────────────
 
@@ -117,10 +179,17 @@ rmdir "$DIR"
 write_env >/dev/null
 if [ -e "$DIR/.env" ]; then fail "dry run wrote .env"; else pass; fi
 
+# ─── no terminal: asking just says no ────────────────────────────────────────
+
+# Without a usable /dev/tty (CI, cloud-init) can_ask must answer "no", not
+# take the whole script down (dash exits on a failed redirection of `:`).
+eq "can_ask survives a missing terminal" "alive" "$(ASSUME_YES=0; can_ask </dev/null >/dev/null 2>&1 || :; echo alive)"
+
 # ─── main: help and errors ───────────────────────────────────────────────────
 
 out=$(main --help)
 matches "help lists commands" 'upgrade' "$out"
+matches "help lists the channel" 'channel \[stable\|beta\]' "$out"
 if (main --bogus >/dev/null 2>&1); then fail "unknown option must fail"; else pass; fi
 if (main frobnicate >/dev/null 2>&1); then fail "unknown command must fail"; else pass; fi
 

@@ -66,6 +66,14 @@ Versions and release notes are semi-automated, see `releases/README.md`.
   from `releases/<version>.md` / `.de.md` at the tag, so they serve both.
 - The sidebar's update card (`lib/update-check.ts`) looks at the latest GitHub
   release; `UPDATE_CHECK=false` turns the check off.
+- **Betas** (`beta.yml`, by hand, any branch): image `ghcr.io/barynt-dev/barynt-beta`
+  plus a GitHub **pre-release** `vX.Y.Z-beta.N` with the installer files — no
+  notes, no commit. `release.yml` skips beta tags (`lastTag`). The CLI's channel
+  (`BARYNT_CHANNEL` in `.env`, `barynt channel beta|stable`,
+  `upgrade --beta`) decides whether `upgrade` takes pre-releases; the version
+  picks the image. The update card reads the same variable. Versions compare by
+  semver in both `install.sh` (`version_cmp`) and `lib/update-check.ts` —
+  keep them in step.
 - **Release notes in the app (BARY-191):** the version line under the user card
   opens a window with the notes (`features/releases`, a list of versions up to the
   running one). It reads `releases/<version>.md` / `.de.md` at runtime
