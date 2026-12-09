@@ -9,6 +9,8 @@ Everything on this page applies to **you only**. It is saved to your account, so
 
 To open it, click **your name** at the bottom of the sidebar and choose **Settings**. The _Personal_ tab on top is this area. The other two tabs, _Project_ and _Workspace_, are for [project](../administration/project-settings.md) and [workspace](../administration/workspace.md) settings.
 
+In each area the sections on the left are sorted into groups, which you can fold away. **Search** at the right of the tabs (on a phone: above the sections) looks through all three areas at once, down to single settings such as _Time zone_. Pick a hit and Barynt opens its page and marks the setting.
+
 ![Personal settings](../../assets/en/account-general.webp)
 
 ## General

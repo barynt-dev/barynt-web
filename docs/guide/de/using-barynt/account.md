@@ -9,6 +9,8 @@ Alles auf dieser Seite gilt **nur für dich**. Es wird in deinem Konto gespeiche
 
 Zum Öffnen klicke unten in der Seitenleiste auf **deinen Namen** und wähle **Einstellungen**. Der Tab _Persönlich_ oben ist dieser Bereich. Die anderen beiden Tabs, _Projekt_ und _Workspace_, gehören zu den [Projekt-](../administration/project-settings.md) und [Workspace-Einstellungen](../administration/workspace.md).
 
+In jedem Bereich sind die Abschnitte links in Gruppen sortiert, die du einklappen kannst. **Suchen** rechts neben den Tabs (auf dem Handy über den Abschnitten) durchsucht alle drei Bereiche auf einmal, bis hinunter zu einzelnen Einstellungen wie _Zeitzone_. Wählst du einen Treffer, öffnet Barynt die Seite und hebt die Einstellung hervor.
+
 ![Persönliche Einstellungen](../../assets/de/account-general.webp)
 
 ## Allgemein
