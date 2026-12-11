@@ -9,7 +9,7 @@ Manchmal gehört die Person, die eine Aufgabe sehen muss, nicht zu deinem Worksp
 
 ## Ein öffentlicher Link
 
-Öffne die Aufgabe, klicke auf das **…**-Menü und wähle **Öffentlichen Link teilen**, dann **Link erstellen**. Barynt gibt dir eine Adresse, die jeder im Browser öffnen kann, **ohne sich anzumelden**.
+Öffne die Aufgabe, klicke auf **Teilen** (das Teilen-Symbol in ihrer Topbar) und schalte unter **Öffentlicher Link** den **Öffentlichen Zugriff** ein. Barynt gibt dir eine Adresse, die jeder im Browser öffnen kann, **ohne sich anzumelden**.
 
 ![Der Teilen-Dialog einer Aufgabe](../../assets/de/share-modal.webp)
 
@@ -29,16 +29,16 @@ Den Link zu erstellen braucht die Berechtigung _Öffentlichen Lese-Link für ein
 
 ## Mit einer Kollegin
 
-Wähle im selben Dialog **Mit Workspace-Mitglied teilen**, such die Person aus und füge optional eine Nachricht an. Sie bekommt eine Benachrichtigung **Aufgabe geteilt** in ihrem Posteingang (und per E-Mail, wenn sie das eingeschaltet hat). Eine sanfte Art zu sagen „schau dir das bitte an“, ohne die Aufgabe zuzuweisen.
+Wähle im selben Fenster **Mit Personen teilen…**, such die Person aus und füge optional eine Nachricht an. Sie bekommt eine Benachrichtigung **Aufgabe geteilt** in ihrem Posteingang (und per E-Mail, wenn sie das eingeschaltet hat). Eine sanfte Art zu sagen „schau dir das bitte an“, ohne die Aufgabe zuzuweisen.
 
 ## Per E-Mail
 
-Wähle **Per E-Mail teilen**, tippe eine Adresse ein und sende. Die Empfängerin bekommt eine E-Mail mit dem Link auf die öffentliche Seite der Aufgabe. Hat die Aufgabe noch keinen öffentlichen Link, legt Barynt dafür einen an. Alles oben zum öffentlichen Link gilt also auch hier. Das braucht einen Mailserver, siehe [E-Mail](../administration/email.md).
+Wähle unter dem öffentlichen Link bei den Kanälen **E-Mail**, tippe eine Adresse ein und sende. Die Empfängerin bekommt eine E-Mail mit dem Link auf die öffentliche Seite der Aufgabe. Hat die Aufgabe noch keinen öffentlichen Link, legt Barynt dafür einen an. Alles oben zum öffentlichen Link gilt also auch hier. Das braucht einen Mailserver, siehe [E-Mail](../administration/email.md).
 
 ## Welchen Weg nehmen
 
 | Du willst … | Nimm |
 | --- | --- |
 | Einer Person außerhalb einmal eine Aufgabe zeigen | **Öffentlicher Link**, danach ausschalten |
-| Die Aufmerksamkeit eines Teammitglieds, ohne zuzuweisen | **Mit Workspace-Mitglied teilen** |
+| Die Aufmerksamkeit eines Teammitglieds, ohne zuzuweisen | **Mit Personen teilen** |
 | Eine externe Person dauerhaft mitmachen lassen | [Sie als Gast ins Projekt einladen](../administration/members.md) |

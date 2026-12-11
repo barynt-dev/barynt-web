@@ -63,6 +63,8 @@ You can use one, both or neither. There is no conversion between them.
 
 If the workspace or project defines [custom fields](../administration/workspace.md#custom-fields), each of them is a widget of its own on the issue, like the status or the due date. Click a value to set or change it. New issues can get them right away in the create dialog.
 
+![Custom fields on an issue: customer, target release, deal value, reviewer, spec and a switch](../../assets/en/issue-fields.webp)
+
 A new field joins the **Custom fields** group in every layout by itself, right after the **Planning** group. While customizing you treat each field like any other property: move it, put it into another group, show it as a **Card** (symbol, name and value on one line) and colour it. A field you remove stays off in that layout; **Add widget** lists every field under **Properties** to bring it back. Whoever may manage custom fields also finds **Create custom field** there: the new field belongs to the project (or, with the right for the workspace only, to the workspace) and shows in the group right away. **Switch off in the whole project** hides a field for the whole project, as on its [Fields](../administration/project-settings.md#custom-fields) page. Fields of another project don't show.
 
 ### Arranging the page
@@ -70,6 +72,8 @@ A new field joins the **Custom fields** group in every layout by itself, right a
 Every field of an issue is a **widget**, as on a [dashboard](dashboards.md). There are two kinds: **properties** (type, status, priority, assignee, labels, the planning fields, and project, creator, created, updated and updated by) and **content** (title, description, sub-issues, relationships, attachments, comments, activity). The main column and the sidebar are each a grid of widgets.
 
 Click **Customize** in the issue header to change the arrangement. The bar above it is the dashboard's: **Add widget** (the floating plus button on a tablet or phone), **Wide**/**Compact**, **↶**/**↷** to step back and forward (also `⌘Z`/`⇧⌘Z`), **Cancel** and a save button with more ways behind its arrow, where the **Example values** switch also sits. While arranging, every widget keeps its normal size: ✕ hangs on the corner, and you pick the size at the bottom edge when the pointer is over a widget. Widgets that would be hidden without content (blockers, parent, links, progress, due date) show an **Example** with a note on when they appear; the **Example values** switch in the save button's menu turns that off. Or **press and hold** a widget for about a second, with the mouse or a finger: on free space, a header or a tab. Buttons, links, list rows and text you can edit, the issue's title included, don't react to it. While you arrange, the fields themselves can't be edited. In this mode you can:
+
+![An issue while customizing, with the Add widget window open on the left](../../assets/en/issue-customize.webp)
 
 - **Move a widget:** drag it anywhere, within its column or into the other one. A dashed slot shows where it lands. With the keyboard, focus a widget: `↑`/`↓` move it within its area, `←`/`→` into another one. On a touch screen, start the drag sideways; swiping up or down scrolls.
 - **Change its size** with the switch at its bottom: **Half** (half the width of its area) or **Full** (the whole row), in the main column and the sidebar alike. Properties keep a fixed height; content grows with what it holds. A half-width title leaves room for properties beside it; dividers are always full. Sizes picked earlier carry over: XS and S as half, L as full.
@@ -112,6 +116,8 @@ Click **Customize** in the issue header to change the arrangement. The bar above
 - **Ungroup tabs:** the button on a tab group's corner puts the widgets of its tabs, in tab order, where the group stood, in its column. This includes **Comments** and **Activity**: while arranging they are a tab group like any other, which you can move, style or ungroup.
 - **Style a tab group:** as with a widget, while customizing, click anywhere on the group that is not a tab or one of its widgets to open the settings. They offer the tab style (underline, pills, segmented), tab width, tab icons (on by itself when comments, activity or the issue's origin and times are among them), tab names, background and accent, and for tabs in the main column also their size.
 
+![The settings of the labels widget beside the issue: style, title, look, shape, size, background and colours](../../assets/en/issue-widget-settings.webp)
+
 A layout always applies to **every issue of a project**, never to a single one. There are **two versions**: one **with a side column** (the issue page on a desktop, the large dialog) and one **without** (phones, tablets and the side panel). On the page and in the dialog you pick **Desktop** or **Phone** while arranging: **Phone** shows a phone-wide preview where you set up that version. In the side panel, on a tablet and on a phone you arrange only the version without a side column. Saving keeps every version you changed. The two versions are always separate: changing one never changes the other. Without a saved layout of its own, each starts from its own standard. **Save for me** keeps it for you only, **Cancel** goes back to the last saved state. `Esc` does the same as Cancel and asks first if something would be lost. Closing the panel discards unsaved changes. Project admins can set it for the whole project with **Save as project default**, without changing anything first; workspace owners and admins as the default for the workspace. Your own layout wins over the project's, and the project's over the workspace's. Whoever saves a default follows it from then on. In the side panel and on a phone there is no sidebar; its widgets sit right below the title. Fields switched off for the project (_Project settings → Fields_) stay hidden whatever the layout says.
 
 ## Moving an issue along
@@ -137,6 +143,8 @@ All three are covered in [Sub-issues, relations and attachments](relations.md).
 ## The More menu: watch, clone, move, export, archive
 
 The **…** menu at the top of the issue first lists the buttons that aren't in your topbar, then – set apart in groups – the commands for the issue itself:
+
+![The More menu of an issue](../../assets/en/issue-more-menu.webp)
 
 - **Watch** sends you new comments and status changes even if you're neither assigned nor the creator; **Stop watching** opts you out, also as assignee or creator.
 - **Set parent issue…** (or **Change…**) searches, right in the menu, for the issue this one belongs under; **No parent issue** detaches it. **Create sub-issue…** opens the create window and puts the new issue right under this one.
