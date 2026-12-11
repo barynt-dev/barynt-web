@@ -68,6 +68,11 @@ beforeEach(() => {
     fieldUpdate,
   ])
     fn.mockClear();
+  // `mockClear` keeps queued `…Once` answers: a test that fails before using
+  // them would hand them to the next one.
+  fields.mockReset();
+  tx.mockReset();
+  tx.mockImplementation(async (ops: unknown[]) => ops);
   fields.mockResolvedValue([def({})]);
   members.mockResolvedValue([]);
   before.mockResolvedValue([]);
@@ -247,6 +252,109 @@ describe("writeIssueFieldValues()", () => {
       const value = upsert.mock.calls[0][0].update.value as string[];
       expect(value).toHaveLength(3);
       expect(value[0]).toBe("o_m");
+    });
+
+    it("keeps the icon and image of the choices already there", async () => {
+      fields.mockResolvedValue([
+        choiceField({
+          options: [
+            {
+              id: "o_m",
+              label: "Medium",
+              color: "#f00",
+              icon: "lucide:star",
+              image: "fieldoptions/ws1/m.png",
+            },
+            { id: "o_s", label: "Small", color: null, icon: "lucide:dot" },
+          ],
+        }),
+      ]);
+      await writeIssueFieldValues(ISSUE, { f1: { create: "Huge" } }, "u1");
+
+      const written = fieldUpdate.mock.calls[0][0].data.options;
+      expect(written[0]).toEqual({
+        id: "o_m",
+        label: "Medium",
+        color: "#f00",
+        icon: "lucide:star",
+        image: "fieldoptions/ws1/m.png",
+      });
+      expect(written[1]).toMatchObject({ icon: "lucide:dot", image: null });
+      expect(written[2]).toMatchObject({
+        label: "Huge",
+        icon: null,
+        image: null,
+      });
+    });
+
+    it("only writes the choices while the field is as it was read", async () => {
+      const updated = new Date("2026-12-01T10:00:00Z");
+      fields.mockResolvedValue([choiceField({ updated })]);
+      await writeIssueFieldValues(ISSUE, { f1: { create: "Huge" } }, "u1");
+      expect(fieldUpdate.mock.calls[0][0].where).toEqual({
+        id: "f1",
+        updated,
+      });
+    });
+
+    const conflict = () =>
+      Object.assign(new Error("Record to update not found."), {
+        code: "P2025",
+      });
+
+    it("does it again on the fresh choices when someone added one meanwhile", async () => {
+      fields.mockResolvedValueOnce([choiceField()]).mockResolvedValueOnce([
+        choiceField({
+          options: [
+            { id: "o_m", label: "Medium", color: null },
+            { id: "o_x", label: "Theirs", color: null, icon: "lucide:dot" },
+          ],
+        }),
+      ]);
+      tx.mockImplementationOnce(async () => {
+        throw conflict();
+      });
+
+      await writeIssueFieldValues(ISSUE, { f1: { create: "Huge" } }, "u1");
+
+      expect(tx).toHaveBeenCalledTimes(2);
+      const written = fieldUpdate.mock.calls[1][0].data.options;
+      expect(written.map((o: { label: string }) => o.label)).toEqual([
+        "Medium",
+        "Theirs",
+        "Huge",
+      ]);
+      expect(written[1].icon).toBe("lucide:dot");
+      // Logged once, for the write that went through.
+      expect(fieldAudit).toHaveBeenCalledTimes(1);
+      expect(audit).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives up after a few conflicts and passes the database's error on", async () => {
+      fields.mockResolvedValue([choiceField()]);
+      const error = conflict();
+      for (let i = 0; i < 3; i++)
+        tx.mockImplementationOnce(async () => {
+          throw error;
+        });
+
+      await expect(
+        writeIssueFieldValues(ISSUE, { f1: { create: "Huge" } }, "u1"),
+      ).rejects.toBe(error);
+      expect(tx).toHaveBeenCalledTimes(3);
+      expect(fieldAudit).not.toHaveBeenCalled();
+    });
+
+    it("does not retry a missing row when no choice was added", async () => {
+      fields.mockResolvedValue([choiceField()]);
+      const error = conflict();
+      tx.mockImplementationOnce(async () => {
+        throw error;
+      });
+      await expect(
+        writeIssueFieldValues(ISSUE, { f1: "o_m" }, "u1"),
+      ).rejects.toBe(error);
+      expect(tx).toHaveBeenCalledTimes(1);
     });
 
     it("does not let a choice be created on a field without choices", async () => {
