@@ -1,5 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { VERSION_PATTERN } from "@/lib/releases";
 
 /**
@@ -8,6 +10,10 @@ import { VERSION_PATTERN } from "@/lib/releases";
  * version's own folder; the folder of a released version never changes, so
  * the answer is cacheable for good. Videos answer byte ranges: Safari plays
  * nothing that can't be fetched in parts.
+ *
+ * The file is streamed, a range only as far as it reaches: a video is
+ * fetched in many small parts, and reading the whole clip for each of them
+ * would hold megabytes in memory per request.
  */
 
 const TYPES: Record<string, string> = {
@@ -24,6 +30,13 @@ const FILE_PATTERN = /^[\w-][\w.-]*\.(png|jpe?g|gif|webp|mp4|webm)$/i;
 
 const CACHE = "public, max-age=31536000, immutable";
 
+/** Bytes `start` to `end` (inclusive) of the file, as a web stream. */
+function stream(file: string, start?: number, end?: number): ReadableStream {
+  return Readable.toWeb(
+    createReadStream(file, { start, end }),
+  ) as unknown as ReadableStream;
+}
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ version: string; file: string }> },
@@ -33,18 +46,18 @@ export async function GET(
   if (!VERSION_PATTERN.test(version) || !FILE_PATTERN.test(file) || !type) {
     return new Response(null, { status: 404 });
   }
-  let bytes: Buffer;
+  const asset = path.join(process.cwd(), "releases", "assets", version, file);
+  let size: number;
   try {
-    bytes = await readFile(
-      path.join(process.cwd(), "releases", "assets", version, file),
-    );
+    const info = await stat(asset);
+    if (!info.isFile()) return new Response(null, { status: 404 });
+    size = info.size;
   } catch {
     return new Response(null, { status: 404 });
   }
 
   const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
   if (range && (range[1] || range[2])) {
-    const size = bytes.length;
     const start = range[1]
       ? Number(range[1])
       : Math.max(0, size - Number(range[2]));
@@ -56,7 +69,7 @@ export async function GET(
         headers: { "Content-Range": `bytes */${size}` },
       });
     }
-    return new Response(new Uint8Array(bytes.subarray(start, end + 1)), {
+    return new Response(stream(asset, start, end), {
       status: 206,
       headers: {
         "Content-Type": type,
@@ -68,9 +81,10 @@ export async function GET(
     });
   }
 
-  return new Response(new Uint8Array(bytes), {
+  return new Response(stream(asset), {
     headers: {
       "Content-Type": type,
+      "Content-Length": String(size),
       "Accept-Ranges": "bytes",
       "Cache-Control": CACHE,
     },

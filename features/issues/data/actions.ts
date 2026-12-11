@@ -1219,8 +1219,11 @@ export interface CloneOptions {
 
 type CloneSource = Awaited<ReturnType<typeof issueContext>>;
 
-/** One copy in the source's project, under `parentId`; returns its id and key. */
+/** One copy in the source's project, under `parentId`; returns its id and key.
+ *  Its custom field values come along, like its labels — in the same
+ *  transaction as the issue, so a copy never lacks half of them. */
 async function createCopy(
+  sourceId: string,
   source: CloneSource,
   options: CloneOptions & { title: string },
   parentId: string | null,
@@ -1237,7 +1240,11 @@ async function createCopy(
       ? toDoc(null)
       : (source.description as unknown as PMDoc);
   const assigneeId = options.assignee === false ? null : source.assigneeId;
-  await db.issue.create({
+  const fieldValues = await db.issueFieldValue.findMany({
+    where: { issueId: sourceId },
+    select: { fieldId: true, value: true, title: true },
+  });
+  const create = db.issue.create({
     data: {
       id,
       key: lastIssueKey,
@@ -1262,6 +1269,19 @@ async function createCopy(
       estimateUnit: source.estimateUnit,
     },
   });
+  const writes: Prisma.PrismaPromise<unknown>[] = [create];
+  if (fieldValues.length > 0)
+    writes.push(
+      db.issueFieldValue.createMany({
+        data: fieldValues.map((v) => ({
+          issueId: id,
+          fieldId: v.fieldId,
+          value: v.value as Prisma.InputJsonValue,
+          title: v.title,
+        })),
+      }),
+    );
+  await db.$transaction(writes);
   await recordStatusEvent(id, null, source.status);
   if (assigneeId && assigneeId !== actorId)
     await notify({
@@ -1319,13 +1339,15 @@ export async function cloneIssue(
     await requirePermission("issue.assign", { projectId: issue.projectId });
 
   const copy = await createCopy(
+    id,
     issue,
     { ...options, title: options.title.trim().slice(0, 500) || issue.title },
     issue.parentId,
     actorId,
   );
-  for (const child of sources.slice(1))
+  for (const [index, child] of sources.slice(1).entries())
     await createCopy(
+      children[index].id,
       child,
       { ...options, title: child.title },
       copy.id,

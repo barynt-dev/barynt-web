@@ -3,6 +3,7 @@ import { beforeEach, expect, it, mock } from "bun:test";
 let signedIn = true;
 let allowed = true;
 const queries: { where: Record<string, unknown> }[] = [];
+const statusQueries: { where: Record<string, unknown> }[] = [];
 let ownLabels: string[] = [];
 let found: { id: string; key: number; labels: string[] }[] = [
   { id: "i2", key: 2, labels: [] },
@@ -21,6 +22,7 @@ mock.module("@/lib/db", () => ({
         type: "bug",
         priority: 2,
         status: "todo",
+        project: { workspaceId: "ws1" },
       }),
       findMany: async (args: { where: Record<string, unknown> }) => {
         queries.push(args);
@@ -36,7 +38,12 @@ mock.module("@/lib/db", () => ({
         return 3;
       },
     },
-    status: { findMany: async () => [{ id: "in_progress" }] },
+    status: {
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        statusQueries.push(args);
+        return [{ id: "in_progress" }];
+      },
+    },
   },
 }));
 mock.module("@/lib/session", () => ({
@@ -52,6 +59,7 @@ beforeEach(() => {
   signedIn = true;
   allowed = true;
   queries.length = 0;
+  statusQueries.length = 0;
   ownLabels = [];
   found = [{ id: "i2", key: 2, labels: [] }];
 });
@@ -80,6 +88,11 @@ it("stays within the issue's project and leaves the issue itself out", async () 
   expect(queries[0].where).toMatchObject({
     projectId: "p1",
     status: { in: ["in_progress"] },
+  });
+  // Only the started statuses of the issue's own workspace are looked up.
+  expect(statusQueries[0].where).toEqual({
+    category: "started",
+    workspaces: { some: { workspaceId: "ws1" } },
   });
 });
 
