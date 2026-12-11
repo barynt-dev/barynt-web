@@ -514,6 +514,9 @@ export type IssueWidgetShow = (typeof ISSUE_WIDGET_SHOWS)[number];
 /** The content of a custom widget; each kind reads its own keys. */
 export const issueWidgetConfigSchema = z.object({
   show: z.enum(ISSUE_WIDGET_SHOWS).optional().catch(undefined),
+  /** Whether it is on the issue's public page (a shared link); unset takes
+   *  the field's default (`issue-public.ts`). */
+  public: z.boolean().optional().catch(undefined),
   text: z.string().max(ISSUE_NOTE_MAX).optional().catch(undefined),
   /** The note's look (`plain` unless chosen), its text size (`normal`
    *  unless chosen) and a hint's symbol (the first unless chosen). */

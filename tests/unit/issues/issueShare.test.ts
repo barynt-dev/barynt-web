@@ -10,16 +10,25 @@ const mockStatusFindMany = mock();
 const mockPriorityFindMany = mock();
 const mockIssueTypeFindMany = mock();
 const mockLabelFindMany = mock();
+const mockLayoutFindMany = mock();
+const mockCommentFindMany = mock();
+const mockCustomFieldFindMany = mock();
+const mockFieldValueFindMany = mock();
+const mockUserFindMany = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
     issue: { findUnique: mockIssueFindUnique, update: mockIssueUpdate },
-    user: { findUnique: mockUserFindUnique },
+    user: { findUnique: mockUserFindUnique, findMany: mockUserFindMany },
     auditLog: { create: mockAuditCreate },
     status: { findMany: mockStatusFindMany },
     priority: { findMany: mockPriorityFindMany },
     issueType: { findMany: mockIssueTypeFindMany },
     label: { findMany: mockLabelFindMany },
+    issueLayoutSetting: { findMany: mockLayoutFindMany },
+    comment: { findMany: mockCommentFindMany },
+    customField: { findMany: mockCustomFieldFindMany },
+    issueFieldValue: { findMany: mockFieldValueFindMany },
   },
 }));
 
@@ -50,6 +59,7 @@ import {
   shareIssueWithMember,
 } from "@/features/issues/data/actions";
 import { getIssueByShareToken } from "@/features/issues/data/queries";
+import { isEmptyDoc } from "@/lib/richtext";
 
 const ACTOR = "u-actor";
 const ID = "i1";
@@ -84,6 +94,11 @@ function reset() {
     mockPriorityFindMany,
     mockIssueTypeFindMany,
     mockLabelFindMany,
+    mockLayoutFindMany,
+    mockCommentFindMany,
+    mockCustomFieldFindMany,
+    mockFieldValueFindMany,
+    mockUserFindMany,
     mockRequirePermission,
     mockCan,
     mockNotify,
@@ -100,6 +115,11 @@ function reset() {
   mockPriorityFindMany.mockResolvedValue([]);
   mockIssueTypeFindMany.mockResolvedValue([]);
   mockLabelFindMany.mockResolvedValue([]);
+  mockLayoutFindMany.mockResolvedValue([]);
+  mockCommentFindMany.mockResolvedValue([]);
+  mockCustomFieldFindMany.mockResolvedValue([]);
+  mockFieldValueFindMany.mockResolvedValue([]);
+  mockUserFindMany.mockResolvedValue([]);
   mockNotify.mockResolvedValue(undefined);
 }
 
@@ -313,6 +333,8 @@ describe("getIssueByShareToken()", () => {
 
   function shareableIssue(overrides: Partial<Record<string, unknown>> = {}) {
     return {
+      id: "i42",
+      projectId: "p1",
       key: 42,
       title: "Öffentliches Issue",
       description: { type: "doc", content: [] },
@@ -322,6 +344,10 @@ describe("getIssueByShareToken()", () => {
       labels: ["l-a"],
       created: new Date("2026-01-01"),
       updated: new Date("2026-01-05"),
+      dueDate: new Date("2026-02-01"),
+      storyPoints: 5,
+      estimateHours: 16,
+      estimateUnit: "days",
       shareTokenCreatedAt: new Date("2026-01-04"),
       shareTokenExpiresAt: null,
       assignee: {
@@ -346,27 +372,51 @@ describe("getIssueByShareToken()", () => {
         name: "Mobile",
         prefix: "MOB",
         workspaceId: "ws1",
+        hiddenDetailFields: [],
         workspace: { name: "Nimbus" },
       },
-      comments: [
-        {
-          id: "c1",
-          body: { type: "doc", content: [] },
-          created: new Date("2026-01-01"),
-          author: {
-            firstName: "Ada",
-            lastName: "Lovelace",
-            color: "#5ab98a",
-            image: null,
-          },
-        },
-      ],
       ...overrides,
     };
   }
 
+  const COMMENT = {
+    id: "c1",
+    body: { type: "doc", content: [] },
+    created: new Date("2026-01-01"),
+    author: {
+      firstName: "Ada",
+      lastName: "Lovelace",
+      color: "#5ab98a",
+      image: null,
+    },
+  };
+
+  /** The project's shared layout: these widgets, each with its config. */
+  function projectLayout(
+    fields: { field: string; config?: Record<string, unknown> }[],
+  ) {
+    mockLayoutFindMany.mockResolvedValue([
+      {
+        key: JSON.stringify(["project", "p1"]),
+        layout: {
+          fields: fields.map((f) => ({ region: "main", ...f })),
+        },
+      },
+    ]);
+  }
+
   it("returns a minimal projection without access-control fields", async () => {
     mockIssueFindUnique.mockResolvedValue(shareableIssue());
+    mockCommentFindMany.mockResolvedValue([COMMENT]);
+    projectLayout([
+      { field: "title" },
+      { field: "description" },
+      { field: "comments" },
+      { field: "assignee" },
+      { field: "status" },
+      { field: "creator" },
+      { field: "labels", config: { public: true } },
+    ]);
     mockStatusFindMany.mockResolvedValue([
       {
         id: "todo",
@@ -387,7 +437,11 @@ describe("getIssueByShareToken()", () => {
     expect(result?.title).toBe("Öffentliches Issue");
     expect(result?.workspaceName).toBe("Nimbus");
     expect(result?.projectName).toBe("Mobile");
-    expect(result?.status).toEqual({ name: "Offen", color: "#8a9099" });
+    expect(result?.status).toEqual({
+      key: "todo",
+      name: "Offen",
+      color: "#8a9099",
+    });
     expect(result?.labels).toEqual([
       { id: "l-a", name: "Backend", color: "#6e63e6" },
     ]);
@@ -421,5 +475,151 @@ describe("getIssueByShareToken()", () => {
 
     const result = await getIssueByShareToken(TOKEN);
     expect(result?.assignee).toBeNull();
+  });
+  it("shows by default what the widgets' switches leave on", async () => {
+    mockIssueFindUnique.mockResolvedValue(shareableIssue());
+    mockCommentFindMany.mockResolvedValue([COMMENT]);
+
+    // No shared layout → the standard one: labels and planning stay off.
+    const result = await getIssueByShareToken(TOKEN);
+    expect(result?.shown).toMatchObject({
+      title: true,
+      description: true,
+      assignee: true,
+      status: true,
+      type: true,
+      priority: true,
+      project: true,
+      creator: true,
+      created: true,
+      updated: true,
+      comments: true,
+      labels: false,
+    });
+    expect(result?.comments).toHaveLength(1);
+    expect(result?.labels).toEqual([]);
+    expect(mockLabelFindMany).not.toHaveBeenCalled();
+    expect(result?.planning).toEqual({});
+    expect(result?.customFields).toEqual([]);
+  });
+
+  it("leaves out — and never loads — what a switch turned off", async () => {
+    mockIssueFindUnique.mockResolvedValue(shareableIssue());
+    projectLayout([
+      { field: "title" },
+      { field: "description", config: { public: false } },
+      { field: "comments", config: { public: false } },
+      { field: "assignee", config: { public: false } },
+      { field: "status" },
+    ]);
+
+    const result = await getIssueByShareToken(TOKEN);
+    expect(result?.shown.description).toBe(false);
+    expect(isEmptyDoc(result?.description)).toBe(true);
+    expect(result?.shown.comments).toBe(false);
+    expect(result?.comments).toEqual([]);
+    expect(mockCommentFindMany).not.toHaveBeenCalled();
+    expect(result?.assignee).toBeNull();
+    // Not in the layout at all → not on the page.
+    expect(result?.shown.priority).toBe(false);
+  });
+
+  it("prefers the project's layout over the workspace's", async () => {
+    mockIssueFindUnique.mockResolvedValue(shareableIssue());
+    mockLayoutFindMany.mockResolvedValue([
+      {
+        key: JSON.stringify(["workspace", "ws1"]),
+        layout: { fields: [{ field: "title", region: "main" }] },
+      },
+      {
+        key: JSON.stringify(["project", "p1"]),
+        layout: {
+          fields: [
+            { field: "title", region: "main" },
+            { field: "status", region: "main" },
+          ],
+        },
+      },
+    ]);
+
+    const result = await getIssueByShareToken(TOKEN);
+    expect(result?.shown.status).toBe(true);
+  });
+
+  it("keeps a field off that the project turned off", async () => {
+    mockIssueFindUnique.mockResolvedValue(
+      shareableIssue({
+        project: {
+          name: "Mobile",
+          prefix: "MOB",
+          workspaceId: "ws1",
+          hiddenDetailFields: ["priority", "storyPoints", "status"],
+          workspace: { name: "Nimbus" },
+        },
+      }),
+    );
+    projectLayout([
+      { field: "status" },
+      { field: "priority" },
+      { field: "storyPoints", config: { public: true } },
+    ]);
+
+    const result = await getIssueByShareToken(TOKEN);
+    expect(result?.shown.priority).toBe(false);
+    expect(result?.priority).toBeNull();
+    expect(result?.planning).toEqual({});
+    // Status can't be turned off in a project — a stored key is ignored.
+    expect(result?.shown.status).toBe(true);
+  });
+
+  it("adds planning fields switched on", async () => {
+    mockIssueFindUnique.mockResolvedValue(shareableIssue());
+    projectLayout([
+      { field: "dueDate", config: { public: true } },
+      { field: "estimateHours", config: { public: true } },
+    ]);
+
+    const result = await getIssueByShareToken(TOKEN);
+    expect(result?.planning).toEqual({
+      dueDate: new Date("2026-02-01"),
+      estimate: { hours: 16, unit: "days" },
+    });
+  });
+
+  it("adds custom fields switched on, a choice by its label", async () => {
+    mockIssueFindUnique.mockResolvedValue(shareableIssue());
+    projectLayout([
+      { field: "cf:f-env", config: { public: true } },
+      { field: "cf:f-secret" },
+    ]);
+    mockCustomFieldFindMany.mockResolvedValue([
+      {
+        id: "f-env",
+        name: "Environment",
+        icon: null,
+        type: "SELECT",
+        options: [{ id: "o-prod", label: "Production", color: "#e05252" }],
+        dateMode: "DATE",
+        numberMode: "FREE",
+        numberDecimals: null,
+        numberUnit: null,
+      },
+    ]);
+    mockFieldValueFindMany.mockResolvedValue([
+      { fieldId: "f-env", value: "o-prod", title: null },
+    ]);
+
+    const result = await getIssueByShareToken(TOKEN);
+    // Only the switched-on field is asked for.
+    expect(mockCustomFieldFindMany.mock.calls[0][0].where.id).toEqual({
+      in: ["f-env"],
+    });
+    expect(result?.customFields).toEqual([
+      expect.objectContaining({
+        id: "f-env",
+        name: "Environment",
+        choices: [{ label: "Production", color: "#e05252" }],
+      }),
+    ]);
   });
 });
