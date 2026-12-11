@@ -2626,14 +2626,14 @@
     [data-layout-placeholder-field="title"]
   ):not([data-bg="tint"], [data-bg="gradient"], [data-bg="fill"]) {
   &:has(
-      ~ :is(
-          .issueLayoutField:not(
-            [data-layout-dragging]:not([data-layout-group-source])
-          ),
-          .issueLayoutPlaceholder,
-          [data-layout-group-anchor]
-        )
-    ) {
+    ~ :is(
+        .issueLayoutField:not(
+          [data-layout-dragging]:not([data-layout-group-source])
+        ),
+        .issueLayoutPlaceholder,
+        [data-layout-group-anchor]
+      )
+  ) {
     margin-block-end: var(--issue-layout-title-spacing);
   }
 }
