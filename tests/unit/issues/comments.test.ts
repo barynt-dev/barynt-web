@@ -15,6 +15,8 @@ const mockCommentReactionDelete = mock();
 mock.module("@/lib/db", () => ({
   db: {
     issue: { findUnique: mockIssueFindUnique },
+    // Watchers and opt-outs ("Watch" in the More menu): none here.
+    issueWatch: { findMany: mock(async () => []) },
     comment: {
       findUnique: mockCommentFindUnique,
       create: mockCommentCreate,
@@ -50,7 +52,7 @@ import {
   addComment,
   toggleCommentReaction,
   updateComment,
-} from "@/features/issues/actions";
+} from "@/features/issues/data/actions";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { emptyDoc } from "@/lib/richtext/doc";
 

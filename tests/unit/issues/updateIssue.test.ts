@@ -30,6 +30,8 @@ mock.module("@/lib/db", () => ({
     issue: { findUnique: mockIssueFindUnique, update: mockIssueUpdate },
     user: { findUnique: mockUserFindUnique },
     auditLog: { create: mockAuditCreate },
+    // Watchers and opt-outs ("Watch" in the More menu): none here.
+    issueWatch: { findMany: mock(async () => []) },
     status: {
       findUnique: mockStatusFindUnique,
       // The webhook payload's `statusCategory` (BARY-172) and the flow
@@ -59,7 +61,7 @@ mock.module("@/lib/notify", () => ({ notify: mockNotify }));
 
 mock.module("next/cache", () => ({ revalidatePath: mock() }));
 
-import { moveIssue, updateIssue } from "@/features/issues/actions";
+import { moveIssue, updateIssue } from "@/features/issues/data/actions";
 
 const ACTOR = "u-actor";
 const ID = "i1";

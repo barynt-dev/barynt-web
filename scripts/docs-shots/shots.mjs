@@ -20,6 +20,19 @@ async function clipOf(page, locator, pad = 28) {
 }
 const dialog = (page) => page.locator('[role="dialog"]').last();
 
+/** The issue's share panel, opened from its button in the topbar. */
+async function openShare(page, t) {
+  await page
+    .locator(
+      `[data-issue-topbar] button[aria-label='${t("Share issue…", "Issue teilen…")}']`,
+    )
+    .first()
+    .click();
+  await page.waitForTimeout(700);
+}
+const sharePanel = (page) =>
+  page.locator("[data-popover-content], [role='dialog']").last();
+
 /** Types into the focused element like a person would. */
 const type = (page, text, delay = 35) => page.keyboard.type(text, { delay });
 
@@ -80,6 +93,12 @@ export const SHOTS = [
       return clipOf(page, dialog(page), 30);
     },
   },
+  {
+    name: "overview",
+    path: `${W}/dashboard`,
+    size: [1440, 900],
+    wait: 1500,
+  },
   { name: "board", path: PROJECT, size: [1440, 860] },
   {
     name: "invite",
@@ -113,10 +132,94 @@ export const SHOTS = [
     wait: 1400,
   },
   {
+    name: "issue-fields",
+    path: `${W}/issue/NIM-1`,
+    size: [1440, 1000],
+    wait: 1400,
+    async run({ page }) {
+      // The group the custom fields sit in, not a single field.
+      const field = page.locator('[data-layout-field="cf:cfdoc-customer"]');
+      const group = await field
+        .first()
+        .evaluateHandle(
+          (el) =>
+            el.closest("[data-layout-field]:not([data-layout-field^='cf:'])") ||
+            el.parentElement,
+        );
+      const b = await group.asElement().boundingBox();
+      return {
+        x: b.x - 16,
+        y: b.y - 16,
+        width: b.width + 32,
+        height: b.height + 32,
+      };
+    },
+  },
+  {
+    name: "issue-customize",
+    path: `${W}/issue/NIM-1`,
+    size: [1440, 900],
+    wait: 1400,
+    async run({ page, t }) {
+      await page
+        .locator(
+          `[data-issue-topbar] button[aria-label='${t("Customize", "Anpassen")}']`,
+        )
+        .first()
+        .click();
+      await page.waitForTimeout(900);
+      await page
+        .getByRole("button", { name: t("Add widget", "Widget hinzufügen") })
+        .first()
+        .click();
+      await page.waitForTimeout(900);
+      await page.mouse.move(1300, 880);
+    },
+  },
+  {
+    name: "issue-widget-settings",
+    path: `${W}/issue/NIM-1`,
+    size: [1440, 900],
+    wait: 1400,
+    async run({ page, t }) {
+      await page
+        .locator(
+          `[data-issue-topbar] button[aria-label='${t("Customize", "Anpassen")}']`,
+        )
+        .first()
+        .click();
+      await page.waitForTimeout(900);
+      // Widgets wobble while customizing: scroll and click by coordinates.
+      const labels = page.locator('[data-layout-field="labels"]').first();
+      await labels.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(300);
+      const box = await labels.boundingBox();
+      await page.mouse.click(box.x + 40, box.y + 20);
+      await page.waitForTimeout(900);
+      await page.mouse.move(1300, 880);
+    },
+  },
+  {
+    name: "issue-more-menu",
+    path: `${W}/issue/NIM-1`,
+    size: [1440, 900],
+    wait: 1400,
+    async run({ page }) {
+      await page.locator("[data-issue-more]").first().click();
+      await page.waitForTimeout(500);
+      return clipOf(page, page.locator("[data-popover-content]"), 16);
+    },
+  },
+  {
     name: "editor",
     path: `${W}/issue/NIM-11`,
     size: [1200, 900],
     async run({ page }) {
+      // The comment field rests as one line until it is opened.
+      const folded = page.getByRole("button", {
+        name: /Add a comment|Kommentar schreiben/,
+      });
+      if (await folded.count()) await folded.last().click();
       const box = page
         .locator("[data-comment-editor] .ProseMirror, .ProseMirror")
         .last();
@@ -183,7 +286,7 @@ export const SHOTS = [
     wait: 1500,
     async run({ page, t }) {
       await page
-        .getByRole("button", { name: t("Edit", "Bearbeiten") })
+        .getByRole("button", { name: t("Customize", "Anpassen") })
         .first()
         .click();
       await page.waitForTimeout(800);
@@ -196,7 +299,7 @@ export const SHOTS = [
     wait: 1500,
     async run({ page, t }) {
       await page
-        .getByRole("button", { name: t("Edit", "Bearbeiten") })
+        .getByRole("button", { name: t("Customize", "Anpassen") })
         .first()
         .click();
       await page
@@ -229,50 +332,44 @@ export const SHOTS = [
     name: "share-modal",
     path: `${W}/issue/NIM-1`,
     size: [1200, 800],
+    wait: 1400,
     async run({ page, t }) {
+      await openShare(page, t);
       await page
-        .getByRole("button", { name: t("More actions", "Weitere Aktionen") })
-        .first()
-        .click();
-      await page
-        .getByText(t("Share public link", "Öffentlichen Link teilen"), {
-          exact: true,
+        .getByRole("switch", {
+          name: t("Public access", "Öffentlicher Zugriff"),
         })
-        .click();
-      await page.waitForTimeout(700);
-      return clipOf(page, dialog(page), 30);
+        .click({ force: true });
+      await page.waitForTimeout(1200);
+      return clipOf(page, sharePanel(page), 16);
     },
   },
   {
     name: "share-public",
     path: `${W}/issue/NIM-1`,
     size: [1100, 900],
-    async run({ page, ctx, t, BASE }) {
+    wait: 1400,
+    async run({ page, ctx, t, url }) {
+      await openShare(page, t);
       await page
-        .getByRole("button", { name: t("More actions", "Weitere Aktionen") })
-        .first()
-        .click();
-      await page
-        .getByText(t("Share public link", "Öffentlichen Link teilen"), {
-          exact: true,
+        .getByRole("switch", {
+          name: t("Public access", "Öffentlicher Zugriff"),
         })
-        .click();
-      await dialog(page)
-        .getByRole("switch")
-        .or(dialog(page).locator('input[type="checkbox"]'))
-        .first()
         .click({ force: true });
       await page.waitForTimeout(1200);
       const link = (
-        await dialog(page)
-          .getByText(/\/share\//)
-          .first()
-          .textContent()
+        await page.locator("code", { hasText: "/share/" }).first().textContent()
       ).trim();
       await ctx.clearCookies(); // the recipient has no account
-      await page.goto(link.replace(/^https?:\/\/[^/]+/, BASE), {
+      // With the locale in the path: the bare /share/… redirects to the
+      // app's configured address, which may be another server.
+      await page.goto(url(new URL(link).pathname), {
         waitUntil: "networkidle",
       });
+      // The public page starts light; the guide shows the dark theme.
+      await page.locator("header button[aria-label]").first().click();
+      await page.mouse.move(600, 880);
+      await page.waitForTimeout(500);
       await page.waitForTimeout(800);
     },
   },

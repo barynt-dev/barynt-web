@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { IssueFilter } from "@/features/issues/filter";
+import type { IssueFilter } from "@/features/issues/filters/filter";
 import {
   displayFromParams,
   layoutFromParam,

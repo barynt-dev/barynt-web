@@ -201,7 +201,12 @@ for (const theme of THEMES) {
         };
         const clip = shot.run ? await shot.run(env) : undefined;
         await page.waitForTimeout(400);
-        const png = await page.screenshot(clip ? { clip } : {});
+        // Paused, not reduced: with reduced motion customize mode draws dashed
+        // outlines instead of the wobble, which is not what people see.
+        const png = await page.screenshot({
+          animations: "disabled",
+          ...(clip ? { clip } : {}),
+        });
         const file = await write(png, shot.name, lang);
         console.log(
           "ok  ",

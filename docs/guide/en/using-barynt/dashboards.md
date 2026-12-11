@@ -37,7 +37,7 @@ Two switches at the top control everything on the page:
 
 ## More widgets
 
-Click **Edit**, then **Add widget** to open the gallery. You can search it, and every entry shows a live preview with your own numbers.
+Click **Customize**, then **Add widget** (on a tablet or phone, the floating plus button). A window opens on the left and **stays open** after adding; the dashboard moves aside and stays bright and usable (below 900px the window comes up from below). A widget's settings also stand beside it without dimming the dashboard. A click beside them doesn't close them (**Done**, ✕ and `Esc` do); a click on another widget shows its settings. Every widget is a card with its name and a preview. A click opens it in detail in the same window: a big preview, the description, every size to pick from and the settings that matter most (title, what it shows, background, all colours), which the preview shows at once; **More options** holds the filter and elements; **Add** puts it at the end and goes back to the cards, a counter shows how many came along. With a mouse you can also **drag** a card, the big preview in the detail or one of the sizes (in that size) **onto the dashboard**: the dimming goes, a dashed area the widget's size shows where it lands (before the widget under the pointer, after it from its right half on), and letting go puts it there; from the detail with everything you set. Letting go over the window, or `Esc`, cancels. The search field is active at once: typing filters, **↓** jumps to the cards, the arrow keys move over them, **Enter** opens the card, **Esc** steps back and then closes the window. The tabs above pick a group. Drag the panel's edge to change its width; a widget's settings always have the same width (on an issue too), whichever of the two you drag, and the browser remembers it. Your own widgets are under **Custom widgets**; you edit, remove or build them there (**New widget**), all in the same window.
 
 | Group | Widgets |
 | --- | --- |
@@ -49,16 +49,24 @@ Click **Edit**, then **Add widget** to open the gallery. You can search it, and 
 
 Most widgets can have their **own filter** on top of the dashboard's, so one tile can show "bugs only" while another shows everything.
 
+Custom fields work in widgets too: filter by them, group a distribution or a matrix by a choice, a person or a yes/no field, split a time series by one, or add up a number field instead of counting issues (for example the total deal value per customer). A click on a part opens the board filtered to that value.
+
 ## Making it yours
 
-Click **Edit** at the top right. You can now:
+Click **Customize** at the top right, or press and hold a widget for about a second. You can now:
 
 - **Drag** a widget to a new place.
 - Change its **size** with the small buttons beneath it: **S**, **M**, **L**, **T** (tall), **XL** or **W** (full width).
+- Click a widget and, under **Colours**, pick the **Accent**, which colours the whole widget. Then colour its **Background** (where it has one), **Title**, **Icon** and **Text** one by one; picking an accent again resets them. The palette also offers **On surface**, the neutral text colour. A gradient has a thin edge, a **Start colour** and an **End colour**, each with its own **Opacity**. The opacity slider sits under the colours of **Background** (or **Start colour** / **End colour**); the end's appears once it has a colour. A second click on a part's colour takes it back.
 - **Remove** it with the **×** in its corner.
-- **Add** more with _Add widget_.
+- **Add** more with _Add widget_. On a tablet or phone this is the floating plus button.
+- **Step back** and **forward** with **↶** and **↷** in the middle of the bar, or with `⌘Z` and `⇧⌘Z`.
+- Check how the arrangement looks on a narrow screen with **Wide** and **Compact**. It is the same arrangement, shown at a phone's width.
 
-When you are done, you choose how to save:
+> [!NOTE]
+> On a phone the ×, the arrows and the size switch are not shown on the widget. Tap the widget instead: its settings have **Size**, the arrows to move it, and **Remove**.
+
+When you are done, you choose how to save. The button shows the most common way, the others sit behind the arrow beside it; an **Unsaved** marker shows that something is open:
 
 | Button | What it does |
 | --- | --- |

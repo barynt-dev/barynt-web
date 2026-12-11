@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import type { GroupDef } from "@/features/issues/group";
+import type { GroupDef } from "@/features/issues/views/group";
 import {
   hiddenGroupEntry,
   isGroupHidden,
   sanitizeHiddenGroups,
   toggleGroupHidden,
-} from "@/features/issues/hidden-groups";
+} from "@/features/issues/views/hidden-groups";
 
 const status = (id: string, alwaysShow: boolean): GroupDef => ({
   key: "status",

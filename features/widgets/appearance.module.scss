@@ -1,0 +1,48 @@
+@use "part-colors" as parts;
+
+/* The accents — the app's chart and named colors, plus pink and gray. */
+.accent {
+  &[data-accent="blue"] {
+    --accent: var(--chart-1);
+  }
+  &[data-accent="teal"] {
+    --accent: var(--teal);
+  }
+  &[data-accent="green"] {
+    --accent: var(--green);
+  }
+  &[data-accent="lime"] {
+    --accent: var(--lime);
+  }
+  &[data-accent="ochre"] {
+    --accent: var(--chart-2);
+  }
+  &[data-accent="amber"] {
+    --accent: var(--amber);
+  }
+  &[data-accent="orange"] {
+    --accent: var(--orange);
+  }
+  &[data-accent="red"] {
+    --accent: var(--red);
+  }
+  &[data-accent="pink"] {
+    --accent: #e05aa8;
+  }
+  &[data-accent="purple"] {
+    --accent: var(--purple);
+  }
+  &[data-accent="indigo"] {
+    --accent: var(--indigo);
+  }
+  &[data-accent="gray"] {
+    --accent: #8a949a;
+  }
+  &[data-accent="onSurface"] {
+    --accent: var(--neutral);
+  }
+}
+
+.accent {
+  @include parts.bg-colors;
+}

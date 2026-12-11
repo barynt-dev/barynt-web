@@ -8,7 +8,8 @@
    drift apart. This file only holds the shell: border, spacing, cursor. */
 
 .editor {
-  border: 1px solid var(--outline-variant);
+  /* A surrounding may colour the frame (`--editor-border`/`-focus`). */
+  border: 1px solid var(--editor-border, var(--outline-variant));
   border-radius: var(--radius-lg);
   background: var(--surface-container-low);
   /* Deliberately **no** `overflow: hidden`: that would turn the box into a
@@ -25,7 +26,7 @@
   /* The field stands out while writing — a soft ring instead of a hard
      border swap, so the change doesn't jump out at the eye. */
   &:focus-within {
-    border-color: var(--tertiary);
+    border-color: var(--editor-focus, var(--tertiary));
   }
 }
 

@@ -10,12 +10,13 @@ import {
   elementsOf,
   fitSize,
   fitsSize,
+  isGroupableCustomField,
+  isMatrixCustomField,
   labelsOf,
   layoutKey,
   minSizeChoices,
   moveWidgetTo,
   newWidget,
-  normalizeLinkUrl,
   normalizeWidget,
   notePagesSchema,
   offeredOn,
@@ -32,7 +33,8 @@ import {
   WIDGETS,
   type Widget,
   widgetsSchema,
-} from "@/features/dashboard/widgets";
+} from "@/features/dashboard/widgets/widgets";
+import { normalizeLinkUrl } from "@/lib/richtext/link";
 
 // The dashboard's widget registry (BARY-169). Pure data and arithmetic — the
 // kind of code whose bugs show months later: a stored layout from an older
@@ -42,7 +44,7 @@ describe("The registry", () => {
   it("describes every kind, with a default size it offers", () => {
     for (const type of WIDGET_TYPES) {
       const def = WIDGETS[type];
-      expect(def.type).toBe(type);
+      expect(newWidget(type, "example").type).toBe(type);
       expect(def.sizes.length).toBeGreaterThan(0);
       expect(def.sizes).toContain(def.size);
     }
@@ -214,6 +216,59 @@ describe("Measures and time series (BARY-170)", () => {
         { id: "k", type: "kpi", size: "S", config: { measure: "money" } },
       ]),
     ).toBeNull();
+  });
+});
+
+describe("Custom fields (BARY-197)", () => {
+  it("accepts a custom field as grouping, axis, split and measure", () => {
+    const widgets = [
+      {
+        id: "d",
+        type: "distribution",
+        size: "L",
+        config: { groupBy: "cf:f_customer", measure: "cf:f_deal" },
+      },
+      {
+        id: "m",
+        type: "matrix",
+        size: "XL",
+        config: { groupBy: "cf:f_owner", groupBy2: "status" },
+      },
+      {
+        id: "f",
+        type: "flow",
+        size: "XL",
+        config: { timeBy: "created", splitBy: "cf:f_customer" },
+      },
+    ];
+    expect(parseWidgets(widgets)).toEqual(widgets as Widget[]);
+  });
+
+  it("rejects a malformed field reference", () => {
+    expect(
+      parseWidgets([
+        {
+          id: "d",
+          type: "distribution",
+          size: "L",
+          config: { groupBy: "cf:" },
+        },
+      ]),
+    ).toBeNull();
+    expect(
+      parseWidgets([
+        { id: "k", type: "kpi", size: "S", config: { measure: "cf:a b" } },
+      ]),
+    ).toBeNull();
+  });
+
+  it("tells which custom fields can group and be a matrix axis", () => {
+    expect(isGroupableCustomField({ type: "SELECT" })).toBe(true);
+    expect(isGroupableCustomField({ type: "CHECKBOX" })).toBe(true);
+    expect(isGroupableCustomField({ type: "TEXT" })).toBe(false);
+    expect(isMatrixCustomField({ type: "USER" })).toBe(true);
+    // A multi-choice would count an issue in several cells.
+    expect(isMatrixCustomField({ type: "MULTI_SELECT" })).toBe(false);
   });
 });
 
@@ -585,4 +640,23 @@ describe("external links among the shortcuts (BARY-182)", () => {
     );
     expect(parsed.success).toBe(false);
   });
+});
+
+it("keeps the colours of single parts, through a conversion too", () => {
+  const colored: Widget = {
+    id: "c",
+    type: "kpi",
+    size: "M",
+    config: { titleColor: "red", iconColor: "teal", textColor: "amber" },
+  };
+  expect(widgetsSchema.parse([colored])[0].config).toMatchObject({
+    titleColor: "red",
+    iconColor: "teal",
+    textColor: "amber",
+  });
+  const converted = toBlocks(colored);
+  expect(converted.config.titleColor).toBe("red");
+  expect(converted.config.textColor).toBe("amber");
+  // The colours are the widget's: a block holding them would be refused.
+  expect(widgetsSchema.safeParse([converted]).success).toBe(true);
 });

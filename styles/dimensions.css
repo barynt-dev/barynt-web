@@ -45,7 +45,18 @@
   --shadow-panel: -1.5rem 0 3.75rem -1.5rem rgba(0, 0, 0, 0.6);
   --shadow-input: 0 0 0 0.1875rem var(--shadow);
 
+  /* The expanded issue window and a panel beside it (`useSideSpace`): the
+     window's height, centred; the edge and the gap between the two. */
+  --side-inset-y: max(2rem, calc((100dvh - 57.5rem) / 2));
+  --issue-dialog-header-h: 2.875rem;
+  --side-edge: 2rem;
+  --side-gap: 1.25rem;
+  /* How wide the panel beside the window may get: narrower on a smaller
+     screen, so both still fit from 1025px, where the window starts. */
+  --side-panel-max: max(17.5rem, 28vw);
+
   /* Z-index scale */
+  --z-drag: 1800;
   --z-popover: 1700;
   --z-overlay: 1500;
   --z-toast: 4000;
@@ -58,6 +69,18 @@
   --opacity-active: 0.2;
 }
 
+@media (min-width: 1600px) {
+  :root {
+    --side-inset-y: max(clamp(2rem, 4dvh, 4rem), calc((100dvh - 82rem) / 2));
+  }
+}
+
+@media (min-width: 2200px) {
+  :root {
+    --issue-dialog-header-h: 3.125rem;
+  }
+}
+
 /* Finger instead of mouse: everything that sizes itself through these
    tokens (Input, SegmentedControl, TabBar, table rows …) grows to the
    touch minimum. Components with their own fixed heights opt in via
@@ -67,5 +90,13 @@
     --row-h: var(--touch-min);
     --control-h: var(--touch-min);
     --control-h-sm: var(--touch-min);
+  }
+}
+
+/* Beside the expanded issue window on a smaller screen: less room around. */
+@media (max-width: 1279px) {
+  :root {
+    --side-edge: 1rem;
+    --side-gap: 0.75rem;
   }
 }

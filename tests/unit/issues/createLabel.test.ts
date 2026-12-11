@@ -22,7 +22,7 @@ mock.module("next/cache", () => ({
 }));
 
 import { revalidatePath } from "next/cache";
-import { createLabel } from "@/features/issues/actions";
+import { createLabel } from "@/features/issues/data/actions";
 import { db } from "@/lib/db";
 
 const mockLabelCreate = db.label.create as ReturnType<typeof mock>;

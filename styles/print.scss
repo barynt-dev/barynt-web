@@ -1,0 +1,62 @@
+/* Printing an issue (`features/issues/detail/print/IssuePrint.tsx`): while
+   `html[data-printing-issue]` is set, the page prints its issue document —
+   drawn straight under `<body>` — and nothing else. The document has its
+   own sheets: A4 margins and page numbers at the bottom right. */
+@media print {
+  html[data-printing-issue] {
+    print-color-adjust: exact;
+
+    &,
+    body {
+      block-size: auto !important;
+      min-block-size: 0 !important;
+      overflow: visible !important;
+      background: #fff !important;
+    }
+
+    body > :not([data-issue-print]) {
+      display: none !important;
+    }
+  }
+
+  [data-issue-print] {
+    page: issue;
+  }
+
+  @page issue {
+    margin: 16mm 15mm 18mm;
+
+    /* The text of the other margins depends on the issue: set by
+       `IssuePrintDocument`. Margin boxes only print in browsers that
+       support them (Chrome, Edge); the document's own footer covers the
+       rest. */
+    @top-left {
+      color: #6b7280;
+      font:
+        8pt system-ui,
+        sans-serif;
+    }
+
+    @bottom-left {
+      color: #6b7280;
+      font:
+        8pt system-ui,
+        sans-serif;
+    }
+
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      color: #6b7280;
+      font:
+        8pt system-ui,
+        sans-serif;
+    }
+  }
+}
+
+/* Never on screen. */
+@media screen {
+  [data-issue-print] {
+    display: none !important;
+  }
+}

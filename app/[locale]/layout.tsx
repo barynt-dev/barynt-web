@@ -5,6 +5,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { toBehavior } from "@/features/account/preferences";
 import { getMyPreferences } from "@/features/account/queries";
+import { IssuePrintRoot } from "@/features/issues/detail/print/IssuePrint";
 import { routing } from "@/i18n/routing";
 import { DockProvider, ModalProvider } from "@/lib/context";
 import { IconBundle } from "@/lib/icons/IconBundle";
@@ -18,6 +19,7 @@ import "@/styles/typography.css";
 
 // Base styles, resets & component utility classes
 import "@/styles/globals.scss";
+import "@/styles/print.scss";
 
 const hankenGrotesk = Hanken_Grotesk({
   subsets: ["latin"],
@@ -90,6 +92,7 @@ export default async function LocaleLayout({
                   know whether a modal is stacked above it so it can yield Escape. */}
               <ModalProvider>
                 <DockProvider>{children}</DockProvider>
+                <IssuePrintRoot />
               </ModalProvider>
             </UIProvider>
           </PreferencesProvider>

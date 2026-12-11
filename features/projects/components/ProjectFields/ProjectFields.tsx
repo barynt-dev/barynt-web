@@ -7,37 +7,22 @@ import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import { Table, type TableColumn } from "@/components/ui/layout/Table/Table";
 import {
+  CUSTOM_FIELD_ICON,
+  CUSTOM_FIELD_TYPE_ICONS,
+} from "@/features/issues/widgets/model/field-icons";
+import {
   CONFIGURABLE_DETAIL_FIELDS,
-  type DetailFieldKey,
+  DETAIL_FIELD_MESSAGE,
 } from "@/features/projects/detail-fields";
 import type { ProjectFieldsView } from "@/features/projects/types";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import styles from "./projectFields.module.scss";
 
 interface Props extends ProjectFieldsView {
+  /** The project's issues: where the widget editor is, one issue away. */
+  issuesHref: string;
   onChange: (hidden: string[]) => Promise<{ ok: true } | { error: string }>;
 }
-
-/**
- * `t(...)` key per field — a lookup object rather than a computed template
- * string so next-intl's `t()` can still typecheck the result as one of its
- * known message keys. Reuses existing labels field-for-field instead of
- * introducing duplicates (`attachments`/`relations` already have their own
- * section titles elsewhere in the app).
- */
-const FIELD_LABEL_KEY = {
-  type: "fields.type",
-  status: "fields.status",
-  priority: "fields.priority",
-  assignee: "fields.assignee",
-  description: "fields.description",
-  attachments: "attachments.title",
-  labels: "fields.labels",
-  relations: "relations.title",
-  dueDate: "fields.dueDate",
-  storyPoints: "fields.storyPoints",
-  estimateHours: "fields.estimateHours",
-} as const satisfies Record<DetailFieldKey, string>;
 
 /** A field as a row: icon and name on the left, the on/off switch on the right. */
 interface FieldRow {
@@ -80,7 +65,9 @@ const COLUMNS: TableColumn<FieldRow>[] = [
  */
 export function ProjectFields({
   hiddenDetailFields,
+  customFields,
   canUpdate,
+  issuesHref,
   onChange,
 }: Props) {
   const t = useTranslations();
@@ -107,7 +94,7 @@ export function ProjectFields({
   };
 
   const rows: FieldRow[] = CONFIGURABLE_DETAIL_FIELDS.map((field) => {
-    const label = t(FIELD_LABEL_KEY[field.key]);
+    const label = t(DETAIL_FIELD_MESSAGE[field.key]);
     return {
       id: field.key,
       label,
@@ -118,6 +105,28 @@ export function ProjectFields({
           disabled={!canUpdate || isPending}
           onChange={(next) => toggle(field.key, next)}
           label={label}
+          labelHidden
+        />
+      ),
+    };
+  });
+
+  // The custom fields, each with its own switch: `cf:<id>` in the same list.
+  const customRows: FieldRow[] = customFields.map((field) => {
+    const entry = `cf:${field.id}`;
+    return {
+      id: entry,
+      label: field.name,
+      icon:
+        field.icon ??
+        (CUSTOM_FIELD_TYPE_ICONS as Record<string, string>)[field.type] ??
+        CUSTOM_FIELD_ICON,
+      control: (
+        <Switch
+          checked={!hidden.has(entry)}
+          disabled={!canUpdate || isPending}
+          onChange={(next) => toggle(entry, next)}
+          label={field.name}
           labelHidden
         />
       ),
@@ -147,6 +156,28 @@ export function ProjectFields({
           rows={rows}
           getRowKey={(row) => row.id}
         />
+
+        {customRows.length > 0 && (
+          <>
+            <h2 className={styles.sectionTitle}>{t("customFields.title")}</h2>
+            <Table
+              variant="card"
+              label={t("customFields.title")}
+              columns={COLUMNS}
+              rows={customRows}
+              getRowKey={(row) => row.id}
+            />
+          </>
+        )}
+
+        {/* Where a field goes is the layout's business, not this page's. */}
+        <p className={styles.layoutHint}>
+          <Icon icon="lucide:layout-dashboard" width={15} aria-hidden="true" />
+          <span>
+            {t("projectSettings.fieldsLayoutHint")}{" "}
+            <Link href={issuesHref}>{t("projectSettings.fieldsToIssues")}</Link>
+          </span>
+        </p>
       </div>
     </>
   );

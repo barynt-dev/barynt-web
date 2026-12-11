@@ -142,3 +142,24 @@ select 'whdoc-2', 'nimbus', 'https://reports.nimbus.io/hooks/issues', 'whsec_dem
 insert into "ApiKey"(id, "userId", name, prefix, "tokenHash", scopes, "lastUsedAt", "createdAt")
 select 'akdoc-1', u.id, 'Support form', 'bry_k3f9', 'demo-hash-1', array['issues:read','issues:write','labels:read'], now() - interval '2 hours', now() - interval '12 days'
 from "User" u where u.email = 'owner@nimbus.io';
+
+-- Custom fields of the workspace, filled in on Web App's issues
+insert into "CustomField"(id, "workspaceId", key, name, type, options, icon, "optionVisuals", "numberMode", "numberUnit", "linkFetchTitle", "linkFavicon", position, updated) values
+  ('cfdoc-customer', 'nimbus', 'customer', 'Customer', 'SELECT', '[{"id":"o_acme","label":"Acme Corp","color":"#3b82f6"},{"id":"o_north","label":"Northwind","color":"#22c55e"},{"id":"o_globex","label":"Globex","color":"#f59e0b"}]', 'lucide:briefcase', '{color}', 'FREE', null, true, false, 1, now()),
+  ('cfdoc-release', 'nimbus', 'release', 'Target release', 'SELECT', '[{"id":"o_24","label":"v2.4","color":"#8b5cf6"},{"id":"o_25","label":"v2.5","color":"#ec4899"}]', 'lucide:rocket', '{color}', 'FREE', null, true, false, 2, now()),
+  ('cfdoc-value', 'nimbus', 'deal_value', 'Deal value', 'NUMBER', '[]', 'lucide:coins', '{}', 'INTEGER', '€', true, false, 3, now()),
+  ('cfdoc-reviewer', 'nimbus', 'reviewer', 'Reviewer', 'USER', '[]', 'lucide:shield', '{}', 'FREE', null, true, false, 4, now()),
+  ('cfdoc-spec', 'nimbus', 'spec', 'Spec', 'URL', '[]', 'lucide:file-text', '{}', 'FREE', null, false, false, 5, now()),
+  ('cfdoc-facing', 'nimbus', 'customer_facing', 'Customer-facing', 'CHECKBOX', '[]', 'lucide:globe', '{}', 'FREE', null, true, false, 6, now());
+insert into "IssueFieldValue"("issueId", "fieldId", value, title, updated)
+select i.id, v.f, v.val::jsonb, v.t, now()
+from "Issue" i join "Project" p on p.id = i."projectId",
+(values
+  ('cfdoc-customer', '"o_acme"', null),
+  ('cfdoc-release', '"o_24"', null),
+  ('cfdoc-value', '48000', null),
+  ('cfdoc-reviewer', to_jsonb((select id from "User" where email = 'admin@nimbus.io'))::text, null),
+  ('cfdoc-spec', '"https://handbook.nimbus.io/auth/sessions"', 'Session spec'),
+  ('cfdoc-facing', 'true', null)
+) as v(f, val, t)
+where p.slug = 'web-app' and i.key in (1, 2, 3, 8, 9, 11);

@@ -1,6 +1,12 @@
 import { notFound } from "next/navigation";
-import { getDashboard } from "@/features/dashboard/queries";
-import type { DashboardTarget } from "@/features/dashboard/types";
+import {
+  getWorkspaceCustomFields,
+  getWorkspaceFieldKeys,
+} from "@/features/custom-fields/queries";
+import { DashboardWidgets } from "@/features/dashboard/widgets/DashboardWidgets";
+import { getDashboard } from "@/features/dashboard/widgets/queries";
+import { WidgetFieldsProvider } from "@/features/dashboard/widgets/tiles/fieldNames";
+import type { DashboardTarget } from "@/features/dashboard/widgets/types";
 import type { SavedView } from "@/features/views/schema";
 import { viewParams } from "@/features/views/url";
 import {
@@ -12,7 +18,6 @@ import {
   getWorkspaceStatuses,
 } from "@/features/workspaces/queries";
 import { hasPermission } from "@/lib/permissions";
-import { Dashboard } from "../Dashboard/Dashboard";
 
 interface Props {
   target: DashboardTarget;
@@ -31,7 +36,7 @@ interface Props {
 
 /**
  * Loads a dashboard and what its widget filters offer, and hands both to
- * the interactive `Dashboard`. The project dashboard, the workspace
+ * the interactive `DashboardWidgets`. The project dashboard, the workspace
  * dashboard and dashboard views all render through here. Needs the current
  * workspace set (`setCurrentWorkspaceId`) by the page.
  */
@@ -52,6 +57,8 @@ export async function DashboardLoader({
     labels,
     projects,
     canShare,
+    fieldKeys,
+    allCustomFields,
   ] = await Promise.all([
     getDashboard(target, params),
     getWorkspaceStatuses(),
@@ -66,7 +73,18 @@ export async function DashboardLoader({
         ? { projectId: place.projectId }
         : { workspaceId: workspace },
     ),
+    getWorkspaceFieldKeys(),
+    getWorkspaceCustomFields(),
   ]);
+  // The custom fields that apply here (BARY-197): on a project's dashboard
+  // the workspace's and that project's own, as on its board.
+  const customFields = place.projectId
+    ? allCustomFields.filter(
+        (f) =>
+          (f.projectId === null || f.projectId === place.projectId) &&
+          !f.hiddenInProjects.includes(place.projectId as string),
+      )
+    : allCustomFields;
   if (!view) notFound();
 
   // "Save as new view" from a dashboard view keeps its filter.
@@ -79,27 +97,38 @@ export async function DashboardLoader({
           ),
           labels,
           projects,
+          customFields: fieldKeys,
         }),
       )
     : {};
 
   return (
-    <Dashboard
-      // A fresh state for every new server answer (saved layout, other
-      // range or scope) — the edit mode's draft and the fetched data reset.
-      key={JSON.stringify([view.range, view.scope, view.layout.widgets])}
-      view={view}
-      issueBase={`/${workspace}/issue`}
-      workspaceSlug={workspace}
-      lookups={{ statuses, priorities, issueTypes, members, labels, projects }}
-      area={area}
-      newView={{
-        workspaceId: workspace,
-        projectId: place.projectId,
-        projectSlug: place.projectSlug,
-        canShare,
-        currentParams,
-      }}
-    />
+    <WidgetFieldsProvider fields={customFields}>
+      <DashboardWidgets
+        // A fresh state for every new server answer (saved layout, other
+        // range or scope) — the edit mode's draft and the fetched data reset.
+        key={JSON.stringify([view.range, view.scope, view.layout.widgets])}
+        view={view}
+        issueBase={`/${workspace}/issue`}
+        workspaceSlug={workspace}
+        lookups={{
+          statuses,
+          priorities,
+          issueTypes,
+          members,
+          labels,
+          projects,
+          customFields,
+        }}
+        area={area}
+        newView={{
+          workspaceId: workspace,
+          projectId: place.projectId,
+          projectSlug: place.projectSlug,
+          canShare,
+          currentParams,
+        }}
+      />
+    </WidgetFieldsProvider>
   );
 }

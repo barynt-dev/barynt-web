@@ -48,8 +48,28 @@ docs/           guide/ (users) and dev/ (you are here)
 use `lib/` and `components/ui`; `lib/` uses nothing above it; `components/ui`
 knows no domain and no Prisma. Domain data reaches a generic component as
 props (the rich-text editor gets its `@` suggestions from
-`features/issues/components/IssueRichText`, not the other way round). When you
+`features/issues/editor/IssueRichText`, not the other way round). When you
 are unsure where code belongs, ask which of those it may depend on.
+
+## Issue feature
+
+`features/issues/board/` and `features/issues/list/` contain the two issue collections.
+`detail/` contains the issue page, detail panel and preview. Display options live in `views/`,
+filters in `filters/`, and issue links and the command palette in `navigation/`. Shared field
+options and activity code live in `fields/` and `activity/`.
+
+Issue creation, field editing, rich text and editor data live in `editor/`. The page and
+widgets use the read and write entry points in `data/queries.ts` and `data/actions.ts`.
+
+## Widgets
+
+- `features/widgets/` provides the shared gallery panel and appearance rules. Its `edit/`
+  folder contains the edit bar, long-press gesture, undo and redo rules, and appearance controls.
+- `features/dashboard/widgets/` owns the dashboard grid, widget catalog, data loading and
+  rendering. Its `edit/` folder manages the draft grid, preview, placement and save options.
+- `features/issues/widgets/` owns the configurable issue layout, widget catalog and settings.
+  Its `edit/` folder manages projects' wide and compact drafts, layout permissions and drop
+  targets for fields, groups and tabs.
 
 ## How a page renders
 
@@ -64,7 +84,7 @@ Take the project board, `app/[locale]/(default)/[workspace]/project/[projectSlug
    and calls `notFound()` for a workspace the person may not enter. A layout is
    a convenience, not the security boundary, see below.
 3. **The page** is an async Server Component. It awaits `params`/`searchParams`
-   (they are Promises in this Next.js), calls **queries** in `features/*/queries.ts`
+   (they are Promises in this Next.js), calls the feature’s **queries**
    (often with `Promise.all`), and hands plain data to components.
 4. **Queries** check access themselves and fail *empty*, never with an exception.
    `React.cache()` deduplicates calls within one request, so the layout and a

@@ -27,11 +27,13 @@ export default async function AccountNavigationPage({
         startViewId: preferences.startViewId,
         issueOpenMode: preferences.issueOpenMode,
         issuePageOpenMode: preferences.issuePageOpenMode,
+        commentOrder: preferences.commentOrder,
         defaultGrouping: preferences.defaultGrouping,
         defaultSort: preferences.defaultSort,
         defaultShowSubIssues: preferences.defaultShowSubIssues,
         sidebarCollapsed: preferences.sidebarCollapsed,
         projectOrder: preferences.projectOrder,
+        releaseNotesAutoOpen: preferences.releaseNotesAutoOpen,
       }}
       viewChoices={viewChoices}
     />

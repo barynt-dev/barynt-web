@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { widgetsSchema } from "@/features/dashboard/widgets";
-import { isGroupKey } from "@/features/issues/group";
-import { resolveUrlFilter } from "@/features/issues/queries";
-import { isSortKey } from "@/features/issues/sort";
+import { widgetsSchema } from "@/features/dashboard/widgets/widgets";
+import { resolveUrlFilter } from "@/features/issues/data/queries";
+import { isGroupKey } from "@/features/issues/views/group";
+import { isSortKey } from "@/features/issues/views/sort";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { can, currentUserId } from "@/lib/permissions";

@@ -18,8 +18,8 @@ import {
   FilterOptions,
   FilterPopup,
   FilterRow,
-} from "@/features/issues/components/Topbar/components/FilterPopup";
-import type { FilterState } from "@/features/issues/components/Topbar/useTopbar";
+} from "@/features/issues/views/Topbar/components/FilterPopup";
+import type { FilterState } from "@/features/issues/views/Topbar/useTopbar";
 
 const empty: FilterState = {
   status: [],
@@ -30,6 +30,7 @@ const empty: FilterState = {
   project: [],
   storyPoints: [],
   dueDate: [],
+  custom: {},
 };
 
 function render(filterCount: number) {
@@ -86,7 +87,13 @@ const options = [
 ];
 
 function facet(selected: string[], opts = options): Facet {
-  return { key: "status", title: "Status", options: opts, selected };
+  return {
+    key: "status",
+    title: "Status",
+    options: opts,
+    selected,
+    negatable: true,
+  };
 }
 
 describe("FilterRow", () => {

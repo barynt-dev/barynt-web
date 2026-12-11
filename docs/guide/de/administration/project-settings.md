@@ -57,7 +57,13 @@ Nicht jedes Team will jedes Feld. Schalte sie für dieses Projekt ein und aus:
 | Story Points | aus |
 | Zeitschätzung | aus |
 
-Ein ausgeschaltetes Feld verschwindet von der Aufgabenseite, aus der Liste, von den Board-Karten und aus dem Filter-Menü. Bereits eingegebene Daten bleiben erhalten, du kannst es also später wieder einschalten. Siehe [Aufgaben im Detail](../using-barynt/issues.md).
+Ein ausgeschaltetes Feld verschwindet für alle von der Aufgabenseite, aus der Liste, von den Board-Karten, aus dem Filter-Menü und dem Druck. Bereits eingegebene Daten bleiben erhalten, du kannst es also später wieder einschalten.
+
+Wo ein Feld auf der Aufgabenseite steht, legst du im Layout der Aufgabe fest (**Anpassen** im Kopf einer Aufgabe). Dort lässt sich ein Feld auch direkt aus- und wieder einschalten, ohne diese Seite zu öffnen: in den Einstellungen seines Widgets bzw. unter **Widget hinzufügen**. Siehe [Aufgaben im Detail](../using-barynt/issues.md#die-seite-anordnen).
+
+## Custom Felder
+
+Die eigenen Custom Felder des Projekts, neben denen, die jedes Projekt aus dem Workspace bekommt (zur Orientierung aufgelistet; geändert werden sie in den Workspace-Einstellungen). Sie funktionieren gleich, siehe [Custom Felder](workspace.md#custom-felder). Unter **Felder** hat jedes Custom Feld, das hier gilt, einen eigenen Schalter, so kann das Projekt ein Workspace-Feld ausschalten, das es nicht braucht.
 
 ## Aktivität
 

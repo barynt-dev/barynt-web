@@ -9,6 +9,8 @@ Alles auf dieser Seite gilt **nur für dich**. Es wird in deinem Konto gespeiche
 
 Zum Öffnen klicke unten in der Seitenleiste auf **deinen Namen** und wähle **Einstellungen**. Der Tab _Persönlich_ oben ist dieser Bereich. Die anderen beiden Tabs, _Projekt_ und _Workspace_, gehören zu den [Projekt-](../administration/project-settings.md) und [Workspace-Einstellungen](../administration/workspace.md).
 
+In jedem Bereich sind die Abschnitte links in Gruppen sortiert, die du einklappen kannst. **Suchen** rechts neben den Tabs (auf dem Handy über den Abschnitten) durchsucht alle drei Bereiche auf einmal, bis hinunter zu einzelnen Einstellungen wie _Zeitzone_. Wählst du einen Treffer, öffnet Barynt die Seite und hebt die Einstellung hervor.
+
 ![Persönliche Einstellungen](../../assets/de/account-general.webp)
 
 ## Allgemein
@@ -39,8 +41,10 @@ Wohin Klicks führen, wo du startest und wie sich Aufgaben öffnen.
 | **Startseite nach der Anmeldung** | Wo du landest: der _Workspace_ (die Übersicht), _Meine Issues_, die _Inbox_, das _Dashboard_ oder eine View deiner Wahl. |
 | **Reihenfolge der Projekte** | Alphabetisch oder neueste zuerst. |
 | **Seitenleiste eingeklappt starten** | Nur Symbole, bis du sie ausklappst. |
+| **Release Notes nach Updates zeigen** | Nach einem Update mit neuen Funktionen öffnen sich die Neuigkeiten einmal von selbst. Reine Fehlerbehebungen öffnen sie nie. Der Schalter unten im Release-Notes-Fenster schaltet das ebenfalls ab. |
 | **Issue öffnen** | Was ein Klick auf eine Aufgabe tut: ein _Seitenpanel_, eine _eigene Seite_, einen _neuen Tab in Barynt_ oder einen _neuen Browser-Tab_ öffnen. |
 | **„Vollständig öffnen“ im Issue** | Was die Schaltfläche oben in einer Aufgabe (und die Taste `O`) tut. |
+| **Reihenfolge der Kommentare** | Neueste (Standard) oder älteste Kommentare oben. Auch mit dem Knopf bei den Kommentaren umschaltbar. |
 | **Standard-Gruppierung, Standard-Sortierung** | Was Boards und Listen nutzen, bis du in einer View etwas anderes wählst. |
 | **Unteraufgaben im Board zeigen** | Die Voreinstellung für Views, bei denen du noch nichts entschieden hast. |
 

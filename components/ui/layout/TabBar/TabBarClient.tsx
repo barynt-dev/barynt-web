@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
+import { ScrollFade } from "@/components/ui/atoms/ScrollFade/ScrollFade";
 import type { Project } from "@/types";
 import { Button } from "../../atoms/Button/Button";
 import { Logo } from "../../atoms/Logo/Logo";
@@ -54,7 +55,7 @@ export function TabBarClient({
       {/* Own scroll container: with many tabs, the strip scrolls instead
           of squeezing every tab down to illegibility — the plus button
           stays visible throughout. */}
-      <div className={styles.strip} role="tablist">
+      <ScrollFade className={styles.strip} role="tablist">
         {tabs.map((tab) => (
           <Tab
             key={tab.id}
@@ -64,7 +65,7 @@ export function TabBarClient({
             onClose={() => closeTab(tab.id)}
           />
         ))}
-      </div>
+      </ScrollFade>
 
       <Button
         variant="text"

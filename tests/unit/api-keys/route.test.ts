@@ -78,7 +78,7 @@ const mockViewCreate = mock();
 const mockViewUpdate = mock();
 const mockViewDelete = mock();
 // Only exercised through `recordAudit`/`recordIssueAudit` (see
-// `features/issues/audit.ts`), now reached by the mutations this file
+// `features/issues/activity/audit.ts`), now reached by the mutations this file
 // tests — not the subject of any test here, just needs to not be
 // `undefined` so a real write doesn't throw inside `recordAudit`'s own
 // swallowed try/catch.

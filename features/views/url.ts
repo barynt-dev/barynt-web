@@ -1,5 +1,5 @@
-import { isCardFieldKey } from "@/features/issues/card-fields";
-import { type FilterNode, isGroup } from "@/features/issues/filter";
+import { isCardFieldEntry } from "@/features/issues/board/card-fields";
+import { type FilterNode, isGroup } from "@/features/issues/filters/filter";
 import {
   filterToParams,
   idToSlug,
@@ -7,10 +7,10 @@ import {
   mapFilterValues,
   parseFilterParams,
   type SlugLookups,
-} from "@/features/issues/filter-url";
-import { sanitizeGroupOrder } from "@/features/issues/group-order";
-import { sanitizeHiddenGroups } from "@/features/issues/hidden-groups";
-import { sanitizeListColumns } from "@/features/issues/list-columns";
+} from "@/features/issues/filters/filter-url";
+import { sanitizeListColumns } from "@/features/issues/list/list-columns";
+import { sanitizeGroupOrder } from "@/features/issues/views/group-order";
+import { sanitizeHiddenGroups } from "@/features/issues/views/hidden-groups";
 import type { SavedView, ViewDisplay, ViewLayout } from "./schema";
 
 /**
@@ -59,7 +59,7 @@ export const VIEW_SETTING_KEYS = [
 export const VIEW_DEFAULT_GROUP = "status";
 export const VIEW_DEFAULT_SORT = "manual";
 
-export type { SlugLookups } from "@/features/issues/filter-url";
+export type { SlugLookups } from "@/features/issues/filters/filter-url";
 
 /** The address parameters of a view's stored state. `layout` is always set —
  *  it's how a view page tells "opened bare" from "all filters cleared". */
@@ -223,7 +223,7 @@ export function displayFromParams(
   return {
     hiddenGroups: sanitizeHiddenGroups(list("hide")),
     groupOrder: sanitizeGroupOrder(list("order")),
-    hiddenFields: list("fields").filter(isCardFieldKey),
+    hiddenFields: list("fields").filter(isCardFieldEntry),
     hideEmptyGroups: read(source, "empty") === "1",
     showSubIssues: read(source, "sub") === "1",
     hideEmptyLanes: read(source, "emptylanes") === "1",

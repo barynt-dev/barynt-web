@@ -1,13 +1,16 @@
 import { notFound, redirect } from "next/navigation";
+import { getWorkspaceFieldKeys } from "@/features/custom-fields/queries";
 import { DashboardLoader } from "@/features/dashboard/components/DashboardLoader/DashboardLoader";
-import { Board } from "@/features/issues/components/Board/Board";
-import { IssuePeek } from "@/features/issues/components/IssuePeek/IssuePeek";
-import { ListView } from "@/features/issues/components/ListView/ListView";
-import { Topbar } from "@/features/issues/components/Topbar/Topbar";
-import { getIssueComposerData } from "@/features/issues/editor-data";
-import { groupKeyFromParam, laneKeyFromParam } from "@/features/issues/group";
-import { getIssuesByProject } from "@/features/issues/queries";
-import { sortKeyFromParam } from "@/features/issues/sort";
+import { Board } from "@/features/issues/board/Board/Board";
+import { getIssuesByProject } from "@/features/issues/data/queries";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
+import { ListView } from "@/features/issues/list/ListView/ListView";
+import {
+  groupKeyFromParam,
+  laneKeyFromParam,
+} from "@/features/issues/views/group";
+import { sortKeyFromParam } from "@/features/issues/views/sort";
+import { Topbar } from "@/features/issues/views/Topbar/Topbar";
 import { setViewCollapsedLanes } from "@/features/views/actions";
 import { BoardOrPhoneList } from "@/features/views/components/BoardOrPhoneList/BoardOrPhoneList";
 import { getViewBySlug } from "@/features/views/queries";
@@ -87,10 +90,11 @@ export default async function SavedViewPage({
   }
 
   if (!filters.layout) {
-    const [priorities, members, labels] = await Promise.all([
+    const [priorities, members, labels, customFields] = await Promise.all([
       getWorkspacePriorities(),
       getWorkspaceMembers(),
       getWorkspaceLabels(),
+      getWorkspaceFieldKeys(),
     ]);
     const canonical = viewParams(view, {
       priorities,
@@ -98,6 +102,7 @@ export default async function SavedViewPage({
         m.handle ? [{ id: m.id, handle: m.handle }] : [],
       ),
       labels,
+      customFields,
     });
     // What isn't view state (an open issue panel, a search) comes along.
     for (const [key, value] of Object.entries(filters))
@@ -177,8 +182,6 @@ export default async function SavedViewPage({
       ) : (
         list
       )}
-      {/* Opens the clicked issue as a side panel (`?issue=` in the URL). */}
-      <IssuePeek data={composer} />
     </>
   );
 }

@@ -49,3 +49,32 @@
   color: var(--on-error-container);
   font-size: var(--text-sm);
 }
+
+/* Below the list: where fields are placed — the widget editor. */
+.layoutHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--on-surface-variant);
+
+  & > svg {
+    flex: none;
+    margin-block-start: 0.125rem;
+  }
+
+  & a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+.sectionTitle {
+  margin: 1.5rem 0 0.625rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}

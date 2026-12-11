@@ -3,7 +3,7 @@ import {
   CARD_FIELD_KEYS,
   isCardFieldKey,
   visibleCardFields,
-} from "@/features/issues/card-fields";
+} from "@/features/issues/board/card-fields";
 
 describe("visibleCardFields() (BARY-33)", () => {
   it("shows everything when nothing is hidden", () => {
@@ -38,5 +38,20 @@ describe("isCardFieldKey() (BARY-33)", () => {
   it("rejects anything else — including detail-only fields like 'status'", () => {
     expect(isCardFieldKey("not-a-real-field")).toBe(false);
     expect(isCardFieldKey("status")).toBe(false);
+  });
+});
+
+describe("custom field entries", () => {
+  it("tell a custom field apart from a built-in key", async () => {
+    const { customCardFieldEntry, hiddenCustomFieldIds, isCardFieldEntry } =
+      await import("@/features/issues/board/card-fields");
+    expect(customCardFieldEntry("cf_1")).toBe("cf:cf_1");
+    expect(isCardFieldEntry("cf:cf_1")).toBe(true);
+    expect(isCardFieldEntry("labels")).toBe(true);
+    expect(isCardFieldEntry("cf:")).toBe(false);
+    expect(isCardFieldEntry("nonsense")).toBe(false);
+    expect([...hiddenCustomFieldIds(["labels", "cf:cf_1", "cf:cf_2"])]).toEqual(
+      ["cf_1", "cf_2"],
+    );
   });
 });

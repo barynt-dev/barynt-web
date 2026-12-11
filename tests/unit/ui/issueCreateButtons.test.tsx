@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 // Server Function, and with it Prisma, into the test.
 
 mock.module(
-  "@/features/issues/components/CreateIssueModal/CreateIssueModal",
+  "@/features/issues/editor/CreateIssueModal/CreateIssueModal",
   () => ({ CreateIssueModal: () => null }),
 );
 
@@ -29,9 +29,9 @@ mock.module("@/i18n/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
 }));
 
-import { BoardColumn } from "@/features/issues/components/BoardColumn/BoardColumn";
-import { ListGroupHeader } from "@/features/issues/components/ListView/components/ListGroupHeader";
-import { NewIssueButton } from "@/features/issues/components/NewIssueButton/NewIssueButton";
+import { BoardColumn } from "@/features/issues/board/BoardColumn/BoardColumn";
+import { NewIssueButton } from "@/features/issues/editor/NewIssueButton/NewIssueButton";
+import { ListGroupHeader } from "@/features/issues/list/ListView/components/ListGroupHeader";
 import type { IssueComposerData } from "@/features/issues/types";
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -70,6 +70,7 @@ const PROJECTS = [
 function composer(...creatableProjectIds: string[]): IssueComposerData {
   return {
     workspaceId: "acme",
+    workspaceName: "Acme",
     me: {
       id: "u-1",
       firstName: "Ada",
@@ -79,6 +80,7 @@ function composer(...creatableProjectIds: string[]): IssueComposerData {
     },
     projects: PROJECTS,
     members: [],
+    customFields: [],
     labels: [],
     statuses: [STATUS],
     priorities: [],
@@ -104,6 +106,7 @@ const column = (data: IssueComposerData) =>
         members: [],
         labels: [],
         issueTypes: data.issueTypes,
+        customFields: [],
       }}
       composer={data}
       hiddenCardFields={[]}

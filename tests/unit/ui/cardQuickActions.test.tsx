@@ -11,12 +11,12 @@ mock.module("next-intl", () => ({
 
 // The sheet only reads the patch function; the Server Function behind it
 // would drag Prisma into the test.
-mock.module("@/features/issues/useIssuePatch", () => ({
+mock.module("@/features/issues/editor/useIssuePatch", () => ({
   useIssuePatch: () => ({ patch: () => {}, isPending: false }),
 }));
 
-import { CardQuickActions } from "@/features/issues/components/BoardCard/CardQuickActions";
-import type { GroupDef } from "@/features/issues/group";
+import { CardQuickActions } from "@/features/issues/board/BoardCard/CardQuickActions";
+import type { GroupDef } from "@/features/issues/views/group";
 import type { IssueDetail } from "@/types";
 
 const groups: GroupDef[] = [

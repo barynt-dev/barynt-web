@@ -1,3 +1,4 @@
+import type { FieldDefinition } from "@/lib/custom-fields";
 import type { PMDoc } from "@/lib/richtext/types";
 import type {
   EstimateUnit,
@@ -23,6 +24,8 @@ export interface IssueLookups {
   members: User[];
   labels: Label[];
   issueTypes: IssueType[];
+  /** Active custom fields, for the chips on a card. */
+  customFields: FieldDefinition[];
 }
 
 /**
@@ -35,6 +38,8 @@ export interface IssueLookups {
  */
 export interface IssueEditorData {
   workspaceId: string;
+  /** For headings that name the workspace, e.g. the printed issue. */
+  workspaceName: string;
   me: User;
   projects: Project[];
   members: User[];
@@ -43,6 +48,12 @@ export interface IssueEditorData {
   priorities: Priority[];
   /** For the `#` trigger in the editor — the workspace's issues to link to. */
   searchIssues: SearchableIssue[];
+  /**
+   * The workspace's active custom fields that this person can see: every
+   * workspace-wide field plus those of projects they can access. Which of
+   * them applies to one issue is decided by its project.
+   */
+  customFields: FieldDefinition[];
 }
 
 /** The composer additionally needs the issue types for its type picker. */
@@ -58,7 +69,7 @@ export interface IssueComposerData extends IssueEditorData {
    * names.
    *
    * Empty means: no "New issue" — anywhere. That's decided in
-   * `features/issues/editor-data.ts`, not in the four individual buttons.
+   * `features/issues/editor/editor-data.ts`, not in the four individual buttons.
    */
   creatableProjectIds: string[];
 }
@@ -81,4 +92,10 @@ export interface IssuePatch {
   storyPoints?: number | null;
   estimateHours?: number | null;
   estimateUnit?: EstimateUnit | null;
+  /**
+   * Custom field values by field id. A value is the raw input for that
+   * field's type; `null` clears it. Checked on the server against the
+   * field's definition (`lib/custom-fields`).
+   */
+  fieldValues?: Record<string, unknown>;
 }

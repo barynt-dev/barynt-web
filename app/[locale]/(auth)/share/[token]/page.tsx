@@ -1,13 +1,32 @@
 import { Icon } from "@iconify/react";
 import type { Metadata } from "next";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getTimeZone, getTranslations } from "next-intl/server";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import buttonStyles from "@/components/ui/atoms/Button/button.module.scss";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { RichText } from "@/components/ui/atoms/RichText/RichText";
-import { getIssueByRef, getIssueByShareToken } from "@/features/issues/queries";
+import {
+  getIssueByRef,
+  getIssueByShareToken,
+} from "@/features/issues/data/queries";
+import type { PublicFieldValue } from "@/features/issues/data/shared-issue";
+import {
+  ESTIMATE_UNIT_MESSAGE_KEY,
+  formatEstimateValue,
+  hoursToEstimate,
+} from "@/features/issues/fields/estimate";
+import {
+  PriorityIcon,
+  StatusIcon,
+  TypeIcon,
+} from "@/features/issues/fields/IssueIcons/IssueIcons";
+import {
+  CUSTOM_FIELD_TYPE_ICONS,
+  FIELD_ICONS,
+} from "@/features/issues/widgets/model/field-icons";
 import { Link, redirect } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
+import { formatFieldDate } from "@/lib/custom-fields/datetime";
 import { fullName } from "@/lib/utils/string";
 import { CopyShareLinkButton } from "./CopyShareLinkButton";
 import styles from "./page.module.scss";
@@ -24,7 +43,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { token } = await params;
   const issue = await getIssueByShareToken(token);
-  return { title: issue?.title ?? "Issue" };
+  return { title: issue?.title || issue?.identifier || "Issue" };
 }
 
 /**
@@ -46,13 +65,19 @@ export async function generateMetadata({
  * that on the spot, without evaluating the session here at all. With edit
  * rights, the person consequently lands directly in the editable view there.
  *
- * Status/priority/type/labels appear only once, in the attribute column
- * (`Label` atom, the same chip look as everywhere else in the product) — not
- * repeated again under the title.
+ * It looks like the issue page in the app, read-only: the property tiles
+ * (assignee, status, type, priority) and the widget cards (description,
+ * comments, labels, details) with the same icons and tones — rebuilt here
+ * from plain markup instead of reusing the app's widgets, which carry
+ * pickers and actions this page must never offer.
  *
- * Its own light look instead of the app-wide theme (`ShareThemeShell`) —
- * whoever lands here is usually not signed in yet and doesn't even know the
- * dark default UI.
+ * Which of these appear is the project's choice: each widget's "Show on
+ * the public page" switch in its shared layout (`issue-public.ts`).
+ * `getIssueByShareToken` doesn't even load what is off; `issue.shown` says
+ * what to draw. Planning fields and custom fields can be switched on too.
+ *
+ * Its own theme instead of the app-wide one (`ShareThemeShell`): whoever
+ * lands here is usually not signed in, so it follows their system.
  */
 export default async function SharedIssuePage({
   params,
@@ -60,9 +85,10 @@ export default async function SharedIssuePage({
   params: Promise<Params>;
 }) {
   const { locale, token } = await params;
-  const [t, format, issue] = await Promise.all([
+  const [t, format, timeZone, issue] = await Promise.all([
     getTranslations(),
     getFormatter(),
+    getTimeZone(),
     getIssueByShareToken(token),
   ]);
 
@@ -91,6 +117,75 @@ export default async function SharedIssuePage({
   }
 
   const now = new Date();
+  const { shown, planning } = issue;
+  const hasProperties =
+    shown.assignee || shown.status || shown.type || shown.priority;
+  const planningRows = [
+    planning.dueDate !== undefined && {
+      key: "dueDate",
+      icon: FIELD_ICONS.dueDate,
+      label: t("fields.dueDate"),
+      value: planning.dueDate
+        ? format.dateTime(planning.dueDate, { dateStyle: "medium" })
+        : null,
+    },
+    planning.storyPoints !== undefined && {
+      key: "storyPoints",
+      icon: FIELD_ICONS.storyPoints,
+      label: t("fields.storyPoints"),
+      value: planning.storyPoints?.toString() ?? null,
+    },
+    planning.estimate !== undefined && {
+      key: "estimate",
+      icon: FIELD_ICONS.estimateHours,
+      label: t("fields.estimateHours"),
+      value: planning.estimate
+        ? `${formatEstimateValue(
+            hoursToEstimate(planning.estimate.hours, planning.estimate.unit),
+          )} ${t(ESTIMATE_UNIT_MESSAGE_KEY[planning.estimate.unit])}`
+        : null,
+    },
+  ].filter((row) => row !== false);
+  const fieldText = (field: PublicFieldValue): string => {
+    const { value } = field;
+    switch (field.type) {
+      case "SELECT":
+      case "MULTI_SELECT":
+        return (field.choices ?? []).map((c) => c.label).join(", ");
+      case "CHECKBOX":
+        return value === true ? t("customFields.yes") : t("customFields.no");
+      case "DATE":
+        return typeof value === "string"
+          ? formatFieldDate(value, {
+              mode: field.dateMode,
+              dateFormat: "medium",
+              timeFormat: "24h",
+              timeZone: timeZone ?? "UTC",
+              locale,
+            })
+          : "";
+      case "NUMBER": {
+        if (typeof value !== "number") return String(value);
+        const places = field.numberDecimals ?? 2;
+        const formatted = format.number(
+          value,
+          field.numberMode === "DECIMAL"
+            ? { minimumFractionDigits: places, maximumFractionDigits: places }
+            : field.numberMode === "INTEGER"
+              ? { maximumFractionDigits: 0 }
+              : { maximumFractionDigits: 10 },
+        );
+        return field.numberUnit
+          ? `${formatted}\u202F${field.numberUnit}`
+          : formatted;
+      }
+      case "URL":
+        return field.title || String(value);
+      default:
+        return String(value);
+    }
+  };
+
   const sharedByName = issue.sharedBy
     ? fullName(issue.sharedBy)
     : t("share.unknownSharer");
@@ -121,161 +216,276 @@ export default async function SharedIssuePage({
           )}
 
           <div className={styles.layout}>
-            <article className={styles.article}>
-              <p className={styles.breadcrumb}>
-                {t("share.breadcrumb", {
-                  identifier: issue.identifier,
-                  project: issue.projectName,
-                  time: format.relativeTime(issue.createdAt, now),
-                })}
+            <header className={styles.head}>
+              <p className={styles.path}>
+                {shown.project && (
+                  <>
+                    <span className={styles.project}>{issue.projectName}</span>
+                    <span aria-hidden="true">/</span>
+                  </>
+                )}
+                <span className={styles.identifier}>{issue.identifier}</span>
+                {shown.created && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {t("share.createdAgo", {
+                        time: format.relativeTime(issue.createdAt, now),
+                      })}
+                    </span>
+                  </>
+                )}
               </p>
-              <h1 className={styles.title}>{issue.title}</h1>
+              <h1 className={styles.title}>
+                {shown.title ? issue.title : issue.identifier}
+              </h1>
+            </header>
 
-              <RichText
-                value={issue.description}
-                className={styles.description}
-              />
+            <div className={styles.column}>
+              {shown.description && (
+                <Card
+                  tone="description"
+                  icon={FIELD_ICONS.description}
+                  title={t("fields.description")}
+                >
+                  <RichText
+                    value={issue.description}
+                    className={styles.description}
+                  />
+                </Card>
+              )}
 
-              <section className={styles.comments}>
-                <h2 className={styles.commentsTitle}>
-                  <Icon icon="lucide:message-square" width={15} />
-                  {t("share.comments", { count: issue.comments.length })}
-                </h2>
-                {issue.comments.length === 0 ? (
-                  <p className={styles.commentsEmpty}>
-                    {t("share.noComments")}
-                  </p>
-                ) : (
-                  <ol className={styles.commentList}>
-                    {issue.comments.map((comment) => (
-                      <li key={comment.id} className={styles.comment}>
-                        <div className={styles.commentHead}>
-                          <Avatar avatar={comment.author} size={22} />
-                          <span className={styles.commentAuthor}>
-                            {fullName(comment.author)}
-                          </span>
-                          <time dateTime={comment.created.toISOString()}>
-                            {format.relativeTime(comment.created, now)}
-                          </time>
-                        </div>
-                        <RichText value={comment.body} />
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </section>
-            </article>
+              {shown.comments && (
+                <Card
+                  tone="comments"
+                  icon={FIELD_ICONS.comments}
+                  title={t("comments.title")}
+                  subtitle={t("share.comments", {
+                    count: issue.comments.length,
+                  })}
+                >
+                  {issue.comments.length === 0 ? (
+                    <p className={styles.empty}>{t("share.noComments")}</p>
+                  ) : (
+                    <ol className={styles.commentList}>
+                      {issue.comments.map((comment) => (
+                        <li key={comment.id} className={styles.comment}>
+                          <Avatar avatar={comment.author} size={28} />
+                          <div className={styles.commentBody}>
+                            <div className={styles.commentHead}>
+                              <span className={styles.commentAuthor}>
+                                {fullName(comment.author)}
+                              </span>
+                              <time dateTime={comment.created.toISOString()}>
+                                {format.relativeTime(comment.created, now)}
+                              </time>
+                            </div>
+                            <RichText value={comment.body} />
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </Card>
+              )}
+            </div>
 
-            <aside className={styles.sidebar}>
-              <dl className={styles.metaGroup}>
-                {issue.status && (
-                  <div className={styles.metaRow}>
-                    <dt className={styles.metaLabel}>
-                      {t("share.sidebarStatus")}
-                    </dt>
-                    <dd className={styles.metaValue}>
-                      <Label color={issue.status.color} filled size="sm">
-                        {issue.status.name}
-                      </Label>
-                    </dd>
-                  </div>
-                )}
-                {issue.priority && (
-                  <div className={styles.metaRow}>
-                    <dt className={styles.metaLabel}>
-                      {t("share.sidebarPriority")}
-                    </dt>
-                    <dd className={styles.metaValue}>
-                      <Label color={issue.priority.color} filled size="sm">
-                        {issue.priority.name}
-                      </Label>
-                    </dd>
-                  </div>
-                )}
-                {issue.type && (
-                  <div className={styles.metaRow}>
-                    <dt className={styles.metaLabel}>
-                      {t("share.sidebarType")}
-                    </dt>
-                    <dd className={styles.metaValue}>
-                      <Label color={issue.type.color} filled size="sm">
-                        {issue.type.name}
-                      </Label>
-                    </dd>
-                  </div>
-                )}
-                <div className={styles.metaRow}>
-                  <dt className={styles.metaLabel}>
-                    {t("share.sidebarAssignee")}
-                  </dt>
-                  <dd className={styles.metaValue}>
-                    {issue.assignee ? (
-                      <>
-                        <Avatar avatar={issue.assignee} size={18} />
-                        {fullName(issue.assignee)}
-                      </>
-                    ) : (
-                      t("share.sidebarUnassigned")
-                    )}
-                  </dd>
-                </div>
-                <div className={styles.metaRow}>
-                  <dt className={styles.metaLabel}>
-                    {t("share.sidebarReporter")}
-                  </dt>
-                  <dd className={styles.metaValue}>
-                    <Avatar avatar={issue.reporter} size={18} />
-                    {fullName(issue.reporter)}
-                  </dd>
-                </div>
-              </dl>
+            <aside className={styles.side}>
+              {hasProperties && (
+                <dl className={styles.properties}>
+                  {shown.assignee && (
+                    <Property
+                      icon={FIELD_ICONS.assignee}
+                      label={t("fields.assignee")}
+                    >
+                      {issue.assignee ? (
+                        <>
+                          <Avatar avatar={issue.assignee} size={20} />
+                          {fullName(issue.assignee)}
+                        </>
+                      ) : (
+                        <span className={styles.muted}>
+                          {t("share.sidebarUnassigned")}
+                        </span>
+                      )}
+                    </Property>
+                  )}
+                  {issue.status && (
+                    <Property
+                      icon={FIELD_ICONS.status}
+                      label={t("fields.status")}
+                    >
+                      <StatusIcon
+                        status={issue.status.key}
+                        color={issue.status.color}
+                      />
+                      {issue.status.name}
+                    </Property>
+                  )}
+                  {issue.type && (
+                    <Property icon={FIELD_ICONS.type} label={t("fields.type")}>
+                      <TypeIcon
+                        type={issue.type.key}
+                        color={issue.type.color}
+                      />
+                      {issue.type.name}
+                    </Property>
+                  )}
+                  {issue.priority && (
+                    <Property
+                      icon={FIELD_ICONS.priority}
+                      label={t("fields.priority")}
+                    >
+                      <PriorityIcon priority={issue.priority.level} />
+                      {issue.priority.name}
+                    </Property>
+                  )}
+                </dl>
+              )}
 
               {issue.labels.length > 0 && (
-                <div className={styles.metaGroup}>
-                  <span className={styles.metaBlockLabel}>
-                    {t("share.sidebarLabels")}
-                  </span>
+                <Card
+                  tone="labels"
+                  icon={FIELD_ICONS.labels}
+                  title={t("fields.labels")}
+                  subtitle={t("issueWidgets.labelsCount", {
+                    count: issue.labels.length,
+                  })}
+                >
                   <div className={styles.labelRow}>
                     {issue.labels.map((label) => (
-                      <Label key={label.id} color={label.color} size="sm">
+                      <Label
+                        key={label.id}
+                        color={label.color}
+                        look="tint"
+                        symbol="none"
+                      >
                         {label.name}
                       </Label>
                     ))}
                   </div>
-                </div>
+                </Card>
               )}
 
-              <dl className={styles.metaGroup}>
-                <div className={styles.metaRow}>
-                  <dt className={styles.metaLabel}>
-                    {t("share.sidebarCreated")}
-                  </dt>
-                  <dd className={styles.metaValue}>
-                    {format.dateTime(issue.createdAt, { dateStyle: "medium" })}
-                  </dd>
-                </div>
-                <div className={styles.metaRow}>
-                  <dt className={styles.metaLabel}>
-                    {t("share.sidebarUpdated")}
-                  </dt>
-                  <dd className={styles.metaValue}>
-                    {format.relativeTime(issue.updatedAt, now)}
-                  </dd>
-                </div>
-                <div className={styles.metaRow}>
-                  <dt className={styles.metaLabel}>
-                    {t("share.sidebarVisibility")}
-                  </dt>
-                  <dd className={styles.metaValue}>
-                    {t("share.sidebarVisibilityPublic")}
-                  </dd>
-                </div>
-              </dl>
+              {planningRows.length > 0 && (
+                <Card
+                  tone="planning"
+                  icon={FIELD_ICONS.estimateHours}
+                  title={t("share.planning")}
+                >
+                  <dl className={styles.details}>
+                    {planningRows.map((row) => (
+                      <div key={row.key}>
+                        <dt>{row.label}</dt>
+                        <dd>
+                          {row.value ?? <span className={styles.muted}>—</span>}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Card>
+              )}
 
-              <CopyShareLinkButton
-                copyLabel={t("members.inviteLinkCopy")}
-                copiedLabel={t("members.inviteLinkCopied")}
-              />
+              {issue.customFields.length > 0 && (
+                <Card
+                  tone="fields"
+                  icon={CUSTOM_FIELD_TYPE_ICONS.TEXT}
+                  title={t("share.customFields")}
+                >
+                  <dl className={styles.details}>
+                    {issue.customFields.map((field) => (
+                      <div key={field.id}>
+                        <dt>
+                          <Icon
+                            icon={
+                              field.icon ?? CUSTOM_FIELD_TYPE_ICONS[field.type]
+                            }
+                            width={13}
+                          />
+                          {field.name}
+                        </dt>
+                        <dd>
+                          {field.person ? (
+                            <>
+                              <Avatar avatar={field.person} size={18} />
+                              {fullName(field.person)}
+                            </>
+                          ) : field.choices ? (
+                            field.choices.map((choice) => (
+                              <Label
+                                key={choice.label}
+                                color={choice.color ?? undefined}
+                                look="tint"
+                                symbol="none"
+                              >
+                                {choice.label}
+                              </Label>
+                            ))
+                          ) : field.type === "URL" ? (
+                            <a
+                              href={String(field.value)}
+                              target="_blank"
+                              rel="noopener noreferrer nofollow"
+                            >
+                              {fieldText(field)}
+                            </a>
+                          ) : (
+                            fieldText(field)
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Card>
+              )}
+
+              <Card
+                tone="details"
+                icon={FIELD_ICONS.details}
+                title={t("fields.details")}
+              >
+                <dl className={styles.details}>
+                  {shown.project && (
+                    <div>
+                      <dt>{t("fields.project")}</dt>
+                      <dd>{issue.projectName}</dd>
+                    </div>
+                  )}
+                  {shown.creator && (
+                    <div>
+                      <dt>{t("share.sidebarReporter")}</dt>
+                      <dd>
+                        <Avatar avatar={issue.reporter} size={18} />
+                        {fullName(issue.reporter)}
+                      </dd>
+                    </div>
+                  )}
+                  {shown.created && (
+                    <div>
+                      <dt>{t("fields.created")}</dt>
+                      <dd>
+                        {format.dateTime(issue.createdAt, {
+                          dateStyle: "medium",
+                        })}
+                      </dd>
+                    </div>
+                  )}
+                  {shown.updated && (
+                    <div>
+                      <dt>{t("fields.updated")}</dt>
+                      <dd>{format.relativeTime(issue.updatedAt, now)}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>{t("share.sidebarVisibility")}</dt>
+                    <dd>{t("share.sidebarVisibilityPublic")}</dd>
+                  </div>
+                </dl>
+                <CopyShareLinkButton
+                  copyLabel={t("members.inviteLinkCopy")}
+                  copiedLabel={t("members.inviteLinkCopied")}
+                />
+              </Card>
             </aside>
           </div>
         </div>
@@ -322,5 +532,65 @@ export default async function SharedIssuePage({
         </div>
       </div>
     </ShareThemeShell>
+  );
+}
+
+/**
+ * A widget card as on the issue page: a tinted tile with the field's icon,
+ * its name (and a second line), the content below.
+ */
+function Card({
+  tone,
+  icon,
+  title,
+  subtitle,
+  children,
+}: {
+  tone:
+    | "description"
+    | "comments"
+    | "labels"
+    | "planning"
+    | "fields"
+    | "details";
+  icon: string;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={styles.widget} data-tone={tone}>
+      <header className={styles.widgetHead}>
+        <span className={styles.widgetTile}>
+          <Icon icon={icon} width={20} />
+        </span>
+        <div>
+          <h2>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/** A property tile of the group at the top of the sidebar. */
+function Property({
+  icon,
+  label,
+  children,
+}: {
+  icon: string;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={styles.property}>
+      <dt>
+        <Icon icon={icon} width={13} />
+        {label}
+      </dt>
+      <dd>{children}</dd>
+    </div>
   );
 }

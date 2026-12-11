@@ -120,6 +120,44 @@
   overflow: hidden;
 }
 
+/* The issue's own page or a dashboard while the add-widget panel is open. A panel on the
+   left (from 900px, `useSideSpace`): the page moves aside by what the panel
+   covers beyond the sidebar — a tablet's sidebar is a drawer, so all of it.
+   A sheet from below (`useBottomSpace`): the page keeps that room free, so
+   its end scrolls into sight above the sheet. */
+@media (min-width: 900px) {
+  .main {
+    transition: padding-left 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  :global(html[data-side-space])
+    .shell:has(:global(:is([data-issue-page], [data-dashboard-page]))) {
+    --nav-now: var(--sidebar-w, 14.5rem);
+
+    &[data-nav-collapsed] {
+      --nav-now: 4rem;
+    }
+
+    @include bp.tablet-down {
+      --nav-now: 0px;
+    }
+
+    .main {
+      padding-left: max(0px, calc(var(--side-space) - var(--nav-now)));
+    }
+  }
+}
+
+:global(html[data-bottom-space])
+  .shell:has(:global(:is([data-issue-page], [data-dashboard-page])))
+  .main {
+  padding-bottom: var(--bottom-space);
+}
+
 /* Bar with the menu button and the logo — phone only. On a tablet the menu
    button sits in the tab bar instead; on desktop the sidebar (or its rail)
    is always there. */

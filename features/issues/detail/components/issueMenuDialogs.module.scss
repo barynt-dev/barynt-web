@@ -1,0 +1,55 @@
+.body {
+  display: grid;
+  gap: 1rem;
+}
+
+.options {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.optionsTitle {
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.note {
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+}
+
+.templates {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline: 0.25rem;
+    border-radius: var(--radius-sm);
+
+    &:hover {
+      background: var(--surface-container-high);
+    }
+
+    > span {
+      flex: 1;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    > svg {
+      color: var(--on-surface-variant);
+    }
+  }
+}

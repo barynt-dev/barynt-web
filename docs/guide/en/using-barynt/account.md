@@ -9,6 +9,8 @@ Everything on this page applies to **you only**. It is saved to your account, so
 
 To open it, click **your name** at the bottom of the sidebar and choose **Settings**. The _Personal_ tab on top is this area. The other two tabs, _Project_ and _Workspace_, are for [project](../administration/project-settings.md) and [workspace](../administration/workspace.md) settings.
 
+In each area the sections on the left are sorted into groups, which you can fold away. **Search** at the right of the tabs (on a phone: above the sections) looks through all three areas at once, down to single settings such as _Time zone_. Pick a hit and Barynt opens its page and marks the setting.
+
 ![Personal settings](../../assets/en/account-general.webp)
 
 ## General
@@ -39,8 +41,10 @@ Where clicks take you, where you start, and how issues open.
 | **Start page after signing in** | Where you land: the _Workspace_ overview, _My issues_, the _Inbox_, the _Dashboard_ or a view of your choice. |
 | **Project order** | Alphabetical or newest first. |
 | **Start with the sidebar collapsed** | Only icons until you expand it. |
+| **Show release notes after updates** | After an update with new features, what's new opens once on its own. Bug-fix releases never open it. The switch at the foot of the release notes turns this off too. |
 | **Open issue** | What a click on an issue does: open a _side panel_, an _own page_, a _new tab in Barynt_ or a _new browser tab_. |
 | **"Open full page" in an issue** | What the button at the top of an issue (and the `O` key) does. |
+| **Comment order** | Newest (the default) or oldest comments on top. Also switchable with the button at the comments. |
 | **Default grouping, default order** | What boards and lists use until you choose something else in a view. |
 | **Show sub-issues on the board** | The default for views where you have not decided yet. |
 

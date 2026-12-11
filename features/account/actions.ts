@@ -5,7 +5,11 @@ import { revalidatePath } from "next/cache";
 import { unstable_update } from "@/auth";
 import {
   type BehaviorPreferences,
+  COMMENT_ORDERS,
   DATE_FORMATS,
+  FIELD_DATE_FORMATS,
+  FIELD_LABEL_MODES,
+  FIELD_TIME_FORMATS,
   GROUP_KEYS,
   ISSUE_OPEN_MODES,
   ISSUE_PAGE_OPEN_MODES,
@@ -23,7 +27,7 @@ import {
   type NotificationKey,
   type Theme,
 } from "@/features/account/types";
-import { sanitizeColumnWidths } from "@/features/issues/list-columns";
+import { sanitizeColumnWidths } from "@/features/issues/list/list-columns";
 import { getVisibleViewById } from "@/features/views/queries";
 import { type ApiScope, isApiScope } from "@/lib/api/scopes";
 import { hashApiToken } from "@/lib/api-auth";
@@ -231,17 +235,22 @@ const BEHAVIOR_CHOICES: Partial<
   startPage: START_PAGES,
   issueOpenMode: ISSUE_OPEN_MODES,
   issuePageOpenMode: ISSUE_PAGE_OPEN_MODES,
+  commentOrder: COMMENT_ORDERS,
   defaultGrouping: GROUP_KEYS,
   defaultSort: SORT_KEYS,
   projectOrder: PROJECT_ORDERS,
   dateFormat: DATE_FORMATS,
   weekStart: WEEK_STARTS,
+  fieldDateFormat: FIELD_DATE_FORMATS,
+  fieldTimeFormat: FIELD_TIME_FORMATS,
+  fieldLabelMode: FIELD_LABEL_MODES,
 };
 
 const BEHAVIOR_FLAGS = [
   "defaultShowSubIssues",
   "sidebarCollapsed",
   "confirmDestructive",
+  "releaseNotesAutoOpen",
 ] as const;
 
 /** A shortcut spec as `useShortcut` reads it: `c`, `mod+k`, `g+d`, `shift+?`. */

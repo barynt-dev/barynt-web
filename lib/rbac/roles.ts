@@ -153,6 +153,7 @@ const WORKSPACE_ROLES: SystemRole[] = [
       (p) =>
         p !== "workspace.delete" &&
         p !== "role.manage" &&
+        p !== "issue.layout.manage" &&
         p !== "project.view.all" &&
         p !== "project.admin.all",
     ),
@@ -176,6 +177,7 @@ const WORKSPACE_ROLES: SystemRole[] = [
       "label.create",
       "label.update",
       "label.delete",
+      "customfield.manage",
       "view.share",
       "view.manage",
     ],

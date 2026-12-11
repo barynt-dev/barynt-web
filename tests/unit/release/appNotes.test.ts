@@ -2,8 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { listReleaseVersions, readReleaseNotes } from "@/lib/releases";
+import {
+  listReleaseVersions,
+  readReleaseNotes,
+  withVideos,
+} from "@/lib/releases";
 import { toAppMarkdown } from "@/lib/releases/markdown";
+import { fromMarkdown } from "@/lib/richtext/fromMarkdown";
 
 describe("toAppMarkdown", () => {
   const file = [
@@ -134,5 +139,28 @@ describe("release notes on disk", () => {
   test("an unknown or malformed version is null", async () => {
     expect(await readReleaseNotes("9.9.9", "en", dir)).toBeNull();
     expect(await readReleaseNotes("../../etc/passwd", "en", dir)).toBeNull();
+  });
+});
+
+describe("withVideos", () => {
+  test("a clip on its own line becomes a looping video", () => {
+    const doc = withVideos(
+      fromMarkdown(
+        toAppMarkdown(
+          "Intro.\n\n![Arranging widgets](assets/1.1.0/customize.webm)\n\n![Still](assets/1.1.0/still.webp)\n",
+        ),
+      ),
+    );
+    expect(doc.content?.[1]).toEqual({
+      type: "attachment",
+      attrs: {
+        url: "/api/release-assets/1.1.0/customize.webm",
+        name: "Arranging widgets",
+        mimeType: "video/webm",
+        width: 2000,
+        loop: true,
+      },
+    });
+    expect(doc.content?.[2]?.type).toBe("paragraph");
   });
 });

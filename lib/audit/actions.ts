@@ -64,6 +64,10 @@ export const AUDIT_ACTIONS = {
   "project.member.role.changed": "Role in project changed",
   "issue.created": "Issue created",
   "issue.deleted": "Issue deleted",
+  "issue.cloned": "Issue cloned",
+  "issue.moved": "Issue moved to another project",
+  "issue.archived": "Issue archived",
+  "issue.unarchived": "Issue restored from the archive",
   "issue.assigned": "Issue assigned",
   "issue.unassigned": "Assignment removed",
   "issue.title.changed": "Title changed",
@@ -87,8 +91,14 @@ export const AUDIT_ACTIONS = {
   "issue.dueDate.changed": "Due date changed",
   "issue.storyPoints.changed": "Story points changed",
   "issue.estimateHours.changed": "Time estimate changed",
+  "issue.field.changed": "Custom field changed",
   "label.created": "Label created",
   "label.deleted": "Label deleted",
+  "customfield.created": "Custom field created",
+  "customfield.updated": "Custom field changed",
+  "customfield.archived": "Custom field archived",
+  "customfield.restored": "Custom field restored",
+  "customfield.deleted": "Custom field deleted",
   "view.deleted": "Shared view deleted",
 } as const;
 
@@ -124,6 +134,7 @@ export type AuditTargetType =
   | "systemSettings"
   | "issue"
   | "label"
+  | "customField"
   | "view";
 
 export interface AuditTarget {
@@ -144,7 +155,7 @@ export function actorDisplayName(actorLabel: string): string {
 }
 
 /** A code like `MOB-1` at the start of `targetLabel` — issue events
- * (`features/issues/actions.ts#issueRef`), followed by `: ` and optionally
+ * (`features/issues/data/actions.ts#issueRef`), followed by `: ` and optionally
  * an "old → new". */
 const REF_PATTERN = /^([A-Z0-9]{1,4}-\d+)(?:: ([\s\S]*))?$/;
 
@@ -217,7 +228,7 @@ export interface AuditEntry {
    * priority, and label changes on an issue it carries rendering hints
    * (icon, color) that `TargetLabel` reads out — see `PriorityChangeMeta`,
    * `StatusChangeMeta`, `LabelsChangeMeta`. Unvalidated: it's only ever
-   * written by `features/issues/actions.ts`, in exactly this shape.
+   * written by `features/issues/data/actions.ts`, in exactly this shape.
    */
   meta: unknown;
   /**

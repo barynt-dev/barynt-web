@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { DashboardLoader } from "@/features/dashboard/components/DashboardLoader/DashboardLoader";
-import { Topbar } from "@/features/issues/components/Topbar/Topbar";
+import { Topbar } from "@/features/issues/views/Topbar/Topbar";
 import { getWorkspaceProjects } from "@/features/workspaces/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 

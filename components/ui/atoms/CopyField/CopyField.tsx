@@ -9,6 +9,8 @@ interface CopyFieldProps {
   value: string;
   /** Label for the button, localized. */
   copyLabel: string;
+  /** Short visible label when the field already names the value above it. */
+  buttonText?: string;
   /** Confirmation after copying, localized. */
   copiedLabel: string;
 }
@@ -20,7 +22,12 @@ interface CopyFieldProps {
  * selectable so copying by hand also works when the Clipboard API is
  * unavailable (insecure context, denied permission).
  */
-export function CopyField({ value, copyLabel, copiedLabel }: CopyFieldProps) {
+export function CopyField({
+  value,
+  copyLabel,
+  buttonText,
+  copiedLabel,
+}: CopyFieldProps) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -44,7 +51,7 @@ export function CopyField({ value, copyLabel, copiedLabel }: CopyFieldProps) {
         aria-label={copied ? copiedLabel : copyLabel}
       >
         <Icon icon={copied ? "lucide:check" : "lucide:copy"} width={14} />
-        {copied ? copiedLabel : copyLabel}
+        {copied ? copiedLabel : (buttonText ?? copyLabel)}
       </button>
     </div>
   );

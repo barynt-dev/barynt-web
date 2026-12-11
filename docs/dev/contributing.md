@@ -89,6 +89,25 @@ These are the things reviewers look for first:
       (see [`scripts/docs-shots/README.md`](../../scripts/docs-shots/README.md))
 - [ ] Tests
 
+### A new widget
+
+- Dashboard widget code lives in `features/dashboard/widgets/`. Add the stable type key, icon,
+  sizes and defaults in `tiles/model/catalog.ts`. The model, chart components, styles and data
+  loaders live under `tiles/`. The `widgets.ts` entry point exposes the model to callers.
+- Issue widget code lives in `features/issues/widgets/`. Add the type in `model/issue-widgets.ts`.
+  The galleries use their host's catalog. Add the title and description in both message files.
+- Register the presentation in `tiles/presentation.tsx` for Dashboard or `issueWidgetViews` for
+  Issue. The Links entries show how to provide a renderer and sample together. The Issue registry
+  also supports its own settings and advanced options. Keep complex widget UI in its own module.
+- Each feature owns its gallery, settings and placement rules. The shared gallery panel lives
+  in `features/widgets/gallery/`, and shared edit controls live in `features/widgets/edit/`.
+  An Issue card without a selected background stays transparent.
+- Validate widget-specific settings alongside the host's layout schema. For server-loaded data,
+  use the host's existing authenticated data path. Dashboard Links is an example of a workspace
+  data source. Issue Links stores its items in the layout.
+- Keep existing type and instance IDs stable. Check the gallery, editor, live widget and layout
+  reload. For Issue widgets, check the widget inside a group and at narrow widths.
+
 ### A new permission
 
 1. Add the key, description and the scopes it may be granted in to `lib/rbac/permissions.ts`.

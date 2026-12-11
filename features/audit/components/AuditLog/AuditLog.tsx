@@ -15,7 +15,7 @@ import type { ActivityPage } from "@/features/audit/actions";
 import {
   PriorityIcon,
   StatusIcon,
-} from "@/features/issues/components/IssueIcons/IssueIcons";
+} from "@/features/issues/fields/IssueIcons/IssueIcons";
 import { Link } from "@/i18n/navigation";
 // `@/lib/audit/actions` and not `@/lib/audit`: this list renders in the
 // browser, and the server part next to it carries `server-only` along with
@@ -155,6 +155,13 @@ export const AUDIT_ACTION_META = {
   },
   "issue.created": { icon: "lucide:circle-plus", message: "issueCreated" },
   "issue.deleted": { icon: "lucide:circle-x", message: "issueDeleted" },
+  "issue.cloned": { icon: "lucide:copy", message: "issueCloned" },
+  "issue.moved": { icon: "lucide:folder-input", message: "issueMoved" },
+  "issue.archived": { icon: "lucide:archive", message: "issueArchived" },
+  "issue.unarchived": {
+    icon: "lucide:archive-restore",
+    message: "issueUnarchived",
+  },
   "issue.assigned": { icon: "lucide:user-check", message: "issueAssigned" },
   "issue.unassigned": {
     icon: "lucide:user-round-x",
@@ -235,8 +242,32 @@ export const AUDIT_ACTION_META = {
     icon: "lucide:hourglass",
     message: "issueEstimateHoursChanged",
   },
+  "issue.field.changed": {
+    icon: "lucide:text-cursor-input",
+    message: "issueFieldChanged",
+  },
   "label.created": { icon: "lucide:tag", message: "labelCreated" },
   "label.deleted": { icon: "lucide:tag", message: "labelDeleted" },
+  "customfield.created": {
+    icon: "lucide:layout-list",
+    message: "customFieldCreated",
+  },
+  "customfield.updated": {
+    icon: "lucide:layout-list",
+    message: "customFieldUpdated",
+  },
+  "customfield.archived": {
+    icon: "lucide:archive",
+    message: "customFieldArchived",
+  },
+  "customfield.restored": {
+    icon: "lucide:archive-restore",
+    message: "customFieldRestored",
+  },
+  "customfield.deleted": {
+    icon: "lucide:layout-list",
+    message: "customFieldDeleted",
+  },
   "view.deleted": { icon: "lucide:layout-grid", message: "viewDeleted" },
 } as const satisfies Record<
   AuditAction,
@@ -275,7 +306,7 @@ export function auditActionMeta(action: string) {
  * React.
  *
  * Three kinds of actions additionally get their own visual treatment instead
- * of plain text, using the data from `meta` (`features/issues/actions.ts`
+ * of plain text, using the data from `meta` (`features/issues/data/actions.ts`
  * writes it in exactly this shape): status and priority with their icon
  * (`StatusIcon`/`PriorityIcon` — the same ones as on the board and list),
  * status additionally in its own color instead of the neutral text color.

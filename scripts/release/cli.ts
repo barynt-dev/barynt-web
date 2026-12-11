@@ -48,7 +48,17 @@ function repoSlug(): string {
 
 function lastTag(): string | null {
   try {
-    return git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*");
+    // Betas (v1.1.0-beta.3, .github/workflows/beta.yml) are tags too, but
+    // a release's changes count from the release before it.
+    return git(
+      "describe",
+      "--tags",
+      "--abbrev=0",
+      "--match",
+      "v[0-9]*",
+      "--exclude",
+      "v*-*",
+    );
   } catch {
     return null;
   }

@@ -5,7 +5,7 @@ import {
   type FilterOp,
   NULLABLE_FIELDS,
   RELATIVE_DATES,
-} from "@/features/issues/filter";
+} from "@/features/issues/filters/filter";
 import type { DocText } from "./docText";
 import type { GuideRow } from "./GuideParts";
 
@@ -201,6 +201,13 @@ const FIELD_INFO: Record<FilterField, { what: DocText; values: DocText }> = {
       de: 'Issue-IDs (die interne ID, nicht "WEB-42").',
     },
   },
+  archived: {
+    what: {
+      en: "Whether it is archived. Lists leave archived issues out; notEmpty = archived issues only, empty = says so explicitly.",
+      de: "Ob es archiviert ist. Listen lassen archivierte Issues weg; notEmpty = nur archivierte, empty = sagt es ausdrücklich.",
+    },
+    values: { en: "None.", de: "Keine." },
+  },
   text: {
     what: {
       en: 'A search in title and description; a number or "WEB-42" also finds that issue.',
@@ -267,8 +274,8 @@ export const FILTER_DOC_OPS: Record<
   },
   all: {
     means: {
-      en: "has all of (labels only)",
-      de: "hat alle davon (nur Labels)",
+      en: "has all of (labels and multi-choice custom fields)",
+      de: "hat alle davon (Labels und Custom Fields mit Mehrfachauswahl)",
     },
     value: '["a", "b"]',
   },
@@ -349,10 +356,30 @@ export const FILTER_DOC_SPECIAL: GuideRow[] = [
     name: `"${range}"`,
     desc: RANGE_TEXT[range],
   })),
+  {
+    name: '"cf:<fieldId>"',
+    desc: {
+      en: 'As a field: a custom field, by its id (list_custom_fields, GET …/custom-fields). Choice and person fields take any/none/empty/notEmpty with choice or user ids, "@me" and "_none" — a multi-choice also all; a checkbox any with ["yes"] or ["no"]; a number gte/lte; a date within/before/after; text and links contains; all of them empty/notEmpty.',
+      de: 'Als Feld: ein Custom Field, über seine ID (list_custom_fields, GET …/custom-fields). Auswahl- und Personenfelder nehmen any/none/empty/notEmpty mit Auswahl- oder User-IDs, "@me" und "_none" — eine Mehrfachauswahl auch all; eine Checkbox any mit ["yes"] oder ["no"]; eine Zahl gte/lte; ein Datum within/before/after; Text und Links contains; alle auch empty/notEmpty.',
+    },
+  },
 ];
 
 /** Copy-paste starting points. */
 export const FILTER_DOC_RECIPES: { title: DocText; code: string }[] = [
+  {
+    title: {
+      en: "Custom fields: customer is Acme, deal at least 1000 (ids from list_custom_fields)",
+      de: "Custom Fields: Kunde ist Acme, Auftrag mindestens 1000 (IDs aus list_custom_fields)",
+    },
+    code: `{
+  "op": "and",
+  "rules": [
+    { "field": "cf:f_customer", "is": "any", "value": ["o_acme"] },
+    { "field": "cf:f_deal", "is": "gte", "value": 1000 }
+  ]
+}`,
+  },
   {
     title: { en: "My open issues", de: "Meine offenen Issues" },
     code: `{

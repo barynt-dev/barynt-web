@@ -1,0 +1,224 @@
+/* "Customize topbar" (`IssueTopbarSettings`), a popover under the bar. */
+.popup[data-popover-content] {
+  background: var(--surface-container);
+  width: min(23rem, calc(100vw - 1rem));
+}
+
+.panel {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  color: var(--on-surface);
+  font-size: var(--text-sm);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.25rem 0 0.5rem;
+
+  h2 {
+    flex: 1;
+    margin: 0;
+    font: inherit;
+    font-weight: 650;
+
+    &:focus {
+      outline: none;
+    }
+  }
+}
+
+.hint {
+  margin: 0;
+  padding-inline: 0.5rem;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+}
+
+.sections {
+  display: grid;
+  gap: 0.75rem;
+  max-block-size: min(34rem, 62dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: 0.125rem;
+
+  & > * {
+    flex: none;
+  }
+
+  section {
+    display: grid;
+    justify-items: start;
+    gap: 0.125rem;
+  }
+
+  h3 {
+    margin: 0 0.375rem 0.125rem;
+    color: var(--on-surface-variant);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+/* Each list takes rows dragged in from the other one, even when empty. */
+.list {
+  display: grid;
+  justify-self: stretch;
+  min-block-size: 2.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.emptyRow {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+  padding-inline: 2.625rem 0.5rem;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-block-size: 2.5rem;
+  padding-inline: 0.125rem 0.25rem;
+  border-radius: var(--radius-sm);
+
+  &:hover {
+    background: var(--surface-container-high);
+  }
+
+  &[data-dragging] {
+    background: var(--surface-container-highest);
+    box-shadow: var(--shadow-pop);
+  }
+
+  /* "Customize topbar" is always the menu's last row: shown, not moved. */
+  &[data-fixed] {
+    opacity: 0.75;
+
+    &:hover {
+      background: none;
+    }
+  }
+
+  /* An action this view can't show (no project, nothing to step through). */
+  &[data-unavailable] > svg {
+    opacity: var(--opacity-disabled);
+  }
+
+  /* Hidden: shown nowhere, so drawn faded here. */
+  &[data-hidden] > :is(svg, .nameCell) {
+    opacity: 0.6;
+  }
+}
+
+.grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--on-surface-variant);
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  @media (pointer: coarse) {
+    inline-size: var(--touch-min);
+    block-size: var(--touch-min);
+  }
+}
+
+.gripSpace {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  color: var(--on-surface-variant);
+}
+
+.icon {
+  flex: none;
+  color: var(--on-surface-variant);
+}
+
+.nameCell {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.name {
+  min-inline-size: 0;
+  block-size: 1.875rem;
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+
+  &::placeholder {
+    color: var(--on-surface);
+    opacity: 1;
+  }
+
+  &:hover {
+    border-color: var(--outline-variant);
+  }
+
+  &:focus {
+    border-color: var(--tertiary);
+    background: var(--surface-container-lowest);
+    outline: none;
+
+    &::placeholder {
+      color: var(--on-surface-variant);
+    }
+  }
+}
+
+.structureName {
+  padding-inline: 0.5rem;
+}
+
+.note {
+  padding-inline: 0.5rem;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+}
+
+.labels {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.5rem 0.375rem 0;
+  border-block-start: 1px solid var(--outline-variant);
+}
+
+.labelsTitle {
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.footer {
+  padding: 0.25rem 0.375rem 0.375rem;
+}

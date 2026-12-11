@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
-import { IssuePeek } from "@/features/issues/components/IssuePeek/IssuePeek";
-import { getIssueComposerData } from "@/features/issues/editor-data";
+import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 import { Inbox } from "@/features/notifications/components/Inbox/Inbox";
 import { getNotifications } from "@/features/notifications/queries";
 import type { NotificationFilter } from "@/features/notifications/types";
@@ -38,6 +38,11 @@ export default async function InboxPage({
     getIssueComposerData(),
   ]);
   if (!composer) notFound();
+  const issues = new Map(
+    notifications.flatMap(({ issue }) =>
+      issue ? [[issue.identifier, issue] as const] : [],
+    ),
+  );
 
   return (
     <>
@@ -48,7 +53,7 @@ export default async function InboxPage({
         statuses={statuses}
       />
       {/* Opens the clicked issue as a side panel (`?issue=` in the URL). */}
-      <IssuePeek data={composer} />
+      <IssuePeek data={composer} issues={[...issues.values()]} />
     </>
   );
 }

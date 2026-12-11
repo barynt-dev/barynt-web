@@ -1,7 +1,7 @@
 import "server-only";
-import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import https from "node:https";
-import { BlockList, isIP } from "node:net";
+import { isIP } from "node:net";
+import { isPrivateAddress, publicLookup } from "@/lib/public-fetch";
 
 /**
  * Whether a page lets itself be shown in an iframe on this app (BARY-183).
@@ -15,75 +15,16 @@ import { BlockList, isIP } from "node:net";
  * resolves to is checked at the moment of connecting (the `lookup` hook —
  * no window for a DNS answer to change between check and connect), and the
  * same holds for every redirect. Nothing private, loopback, link-local or
- * reserved; only `https:`.
+ * reserved, also not hidden in an IPv6 address; only `https:` on its
+ * default port, without credentials. Address check and hook are the ones
+ * `lib/public-fetch.ts` uses for icons and link titles.
  */
 
 export type FramePolicy = "allowed" | "blocked" | "unknown";
 
-const blocked = new BlockList();
-for (const [net, prefix] of [
-  ["0.0.0.0", 8],
-  ["10.0.0.0", 8],
-  ["100.64.0.0", 10],
-  ["127.0.0.0", 8],
-  ["169.254.0.0", 16],
-  ["172.16.0.0", 12],
-  ["192.0.0.0", 24],
-  ["192.0.2.0", 24],
-  ["192.168.0.0", 16],
-  ["198.18.0.0", 15],
-  ["198.51.100.0", 24],
-  ["203.0.113.0", 24],
-  ["224.0.0.0", 4],
-  ["240.0.0.0", 4],
-] as const)
-  blocked.addSubnet(net, prefix, "ipv4");
-for (const [net, prefix] of [
-  ["::", 128],
-  ["::1", 128],
-  ["64:ff9b::", 96],
-  ["100::", 64],
-  ["2001:db8::", 32],
-  ["fc00::", 7],
-  ["fe80::", 10],
-  ["ff00::", 8],
-] as const)
-  blocked.addSubnet(net, prefix, "ipv6");
-
 /** Whether `ip` is an address on the public internet. */
 export function isPublicAddress(ip: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
-  if (mapped) return isPublicAddress(mapped[1]);
-  const family = isIP(ip);
-  if (family === 0) return false;
-  return !blocked.check(ip, family === 4 ? "ipv4" : "ipv6");
-}
-
-type LookupCallback = (
-  err: NodeJS.ErrnoException | null,
-  address: string | LookupAddress[],
-  family?: number,
-) => void;
-
-/** `dns.lookup` that refuses to hand over anything but public addresses. */
-function publicLookup(
-  hostname: string,
-  options: { all?: boolean; family?: number },
-  callback: LookupCallback,
-) {
-  dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
-    if (err) return callback(err, []);
-    const list = addresses as LookupAddress[];
-    if (list.length === 0 || !list.every((a) => isPublicAddress(a.address))) {
-      const denied: NodeJS.ErrnoException = new Error(
-        `Refusing non-public address for ${hostname}`,
-      );
-      denied.code = "EADDRNOTPUBLIC";
-      return callback(denied, []);
-    }
-    if (options.all) return callback(null, list);
-    callback(null, list[0].address, list[0].family);
-  });
+  return isIP(ip) !== 0 && !isPrivateAddress(ip);
 }
 
 /** One request, headers only — the body is never read. */
@@ -184,7 +125,15 @@ export async function framePolicy(
   try {
     let current = new URL(url);
     for (let hop = 0; hop < 4; hop++) {
-      if (current.protocol !== "https:") break;
+      // Only https on its default port, without credentials: anything else
+      // stays `unknown` — the widget then tries anyway.
+      if (
+        current.protocol !== "https:" ||
+        current.port !== "" ||
+        current.username !== "" ||
+        current.password !== ""
+      )
+        break;
       const { status, headers } = await headOf(current);
       const location = one(headers.location);
       if (status >= 300 && status < 400 && location) {

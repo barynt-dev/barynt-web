@@ -5,9 +5,9 @@ import {
   EMPTY_FILTER,
   type IssueFilter,
   parseIssueFilter,
-} from "@/features/issues/filter";
-import { isGroupKey } from "@/features/issues/group";
-import { isSortKey } from "@/features/issues/sort";
+} from "@/features/issues/filters/filter";
+import { isGroupKey } from "@/features/issues/views/group";
+import { isSortKey } from "@/features/issues/views/sort";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { can, canEnterWorkspace, currentUserId } from "@/lib/permissions";

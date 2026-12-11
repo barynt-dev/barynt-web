@@ -73,6 +73,7 @@ Welche Vergleiche ein Feld kennt, steht beim Feld. Werte sind IDs, sofern nichts
 | `created` | Wann es angelegt wurde. | `before`, `after`, `within` | Ein Tag "YYYY-MM-DD" oder "today"; bei within ein Zeitraum-Name. |
 | `updated` | Wann es zuletzt geändert wurde. | `before`, `after`, `within` | Ein Tag "YYYY-MM-DD" oder "today"; bei within ein Zeitraum-Name. |
 | `parent` | Sein übergeordnetes Issue. empty = nur Issues ganz oben, notEmpty = nur Sub-Issues. | `any`, `empty`, `notEmpty` | Issue-IDs (die interne ID, nicht "WEB-42"). |
+| `archived` | Ob es archiviert ist. Listen lassen archivierte Issues weg; notEmpty = nur archivierte, empty = sagt es ausdrücklich. | `empty`, `notEmpty` | Keine. |
 | `text` | Eine Suche in Titel und Beschreibung; eine Nummer oder "WEB-42" findet auch genau dieses Issue. | `contains` | Beliebiger Text. |
 | `title` | Ein Stück Text im Titel, genau so geschrieben (Groß- und Kleinschreibung egal). | `contains` | Beliebiger Text. |
 | `description` | Ein Stück Text in der Beschreibung, genau so geschrieben (Groß- und Kleinschreibung egal). | `contains` | Beliebiger Text. |
@@ -84,7 +85,7 @@ Welche Vergleiche ein Feld kennt, steht beim Feld. Werte sind IDs, sofern nichts
 | --- | --- | --- |
 | `any` | ist eines davon | `["a", "b"]` |
 | `none` | ist keines davon (Issues ohne Wert passen trotzdem) | `["a", "b"]` |
-| `all` | hat alle davon (nur Labels) | `["a", "b"]` |
+| `all` | hat alle davon (Labels und Custom Fields mit Mehrfachauswahl) | `["a", "b"]` |
 | `empty` | ist nicht gesetzt | — |
 | `notEmpty` | ist gesetzt | — |
 | `gte` | ist mindestens | `3` |
@@ -106,8 +107,21 @@ Welche Vergleiche ein Feld kennt, steht beim Feld. Werte sind IDs, sofern nichts
 | `"next_7_days"` | Bei within: heute und die 6 Tage danach. |
 | `"last_7_days"` | Bei within: heute und die 6 Tage davor. |
 | `"last_30_days"` | Bei within: heute und die 29 Tage davor. |
+| `"cf:<fieldId>"` | Als Feld: ein Custom Field, über seine ID (list_custom_fields, GET …/custom-fields). Auswahl- und Personenfelder nehmen any/none/empty/notEmpty mit Auswahl- oder User-IDs, "@me" und "_none" — eine Mehrfachauswahl auch all; eine Checkbox any mit ["yes"] oder ["no"]; eine Zahl gte/lte; ein Datum within/before/after; Text und Links contains; alle auch empty/notEmpty. |
 
 ## Rezepte
+
+### Custom Fields: Kunde ist Acme, Auftrag mindestens 1000 (IDs aus list_custom_fields)
+
+```json
+{
+  "op": "and",
+  "rules": [
+    { "field": "cf:f_customer", "is": "any", "value": ["o_acme"] },
+    { "field": "cf:f_deal", "is": "gte", "value": 1000 }
+  ]
+}
+```
 
 ### Meine offenen Issues
 

@@ -15,7 +15,7 @@ import {
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
-import type { Widget } from "@/features/dashboard/widgets";
+import type { Widget } from "@/features/dashboard/widgets/widgets";
 import {
   createViewFromParams,
   updateView,

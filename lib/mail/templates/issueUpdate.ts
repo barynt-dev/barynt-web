@@ -32,7 +32,7 @@ export interface IssueUpdateEmailInput {
  * only knows `assigned`/`mentioned`/`comment`/`status`/`invite`/`role`).
  * Still without a send point: for that, `notify()` would need a new event
  * plus an `*InApp`/`*Email` column pair in `UserPreferences`, plus the spot
- * in `features/issues/actions.ts` that compares the old against the new
+ * in `features/issues/data/actions.ts` that compares the old against the new
  * values (like `notifyStatusChange` already does for status).
  */
 export function issueUpdateEmail(

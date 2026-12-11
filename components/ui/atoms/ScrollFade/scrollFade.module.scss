@@ -1,0 +1,24 @@
+/* A mask rather than a gradient on top: it works on any background and
+   takes no clicks. */
+.scroller {
+  --fade-start: 0px;
+  --fade-end: 0px;
+
+  &:where([data-fade-start], [data-fade-end]) {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-start),
+      #000 calc(100% - var(--fade-end)),
+      transparent
+    );
+  }
+
+  &[data-fade-start] {
+    --fade-start: 2.5rem;
+  }
+
+  &[data-fade-end] {
+    --fade-end: 2.5rem;
+  }
+}

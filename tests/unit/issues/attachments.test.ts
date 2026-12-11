@@ -45,7 +45,7 @@ import {
   confirmIssueAttachmentUpload,
   deleteIssueAttachment,
   requestIssueAttachmentUpload,
-} from "@/features/issues/actions";
+} from "@/features/issues/data/actions";
 
 /** The state of an issue, as `issueContext` reads it. */
 function issueRow(overrides: Partial<Record<string, unknown>> = {}) {

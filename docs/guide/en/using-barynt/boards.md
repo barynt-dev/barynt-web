@@ -51,15 +51,15 @@ If you want one of these setups again tomorrow, or want to share it with your te
 
 ## Filter: show only what matters
 
-Click **Filter** above the board. The quick filters are _Status_, _Type_, _Priority_, _Assignee_ and _Label_. Pick one or several values in each. **Clear all filters** starts over.
+Click **Filter** above the board. The quick filters are _Status_, _Type_, _Priority_, _Assignee_ and _Label_. Custom fields with a list of answers (a choice, a person, a yes/no) get a quick filter of their own. Pick one or several values in each. **Clear all filters** starts over.
 
 ![The filter menu](../../assets/en/filter.webp)
 
 For anything more precise, open **Advanced filter settings**. There you build conditions yourself:
 
-- Fields include status, type, priority, assignee, creator, labels, due date, story points and whether it is a sub-issue.
+- Fields include status, type, priority, assignee, creator, labels, due date, story points, whether it is a sub-issue, whether it is **archived**, and every custom field. Archived issues are missing from every list until a filter **Archived: Only archived** shows them – that is how you find them again.
 - **Title**, **Description** and **Comment** find a piece of text in that one place: _Title contains “checkout”_, or every issue where some comment mentions “refund”. Upper and lower case don't matter.
-- Comparisons include _is_, _is not_, _is empty_, _at least_, _at most_, _before_, _after_, _within_ and _contains_.
+- Comparisons include _is_, _is not_, _is empty_, _at least_, _at most_, _before_, _after_, _within_ and, for text, _contains_.
 - Special values save typing: **Me** stands for whoever is looking, and dates can be relative, like _overdue_, _today_, _next 7 days_ or _last 30 days_.
 - Conditions can be combined with **AND** or **OR**, and grouped into boxes.
 

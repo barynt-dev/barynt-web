@@ -3,9 +3,9 @@
 // that act on them. No imports from the app: runs on the server, in the
 // browser and in tests alike.
 
-import { GROUP_KEYS } from "@/features/issues/group";
-import { sanitizeColumnWidths } from "@/features/issues/list-columns";
-import { SORT_KEYS } from "@/features/issues/sort";
+import { sanitizeColumnWidths } from "@/features/issues/list/list-columns";
+import { GROUP_KEYS } from "@/features/issues/views/group";
+import { SORT_KEYS } from "@/features/issues/views/sort";
 
 /** Where a click on a project's name in the sidebar leads. */
 /** `view`: the project's start view (set in a view tab's menu, V7) — the
@@ -40,11 +40,33 @@ export type IssueOpenMode = (typeof ISSUE_OPEN_MODES)[number];
 export const ISSUE_PAGE_OPEN_MODES = ["tab", "browserTab", "page"] as const;
 export type IssuePageOpenMode = (typeof ISSUE_PAGE_OPEN_MODES)[number];
 
+/** Where the comments on an issue start: the oldest or the newest on top. */
+export const COMMENT_ORDERS = ["oldest", "newest"] as const;
+export type CommentOrder = (typeof COMMENT_ORDERS)[number];
+
 export const PROJECT_ORDERS = ["name", "newest"] as const;
 export type ProjectOrder = (typeof PROJECT_ORDERS)[number];
 
 export const DATE_FORMATS = ["relative", "absolute"] as const;
 export type DateFormat = (typeof DATE_FORMATS)[number];
+
+/**
+ * How a date of a custom field reads: `short` 12.10.26, `medium` 12. Okt.
+ * 2026, `long` Montag, 12. Oktober 2026, `iso` 2026-10-12. The locale shapes
+ * the first three; `iso` is the same everywhere.
+ */
+export const FIELD_DATE_FORMATS = ["short", "medium", "long", "iso"] as const;
+export type FieldDateFormat = (typeof FIELD_DATE_FORMATS)[number];
+
+export const FIELD_TIME_FORMATS = ["24h", "12h"] as const;
+export type FieldTimeFormat = (typeof FIELD_TIME_FORMATS)[number];
+
+/**
+ * What stands next to a custom field's value on a card or a row: the icon
+ * (the name where the field has none), the name, or both.
+ */
+export const FIELD_LABEL_MODES = ["icon", "name", "both"] as const;
+export type FieldLabelMode = (typeof FIELD_LABEL_MODES)[number];
 
 export const WEEK_STARTS = ["monday", "sunday"] as const;
 export type WeekStart = (typeof WEEK_STARTS)[number];
@@ -82,6 +104,7 @@ export interface BehaviorPreferences {
   startViewId: string | null;
   issueOpenMode: IssueOpenMode;
   issuePageOpenMode: IssuePageOpenMode;
+  commentOrder: CommentOrder;
   defaultGrouping: (typeof GROUP_KEYS)[number];
   defaultSort: (typeof SORT_KEYS)[number];
   defaultShowSubIssues: boolean;
@@ -91,8 +114,13 @@ export interface BehaviorPreferences {
   weekStart: WeekStart;
   /** `null` = the browser's own zone. */
   timeZone: string | null;
+  fieldDateFormat: FieldDateFormat;
+  fieldTimeFormat: FieldTimeFormat;
+  fieldLabelMode: FieldLabelMode;
   shortcutOverrides: ShortcutOverrides;
   confirmDestructive: boolean;
+  /** Open the release notes on their own after an update with news. */
+  releaseNotesAutoOpen: boolean;
   /** The list's column widths in px (BARY-175) — the same in every list. */
   listColumnWidths: Record<string, number>;
 }
@@ -103,6 +131,7 @@ export const DEFAULT_BEHAVIOR: BehaviorPreferences = {
   startViewId: null,
   issueOpenMode: "panel",
   issuePageOpenMode: "tab",
+  commentOrder: "newest",
   defaultGrouping: "status",
   defaultSort: "manual",
   defaultShowSubIssues: false,
@@ -111,8 +140,12 @@ export const DEFAULT_BEHAVIOR: BehaviorPreferences = {
   dateFormat: "relative",
   weekStart: "monday",
   timeZone: null,
+  fieldDateFormat: "medium",
+  fieldTimeFormat: "24h",
+  fieldLabelMode: "icon",
   shortcutOverrides: {},
   confirmDestructive: true,
+  releaseNotesAutoOpen: true,
   listColumnWidths: {},
 };
 
@@ -151,6 +184,7 @@ export function toBehavior(
       row.issuePageOpenMode,
       d.issuePageOpenMode,
     ),
+    commentOrder: oneOf(COMMENT_ORDERS, row.commentOrder, d.commentOrder),
     defaultGrouping: oneOf(GROUP_KEYS, row.defaultGrouping, d.defaultGrouping),
     defaultSort: oneOf(SORT_KEYS, row.defaultSort, d.defaultSort),
     defaultShowSubIssues:
@@ -168,11 +202,30 @@ export function toBehavior(
       typeof row.timeZone === "string" && isTimeZone(row.timeZone)
         ? row.timeZone
         : null,
+    fieldDateFormat: oneOf(
+      FIELD_DATE_FORMATS,
+      row.fieldDateFormat,
+      d.fieldDateFormat,
+    ),
+    fieldTimeFormat: oneOf(
+      FIELD_TIME_FORMATS,
+      row.fieldTimeFormat,
+      d.fieldTimeFormat,
+    ),
+    fieldLabelMode: oneOf(
+      FIELD_LABEL_MODES,
+      row.fieldLabelMode,
+      d.fieldLabelMode,
+    ),
     shortcutOverrides: toShortcutOverrides(row.shortcutOverrides),
     confirmDestructive:
       typeof row.confirmDestructive === "boolean"
         ? row.confirmDestructive
         : d.confirmDestructive,
+    releaseNotesAutoOpen:
+      typeof row.releaseNotesAutoOpen === "boolean"
+        ? row.releaseNotesAutoOpen
+        : d.releaseNotesAutoOpen,
     listColumnWidths: sanitizeColumnWidths(row.listColumnWidths),
   };
 }

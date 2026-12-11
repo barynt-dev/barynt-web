@@ -3,7 +3,7 @@ import {
   groupPatch,
   laneEntry,
   laneKeyFromParam,
-} from "@/features/issues/group";
+} from "@/features/issues/views/group";
 
 // Swimlanes (BARY-173): the board's second grouping.
 

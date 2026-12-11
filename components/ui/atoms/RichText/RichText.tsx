@@ -222,7 +222,7 @@ function renderNode(
 
     case "attachment": {
       // `url`/`name`/`mimeType`/`size` are already resolved — the caller
-      // (`features/issues/queries.ts`, `withResolvedAttachments`) enriches
+      // (`features/issues/data/mappers.ts`, `withResolvedAttachments`) enriches
       // them before the document reaches here. If `url` is missing
       // (attachment deleted), a quiet placeholder remains instead of a broken image.
       const src = safeUrl(node.attrs?.url);
@@ -266,7 +266,18 @@ function renderNode(
             style={{ width, maxWidth: "100%" }}
           >
             {/* biome-ignore lint/a11y/useMediaCaption: uploaded attachments carry no captions */}
-            <video src={src} controls className={styles.attachmentPreview} />
+            <video
+              src={src}
+              controls
+              className={styles.attachmentPreview}
+              // A clip in the release notes plays on its own, like a GIF.
+              {...(node.attrs?.loop === true && {
+                autoPlay: true,
+                muted: true,
+                loop: true,
+                playsInline: true,
+              })}
+            />
             <div className={styles.attachmentCaption}>
               <span className={styles.attachmentName}>{name}</span>
               {sizeLabel && (

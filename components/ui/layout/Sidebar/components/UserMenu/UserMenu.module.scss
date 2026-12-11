@@ -115,10 +115,9 @@
   }
 }
 
+/* Always whole: the links beside it are icons and leave it the room. */
 .footerVersion {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   white-space: nowrap;
 }
 

@@ -33,7 +33,7 @@ const resolveUrlFilter = mock(
       : [],
   }),
 );
-mock.module("@/features/issues/queries", () => ({ resolveUrlFilter }));
+mock.module("@/features/issues/data/queries", () => ({ resolveUrlFilter }));
 
 type Row = Record<string, unknown> & { id: string; slug: string };
 let rows: Row[] = [];

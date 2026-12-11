@@ -381,7 +381,7 @@ A role that's still assigned to someone can't be deleted (foreign key set to
 
 `member.invite`, `member.role.update`, and `member.remove` are grantable
 individually — so every action checks its own, both in the workspace
-(`features/issues/actions.ts`) and in the project (`features/projects/actions.ts`):
+(`features/issues/data/actions.ts`) and in the project (`features/projects/actions.ts`):
 
 | Action                        | Permission           |
 | ----------------------------- | -------------------- |

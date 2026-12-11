@@ -186,6 +186,17 @@ describe("release body", () => {
     expect(out).toContain("(https://x.dev/c.png)");
   });
 
+  test("a video becomes a link to it, GitHub shows no video from an image", () => {
+    const out = rewriteImagePaths(
+      "![Arranging widgets](assets/1.1.0/customize.webm)",
+      "o/r",
+      "v1.1.0",
+    );
+    expect(out).toBe(
+      "[▶ Arranging widgets](https://raw.githubusercontent.com/o/r/v1.1.0/releases/assets/1.1.0/customize.webm)",
+    );
+  });
+
   test("English first, German folded below; heading, hint and markers gone", () => {
     const en = `# Barynt 1.0.0\n\n<!-- hint -->\n\nHello\n\n${CHANGES_START}\n### Fixes\n${CHANGES_END}\n`;
     const de = `# Barynt 1.0.0\n\nHallo\n`;

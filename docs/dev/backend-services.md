@@ -125,7 +125,7 @@ deletions, break-glass access, issue changes.
   time*, so it stays readable after a rename or deletion. `meta` is free-form JSON so a new
   kind of event needs no migration.
 - **Reading** is `listAudit`/`countAudit` with filters, used by the workspace "Activity"
-  page and the platform's audit view. The per-issue activity (`features/issues/audit.ts`)
+  page and the platform's audit view. The per-issue activity (`features/issues/activity/audit.ts`)
   is built on the same table.
 
 **Adding an event:** add the key to `AUDIT_ACTIONS` (with its translation in
@@ -174,7 +174,7 @@ internals](api-and-mcp.md#adding-a-webhook-event). For receivers, see the user g
 | Base URL | `lib/app-url.ts` | `appUrl()`/`appBaseUrl()` build absolute URLs from `AUTH_URL` (not from the request: links are copied elsewhere, and behind a proxy the request's host is not the public one). Deliberately without `server-only`, the mail templates use it. |
 | Platform switches | `lib/system-settings.ts` | `getSystemSettings()`: "may anyone create a workspace", "default workspace". A plain runtime flag with **no permission check**; writing it is gated in `features/system-settings`. |
 | Last seen | `lib/presence.ts` | A coarse "last seen" for the admin's account list, at most one write per hour per person. |
-| Update check | `lib/update-check.ts` | Asks GitHub for the newest release, shown to platform admins only. The only outgoing call the app makes on its own; `UPDATE_CHECK=false` turns it off. |
+| Update check | `lib/update-check.ts` | Asks GitHub for the newest release (with `BARYNT_CHANNEL=beta`, betas included), shown to platform admins only. The only outgoing call the app makes on its own; `UPDATE_CHECK=false` turns it off. |
 | Release notes | `lib/releases` | Reads `releases/<version>.md` / `.de.md` for the in-app window. |
 | Membership | `lib/project-membership.ts` | Keeps `ProjectMember` rows consistent when people or projects come and go. |
 | Dashboard time axes | `lib/buckets.ts` | Generates the full day/week axis so charts show zeros instead of gaps. Pure, no DB. |

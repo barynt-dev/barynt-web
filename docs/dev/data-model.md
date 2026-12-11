@@ -41,7 +41,7 @@ generated `tsvector` column (title weighted above text) that Postgres keeps in
 sync itself, used by the full-text search. Details in [Frontend](frontend.md#rich-text).
 
 **Ordering is a float.** `Issue.rank` is a `Float`; dragging an issue between two
-others gives it a rank between theirs (`features/issues/rank.ts`). No renumbering.
+others gives it a rank between theirs (`features/issues/board/rank.ts`). No renumbering.
 
 **Statuses are shared vocabulary.** `Status`, `Priority` and `IssueType` rows are
 global and every workspace points at them through join tables
@@ -56,6 +56,22 @@ the status becomes `completed`/`canceled`, cleared when work resumes), because
 wrong in hindsight. `IssueStatusEvent` is append-only: one row per status change,
 with the category frozen at that moment, which feeds the flow metrics on the
 dashboard (cumulative flow, cycle time, burndown).
+
+**Archived, not deleted.** `Issue.archivedAt` (set from the issue's More menu)
+keeps an issue whole but takes it out of every list: the board and list queries
+(`features/issues/data/issue-list.ts`), search, the dashboard tiles (through
+`ctx.base`), the issue widgets' lists and numbers, the project counts and the
+public API's issue lists all filter on `archivedAt: null`. A new query that lists
+issues to people must do the same — unless its filter names the `archived`
+field (`namesArchive`), which is how the archive is shown. The issue itself still loads by id or
+reference, so its link keeps working.
+
+**Watching is an exception list.** `IssueWatch` rows exist only where someone
+differs from the standard: `watching = true` adds a person to an issue's comment and
+status notifications, `watching = false` takes the assignee or reporter out
+(`issueRecipients` in `features/issues/data/actions.ts`). Layout templates have no
+table of their own: they are `IssueLayoutSetting` rows keyed `["template",
+workspaceId, id]`, which the layout lookup never reads.
 
 **Free-form where it avoids migrations.** `AuditLog.meta` and `targetType` are
 free-form, `ApiKey.scopes` is a string array rather than an enum, so a new audit

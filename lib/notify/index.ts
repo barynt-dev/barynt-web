@@ -141,7 +141,7 @@ async function emailContextFor(
   ]);
 
   const identifier = issue && project ? `${project.prefix}-${issue.key}` : null;
-  // The same full-page route as `features/issues/issue-links.ts#issuePath`
+  // The same full-page route as `features/issues/navigation/issue-links.ts#issuePath`
   // — it can't be imported from there, that file is `"use client"`.
   const url =
     identifier && issue

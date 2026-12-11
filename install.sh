@@ -11,7 +11,10 @@
 #   curl -fsSLO .../install.sh && less install.sh && sh install.sh
 #
 # Afterwards the same script is installed as `barynt`:
-#   barynt status | upgrade | backup | restore | logs | config | doctor | uninstall
+#   barynt status | upgrade | channel | backup | restore | logs | config | doctor | uninstall
+#
+# Betas: `barynt channel beta` (or `barynt upgrade --beta`) follows the
+# pre-releases too; `barynt channel stable` goes back to releases only.
 #
 # Run `sh install.sh help` for every command and option.
 #
@@ -22,6 +25,10 @@
 set -eu
 
 REPO="barynt-dev/barynt-web"
+# The app image of a release; a beta (X.Y.Z-beta.N) has its own image, so a
+# beta can never end up as a release's `latest` (.github/workflows/beta.yml).
+STABLE_IMAGE="ghcr.io/barynt-dev/barynt"
+BETA_IMAGE="ghcr.io/barynt-dev/barynt-beta"
 # Every file a running installation needs. `barynt` is this script itself.
 RELEASE_FILES="docker-compose.yml Caddyfile example.env install.sh"
 HEALTH_TIMEOUT=300
@@ -61,8 +68,10 @@ run() {
 # A terminal to ask on. With `curl | sh` standard input is the script itself,
 # so questions go to /dev/tty — and without one (CI, cloud-init) nobody is
 # asked anything.
+# The probe runs in a subshell: a failed redirection on `:` (a special
+# built-in) would end the whole script in dash, not just the test.
 can_ask() {
-  [ "$ASSUME_YES" = 0 ] && [ -r /dev/tty ] && { : </dev/tty; } 2>/dev/null
+  [ "$ASSUME_YES" = 0 ] && [ -r /dev/tty ] && (: </dev/tty) 2>/dev/null
 }
 
 # ask VAR "Question" [default]
@@ -245,18 +254,97 @@ env_set() {
 
 # ─── Releases ────────────────────────────────────────────────────────────────
 
+# X.Y.Z, or a pre-release X.Y.Z-beta.N (semver's pre-release part).
 valid_version() {
-  printf '%s' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+  printf '%s' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
 }
 
-# The newest release, from where github.com/…/releases/latest redirects to —
-# no API call, so no API rate limit.
+is_prerelease() {
+  case "$1" in *-*) return 0 ;; *) return 1 ;; esac
+}
+
+# version_cmp A B — prints -1, 0 or 1, by semver precedence: the numbers
+# first, then a pre-release sorts below its release (1.1.0-beta.2 < 1.1.0),
+# and pre-release parts compare numerically where both are numbers
+# (beta.10 > beta.9).
+version_cmp() {
+  awk -v a="$1" -v b="$2" '
+    function cmp_id(x, y,    xn, yn) {
+      xn = x ~ /^[0-9]+$/; yn = y ~ /^[0-9]+$/
+      if (xn && yn) return (x + 0 < y + 0) ? -1 : (x + 0 > y + 0)
+      if (xn) return -1
+      if (yn) return 1
+      return (x < y) ? -1 : (x > y)
+    }
+    BEGIN {
+      ia = index(a, "-"); ca = ia ? substr(a, 1, ia - 1) : a; pa = ia ? substr(a, ia + 1) : ""
+      ib = index(b, "-"); cb = ib ? substr(b, 1, ib - 1) : b; pb = ib ? substr(b, ib + 1) : ""
+      split(ca, x, "."); split(cb, y, ".")
+      for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) { print (x[i] + 0 < y[i] + 0) ? -1 : 1; exit }
+      if (pa == "" && pb == "") { print 0; exit }
+      if (pa == "") { print 1; exit }
+      if (pb == "") { print -1; exit }
+      na = split(pa, p, "."); nb = split(pb, q, ".")
+      for (i = 1; i <= na && i <= nb; i++) { c = cmp_id(p[i], q[i]); if (c) { print c; exit } }
+      print (na < nb) ? -1 : (na > nb)
+    }'
+}
+
+# The highest valid version among the lines on stdin (empty if none).
+newest_of() {
+  newest=''
+  while IFS= read -r candidate; do
+    valid_version "$candidate" || continue
+    if [ -z "$newest" ] || [ "$(version_cmp "$candidate" "$newest")" = 1 ]; then
+      newest=$candidate
+    fi
+  done
+  printf '%s' "$newest"
+}
+
+# The update channel: --channel/--beta, then BARYNT_CHANNEL in the
+# installation's .env, then stable.
+resolve_channel() {
+  if [ -z "$CHANNEL" ] && [ -f "$DIR/.env" ]; then
+    CHANNEL=$(env_get BARYNT_CHANNEL)
+  fi
+  CHANNEL=${CHANNEL:-stable}
+  case "$CHANNEL" in
+    stable | beta) ;;
+    *) die "Unknown channel: $CHANNEL (stable or beta)." 10 ;;
+  esac
+}
+
+# latest_version [CHANNEL] — the newest release. stable: where
+# github.com/…/releases/latest redirects to (pre-releases are never
+# "latest"), no API call, so no API rate limit. beta: the newest of the
+# recent releases *including* pre-releases — a newer release wins over an
+# older beta, so a beta tester lands on the release once it's out.
 latest_version() {
+  if [ "${1:-stable}" = beta ]; then
+    releases=$(curl -fsSL -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$REPO/releases?per_page=30") ||
+      die "Couldn't ask GitHub for the newest beta (offline or rate-limited). Try again later, or pass --version." 13
+    latest=$(printf '%s' "$releases" | tr ',' '\n' | sed -n 's/^[[:space:]{]*"tag_name":[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' | newest_of)
+    [ -n "$latest" ] || die "No release found on https://github.com/$REPO/releases. Pass --version." 13
+    printf '%s' "$latest"
+    return 0
+  fi
   latest_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") ||
     die "Couldn't reach GitHub to find the newest release. Check the connection, or pass --version." 13
   latest=${latest_url##*/v}
   valid_version "$latest" || die "Couldn't read the newest release from $latest_url. Pass --version." 13
   printf '%s' "$latest"
+}
+
+# image_for VERSION CURRENT_IMAGE — the BARYNT_IMAGE a version runs on: a
+# beta's own image for a pre-release, the default (empty) for a release. An
+# image that isn't one of the two official ones (a local test build) is kept.
+image_for() {
+  case "$2" in
+    "" | "$STABLE_IMAGE" | "$BETA_IMAGE") ;;
+    *) printf '%s' "$2"; return 0 ;;
+  esac
+  if is_prerelease "$1"; then printf '%s' "$BETA_IMAGE"; fi
 }
 
 # fetch_release VERSION TARGET_DIR — the release's files, checked against
@@ -357,10 +445,13 @@ cmd_install() {
     info "Barynt is already installed in $DIR — keeping its configuration and starting it."
     VERSION=${installed:-$VERSION}
   fi
+  resolve_channel
   if [ -z "$VERSION" ]; then
-    VERSION=$(latest_version)
+    VERSION=$(latest_version "$CHANNEL")
   fi
-  [ -n "$SOURCE" ] || valid_version "$VERSION" || die "Not a version: $VERSION (expected e.g. 1.0.0)." 10
+  [ -n "$SOURCE" ] || valid_version "$VERSION" || die "Not a version: $VERSION (expected e.g. 1.0.0 or 1.1.0-beta.1)." 10
+  IMAGE=$(image_for "$VERSION" "$IMAGE")
+  is_prerelease "$VERSION" && warn "$VERSION is a beta — for trying out what's coming, not for data you can't lose."
 
   say ""
   say "${C_BOLD}Barynt $VERSION${C_RESET} ${C_DIM}· $OS $ARCH · $(dk --version 2>/dev/null | sed 's/,.*//') · $DIR${C_RESET}"
@@ -429,6 +520,8 @@ write_env() {
 # explained in example.env next to this file.
 
 BARYNT_VERSION="$VERSION"
+# stable: releases only · beta: pre-releases too (barynt channel beta|stable)
+BARYNT_CHANNEL="${CHANNEL:-stable}"
 DOMAIN="$DOMAIN"
 FILES_DOMAIN="$FILES_DOMAIN"
 AUTH_URL="$auth_url"
@@ -485,7 +578,8 @@ cmd_restart() {
 
 cmd_status() {
   resolve_dir && require_installation && detect_docker_or_die
-  say "${C_BOLD}Barynt $(env_get BARYNT_VERSION)${C_RESET} ${C_DIM}· $DIR${C_RESET}"
+  CHANNEL='' && resolve_channel
+  say "${C_BOLD}Barynt $(env_get BARYNT_VERSION)${C_RESET} ${C_DIM}· $CHANNEL channel · $DIR${C_RESET}"
   say ""
   compose ps --format 'table {{.Service}}\t{{.State}}\t{{.Status}}'
   say ""
@@ -505,17 +599,29 @@ cmd_upgrade() {
   detect_platform
   resolve_dir && require_installation && detect_docker_or_die
   current=$(env_get BARYNT_VERSION)
-  target=${VERSION:-$(latest_version)}
+  saved_channel=$(env_get BARYNT_CHANNEL)
+  resolve_channel
+  # --channel/--beta on an upgrade switches for good, like `barynt channel`.
+  [ "$CHANNEL" = "${saved_channel:-stable}" ] || env_set BARYNT_CHANNEL "$CHANNEL"
+  target=${VERSION:-$(latest_version "$CHANNEL")}
   [ -n "$SOURCE" ] || valid_version "$target" || die "Not a version: $target" 10
   if [ "$current" = "$target" ] && [ "$FORCE" = 0 ]; then
-    ok "Already on $current. (--force reinstalls it.)"
+    ok "Already on $current ($CHANNEL channel). (--force reinstalls it.)"
     return 0
   fi
   if [ -n "$current" ] && valid_version "$current" && valid_version "$target" &&
-    [ "$(printf '%s\n%s\n' "$current" "$target" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1)" = "$target" ] && [ "$FORCE" = 0 ]; then
+    [ "$(version_cmp "$target" "$current")" = -1 ] && [ "$FORCE" = 0 ]; then
+    if [ -z "$VERSION" ] && is_prerelease "$current"; then
+      # Back on stable with a beta that's ahead of the newest release: stay
+      # on it, the next release that's newer replaces it.
+      ok "Staying on beta $current: it's newer than the newest release ($target). Once a newer release is out, $CLI upgrade moves to it."
+      say "  ${C_DIM}Going back to $target now means restoring a backup made before the beta: $CLI restore <archive>${C_RESET}"
+      return 0
+    fi
     die "$target is older than $current. Database migrations can't be undone — restore a backup instead, or pass --force." 16
   fi
   info "Upgrading $current → $target"
+  is_prerelease "$target" && warn "$target is a beta. Its database migrations only go forward — keep the backup."
   if [ "$NO_BACKUP" = 0 ]; then
     cmd_backup
   fi
@@ -523,12 +629,47 @@ cmd_upgrade() {
   run mv "$DIR/install.sh" "$DIR/barynt"
   run chmod 755 "$DIR/barynt"
   env_set BARYNT_VERSION "$target"
+  new_image=$(image_for "$target" "$(env_get BARYNT_IMAGE)")
+  [ "$new_image" = "$(env_get BARYNT_IMAGE)" ] || env_set BARYNT_IMAGE "$new_image"
   info "Pulling images …"
   run compose pull --quiet --ignore-pull-failures
   run compose up -d --remove-orphans
   CLI=barynt
   wait_healthy
   ok "Upgraded to $target"
+}
+
+# barynt channel [stable|beta] — shows or switches the update channel. On
+# beta, `upgrade` also installs pre-releases; on stable only releases.
+cmd_channel() {
+  resolve_dir && require_installation
+  wanted=${1:-$CHANNEL}
+  CHANNEL='' && resolve_channel
+  if [ -z "$wanted" ]; then
+    say "$CHANNEL"
+    return 0
+  fi
+  case "$wanted" in
+    stable | beta) ;;
+    *) die "Unknown channel: $wanted (stable or beta)." 10 ;;
+  esac
+  if [ "$wanted" = "$CHANNEL" ]; then
+    ok "Already on the $wanted channel."
+  else
+    env_set BARYNT_CHANNEL "$wanted"
+    ok "Switched to the $wanted channel."
+  fi
+  CHANNEL=$wanted
+  if [ "$wanted" = beta ]; then
+    say "  ${C_DIM}Betas are previews: they can have bugs, and their database changes can't be undone.${C_RESET}"
+    say "  ${C_DIM}\`$CLI upgrade\` backs up first — keep that archive to go back.${C_RESET}"
+  fi
+  if confirm "Look for the newest $wanted version and install it now?"; then
+    detect_docker_or_die
+    cmd_upgrade
+  else
+    say "  Install it later with: $CLI upgrade"
+  fi
 }
 
 # Backups need the bundled services; an external database or S3 is backed
@@ -722,6 +863,8 @@ Commands:
   status             Containers, version and health
   start | stop | restart
   upgrade            Newest version (or --version), with a backup first
+  channel [stable|beta]
+                     Show or switch the update channel (beta: pre-releases too)
   backup             Database, uploaded files and .env into one archive
   restore <archive>  Replace data with a backup
   logs [service]     Follow logs (app, postgres, caddy, …)
@@ -732,6 +875,8 @@ Commands:
 Options:
   --dir DIR          Installation directory (default /opt/barynt, ~/barynt on macOS)
   --version X.Y.Z    Install or upgrade to this release instead of the newest
+  --channel NAME     install/upgrade: stable (default) or beta, kept in .env
+  --beta             Same as --channel beta
   --domain NAME      Domain for HTTPS, e.g. issues.example.com
   --files-domain N   Domain for uploaded files (default files.<domain>)
   --yes, -y          Don't ask; take defaults
@@ -748,7 +893,7 @@ EOF
 
 main() {
   COMMAND='' DIR=${BARYNT_DIR-} VERSION=${BARYNT_VERSION-} DOMAIN=${BARYNT_DOMAIN-} FILES_DOMAIN=''
-  SOURCE=${BARYNT_SOURCE-} IMAGE=${BARYNT_IMAGE-} OUTPUT=''
+  SOURCE=${BARYNT_SOURCE-} IMAGE=${BARYNT_IMAGE-} OUTPUT='' CHANNEL=${BARYNT_CHANNEL-}
   ASSUME_YES=0 DRY_RUN=0 NO_START=0 NO_BACKUP=0 PURGE=0 FORCE=0 INSTALL_DOCKER=0
   DOCKER='' CLI=barynt OS='' ARCH=''
   ARGS=''
@@ -763,6 +908,9 @@ main() {
       --domain=*) DOMAIN=${1#*=} ;;
       --files-domain) FILES_DOMAIN=${2:?--files-domain needs a name}; shift ;;
       --files-domain=*) FILES_DOMAIN=${1#*=} ;;
+      --channel) CHANNEL=${2:?--channel needs stable or beta}; shift ;;
+      --channel=*) CHANNEL=${1#*=} ;;
+      --beta) CHANNEL=beta ;;
       --output) OUTPUT=${2:?--output needs a directory}; shift ;;
       --output=*) OUTPUT=${1#*=} ;;
       -y | --yes) ASSUME_YES=1 ;;
@@ -797,6 +945,7 @@ main() {
     status) cmd_status ;;
     logs) cmd_logs "$@" ;;
     upgrade | update) cmd_upgrade ;;
+    channel) cmd_channel "$@" ;;
     backup) cmd_backup ;;
     restore) cmd_restore "$@" ;;
     config) cmd_config "$@" ;;
@@ -804,7 +953,7 @@ main() {
     uninstall) cmd_uninstall ;;
     version)
       resolve_dir
-      if [ -f "$DIR/.env" ]; then say "Barynt $(env_get BARYNT_VERSION) in $DIR"; else say "No installation in $DIR"; fi
+      if [ -f "$DIR/.env" ]; then say "Barynt $(env_get BARYNT_VERSION) in $DIR ($(CHANNEL='' && resolve_channel && printf '%s' "$CHANNEL") channel)"; else say "No installation in $DIR"; fi
       ;;
     *) die "Unknown command: $COMMAND (see --help)" 10 ;;
   esac

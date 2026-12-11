@@ -14,6 +14,8 @@ mock.module("@/lib/db", () => ({
     issue: { findUnique: mock(), update: mock(), create: mock() },
     project: { update: mock() },
     user: { findUnique: mock() },
+    // Watchers and opt-outs ("Watch" in the More menu): none here.
+    issueWatch: { findMany: mock(async () => []) },
     auditLog: { create: mock(async () => ({})) },
     // Whether the target status closes the issue comes from its category
     // (BARY-161, `lib/statuses.ts`), not from its id. Written out here instead
@@ -52,7 +54,7 @@ mock.module("@/lib/permissions", () => ({
 
 mock.module("next/cache", () => ({ revalidatePath: mock() }));
 
-import { moveIssue, updateIssue } from "@/features/issues/actions";
+import { moveIssue, updateIssue } from "@/features/issues/data/actions";
 import { db } from "@/lib/db";
 
 const mockFindUnique = db.issue.findUnique as ReturnType<typeof mock>;

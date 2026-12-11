@@ -278,6 +278,11 @@ export function rewriteImagePaths(
       : base + path.replace(/^\.?\//, "");
   return markdown
     .replace(
+      // GitHub shows no video from a Markdown image: a link to it instead.
+      /!\[([^\]]*)\]\(([^)\s]+\.(?:mp4|webm))\)/gi,
+      (_, alt: string, path: string) => `[▶ ${alt || "Video"}](${abs(path)})`,
+    )
+    .replace(
       /(!\[[^\]]*\]\()([^)\s]+)/g,
       (_, open: string, path: string) => open + abs(path),
     )

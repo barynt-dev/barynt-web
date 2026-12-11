@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getIssueById, getIssueByRef } from "@/features/issues/queries";
+import { getIssueById, getIssueByRef } from "@/features/issues/data/queries";
 import { currentUserId, hasPermission } from "@/lib/permissions";
 
 const REF = /^[A-Za-z0-9]+-\d+$/;

@@ -202,6 +202,11 @@ export const PERMISSIONS = {
     scopes: PROJECT_ONLY,
   },
 
+  "issue.layout.manage": {
+    desc: "Set the default issue layout for the project or workspace",
+    scopes: WORKSPACE_AND_PROJECT,
+  },
+
   // ── Dashboard ───────────────────────────────────────────────────────────────
   //
   // Without this permission, a person sees only what relates to them on the
@@ -248,6 +253,19 @@ export const PERMISSIONS = {
   "label.create": { desc: "Create a label", scopes: WORKSPACE_AND_PROJECT },
   "label.update": { desc: "Edit a label", scopes: WORKSPACE_AND_PROJECT },
   "label.delete": { desc: "Delete a label", scopes: WORKSPACE_AND_PROJECT },
+
+  // ── Custom fields ───────────────────────────────────────────────────────────
+  //
+  // One key for define, change, sort, archive and delete — a field's
+  // definition is a single act of configuration, unlike labels, which people
+  // create on the fly while working. Filling in a value on an issue is
+  // covered by `issue.update.*`, like setting a label. Where it applies is
+  // decided by the context: a workspace role manages the fields that exist in
+  // every project, a project role only that project's own.
+  "customfield.manage": {
+    desc: "Define, change, archive and delete custom fields",
+    scopes: WORKSPACE_AND_PROJECT,
+  },
 
   // ── Views ───────────────────────────────────────────────────────────────────
   //
