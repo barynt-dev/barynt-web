@@ -9,6 +9,7 @@ import {
   type IssueListSource,
 } from "@/features/issues/widgets/model/issue-widgets";
 import { db } from "@/lib/db";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { can } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
 
@@ -136,6 +137,37 @@ export async function loadIssueWidgetList(
 
 const DAY = 86_400_000;
 
+/** Which issues a number widget counts, besides being in the project. */
+async function metricWhere(
+  metric: IssueKpiMetric,
+  workspaceId: string,
+): Promise<Prisma.IssueWhereInput> {
+  const now = Date.now();
+  const open = { closedAt: null };
+  switch (metric) {
+    case "open":
+      return open;
+    case "started": {
+      // Statuses are shared rows linked to workspaces: only this one's.
+      const statuses = await db.status.findMany({
+        where: {
+          category: "started",
+          workspaces: { some: { workspaceId } },
+        },
+        select: { id: true },
+      });
+      return { ...open, status: { in: statuses.map(({ id }) => id) } };
+    }
+    case "overdue":
+      // Due dates carry only their day: overdue from the day after.
+      return { ...open, dueDate: { lt: new Date(now - (now % DAY)) } };
+    case "unassigned":
+      return { ...open, assigneeId: null };
+    case "closedWeek":
+      return { closedAt: { gte: new Date(now - 7 * DAY) } };
+  }
+}
+
 /** One number about the issue's project, for a number widget. */
 export async function loadIssueWidgetNumber(
   issueId: string,
@@ -144,32 +176,9 @@ export async function loadIssueWidgetNumber(
   const issue = await visibleIssue(issueId);
   const kind = z.enum(ISSUE_KPI_METRICS).safeParse(metric);
   if (!issue || !kind.success) return null;
-  const now = Date.now();
-  const open = { closedAt: null };
-  const where = {
-    open: () => open,
-    // Statuses are shared rows linked to workspaces: only this one's.
-    started: async () => {
-      const statuses = await db.status.findMany({
-        where: {
-          category: "started",
-          workspaces: { some: { workspaceId: issue.project.workspaceId } },
-        },
-        select: { id: true },
-      });
-      return { ...open, status: { in: statuses.map(({ id }) => id) } };
-    },
-    // Due dates carry only their day: overdue from the day after.
-    overdue: () => ({
-      ...open,
-      dueDate: { lt: new Date(now - (now % DAY)) },
-    }),
-    unassigned: () => ({ ...open, assigneeId: null }),
-    closedWeek: () => ({ closedAt: { gte: new Date(now - 7 * DAY) } }),
-  }[kind.data];
   return db.issue.count({
     where: {
-      ...(await where()),
+      ...(await metricWhere(kind.data, issue.project.workspaceId)),
       projectId: issue.projectId,
       archivedAt: null,
     },
