@@ -138,3 +138,33 @@ it("shares all that is chosen, the most alike first, done ones on request", asyn
   await loadIssueWidgetList("i1", { sources: ["project", "type"] });
   expect(queries[0].where).toMatchObject({ AND: [] });
 });
+
+it("counts each number by its own rule, always within the project", async () => {
+  const where = async (metric: string) => {
+    queries.length = 0;
+    await loadIssueWidgetNumber("i1", metric as "open");
+    return queries[0].where;
+  };
+  const base = { projectId: "p1", archivedAt: null };
+
+  expect(await where("open")).toEqual({ ...base, closedAt: null });
+  expect(await where("unassigned")).toEqual({
+    ...base,
+    closedAt: null,
+    assigneeId: null,
+  });
+
+  const overdue = (await where("overdue")) as {
+    dueDate: { lt: Date };
+    closedAt: null;
+  };
+  expect(overdue.closedAt).toBeNull();
+  // From the start of today (UTC): a due date of today isn't overdue yet.
+  expect(overdue.dueDate.lt.getTime() % 86_400_000).toBe(0);
+  expect(overdue.dueDate.lt.getTime()).toBeLessThanOrEqual(Date.now());
+
+  const week = (await where("closedWeek")) as { closedAt: { gte: Date } };
+  const ago = Date.now() - week.closedAt.gte.getTime();
+  expect(ago).toBeGreaterThanOrEqual(7 * 86_400_000);
+  expect(ago).toBeLessThan(7 * 86_400_000 + 60_000);
+});
