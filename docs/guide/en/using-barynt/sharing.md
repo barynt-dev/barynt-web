@@ -9,7 +9,7 @@ Sometimes the person who needs to see an issue is not in your workspace: a clien
 
 ## A public link
 
-Open the issue, click the **…** menu and choose **Share public link**, then **Create link**. Barynt gives you an address that anyone can open in a browser, **without signing in**.
+Open the issue, click **Share** (the share icon in its topbar) and switch on **Public access** under **Public link**. Barynt gives you an address that anyone can open in a browser, **without signing in**.
 
 ![The share dialog of an issue](../../assets/en/share-modal.webp)
 
@@ -29,16 +29,16 @@ Creating the link needs the permission _Create and revoke the public read link f
 
 ## With a colleague
 
-In the same dialog, choose **Share with a workspace member**, pick the person and add an optional message. They get an **Issue shared** notification in their inbox (and by email, if they have turned that on). It is a gentle way of saying "please have a look at this", without assigning it.
+In the same panel, choose **Share with people…**, pick the person and add an optional message. They get an **Issue shared** notification in their inbox (and by email, if they have turned that on). It is a gentle way of saying "please have a look at this", without assigning it.
 
 ## By email
 
-Choose **Share by email**, type an address and send. The recipient gets an email with the link to the issue's public page. If the issue has no public link yet, Barynt creates one for this. So everything above about the public link applies here too. This needs a mail server, see [Email](../administration/email.md).
+Choose **Email** among the channels below the public link, type an address and send. The recipient gets an email with the link to the issue's public page. If the issue has no public link yet, Barynt creates one for this. So everything above about the public link applies here too. This needs a mail server, see [Email](../administration/email.md).
 
 ## Which one to use
 
 | You want to… | Use |
 | --- | --- |
 | Show an issue to someone outside, once | **Public link**, then turn it off |
-| Get a teammate's attention without assigning | **Share with a workspace member** |
+| Get a teammate's attention without assigning | **Share with people** |
 | Let an external person take part over time | [Invite them to the project as a guest](../administration/members.md) |

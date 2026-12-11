@@ -31,6 +31,18 @@ page, the window size and, if needed, the clicks before the picture is taken.
 The sign-in page with company logins (`login-sso`) is recorded by starting the
 app with `AUTH_GITHUB_*` / `AUTH_GOOGLE_*` set and running `capture.mjs login`.
 
+Run it against a copy of the database, never one you work in: every shot
+empties it and loads the snapshot again. `demo.sql` also creates the
+workspace's custom fields, so the issue page shows them.
+
+Pictures are taken with normal motion and the animations paused for the
+shot. Reduced motion would change what is shown: while customizing an issue
+the widgets get a dashed outline instead of their wobble.
+
+The public share page (`share-public`) is opened with the locale in the path,
+because the bare `/share/…` link redirects to the app's configured address
+(`AUTH_URL`), which may be another server.
+
 Only demo data ever ends up in a picture. Look at the result before you commit.
 
 The gallery of the repository README is cut from these pictures by `readme-images.mjs` (to `docs/readme/`).
