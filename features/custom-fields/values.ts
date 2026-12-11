@@ -71,6 +71,8 @@ interface ResolvedField {
   numberDecimals?: number | null;
   linkHttpsOnly?: boolean;
   linkHosts?: string[];
+  /** When the definition last changed — guards the write of new choices. */
+  updated?: Date;
 }
 
 /** What a client sends to add a choice while filling a field in. */
@@ -232,6 +234,11 @@ export async function resolveFieldValues(
  * decides whether each *value* is acceptable. Everything is checked before
  * anything is written, so a batch with one bad value changes nothing.
  * Unchanged values are neither written nor logged.
+ *
+ * A choice added while filling in rewrites the field's whole list of
+ * choices. Should someone else change that list between our read and our
+ * write (another person adding a choice at the same moment), the write is
+ * rolled back and done again on the fresh list, instead of dropping theirs.
  */
 export async function writeIssueFieldValues(
   issue: FieldWriteIssue,
@@ -239,7 +246,26 @@ export async function writeIssueFieldValues(
   actorId: string,
 ): Promise<void> {
   if (Object.keys(values).length === 0) return;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await writeOnce(issue, values, actorId);
+    } catch (error) {
+      if (!(error instanceof OptionsChangedError) || attempt >= WRITE_ATTEMPTS)
+        throw error instanceof OptionsChangedError ? error.cause : error;
+    }
+  }
+}
 
+const WRITE_ATTEMPTS = 3;
+
+/** The field's choices changed since they were read (see above). */
+class OptionsChangedError extends Error {}
+
+async function writeOnce(
+  issue: FieldWriteIssue,
+  values: Record<string, unknown>,
+  actorId: string,
+): Promise<void> {
   const {
     fields: byId,
     next,
@@ -291,39 +317,53 @@ export async function writeIssueFieldValues(
   );
 
   // A choice added while filling in becomes a choice of the field, stored in
-  // the same transaction as the value that uses it.
+  // the same transaction as the value that uses it. The existing choices
+  // keep everything they carry — icon and image included. The write only
+  // goes through while the field is as it was read (`updated`).
   const optionWrites = [...newOptions.entries()].map(([fieldId, added]) => {
     const field = byId.get(fieldId);
     const all = [...toOptions(field?.options), ...added].map((o) => ({
       id: o.id,
       label: o.label,
       color: o.color,
+      icon: o.icon ?? null,
+      image: o.image ?? null,
     }));
     return db.customField.update({
-      where: { id: fieldId },
+      where: { id: fieldId, updated: field?.updated },
       data: { options: all },
     });
   });
 
-  await db.$transaction([
-    ...optionWrites,
-    ...changed.map(([fieldId, { value, title }]) =>
-      value === null
-        ? db.issueFieldValue.deleteMany({
-            where: { issueId: issue.id, fieldId },
-          })
-        : db.issueFieldValue.upsert({
-            where: { issueId_fieldId: { issueId: issue.id, fieldId } },
-            create: {
-              issueId: issue.id,
-              fieldId,
-              value: value as Prisma.InputJsonValue,
-              title,
-            },
-            update: { value: value as Prisma.InputJsonValue, title },
-          }),
-    ),
-  ]);
+  try {
+    await db.$transaction([
+      ...optionWrites,
+      ...changed.map(([fieldId, { value, title }]) =>
+        value === null
+          ? db.issueFieldValue.deleteMany({
+              where: { issueId: issue.id, fieldId },
+            })
+          : db.issueFieldValue.upsert({
+              where: { issueId_fieldId: { issueId: issue.id, fieldId } },
+              create: {
+                issueId: issue.id,
+                fieldId,
+                value: value as Prisma.InputJsonValue,
+                title,
+              },
+              update: { value: value as Prisma.InputJsonValue, title },
+            }),
+      ),
+    ]);
+  } catch (error) {
+    // `update` finds no row: the field changed in the meantime.
+    if (
+      optionWrites.length > 0 &&
+      (error as { code?: unknown } | null)?.code === "P2025"
+    )
+      throw new OptionsChangedError("options changed", { cause: error });
+    throw error;
+  }
 
   for (const [fieldId, added] of newOptions) {
     const field = byId.get(fieldId);
