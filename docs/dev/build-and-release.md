@@ -25,6 +25,12 @@ Things that are easy to break:
   `outputFileTracingIncludes`, along with `releases/**` (the in-app release notes). Without those
   entries the server builds fine and **crashes on its first request**. If you add a file the app reads
   at runtime that is not a static import, it needs an entry there too.
+- **A runtime path must not make Turbopack trace the whole project.** A `readFile`/`readdir` on a
+  path Turbopack can't work out (one built from `process.cwd()` and a parameter, as in
+  `lib/releases`) makes it warn "Dynamic filesystem access causes tracing of the whole project" and
+  copy every source file, test and doc into the standalone output. Mark the root with
+  `path.join(/* turbopackIgnore: true */ process.cwd(), …)` and list the folder in
+  `outputFileTracingIncludes` instead. `next build` should finish without that warning.
 - **The `prisma` CLI is not in the app's `node_modules`.** It drags in about 200 MB of engines and
   Studio that the running app never needs. The app talks to Postgres through `@prisma/client` and the
   `pg` adapter. Keep the versions in `docker/migrate/package.json` in step with the root

@@ -12,9 +12,16 @@ import { toAppMarkdown } from "./markdown";
  * (`.github/workflows/release.yml`) and shown again in the app's window
  * (`features/releases`). `releases/` travels with the build
  * (`outputFileTracingIncludes`, `next.config.ts`).
+ *
+ * `turbopackIgnore`: the folder is only known at runtime, so Turbopack would
+ * otherwise trace the whole project for these reads and ship every source
+ * file, test and doc with the server. What is needed is listed above.
  */
 
-export const RELEASES_DIR = path.join(process.cwd(), "releases");
+export const RELEASES_DIR = path.join(
+  /* turbopackIgnore: true */ process.cwd(),
+  "releases",
+);
 
 /** The one shape a version may have — it ends up in a file name. */
 export const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
