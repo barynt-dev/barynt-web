@@ -34,7 +34,10 @@ Things that are easy to break:
 - **The `prisma` CLI is not in the app's `node_modules`.** It drags in about 200 MB of engines and
   Studio that the running app never needs. The app talks to Postgres through `@prisma/client` and the
   `pg` adapter. Keep the versions in `docker/migrate/package.json` in step with the root
-  `package.json`.
+  `package.json`. That includes the security pins in `overrides`: a pin in the root alone doesn't
+  reach `/opt/migrate`, and the image scan fails on what is left there.
+  `tests/unit/release/migrateDeps.test.ts` checks that every root override for a package in
+  `docker/migrate/bun.lock` is set there too, and that the lockfile resolves it to that version.
 - **Multi-arch by construction.** Every stage is `FROM oven/bun`, a real multi-platform manifest, and
   nothing forces a platform, so `bun install` resolves the right native dependencies (`@next/swc-*`,
   `@img/sharp-*`) per architecture.
