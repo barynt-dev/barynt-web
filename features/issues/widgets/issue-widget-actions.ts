@@ -27,6 +27,7 @@ async function visibleIssue(issueId: string) {
       type: true,
       priority: true,
       status: true,
+      project: { select: { workspaceId: true } },
     },
   });
   if (
@@ -147,9 +148,13 @@ export async function loadIssueWidgetNumber(
   const open = { closedAt: null };
   const where = {
     open: () => open,
+    // Statuses are shared rows linked to workspaces: only this one's.
     started: async () => {
       const statuses = await db.status.findMany({
-        where: { category: "started" },
+        where: {
+          category: "started",
+          workspaces: { some: { workspaceId: issue.project.workspaceId } },
+        },
         select: { id: true },
       });
       return { ...open, status: { in: statuses.map(({ id }) => id) } };

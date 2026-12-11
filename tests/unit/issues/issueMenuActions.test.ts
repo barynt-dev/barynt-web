@@ -16,6 +16,11 @@ const relationCreateMany = mock();
 const watchDeleteMany = mock();
 const watchUpsert = mock();
 const fieldValueDeleteMany = mock();
+const fieldValueFindMany = mock(
+  async (_args: { where: { issueId: string } }): Promise<unknown[]> => [],
+);
+const fieldValueCreateMany = mock();
+const transaction = mock(async (ops: unknown[]) => Promise.all(ops));
 
 mock.module("@/lib/db", () => ({
   db: {
@@ -30,8 +35,12 @@ mock.module("@/lib/db", () => ({
       createMany: relationCreateMany,
     },
     issueWatch: { deleteMany: watchDeleteMany, upsert: watchUpsert },
-    issueFieldValue: { deleteMany: fieldValueDeleteMany },
-    $transaction: mock(async (ops: unknown[]) => Promise.all(ops)),
+    issueFieldValue: {
+      deleteMany: fieldValueDeleteMany,
+      findMany: fieldValueFindMany,
+      createMany: fieldValueCreateMany,
+    },
+    $transaction: transaction,
     project: { update: projectUpdate, findUnique: projectFindUnique },
     label: { findMany: labelFindMany },
     status: { findMany: mock(async () => []), findUnique: mock() },
@@ -102,9 +111,14 @@ beforeEach(() => {
     relationCreateMany,
     watchDeleteMany,
     watchUpsert,
+    fieldValueFindMany,
+    fieldValueCreateMany,
+    transaction,
   ])
     m.mockReset();
   issueFindMany.mockResolvedValue([]);
+  fieldValueFindMany.mockResolvedValue([]);
+  transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
   relationFindMany.mockResolvedValue([]);
   // The context first; the webhook's fresh read finds nothing to send.
   issueFindUnique.mockResolvedValueOnce(issueRow()).mockResolvedValue(null);
@@ -286,6 +300,78 @@ describe("cloneIssue() options", () => {
         issueId: "i-y",
         relatedId: copy.id,
       }),
+    ]);
+  });
+});
+
+describe("cloneIssue() custom field values", () => {
+  beforeEach(() => {
+    projectUpdate.mockResolvedValue({
+      lastIssueKey: 40,
+      workspaceId: "ws1",
+      prefix: "WEB",
+    });
+  });
+
+  it("copies the values, a link's title included, with the issue in one transaction", async () => {
+    fieldValueFindMany.mockResolvedValue([
+      { fieldId: "f-text", value: "ACME", title: null },
+      { fieldId: "f-link", value: "https://a.dev", title: "Docs" },
+      { fieldId: "f-multi", value: ["o_a", "o_b"], title: null },
+    ]);
+
+    await cloneIssue("i1", { title: "Kopie" });
+
+    expect(fieldValueFindMany.mock.calls[0][0]).toMatchObject({
+      where: { issueId: "i1" },
+    });
+    const copyId = issueCreate.mock.calls[0][0].data.id;
+    expect(fieldValueCreateMany.mock.calls[0][0].data).toEqual([
+      { issueId: copyId, fieldId: "f-text", value: "ACME", title: null },
+      {
+        issueId: copyId,
+        fieldId: "f-link",
+        value: "https://a.dev",
+        title: "Docs",
+      },
+      {
+        issueId: copyId,
+        fieldId: "f-multi",
+        value: ["o_a", "o_b"],
+        title: null,
+      },
+    ]);
+    // Issue and values go into the same transaction.
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(transaction.mock.calls[0][0]).toHaveLength(2);
+  });
+
+  it("writes no values when the issue has none", async () => {
+    await cloneIssue("i1", { title: "Kopie" });
+    expect(fieldValueCreateMany).not.toHaveBeenCalled();
+    expect(transaction.mock.calls[0][0]).toHaveLength(1);
+  });
+
+  it("gives each sub-issue copy the values of its own original", async () => {
+    issueFindUnique.mockReset();
+    issueFindUnique
+      .mockResolvedValueOnce(issueRow())
+      .mockResolvedValueOnce(issueRow({ title: "Kind", parentId: "i1" }))
+      .mockResolvedValue(null);
+    issueFindMany.mockResolvedValue([{ id: "i-child" }]);
+    fieldValueFindMany.mockImplementation(
+      async (args: { where: { issueId: string } }) => [
+        { fieldId: "f1", value: `of ${args.where.issueId}`, title: null },
+      ],
+    );
+
+    await cloneIssue("i1", { title: "Kopie", subIssues: true });
+
+    const [copy, child] = issueCreate.mock.calls.map((c) => c[0].data.id);
+    const written = fieldValueCreateMany.mock.calls.map((c) => c[0].data[0]);
+    expect(written).toEqual([
+      { issueId: copy, fieldId: "f1", value: "of i1", title: null },
+      { issueId: child, fieldId: "f1", value: "of i-child", title: null },
     ]);
   });
 });
