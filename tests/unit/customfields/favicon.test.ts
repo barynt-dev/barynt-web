@@ -34,6 +34,8 @@ describe("isPrivateAddress", () => {
       "fec0::1",
       "ff02::1",
       "198.18.0.1",
+      "198.51.100.7", // documentation
+      "203.0.113.9", // documentation
       "256.1.1.1",
     ]) {
       expect(isPrivateAddress(a)).toBe(true);
