@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
+import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { ModalFooter } from "@/components/ui/layout/Modal/components/ModalFooter";
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
@@ -56,6 +57,9 @@ interface Props {
   /** When the widget shows; unset for one that has no such rule (the title, a
    *  divider, a member of a group). */
   presence?: { value: IssueWidgetShow | undefined };
+  /** Whether it is on the issue's public page, as it is now (its switch or
+   *  the field's default); unset for a widget that page can't show. */
+  publicView?: { value: boolean };
   /** The parts that take a colour of their own, besides the accent. */
   colorParts: readonly IssueWidgetColorPart[];
   /** A custom widget's own content, with the kind it is. */
@@ -137,6 +141,7 @@ export function IssueWidgetSettings({
   sizes,
   colorParts,
   presence,
+  publicView,
   backgrounds = true,
   cardAccent,
   plain = false,
@@ -159,6 +164,7 @@ export function IssueWidgetSettings({
   // The modal is rendered outside the issue, so it keeps its own copy.
   const [value, setValue] = useState(initial);
   const [show, setShow] = useState(presence?.value);
+  const [isPublic, setPublic] = useState(publicView?.value ?? false);
 
   const set = (patch: Partial<IssueWidgetSettingsValue>) => {
     setValue((current) => ({ ...current, ...patch }));
@@ -205,6 +211,7 @@ export function IssueWidgetSettings({
     );
   const hasMore =
     !!presence ||
+    !!publicView ||
     !!group ||
     !!tabs ||
     (!!content && issueContentHasMore(content.kind));
@@ -381,6 +388,21 @@ export function IssueWidgetSettings({
                   onChange({ config: { show: next } });
                 }}
               />
+            )}
+            {publicView && (
+              <fieldset className={styles.group}>
+                <legend className={styles.label}>{t("publicView")}</legend>
+                <Switch
+                  checked={isPublic}
+                  // Stored either way: the default differs by field.
+                  onChange={(on) => {
+                    setPublic(on);
+                    onChange({ config: { public: on } });
+                  }}
+                  label={t("publicViewSwitch")}
+                />
+                <p className={styles.noticeHint}>{t("publicViewHint")}</p>
+              </fieldset>
             )}
           </WidgetMoreOptions>
         )}

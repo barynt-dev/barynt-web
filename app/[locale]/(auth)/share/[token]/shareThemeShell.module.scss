@@ -23,6 +23,33 @@
   min-width: 0;
 }
 
+/* The logo for the theme in effect; "system" asks the media query. */
+.brand .logoDark {
+  display: none;
+}
+
+.page[data-theme="dark"] {
+  .brand .logoLight {
+    display: none;
+  }
+
+  .brand .logoDark {
+    display: block;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .page[data-theme="system"] {
+    .brand .logoLight {
+      display: none;
+    }
+
+    .brand .logoDark {
+      display: block;
+    }
+  }
+}
+
 .badge {
   @media (max-width: 560px) {
     display: none;

@@ -13,7 +13,7 @@ Manchmal gehört die Person, die eine Aufgabe sehen muss, nicht zu deinem Worksp
 
 ![Der Teilen-Dialog einer Aufgabe](../../assets/de/share-modal.webp)
 
-Die Person sieht eine aufgeräumte, **schreibgeschützte** Seite mit Titel, Beschreibung, Status, Priorität, Typ, Zuständigkeit, Labels und den Kommentaren der Aufgabe. Sie sieht **keine** Anhänge, keine anderen Aufgaben und nichts sonst von deinem Workspace und kann weder kommentieren noch etwas ändern. Ein Hinweis unten lädt sie ein mitzumachen, falls sie teilnehmen möchte.
+Die Person sieht eine aufgeräumte, **schreibgeschützte** Seite mit Titel, Beschreibung, Zuständigkeit, Status, Typ, Priorität, Details (Projekt, Ersteller, erstellt, aktualisiert) und den Kommentaren der Aufgabe. Welche davon erscheinen und ob Labels, die Planungsfelder oder eigene Felder dazukommen, legt das Projekt pro Widget fest: **Auf der öffentlichen Seite zeigen** unter **Weitere Optionen** in den Einstellungen des Widgets (siehe [Die Seite anordnen](issues.md#die-seite-anordnen)). Das gilt, sobald das Layout als Standard des Projekts oder Workspace gespeichert ist. Sie sieht **keine** Anhänge, keine anderen Aufgaben und nichts sonst von deinem Workspace und kann weder kommentieren noch etwas ändern. Ein Hinweis unten lädt sie ein mitzumachen, falls sie teilnehmen möchte. Sie sieht aus wie die Aufgabenseite in Barynt (Eigenschaften als Kacheln, Beschreibung, Kommentare und die übrigen Widgets als Karten) und folgt dem Design des Systems der Person, hell oder dunkel; Sonne bzw. Mond oben schalten um.
 
 ![Was die Empfängerin sieht](../../assets/de/share-public.webp)
 

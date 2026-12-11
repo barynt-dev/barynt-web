@@ -1,6 +1,6 @@
 /* The card part for the invalid case — same stage as `(auth)/invite/[token]`
-   and `(auth)/join/[token]`, just within the light `ShareThemeShell` instead
-   of the app-wide dark default theme. */
+   and `(auth)/join/[token]`, just within `ShareThemeShell` (the visitor's
+   system theme) instead of the app-wide one. */
 .invalidWrap {
   flex: 1;
   display: flex;
@@ -66,10 +66,11 @@
 
 .banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.75rem;
   padding: 0.875rem 1.125rem;
-  border-radius: var(--radius);
+  border-radius: 1.125rem;
   background: color-mix(in srgb, var(--tertiary-container) 35%, var(--surface));
 }
 
@@ -92,76 +93,244 @@
   font-size: var(--text-xs);
   color: var(--on-surface-variant);
   white-space: nowrap;
-}
 
-/* ── Two-column layout ────────────────────────────────────────────────────── */
-
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 16.25rem;
-  gap: 2.5rem;
-  align-items: start;
-
-  @media (max-width: 860px) {
-    grid-template-columns: 1fr;
+  /* Narrow, under the text instead of squeezing it. */
+  @media (max-width: 560px) {
+    flex-basis: 100%;
+    padding: 0 0 0 2.5rem;
   }
 }
 
-.article {
+/* ── Layout: as on the issue page ────────────────────────────────────────────
+   Title and content on the left, the properties beside them. Narrow, the
+   properties come right after the title, as in the app's stacked view. */
+
+.layout {
+  display: grid;
+  grid-template-areas:
+    "head side"
+    "column side";
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  /* The head keeps its height however long the sidebar beside it grows;
+     the column below takes the rest. */
+  grid-template-rows: auto 1fr;
+  gap: 1.5rem 2.5rem;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-areas:
+      "head"
+      "side"
+      "column";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+}
+
+.head {
+  grid-area: head;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
+.project {
+  font-weight: 550;
+  color: var(--on-surface);
+}
+
+.identifier {
+  font-family: var(--font-mono, monospace);
+  font-size: var(--text-xs);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.625rem, 1.2rem + 1.2vw, 2.125rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--on-background);
+  overflow-wrap: anywhere;
+}
+
+.column {
+  grid-area: column;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  min-width: 0;
+}
+
+.side {
+  grid-area: side;
   display: flex;
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
 }
 
-.breadcrumb {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--outline);
+.muted,
+.empty {
+  color: var(--on-surface-variant);
 }
 
-.title {
+.empty {
   margin: 0;
-  font-size: var(--text-2xl, 1.75rem);
-  font-weight: 700;
-  letter-spacing: -0.0187rem;
-  color: var(--on-background);
+  font-size: var(--text-sm);
+}
+
+/* ── Property tiles: assignee, status, type, priority ─────────────────────── */
+
+.properties {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 1.125rem;
+  background: var(--surface-container-low);
+}
+
+.property {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.875rem;
+  background: var(--surface-container);
+
+  dt {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: 500;
+    color: var(--on-surface);
+  }
+}
+
+/* ── Widget cards ─────────────────────────────────────────────────────────────
+   A tinted tile with the field's icon in front of its name, the content
+   below. In the main column without a ground (the app's "Standard"), beside
+   it as a card. */
+
+.widget {
+  --tone: var(--chart-1);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+
+  &[data-tone="comments"] {
+    --tone: var(--purple);
+  }
+
+  &[data-tone="labels"] {
+    --tone: var(--amber);
+  }
+
+  &[data-tone="planning"] {
+    --tone: var(--blue);
+  }
+
+  &[data-tone="fields"] {
+    --tone: var(--indigo);
+  }
+
+  &[data-tone="details"] {
+    --tone: var(--teal);
+  }
+
+  .side & {
+    gap: 0.875rem;
+    padding: 0.75rem;
+    border-radius: 1.125rem;
+    background: var(--surface-container-low);
+  }
+}
+
+.widgetHead {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+
+  > div {
+    min-width: 0;
+  }
+
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--on-surface);
+  }
+
+  p {
+    font-size: var(--text-xs);
+    color: var(--on-surface-variant);
+  }
+}
+
+.widgetTile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
+  color: var(--tone);
 }
 
 .description {
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--outline-variant);
+  padding-inline-start: 0.25rem;
   color: var(--on-surface);
 }
 
-.comments {
+.labelRow {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--outline-variant);
-}
-
-.commentsTitle {
-  display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 0.375rem;
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: 600;
-  color: var(--on-surface);
 }
 
-.commentsEmpty {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--outline);
-}
+/* ── Comments ─────────────────────────────────────────────────────────────── */
 
 .commentList {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
+  gap: 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -169,22 +338,30 @@
 
 .comment {
   display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.commentBody {
+  flex: 1;
+  display: flex;
   flex-direction: column;
   gap: 0.375rem;
-  padding: 0.75rem 0.875rem;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--tertiary-container) 22%, var(--surface));
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--surface-container-low);
 }
 
 .commentHead {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 0.5rem;
   font-size: var(--text-sm);
 
   time {
-    margin-left: auto;
-    color: var(--outline);
+    font-size: var(--text-xs);
+    color: var(--on-surface-variant);
     white-space: nowrap;
   }
 }
@@ -194,72 +371,40 @@
   color: var(--on-surface);
 }
 
-/* ── Sidebar: metadata ─────────────────────────────────────────────────────── */
+/* ── Details ──────────────────────────────────────────────────────────────── */
 
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  padding: 1rem 1.125rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius);
-  background: var(--surface);
-
-  @media (max-width: 860px) {
-    order: -1;
-  }
-}
-
-.metaGroup {
+.details {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
   margin: 0;
-}
 
-.metaGroup + .metaGroup {
-  padding-top: 1rem;
-  border-top: 1px solid var(--outline-variant);
-}
+  > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
 
-.metaRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
+  dt {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: var(--text-sm);
+    color: var(--on-surface-variant);
+  }
 
-.metaLabel {
-  flex: none;
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--on-surface-variant);
-}
-
-.metaValue {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.375rem;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 550;
-  color: var(--on-surface);
-  text-align: right;
-}
-
-.metaBlockLabel {
-  display: block;
-  margin: 0 0 0.5rem;
-  font-size: var(--text-sm);
-  color: var(--on-surface-variant);
-}
-
-.labelRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 550;
+    color: var(--on-surface);
+    text-align: right;
+  }
 }
 
 /* ── CTA: "Want to join the discussion?" ──────────────────────────────────── */

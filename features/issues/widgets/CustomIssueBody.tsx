@@ -78,6 +78,10 @@ import {
   issueWidgetShown,
 } from "@/features/issues/widgets/model/issue-presence";
 import {
+  canBePublic,
+  isWidgetPublic,
+} from "@/features/issues/widgets/model/issue-public";
+import {
   hasIssueValueColor,
   hasOwnIssueCard,
   isIssueAddedField,
@@ -686,6 +690,11 @@ export function CustomIssueBody({
             field === "title" || isIssueDivider(field) || groupedProperty
               ? undefined
               : { value: entry.config?.show }
+          }
+          publicView={
+            canBePublic(field)
+              ? { value: isWidgetPublic(field, entry.config) }
+              : undefined
           }
           colorParts={issueWidgetColorParts(field)}
           backgrounds={!isIssueDivider(field)}
