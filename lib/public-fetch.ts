@@ -4,7 +4,8 @@ import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 
-// Fetching a page on behalf of a person (a site's icon, a link's title). The
+// Fetching a page on behalf of a person (a site's icon, a link's title, whether
+// an embed may be framed — `lib/net/embed-check.ts`). The
 // browser never talks to the site: this server does, so the site learns
 // neither the person's address nor that they looked at the link. That makes
 // this server an HTTP client for addresses people typed in, hence the
@@ -93,6 +94,8 @@ export function isPrivateAddress(address: string): boolean {
     (a === 192 && b === 168) ||
     (a === 192 && b === 0) ||
     (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && p[2] === 100) || // documentation
+    (a === 203 && b === 0 && p[2] === 113) || // documentation
     a >= 224
   );
 }
