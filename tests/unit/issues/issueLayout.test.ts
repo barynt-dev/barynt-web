@@ -19,6 +19,7 @@ import {
   ISSUE_LAYOUT_TAB_NAME_MAX,
   type IssueLayout,
   type IssueLayoutField,
+  type IssueLayoutFieldEntry,
   type IssueLayoutTab,
   isIssueLayoutFieldVisible,
   isIssueLayoutTab,
@@ -29,6 +30,7 @@ import {
   issueLayoutSchema,
   issueLayoutTabGroups,
   issueLayoutTabs,
+  issuePinnedFields,
   issueShownAccent,
   issueTabGroupColumn,
   issueTabGroupShowsIcons,
@@ -1666,6 +1668,58 @@ describe("a property group on the phone", () => {
         propertyGroups: { g1: { ...group, fold: "open" } },
       }),
     ).toBe(false);
+  });
+});
+
+// BARY-240: the pinned bar showed only type, status, priority and assignee,
+// in their own order, and only the first pinned group.
+describe("issuePinnedFields", () => {
+  const entry = (field: string, group?: string) =>
+    ({
+      field,
+      region: "main",
+      ...(group && { group }),
+    }) as IssueLayoutFieldEntry;
+  const fields = [
+    entry("title"),
+    entry("labels", "a"),
+    entry("status", "a"),
+    entry("description", "a"),
+    entry("dueDate", "b"),
+    entry("priority", "c"),
+    entry("cf:customer", "b"),
+    entry("created", "a"),
+  ];
+  const layout = {
+    propertyGroups: {
+      a: { orientation: "vertical", pin: true },
+      b: { orientation: "vertical", pin: true },
+      c: { orientation: "vertical" },
+    },
+  } as Parameters<typeof issuePinnedFields>[0];
+
+  it("takes every property of every pinned group, in the layout's order", () => {
+    expect(issuePinnedFields(layout, fields)).toEqual({
+      target: "a",
+      fields: ["labels", "status", "dueDate", "cf:customer", "created"],
+    });
+  });
+
+  it("leaves out what doesn't show", () => {
+    expect(
+      issuePinnedFields(layout, fields, (e) => e.field !== "labels")?.fields,
+    ).toEqual(["status", "dueDate", "cf:customer", "created"]);
+  });
+
+  it("starts with the first pinned group that has something to show", () => {
+    expect(issuePinnedFields(layout, fields, (e) => e.group !== "a")).toEqual({
+      target: "b",
+      fields: ["dueDate", "cf:customer"],
+    });
+  });
+
+  it("is nothing without a pinned group", () => {
+    expect(issuePinnedFields({}, fields)).toBeUndefined();
   });
 });
 
