@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { getMyPreferences } from "@/features/account/queries";
+import { projectLandingHref } from "@/features/projects/landing";
 import { viewIconOf } from "@/features/views/icons";
 import { getFavoriteProjects, getNavViews } from "@/features/views/queries";
 import { viewPath } from "@/features/views/url";
@@ -8,7 +9,6 @@ import {
   getWorkspaceProjects,
 } from "@/features/workspaces/queries";
 import styles from "../../../sidebar.module.scss";
-import { projectLandingHref } from "../landing";
 import { type FavoriteItem, FavoritesList } from "./FavoritesList";
 
 /**

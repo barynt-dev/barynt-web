@@ -3,9 +3,11 @@ import { viewPath } from "@/features/views/url";
 import { projectPath } from "@/lib/nav";
 
 /**
- * Where a click on a project's name leads — the person's choice
- * (`projectLanding`). "Start view" opens the project's start view while
- * there is one they can see (V7), the board otherwise.
+ * Where opening a project leads. A start view the person marked for it (V7)
+ * comes first, whatever `projectLanding` says: marking one is the more
+ * specific choice, and it did nothing while the setting stayed on the
+ * board (BARY-239). Otherwise the person's choice; "Start view" without
+ * one is the board.
  */
 export function projectLandingHref(
   workspaceId: string,
@@ -13,8 +15,7 @@ export function projectLandingHref(
   landing: ProjectLanding,
   startViewSlug: string | null,
 ): string {
-  if (landing === "view" && startViewSlug)
-    return viewPath(workspaceId, projectSlug, startViewSlug);
+  if (startViewSlug) return viewPath(workspaceId, projectSlug, startViewSlug);
   const section =
     landing === "list" ? "list" : landing === "dashboard" ? "overview" : "";
   return projectPath(workspaceId, projectSlug, section);

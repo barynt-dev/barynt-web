@@ -52,7 +52,7 @@ The **Views** page in the sidebar lists every view you can see, with filters for
 On every view, the **…** menu offers:
 
 - **Pin to sidebar** and **Add to favorites** (the star): two personal switches that decide what shows up in your sidebar. Nobody else sees them.
-- **Make project start view:** what opens when you click the project's name (once you have chosen _Start view_ under _Personal settings → Navigation_).
+- **Make project start view:** this view opens whenever you open the project, from the sidebar, the project list, an issue's breadcrumb or a shortcut. It takes precedence over what you chose under _Personal settings → Navigation_, and only applies to you.
 - **Edit**, **Duplicate**, **Copy link** and **Delete**.
 
 Under **Customize tabs** you decide which tabs you see in a project and in which order. That is personal, too.

@@ -2352,7 +2352,7 @@
     "groupIssues": "Issues",
     "groupViews": "Views",
     "projectLanding": "Click on a project name",
-    "projectLandingDesc": "What the sidebar opens when you click a project's name. Board, Issues and Dashboard stay reachable below it as entries of their own.",
+    "projectLandingDesc": "What opens when you open a project, for example from its name in the sidebar. If you made a view the project's start view, that view always opens. Board, Issues and Dashboard stay reachable as entries of their own.",
     "landingBoard": "Board",
     "landingList": "Issues",
     "landingDashboard": "Dashboard",
