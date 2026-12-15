@@ -22,7 +22,7 @@ import type {
 } from "@/features/workspaces/types";
 import { Link } from "@/i18n/navigation";
 import { useModal } from "@/lib/context";
-import { projectPath } from "@/lib/nav";
+import { projectStartPath } from "@/lib/nav";
 import { EditProjectModal } from "./components/EditProjectModal";
 import styles from "./workspaceProjects.module.scss";
 
@@ -272,7 +272,10 @@ export function WorkspaceProjects({
   // The row leads into the project — as a link, so keyboard, middle-click,
   // and "open in new tab" all keep working. All tables use the same one.
   const rowOverlay = (row: WorkspaceProjectRow) => (
-    <Link href={projectPath(workspaceId, row.slug, "")} aria-label={row.name} />
+    <Link
+      href={projectStartPath(workspaceId, row.slug)}
+      aria-label={row.name}
+    />
   );
 
   const totalCount = seesAllProjects

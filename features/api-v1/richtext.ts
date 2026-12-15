@@ -31,7 +31,17 @@ import type { PMDoc, PMMark, PMNode } from "@/lib/richtext/types";
  */
 
 const TOKEN =
-  /@([a-z0-9]{1,32})|#([A-Za-z0-9]{1,4}-\d{1,6})|\/\/(\S{1,10})|(L\d+)/g;
+  /@([a-z0-9]{1,32})|#([A-Za-z0-9]{1,4}-\d{1,6})|\/\/(\S{1,10})|(L\d+)|(A\d+)/g;
+
+/**
+ * `![alt](attachment:<id>)` — an attachment of the issue, shown in the text
+ * where it stands, as an image pasted in the app is (BARY-242). The bang is
+ * optional (a PDF reads better as `[name](attachment:<id>)`), and
+ * `?width=<px>` keeps the size the editor's handle gave an image; both are
+ * what `toMarkdown` writes back.
+ */
+const ATTACHMENT_REF =
+  /!?\[([^[\]\n]{0,300})\]\(attachment:([A-Za-z0-9_-]{1,64})(?:\?width=(\d{1,4}))?\)/g;
 
 const LINK_BRACKET = /\[([^[\]]{1,300})\]/g;
 const LINK_SCHEME = /^(?:https?:\/\/|mailto:)/i;
@@ -39,7 +49,7 @@ const LINK_SCHEME = /^(?:https?:\/\/|mailto:)/i;
  *  ones that survived because they landed inside a code span/block or an
  *  existing link, where nothing walks in to resolve them. Matches
  *  `TOKEN`'s own placeholder alternative exactly. */
-const STRAY_PLACEHOLDER = /L\d+/g;
+const STRAY_PLACEHOLDER = /[LA]\d+/g;
 
 interface LinkBracket {
   href: string;
@@ -58,8 +68,60 @@ interface LinkBracket {
  * which would turn a missed placeholder into a hard write failure instead
  * of a cosmetic one).
  */
-function placeholderFor(index: number): string {
-  return `L${index}`;
+function placeholderFor(index: number, kind: "L" | "A" = "L"): string {
+  return `${kind}${index}`;
+}
+
+interface AttachmentRef {
+  id: string;
+  width: number | null;
+  /** As typed — what the placeholder reverts to when the id isn't one of
+   *  the issue's files. */
+  original: string;
+}
+
+/**
+ * Pulls every `![alt](attachment:<id>)` out of the raw Markdown before
+ * `fromMarkdown` sees it, the way `extractLinkBrackets` does: that
+ * converter would keep the unknown `attachment:` scheme as plain text.
+ */
+function extractAttachmentRefs(markdown: string): {
+  text: string;
+  refs: Map<string, AttachmentRef>;
+} {
+  const refs = new Map<string, AttachmentRef>();
+  let index = 0;
+  const text = markdown.replace(
+    ATTACHMENT_REF,
+    (whole, _alt: string, id: string, width: string | undefined) => {
+      const placeholder = placeholderFor(index++, "A");
+      refs.set(placeholder, {
+        id,
+        width: width ? Number(width) : null,
+        original: whole,
+      });
+      return placeholder;
+    },
+  );
+  return { text, refs };
+}
+
+/** The ids among `refs` that are files of `issueId` — only those become
+ *  attachments; a link attachment has nothing to show inline. */
+async function resolveAttachmentIds(
+  refs: Map<string, AttachmentRef>,
+  issueId: string | undefined,
+): Promise<Set<string>> {
+  if (!issueId || refs.size === 0) return new Set();
+  const rows = await db.attachment.findMany({
+    where: {
+      issueId,
+      kind: "file",
+      id: { in: [...new Set([...refs.values()].map((ref) => ref.id))] },
+    },
+    select: { id: true },
+  });
+  return new Set(rows.map((row) => row.id));
 }
 
 /** `label|url` or just `url`. `null` when the URL part isn't a scheme this
@@ -234,12 +296,17 @@ async function resolveTokens(
  *  node with no resolved token comes back untouched (same array, no new
  *  object) — the common case, on every paragraph that isn't the one
  *  someone actually mentioned, linked, dated, or attached a URL to. */
-function splitTextNode(
-  node: PMNode,
-  mentions: Map<string, { id: string; label: string }>,
-  issueLinks: Map<string, string>,
-  links: Map<string, LinkBracket>,
-): PMNode[] {
+interface Resolved {
+  mentions: Map<string, { id: string; label: string }>;
+  issueLinks: Map<string, string>;
+  links: Map<string, LinkBracket>;
+  attachments: Map<string, AttachmentRef>;
+  /** The ids in `attachments` that are files of the issue. */
+  attachmentIds: Set<string>;
+}
+
+function splitTextNode(node: PMNode, resolved: Resolved): PMNode[] {
+  const { mentions, issueLinks, links, attachments, attachmentIds } = resolved;
   const value = node.text ?? "";
   const marks = node.marks;
   const out: PMNode[] = [];
@@ -251,12 +318,17 @@ function splitTextNode(
     const ref = match[2]?.toUpperCase();
     const dateCandidate = match[3];
     const placeholder = match[4];
+    const attachmentPlaceholder = match[5];
 
     const mention = handle ? mentions.get(handle) : undefined;
     const issueId = ref ? issueLinks.get(ref) : undefined;
     const date = dateCandidate ? resolveDate(dateCandidate) : null;
     const link = placeholder ? links.get(placeholder) : undefined;
-    if (!mention && !issueId && !date && !link) continue;
+    const found = attachmentPlaceholder
+      ? attachments.get(attachmentPlaceholder)
+      : undefined;
+    const attachment = found && attachmentIds.has(found.id) ? found : undefined;
+    if (!mention && !issueId && !date && !link && !attachment) continue;
 
     matched = true;
     if (match.index > last) {
@@ -267,16 +339,23 @@ function splitTextNode(
       });
     }
     out.push(
-      mention
-        ? { type: "mention", attrs: { id: mention.id, label: mention.label } }
-        : issueId
-          ? { type: "issueLink", attrs: { id: issueId, identifier: ref } }
-          : date
-            ? { type: "dateChip", attrs: { date } }
-            : {
-                type: "linkChip",
-                attrs: { href: link?.href, label: link?.label },
-              },
+      attachment
+        ? // Like `stripAttachmentAttrs` stores it: the id and the width,
+          // never a URL — `withResolvedAttachments` fills that in on read.
+          {
+            type: "attachment",
+            attrs: { id: attachment.id, width: attachment.width },
+          }
+        : mention
+          ? { type: "mention", attrs: { id: mention.id, label: mention.label } }
+          : issueId
+            ? { type: "issueLink", attrs: { id: issueId, identifier: ref } }
+            : date
+              ? { type: "dateChip", attrs: { date } }
+              : {
+                  type: "linkChip",
+                  attrs: { href: link?.href, label: link?.label },
+                },
     );
     last = match.index + match[0].length;
   }
@@ -294,22 +373,15 @@ function splitTextNode(
 
 function rewrite(
   nodes: PMNode[] | undefined,
-  mentions: Map<string, { id: string; label: string }>,
-  issueLinks: Map<string, string>,
-  links: Map<string, LinkBracket>,
+  resolved: Resolved,
 ): PMNode[] | undefined {
   return nodes?.flatMap((node) => {
     if (node.type === "codeBlock") return [node];
     if (node.type === "text" && !hasSkippedMark(node.marks)) {
-      return splitTextNode(node, mentions, issueLinks, links);
+      return splitTextNode(node, resolved);
     }
     if (node.content) {
-      return [
-        {
-          ...node,
-          content: rewrite(node.content, mentions, issueLinks, links),
-        },
-      ];
+      return [{ ...node, content: rewrite(node.content, resolved) }];
     }
     return [node];
   });
@@ -324,7 +396,7 @@ function rewrite(
  *  into a chip). */
 function revertStrayPlaceholders(
   nodes: PMNode[] | undefined,
-  links: Map<string, LinkBracket>,
+  links: Map<string, { original: string }>,
 ): PMNode[] | undefined {
   if (links.size === 0) return nodes;
   return nodes?.map((node) => {
@@ -353,24 +425,43 @@ function revertStrayPlaceholders(
 export async function richTextFromApiMarkdown(
   markdown: string,
   workspaceId: string,
+  options: {
+    /** The issue whose files `![alt](attachment:<id>)` may show, in its
+     *  description or a comment (`withIssueAttachments`); without it such a
+     *  reference stays text. */
+    attachmentsOf?: string;
+  } = {},
 ): Promise<PMDoc> {
-  const { text, links } = extractLinkBrackets(markdown);
+  const withRefs = extractAttachmentRefs(markdown);
+  const { text, links } = extractLinkBrackets(withRefs.text);
+  const attachments = withRefs.refs;
   const doc = fromMarkdown(text);
 
   const { handles, refs, hasAny } = collectTokens(doc.content);
-  if (!hasAny && links.size === 0) return doc;
+  if (!hasAny && links.size === 0 && attachments.size === 0) return doc;
 
-  const { mentions, issueLinks } = await resolveTokens(
-    workspaceId,
-    handles,
-    refs,
-  );
+  const [{ mentions, issueLinks }, attachmentIds] = await Promise.all([
+    resolveTokens(workspaceId, handles, refs),
+    resolveAttachmentIds(attachments, options.attachmentsOf),
+  ]);
 
+  // A link bracket can't sit inside an attachment's alt text (its `[...]`
+  // is part of the reference), so the two placeholder kinds never nest.
+  const placeholders = new Map<string, { original: string }>([
+    ...links,
+    ...attachments,
+  ]);
   return {
     ...doc,
     content: revertStrayPlaceholders(
-      rewrite(doc.content, mentions, issueLinks, links),
-      links,
+      rewrite(doc.content, {
+        mentions,
+        issueLinks,
+        links,
+        attachments,
+        attachmentIds,
+      }),
+      placeholders,
     ),
   };
 }

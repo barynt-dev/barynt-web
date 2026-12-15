@@ -52,7 +52,7 @@ Auf Workspace-Ebene zeigen **Board** und **Aufgaben** in der Seitenleiste die Au
 
 ## Zwischen Projekten wechseln
 
-- Klicke das Projekt in der Seitenleiste an. Was dieser Klick öffnet (Board, Liste, Dashboard oder deine eigene Startansicht), bestimmst du unter _Persönliche Einstellungen → Navigation_.
+- Klicke das Projekt in der Seitenleiste oder in der Projektliste an. Hast du eine seiner Views zur Start-View gemacht, öffnet sich diese, sonst Board, Liste oder Dashboard, wie unter _Persönliche Einstellungen → Navigation_ eingestellt.
 - Mit `[` und `]` springst du zum vorigen oder nächsten Projekt und bleibst in derselben Ansicht.
 - Mit `⌘1` bis `⌘9` (`Strg+1` bis `Strg+9`) springst du zum ersten bis neunten Projekt der Seitenleiste.
 

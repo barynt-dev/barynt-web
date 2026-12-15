@@ -134,6 +134,7 @@ console.log(issue.ref); // "WEB-42"
 - **Datumsangaben** sind ISO 8601 in UTC, zum Beispiel `2026-03-04T15:40:00.000Z`. Ein Fälligkeitsdatum schickst du als ISO-8601-Datum wie `2026-03-10`.
 - **Ändern:** `PATCH` nimmt nur die Felder, die sich ändern sollen. Alles, was du weglässt, bleibt, wie es ist.
 - **Beschreibungen und Kommentare** schreibst du in **Markdown**. Barynt wandelt sie auf dem Server um und kennt dieselben Kürzel wie der Editor: `@handle` erwähnt ein Workspace-Mitglied (und benachrichtigt es), `#WEB-12` verlinkt ein anderes Issue, `//2026-08-14` wird zum Datum, `[Text|https://…]` zum Link. Beim Lesen bekommst du das Markdown zurück.
+- **Bilder in Beschreibung und Kommentaren:** Lade die Datei zuerst als Anhang hoch. Die Antwort enthält `markdown`, etwa `![screenshot.png](attachment:att_3f9c1d)`. Setzt du das in die `description` des Issues oder in den `body` eines Kommentars, erscheint das Bild dort wie ein in der App eingefügtes. Das geht nur mit Dateien des Issues selbst. Beim Lesen bekommst du die Bilder in derselben Form zurück, schickst du den Text zurück, bleiben sie erhalten.
 
 ### Listen, Seiten und Felder
 

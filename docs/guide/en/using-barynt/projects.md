@@ -52,7 +52,7 @@ At the workspace level, **Board** and **Issues** in the sidebar show the issues 
 
 ## Moving between projects
 
-- Click the project in the sidebar. What that click opens (board, list, dashboard or your own start view) is your choice under _Personal settings → Navigation_.
+- Click the project in the sidebar or in the project list. If you made one of its views the start view, that view opens; otherwise the board, list or dashboard, as chosen under _Personal settings → Navigation_.
 - Press `[` and `]` to go to the previous or next project, staying on the same view.
 - Press `⌘1` to `⌘9` (`Ctrl+1` to `Ctrl+9`) to jump to the first to ninth project in the sidebar.
 

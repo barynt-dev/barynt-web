@@ -171,9 +171,12 @@ export async function resolveIssueAttachments(
 
 /**
  * Connects attachments to the issue: builds the lookup table for
- * `withResolvedAttachments` and enriches the description with it. Runs
+ * `withResolvedAttachments` and enriches the description and every
+ * comment with it — a comment's images are files of the same issue. Runs
  * after `mapIssue`, because it needs its `description` (already
- * `toDoc`-validated).
+ * `toDoc`-validated). A comment written before its attachments were
+ * stored by id only still carries an old, expired URL; resolving by id
+ * replaces it with a fresh one.
  */
 export function withIssueAttachments(
   issue: Issue,
@@ -193,6 +196,10 @@ export function withIssueAttachments(
   return {
     ...issue,
     description: withResolvedAttachments(issue.description, byId),
+    comments: issue.comments.map((comment) => ({
+      ...comment,
+      body: withResolvedAttachments(comment.body, byId),
+    })),
     attachments,
   };
 }

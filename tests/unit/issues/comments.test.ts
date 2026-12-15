@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
+import type { PMDoc } from "@/lib/richtext/types";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -224,6 +225,53 @@ describe("updateComment() — Editing", () => {
         updated: expect.any(Date),
       }),
     });
+  });
+
+  // BARY-242: the editor's image carries a presigned URL that expires
+  // after an hour — only the id and the width may be stored.
+  it("stores an image by id only, on create and on edit", async () => {
+    const doc: PMDoc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "attachment",
+              attrs: {
+                id: "att-1",
+                url: "https://files.example.com/x?X-Amz-Signature=…",
+                name: "shot.png",
+                mimeType: "image/png",
+                size: 3,
+                width: 240,
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const stored = [
+      {
+        type: "paragraph",
+        content: [{ type: "attachment", attrs: { id: "att-1", width: 240 } }],
+      },
+    ];
+
+    await addComment(ISSUE_ID, doc, ACTOR);
+    expect(mockCommentCreate.mock.calls[0][0].data.body.content).toEqual(
+      stored,
+    );
+
+    mockCommentFindUnique.mockResolvedValue({
+      authorId: ACTOR,
+      issueId: ISSUE_ID,
+      issue: { projectId: "p1", project: { workspaceId: "w1" } },
+    });
+    await updateComment("c1", doc);
+    expect(mockCommentUpdate.mock.calls[0][0].data.body.content).toEqual(
+      stored,
+    );
   });
 
   it("rejects when the comment doesn't exist", async () => {

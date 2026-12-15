@@ -8,6 +8,8 @@
    drift apart. This file only holds the shell: border, spacing, cursor. */
 
 .editor {
+  /* Never wider than its column, whatever the text inside (BARY-241). */
+  min-width: 0;
   /* A surrounding may colour the frame (`--editor-border`/`-focus`). */
   border: 1px solid var(--editor-border, var(--outline-variant));
   border-radius: var(--radius-lg);
@@ -167,6 +169,14 @@
   padding: 0.75rem 0.875rem;
   outline: none;
   min-height: 6rem;
+
+  /* Tiptap's own stylesheet sets `word-wrap: break-word` on the surface,
+     which breaks a long word but still lets it widen the editor; the
+     display's `anywhere` (`.richText`) wins here with the higher
+     specificity below (BARY-241). */
+  &:global(.ProseMirror) {
+    overflow-wrap: anywhere;
+  }
 
   /* ProseMirror sets this while dragging a selection over whole nodes. */
   :global(.ProseMirror-selectednode) {

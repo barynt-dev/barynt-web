@@ -395,6 +395,9 @@ export async function mapApiIssue(
     project: { id: row.project.id, name: row.project.name },
     description: toMarkdown(row.description, {
       mentionHandle: (id) => handles.get(id),
+      // Inline images as `![](attachment:<id>)`, what `update_issue`
+      // takes back; their files are under `attachments` (BARY-242).
+      attachmentRefs: true,
     }),
     created: row.created,
     updated: row.updated,
@@ -667,7 +670,11 @@ function mapApiComment(
     issueId: row.issueId,
     author: mapUserRef(row.author),
     parentId: row.parentId,
-    body: toMarkdown(row.body, { mentionHandle: (id) => handles.get(id) }),
+    body: toMarkdown(row.body, {
+      mentionHandle: (id) => handles.get(id),
+      // Images as `![](attachment:<id>)`, as in a description (BARY-242).
+      attachmentRefs: true,
+    }),
     created: row.created,
     updated: row.updated,
     source: row.source,
@@ -729,6 +736,10 @@ export interface ApiAttachment {
   mimeType: string | null;
   /** Bytes. Only for files. */
   size: number | null;
+  /** A file as `![name](attachment:<id>)`: put into an issue's
+   *  `description`, it shows there inline, as an image pasted in the app
+   *  does (BARY-242). `null` for a link. */
+  markdown: string | null;
   author: ApiUserRef;
   created: Date;
 }
@@ -765,6 +776,9 @@ export async function mapApiAttachment(
       isFile && url ? new Date(Date.now() + GET_EXPIRES_IN * 1000) : null,
     mimeType: row.mimeType,
     size: row.size,
+    markdown: isFile
+      ? `![${row.name.replace(/[[\]\n]/g, "")}](attachment:${row.id})`
+      : null,
     author: mapUserRef(row.author),
     created: row.created,
   };

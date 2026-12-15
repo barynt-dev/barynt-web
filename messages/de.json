@@ -2352,7 +2352,7 @@
     "groupIssues": "Issues",
     "groupViews": "Ansichten",
     "projectLanding": "Klick auf einen Projektnamen",
-    "projectLandingDesc": "Was die Seitenleiste öffnet, wenn du auf den Namen eines Projekts klickst. Board, Issues und Dashboard bleiben darunter jeweils als eigener Eintrag erreichbar.",
+    "projectLandingDesc": "Was sich öffnet, wenn du ein Projekt öffnest, etwa über seinen Namen in der Seitenleiste. Hast du für das Projekt eine Start-View festgelegt, öffnet sich immer diese. Board, Issues und Dashboard bleiben jeweils als eigener Eintrag erreichbar.",
     "landingBoard": "Board",
     "landingList": "Issues",
     "landingDashboard": "Dashboard",

@@ -145,8 +145,8 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         name: "update_issue",
         scope: "issues:write",
         desc: {
-          en: "Update an issue's title, description, status, priority, assignee, labels, or type. The description supports the same @mention/#issue-link/date/link-chip syntax as create_issue.",
-          de: "Ändert Titel, Beschreibung, Status, Priorität, Zuständigen, Labels oder Typ eines Issues. Die Beschreibung kennt dieselbe Syntax für Erwähnung, Issue-Link, Datum und Link-Chip wie create_issue.",
+          en: "Update an issue's title, description, status, priority, assignee, labels, or type. The description supports the same @mention/#issue-link/date/link-chip syntax as create_issue, and `![alt](attachment:<id>)` shows one of the issue's files inline.",
+          de: "Ändert Titel, Beschreibung, Status, Priorität, Zuständigen, Labels oder Typ eines Issues. Die Beschreibung kennt dieselbe Syntax für Erwähnung, Issue-Link, Datum und Link-Chip wie create_issue, und `![alt](attachment:<id>)` zeigt eine Datei des Issues direkt im Text.",
         },
       },
       {
@@ -211,8 +211,8 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         name: "create_comment",
         scope: "comments:write",
         desc: {
-          en: "Post a comment on an issue, optionally as a reply. Supports @mention/#issue-link/date/link-chip syntax — see create_issue.",
-          de: "Schreibt einen Kommentar zu einem Issue, wahlweise als Antwort. Kennt dieselbe Syntax für Erwähnung, Issue-Link, Datum und Link-Chip — siehe create_issue.",
+          en: "Post a comment on an issue, optionally as a reply. Supports @mention/#issue-link/date/link-chip syntax — see create_issue — and `![alt](attachment:<id>)` for one of the issue's files inline.",
+          de: "Schreibt einen Kommentar zu einem Issue, wahlweise als Antwort. Kennt dieselbe Syntax für Erwähnung, Issue-Link, Datum und Link-Chip — siehe create_issue — und `![alt](attachment:<id>)` für eine Datei des Issues im Text.",
         },
       },
       {
@@ -256,8 +256,8 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         name: "add_attachment",
         scope: "issues:write",
         desc: {
-          en: "Attach a link (`url`) or a file — inline as base64 (`content`, up to 10 MB) or uploaded beforehand (`key`).",
-          de: "Hängt einen Link (`url`) oder eine Datei an — direkt als Base64 (`content`, bis 10 MB) oder vorher hochgeladen (`key`).",
+          en: "Attach a link (`url`) or a file — inline as base64 (`content`, up to 10 MB) or uploaded beforehand (`key`). A file comes back with `markdown` (`![name](attachment:<id>)`) to place it in the description with update_issue.",
+          de: "Hängt einen Link (`url`) oder eine Datei an — direkt als Base64 (`content`, bis 10 MB) oder vorher hochgeladen (`key`). Eine Datei kommt mit `markdown` (`![name](attachment:<id>)`) zurück, um sie mit update_issue in die Beschreibung zu setzen.",
         },
       },
       {

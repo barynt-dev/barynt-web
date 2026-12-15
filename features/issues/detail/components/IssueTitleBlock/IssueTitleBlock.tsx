@@ -9,7 +9,7 @@ import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { IssueWidgetConfig } from "@/features/issues/widgets/model/issue-widgets";
 import { Link } from "@/i18n/navigation";
-import { projectPath } from "@/lib/nav";
+import { projectStartPath } from "@/lib/nav";
 import { isClosedCategory } from "@/lib/status-category";
 import type { IssueDetail } from "@/types";
 import styles from "./issueTitleBlock.module.scss";
@@ -57,7 +57,7 @@ function Path({ issue, data }: Pick<Props, "issue" | "data">) {
           <li>
             <Link
               className={styles.crumb}
-              href={projectPath(data.workspaceId, own.slug, "")}
+              href={projectStartPath(data.workspaceId, own.slug)}
             >
               <Avatar
                 avatar={{

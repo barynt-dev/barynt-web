@@ -13,7 +13,7 @@ import { useTableSort } from "@/components/ui/layout/Table/useTableSort";
 import { NewProjectButton } from "@/features/projects/components/NewProjectButton/NewProjectButton";
 import type { ProjectOverviewRow } from "@/features/projects/queries";
 import { Link } from "@/i18n/navigation";
-import { projectPath } from "@/lib/nav";
+import { projectStartPath } from "@/lib/nav";
 import { fullName } from "@/lib/utils/string";
 import styles from "./projectOverview.module.scss";
 
@@ -160,7 +160,7 @@ export function ProjectOverview({
           // middle-click, and "open in new tab" all keep working.
           rowOverlay={(row) => (
             <Link
-              href={projectPath(workspaceId, row.slug, "")}
+              href={projectStartPath(workspaceId, row.slug)}
               aria-label={row.name}
             />
           )}

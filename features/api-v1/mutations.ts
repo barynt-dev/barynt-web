@@ -498,6 +498,8 @@ export async function updateIssueForUser(
           await richTextFromApiMarkdown(
             patch.description,
             issue.project.workspaceId,
+            // `![alt](attachment:<id>)` may show this issue's files (BARY-242).
+            { attachmentsOf: issueId },
           ),
         )
       : null;
@@ -1026,7 +1028,12 @@ export async function createCommentForUser(
     if (!parent || parent.issueId !== issueId) return fail(422);
   }
 
-  const doc = await richTextFromApiMarkdown(body, issue.project.workspaceId);
+  // `![alt](attachment:<id>)` may show this issue's files (BARY-242).
+  const doc = stripAttachmentAttrs(
+    await richTextFromApiMarkdown(body, issue.project.workspaceId, {
+      attachmentsOf: issueId,
+    }),
+  );
   const row = await db.comment.create({
     data: {
       id: uid("c"),
@@ -1078,6 +1085,7 @@ export async function updateCommentForUser(
     where: { id: commentId },
     select: {
       authorId: true,
+      issueId: true,
       issue: {
         select: { projectId: true, project: { select: { workspaceId: true } } },
       },
@@ -1099,9 +1107,10 @@ export async function updateCommentForUser(
   // (`features/issues/data/actions.ts`) doesn't send one on edit either
   // (only `addComment` does), so an edited comment stays consistent
   // between the two surfaces. The chips still resolve, just quietly.
-  const doc = await richTextFromApiMarkdown(
-    body,
-    comment.issue.project.workspaceId,
+  const doc = stripAttachmentAttrs(
+    await richTextFromApiMarkdown(body, comment.issue.project.workspaceId, {
+      attachmentsOf: comment.issueId,
+    }),
   );
   await db.comment.update({
     where: { id: commentId },

@@ -37,7 +37,7 @@ Wohin Klicks führen, wo du startest und wie sich Aufgaben öffnen.
 
 | Einstellung | Was sie bestimmt |
 | --- | --- |
-| **Klick auf einen Projektnamen** | Ob die Seitenleiste das _Board_, die Liste (_Issues_), das _Dashboard_ oder deine eigene _Start-View_ öffnet. |
+| **Klick auf einen Projektnamen** | Ob sich beim Öffnen eines Projekts das _Board_, die Liste (_Issues_) oder das _Dashboard_ zeigt. Ein Projekt mit Start-View öffnet immer diese. |
 | **Startseite nach der Anmeldung** | Wo du landest: der _Workspace_ (die Übersicht), _Meine Issues_, die _Inbox_, das _Dashboard_ oder eine View deiner Wahl. |
 | **Reihenfolge der Projekte** | Alphabetisch oder neueste zuerst. |
 | **Seitenleiste eingeklappt starten** | Nur Symbole, bis du sie ausklappst. |

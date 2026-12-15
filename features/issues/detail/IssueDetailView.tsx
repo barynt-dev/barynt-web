@@ -14,7 +14,7 @@ import {
 } from "@/features/issues/navigation/issue-switcher";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import { useHasOpenModal } from "@/lib/context";
-import { projectPath } from "@/lib/nav";
+import { projectStartPath } from "@/lib/nav";
 import type { PMDoc } from "@/lib/richtext/types";
 import { dispatchShortcut, useShortcut } from "@/lib/shortcuts/useShortcut";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
@@ -351,7 +351,7 @@ export function IssueDetailView({
           project
             ? {
                 ...project,
-                href: projectPath(data.workspaceId, project.slug, ""),
+                href: projectStartPath(data.workspaceId, project.slug),
               }
             : undefined
         }

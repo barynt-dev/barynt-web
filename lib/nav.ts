@@ -749,6 +749,15 @@ export function projectPath(
   return section ? `${base}/${section}` : base;
 }
 
+/**
+ * Where "open the project" leads — a page that sends on to the person's own
+ * landing (`…/start`, the project's start view first, BARY-239). Links that
+ * mean the board itself keep `projectPath(…, "")`.
+ */
+export function projectStartPath(workspaceId: string, slug: string): string {
+  return projectPath(workspaceId, slug, "start");
+}
+
 /** An issue's full page — `/<workspaceId>/issue/<ref>`, lowercased like
  *  everywhere else a short code sits in the address. */
 export function issuePath(workspaceId: string, ref: string): string {

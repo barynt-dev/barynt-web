@@ -783,7 +783,7 @@ export function registerBaryntTools(server: McpServer): void {
           .string()
           .optional()
           .describe(
-            "Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label|https://...]` (or bare `[https://...]`) becomes a link chip. All resolved server-side; unresolved ones are left as plain text.",
+            "Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label|https://...]` (or bare `[https://...]`) becomes a link chip; `![alt](attachment:<id>)` shows one of this issue's files inline (an attachment's `markdown`, from add_attachment). All resolved server-side; unresolved ones are left as plain text.",
           ),
         status: z
           .string()
@@ -912,7 +912,7 @@ export function registerBaryntTools(server: McpServer): void {
         body: z
           .string()
           .describe(
-            "Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label|https://...]` (or bare `[https://...]`) becomes a link chip. All resolved server-side; unresolved ones are left as plain text.",
+            "Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label|https://...]` (or bare `[https://...]`) becomes a link chip; `![alt](attachment:<id>)` shows one of the issue's files inline (an attachment's `markdown`, from add_attachment). All resolved server-side; unresolved ones are left as plain text.",
           ),
         parentId: z
           .string()
@@ -939,7 +939,7 @@ export function registerBaryntTools(server: McpServer): void {
         body: z
           .string()
           .describe(
-            "Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label|https://...]` (or bare `[https://...]`) becomes a link chip. All resolved server-side; unresolved ones are left as plain text.",
+            "Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label|https://...]` (or bare `[https://...]`) becomes a link chip; `![alt](attachment:<id>)` shows one of the issue's files inline (an attachment's `markdown`, from add_attachment). All resolved server-side; unresolved ones are left as plain text.",
           ),
       }),
     },
@@ -1020,7 +1020,7 @@ export function registerBaryntTools(server: McpServer): void {
     {
       title: "Add attachment",
       description:
-        "Attach a link or a file to an issue. Send exactly one of: `url` (an http(s) link), `content` (a file as base64 or a data: URL, up to 10 MB), or `key` (a file uploaded via request_attachment_upload).",
+        "Attach a link or a file to an issue. Send exactly one of: `url` (an http(s) link), `content` (a file as base64 or a data: URL, up to 10 MB), or `key` (a file uploaded via request_attachment_upload). A file comes back with `markdown` (`![name](attachment:<id>)`): put it into the description with update_issue to show the image inline.",
       inputSchema: z.object({
         issueId: z.string().describe('Internal id, or a ref like "ENG-123".'),
         url: z.string().optional().describe("An http(s) link to attach."),

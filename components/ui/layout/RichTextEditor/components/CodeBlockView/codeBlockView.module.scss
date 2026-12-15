@@ -2,6 +2,9 @@
    (`richText.module.scss`) — nothing should jump when saving. */
 
 .block {
+  /* As in the display (`.codeBlock`): a long line scrolls in the block and
+     never makes the editor wider than its column (BARY-241). */
+  contain: inline-size;
   margin: 0.7em 0;
   background: var(--surface-container-high);
   border: 1px solid var(--outline-variant);

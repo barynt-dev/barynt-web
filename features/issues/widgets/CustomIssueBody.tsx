@@ -47,6 +47,7 @@ import {
   issueLayoutTabField,
   issueLayoutTabGroups,
   issueLayoutTabs,
+  issuePinnedFields,
   issueProjectField,
   issuePropertyGroupMembers,
   issueTabGroupColumn,
@@ -2444,27 +2445,65 @@ export function CustomIssueBody({
     );
   }
 
-  // The group whose attributes stay under the header once it has scrolled
-  // away: the first one that asks, and that has something to show there.
-  const PINNABLE = ["type", "status", "priority", "assignee"] as const;
-  const pinnedGroup = (() => {
-    if (!stacked || editing) return undefined;
-    for (const [id, config] of Object.entries(layout.propertyGroups ?? {})) {
-      if (!config.pin) continue;
-      const only = new Set(
-        fields
-          .filter((entry) => entry.group === id)
-          .map(({ field }) => field)
-          .filter(
-            (field) =>
-              PINNABLE.some((key) => key === field) &&
-              visibleFields.has(field as DetailFieldKey),
-          ),
-      ) as ReadonlySet<DetailFieldKey>;
-      if (only.size) return { id, only };
-    }
-    return undefined;
-  })();
+  // What stays under the header once its group has scrolled away
+  // (`issuePinnedFields`, BARY-240). A widget that shows only with (or
+  // without) a value follows that here too.
+  const pinnedBar =
+    stacked && !editing
+      ? issuePinnedFields(
+          layout,
+          fields,
+          (entry) =>
+            revealed ||
+            issueWidgetShown(
+              entry.config?.show,
+              issueFieldPresent(entry.field, issue, data, entry.config),
+            ),
+        )
+      : undefined;
+
+  /** One property in the pinned bar: the value only, as in the bar under
+   *  the header always was; its name stays for screen readers. */
+  function renderPinnedField(field: IssueLayoutField) {
+    const base = isIssueCustomFieldWidget(field) ? null : issueBaseField(field);
+    if (
+      base === "type" ||
+      base === "status" ||
+      base === "priority" ||
+      base === "assignee"
+    )
+      return (
+        <IssueProperties
+          issue={issue}
+          data={data}
+          layout="column"
+          visibleFields={visibleFields}
+          onPatch={onPatch}
+          only={new Set([base])}
+          compact
+        />
+      );
+    // A value button like the others in the bar: the tag in front, the
+    // chips (or "Add label") after it, the whole of it opening the picker.
+    if (base === "labels")
+      return (
+        <span className={styles.pinnedLabels}>
+          <Icon icon="lucide:tag" width={14} aria-hidden="true" />
+          <IssueLabels
+            issue={issue}
+            data={data}
+            layout="aside"
+            onPatch={onPatch}
+            config={
+              layout.fields.find((entry) => entry.field === field)?.config
+            }
+            summary
+            previewRows={1}
+          />
+        </span>
+      );
+    return renderField(field, false);
+  }
 
   function renderPropertyGroup(
     id: string,
@@ -2517,7 +2556,7 @@ export function CustomIssueBody({
         data-title-color={config.titleColor}
         data-icon-color={config.iconColor}
         data-text-color={config.textColor}
-        ref={id === pinnedGroup?.id ? setPinTarget : undefined}
+        ref={id === pinnedBar?.target ? setPinTarget : undefined}
         data-layout-property-group={id}
         data-collapsed={closed || undefined}
         data-layout-property-group-anchor={anchor}
@@ -2841,21 +2880,19 @@ export function CustomIssueBody({
       data-editing={editing || undefined}
       {...hold}
     >
-      {pinnedGroup && (
+      {pinnedBar && (
         <div
           className={styles.pinnedProps}
           data-shown={pinned || undefined}
           inert={!pinned}
         >
-          <IssueProperties
-            issue={issue}
-            data={data}
-            layout="column"
-            visibleFields={visibleFields}
-            onPatch={onPatch}
-            only={pinnedGroup.only}
-            compact
-          />
+          <div className={styles.pinnedRow}>
+            {pinnedBar.fields.map((field) => (
+              <div key={field} className={styles.pinnedField}>
+                {renderPinnedField(field)}
+              </div>
+            ))}
+          </div>
         </div>
       )}
       <div ref={setScroller} className={styles.body}>
