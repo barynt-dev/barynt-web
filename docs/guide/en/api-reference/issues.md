@@ -173,7 +173,7 @@ curl -X POST "$BARYNT_URL/api/v1/projects/$PROJECT_ID/issues" \
 
 Scope: `issues:read`
 
-Get a single issue by internal id or "PREFIX-123" ref (e.g. "WEB-42") — tried as an id first, so a ref is only resolved once a matching id lookup misses. `description` is Markdown, the same dialect it's written in. Comments aren't embedded: `commentCount` says how many there are (0 = none) — when it's above 0, fetch them from GET /api/v1/issues/{id}/comments. Attachments are: `attachments` lists every file and link with a `url` to view it (for a file a signed download link, valid until `urlExpiresAt`).
+Get a single issue by internal id or "PREFIX-123" ref (e.g. "WEB-42") — tried as an id first, so a ref is only resolved once a matching id lookup misses. `description` is Markdown, the same dialect it's written in. Comments aren't embedded: `commentCount` says how many there are (0 = none) — when it's above 0, fetch them from GET /api/v1/issues/{id}/comments. Attachments are: `attachments` lists every file and link with a `url` to view it (for a file a signed download link, valid until `urlExpiresAt`). A file shown inside `description` stands there as `![name](attachment:<id>)`; send it back unchanged and it stays.
 
 **Path parameters**
 
@@ -231,6 +231,7 @@ curl "$BARYNT_URL/api/v1/issues/$ISSUE_ID" \
         "urlExpiresAt": "2026-03-04T16:40:00.000Z",
         "mimeType": "image/png",
         "size": 184213,
+        "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
         "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
         "created": "2026-03-02T10:07:00.000Z"
       }
@@ -268,7 +269,7 @@ Update an issue. Every field is optional — send only what changes. Re-assignin
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `title` | `string` |  |  |
-| `description` | `string` |  | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. All resolve server-side; unresolved ones are left as plain text. |
+| `description` | `string` |  | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. `![alt](attachment:<id>)` shows one of the issue's files inline, where it stands — the `markdown` an attachment comes back with. All resolve server-side; unresolved ones are left as plain text. |
 | `status` | `string` |  | A status key of the project. |
 | `priority` | `integer` |  | 0–4. |
 | `assignee` | `string \| null` |  | A user id, or null to unassign. |

@@ -20,6 +20,11 @@ import type { PMDoc, PMMark, PMNode } from "./types";
 export interface ToMarkdownOptions {
   /** Member id → `handle`. */
   mentionHandle?: (id: string) => string | undefined;
+  /** An attachment in the text as `![name](attachment:<id>)` — what the
+   *  API accepts back (`richTextFromApiMarkdown`), so reading and writing a
+   *  description keeps its images (BARY-242). Without it, a resolved
+   *  attachment is a link to its (short-lived) URL. */
+  attachmentRefs?: boolean;
 }
 
 function attr(node: PMNode, key: string): string {
@@ -98,6 +103,16 @@ function inline(
         case "attachment": {
           const name = attr(node, "name");
           const url = attr(node, "url");
+          const id = attr(node, "id");
+          if (options.attachmentRefs && id) {
+            const width = node.attrs?.width;
+            const size =
+              typeof width === "number" && Number.isFinite(width)
+                ? `?width=${Math.round(width)}`
+                : "";
+            // No `[`/`]` in the alt text: they would end it early.
+            return `![${name.replace(/[[\]\n]/g, "")}](attachment:${id}${size})`;
+          }
           return url ? `[${name || url}](${url})` : name;
         }
         default:

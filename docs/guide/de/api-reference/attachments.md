@@ -42,6 +42,7 @@ curl "$BARYNT_URL/api/v1/issues/$ISSUE_ID/attachments" \
       "urlExpiresAt": "2026-03-04T16:40:00.000Z",
       "mimeType": "image/png",
       "size": 184213,
+      "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
       "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
       "created": "2026-03-02T10:07:00.000Z"
     },
@@ -54,6 +55,7 @@ curl "$BARYNT_URL/api/v1/issues/$ISSUE_ID/attachments" \
       "urlExpiresAt": null,
       "mimeType": null,
       "size": null,
+      "markdown": null,
       "author": { "id": "u_7h3j2k", "name": "Priya Shah" },
       "created": "2026-03-03T08:30:00.000Z"
     }
@@ -115,6 +117,7 @@ curl -X POST "$BARYNT_URL/api/v1/issues/$ISSUE_ID/attachments" \
     "urlExpiresAt": "2026-03-04T16:40:00.000Z",
     "mimeType": "image/png",
     "size": 184213,
+    "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
     "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
     "created": "2026-03-04T15:40:00.000Z"
   }
@@ -206,6 +209,7 @@ curl "$BARYNT_URL/api/v1/attachments/$ATTACHMENT_ID" \
     "urlExpiresAt": "2026-03-04T16:40:00.000Z",
     "mimeType": "image/png",
     "size": 184213,
+    "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
     "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
     "created": "2026-03-02T10:07:00.000Z"
   }

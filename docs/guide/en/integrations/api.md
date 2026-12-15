@@ -134,6 +134,7 @@ console.log(issue.ref); // "WEB-42"
 - **Dates** are ISO 8601 in UTC, for example `2026-03-04T15:40:00.000Z`. A due date is sent as an ISO 8601 date such as `2026-03-10`.
 - **Changing things:** `PATCH` takes only the fields you want to change. Everything you leave out stays as it is.
 - **Descriptions and comments** are written in **Markdown**. Barynt converts them on the server and understands the same shortcuts as the editor: `@handle` mentions a workspace member (and notifies them), `#WEB-12` links another issue, `//2026-08-14` becomes a date, `[label|https://…]` a link. Reading gives you the Markdown back.
+- **Images in the description:** upload the file as an attachment first. Its answer carries `markdown`, such as `![screenshot.png](attachment:att_3f9c1d)`. Put that into the issue's `description` and the image shows there, as one pasted in the app does. Only the issue's own files work this way, and only in the description, not in comments. Reading an issue gives you its images in the same form, so sending the description back keeps them.
 
 ### Lists, pages and fields
 

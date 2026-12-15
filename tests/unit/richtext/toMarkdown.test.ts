@@ -41,6 +41,31 @@ describe("toMarkdown", () => {
     expect(toMarkdown(doc)).toStartWith("@Ada Lovelace");
   });
 
+  // BARY-242: what the API hands back, it takes back.
+  test("writes an attachment as a reference with attachmentRefs", () => {
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "attachment", attrs: { id: "att-1", width: null } },
+            { type: "text", text: " and " },
+            {
+              type: "attachment",
+              attrs: { id: "att-2", width: 480, name: "a [b].png" },
+            },
+          ],
+        },
+      ],
+    };
+    expect(toMarkdown(doc, { attachmentRefs: true })).toBe(
+      "![](attachment:att-1) and ![a b.png](attachment:att-2?width=480)",
+    );
+    // Without the option (the app's own Markdown export): as before.
+    expect(toMarkdown(doc)).toBe("and a [b].png");
+  });
+
   test("empty or foreign input gives an empty string", () => {
     expect(toMarkdown(null)).toBe("");
     expect(toMarkdown({ nope: true })).toBe("");
