@@ -174,13 +174,13 @@ Fetch a single issue by id or ref. Includes `commentCount`; when it is above 0 t
 
 Scope: `issues:write`
 
-Update an issue's title, description, status, priority, assignee, labels, or type. The description supports the same @mention/#issue-link/date/link-chip syntax as create_issue.
+Update an issue's title, description, status, priority, assignee, labels, or type. The description supports the same @mention/#issue-link/date/link-chip syntax as create_issue, and `![alt](attachment:<id>)` shows one of the issue's files inline.
 
 | Name | Type | Description |
 | --- | --- | --- |
 | `issueId` \* | `string` |  |
 | `title` | `string` |  |
-| `description` | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. All resolved server-side; unresolved ones are left as plain text. |
+| `description` | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip; `![alt](attachment:<id>)` shows one of this issue's files inline (an attachment's `markdown`, from add_attachment). All resolved server-side; unresolved ones are left as plain text. |
 | `status` | `string` | A status id — see list_statuses. |
 | `priority` | `integer (-9007199254740991–9007199254740991)` | A priority id — see list_priorities. |
 | `assignee` | `string \| null` | User id. |
@@ -319,7 +319,7 @@ Fetch one attachment with a fresh `url`. With includeContent the agent also gets
 
 Scope: `issues:write`
 
-Attach a link (`url`) or a file — inline as base64 (`content`, up to 10 MB) or uploaded beforehand (`key`).
+Attach a link (`url`) or a file — inline as base64 (`content`, up to 10 MB) or uploaded beforehand (`key`). A file comes back with `markdown` (`![name](attachment:<id>)`) to place it in the description with update_issue.
 
 | Name | Type | Description |
 | --- | --- | --- |

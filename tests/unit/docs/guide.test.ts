@@ -82,7 +82,11 @@ describe("docs/guide", () => {
 
       test("links to pages and images that exist", () => {
         const targets = [
-          ...prose(page.text).matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g),
+          // Not in code spans either: `![name](attachment:<id>)` there is
+          // an example, not a link (BARY-242).
+          ...prose(page.text)
+            .replace(/`[^`\n]+`/g, "")
+            .matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g),
         ].map((m) => m[1]);
         for (const target of targets) {
           if (/^(https?:|mailto:|#)/.test(target)) continue;

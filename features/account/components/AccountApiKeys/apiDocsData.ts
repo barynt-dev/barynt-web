@@ -575,8 +575,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: "/api/v1/issues/{id}",
         scope: "issues:read",
         desc: {
-          en: 'Get a single issue by internal id or "PREFIX-123" ref (e.g. "WEB-42") — tried as an id first, so a ref is only resolved once a matching id lookup misses. `description` is Markdown, the same dialect it\'s written in. Comments aren\'t embedded: `commentCount` says how many there are (0 = none) — when it\'s above 0, fetch them from GET /api/v1/issues/{id}/comments. Attachments are: `attachments` lists every file and link with a `url` to view it (for a file a signed download link, valid until `urlExpiresAt`).',
-          de: 'Holt ein einzelnes Issue über die interne ID oder die Kennung "PREFIX-123" (z. B. "WEB-42") — zuerst wird es als ID versucht, als Kennung nur, wenn keine ID passt. `description` ist Markdown, im selben Dialekt, in dem sie geschrieben wird. Kommentare sind nicht eingebettet: `commentCount` nennt ihre Anzahl (0 = keine) — ist sie größer als 0, hole sie über GET /api/v1/issues/{id}/comments. Anhänge dagegen schon: `attachments` listet jede Datei und jeden Link mit einer `url` zum Ansehen (bei einer Datei ein signierter Download-Link, gültig bis `urlExpiresAt`).',
+          en: 'Get a single issue by internal id or "PREFIX-123" ref (e.g. "WEB-42") — tried as an id first, so a ref is only resolved once a matching id lookup misses. `description` is Markdown, the same dialect it\'s written in. Comments aren\'t embedded: `commentCount` says how many there are (0 = none) — when it\'s above 0, fetch them from GET /api/v1/issues/{id}/comments. Attachments are: `attachments` lists every file and link with a `url` to view it (for a file a signed download link, valid until `urlExpiresAt`). A file shown inside `description` stands there as `![name](attachment:<id>)`; send it back unchanged and it stays.',
+          de: 'Holt ein einzelnes Issue über die interne ID oder die Kennung "PREFIX-123" (z. B. "WEB-42") — zuerst wird es als ID versucht, als Kennung nur, wenn keine ID passt. `description` ist Markdown, im selben Dialekt, in dem sie geschrieben wird. Kommentare sind nicht eingebettet: `commentCount` nennt ihre Anzahl (0 = keine) — ist sie größer als 0, hole sie über GET /api/v1/issues/{id}/comments. Anhänge dagegen schon: `attachments` listet jede Datei und jeden Link mit einer `url` zum Ansehen (bei einer Datei ein signierter Download-Link, gültig bis `urlExpiresAt`). Eine Datei, die in `description` steht, erscheint dort als `![name](attachment:<id>)`; unverändert zurückgeschickt, bleibt sie erhalten.',
         },
         pathParams: [idParam("issue")],
         queryParams: [
@@ -623,6 +623,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         "urlExpiresAt": "2026-03-04T16:40:00.000Z",
         "mimeType": "image/png",
         "size": 184213,
+        "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
         "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
         "created": "2026-03-02T10:07:00.000Z"
       }
@@ -657,8 +658,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "description",
             type: "string",
             desc: {
-              en: "Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label|https://...]` (or bare `[https://...]`) becomes a link chip. All resolve server-side; unresolved ones are left as plain text.",
-              de: "Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text.",
+              en: "Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label|https://...]` (or bare `[https://...]`) becomes a link chip. `![alt](attachment:<id>)` shows one of the issue's files inline, where it stands — the `markdown` an attachment comes back with. All resolve server-side; unresolved ones are left as plain text.",
+              de: "Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. `![alt](attachment:<id>)` zeigt eine Datei des Issues an dieser Stelle im Text — das `markdown`, mit dem ein Anhang zurückkommt. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text.",
             },
           },
           {
@@ -1047,6 +1048,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
       "urlExpiresAt": "2026-03-04T16:40:00.000Z",
       "mimeType": "image/png",
       "size": 184213,
+      "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
       "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
       "created": "2026-03-02T10:07:00.000Z"
     },
@@ -1059,6 +1061,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
       "urlExpiresAt": null,
       "mimeType": null,
       "size": null,
+      "markdown": null,
       "author": { "id": "u_7h3j2k", "name": "Priya Shah" },
       "created": "2026-03-03T08:30:00.000Z"
     }
@@ -1131,6 +1134,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
     "urlExpiresAt": "2026-03-04T16:40:00.000Z",
     "mimeType": "image/png",
     "size": 184213,
+    "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
     "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
     "created": "2026-03-04T15:40:00.000Z"
   }
@@ -1204,6 +1208,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
     "urlExpiresAt": "2026-03-04T16:40:00.000Z",
     "mimeType": "image/png",
     "size": 184213,
+    "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
     "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
     "created": "2026-03-02T10:07:00.000Z"
   }

@@ -174,13 +174,13 @@ Holt ein einzelnes Issue über ID oder Kennung. Enthält `commentCount`; ist es 
 
 Scope: `issues:write`
 
-Ändert Titel, Beschreibung, Status, Priorität, Zuständigen, Labels oder Typ eines Issues. Die Beschreibung kennt dieselbe Syntax für Erwähnung, Issue-Link, Datum und Link-Chip wie create_issue.
+Ändert Titel, Beschreibung, Status, Priorität, Zuständigen, Labels oder Typ eines Issues. Die Beschreibung kennt dieselbe Syntax für Erwähnung, Issue-Link, Datum und Link-Chip wie create_issue, und `![alt](attachment:<id>)` zeigt eine Datei des Issues direkt im Text.
 
 | Name | Typ | Beschreibung |
 | --- | --- | --- |
 | `issueId` \* | `string` |  |
 | `title` | `string` |  |
-| `description` | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. All resolved server-side; unresolved ones are left as plain text. |
+| `description` | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip; `![alt](attachment:<id>)` shows one of this issue's files inline (an attachment's `markdown`, from add_attachment). All resolved server-side; unresolved ones are left as plain text. |
 | `status` | `string` | A status id — see list_statuses. |
 | `priority` | `integer (-9007199254740991–9007199254740991)` | A priority id — see list_priorities. |
 | `assignee` | `string \| null` | User id. |
@@ -319,7 +319,7 @@ Holt einen Anhang mit frischer `url`. Mit includeContent bekommt der Agent auch 
 
 Scope: `issues:write`
 
-Hängt einen Link (`url`) oder eine Datei an — direkt als Base64 (`content`, bis 10 MB) oder vorher hochgeladen (`key`).
+Hängt einen Link (`url`) oder eine Datei an — direkt als Base64 (`content`, bis 10 MB) oder vorher hochgeladen (`key`). Eine Datei kommt mit `markdown` (`![name](attachment:<id>)`) zurück, um sie mit update_issue in die Beschreibung zu setzen.
 
 | Name | Typ | Beschreibung |
 | --- | --- | --- |

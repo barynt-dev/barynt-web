@@ -504,6 +504,7 @@ describe("attachmentContent()", () => {
     urlExpiresAt: new Date(),
     mimeType: "image/png",
     size: 3,
+    markdown: "![shot.png](attachment:att-1)",
     author: { id: "u-1", name: "Actor Person", handle: "actor" },
     created: new Date(),
     ...overrides,

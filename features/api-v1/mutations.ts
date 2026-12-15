@@ -498,6 +498,8 @@ export async function updateIssueForUser(
           await richTextFromApiMarkdown(
             patch.description,
             issue.project.workspaceId,
+            // `![alt](attachment:<id>)` may show this issue's files (BARY-242).
+            { attachmentsOf: issueId },
           ),
         )
       : null;

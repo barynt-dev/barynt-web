@@ -173,7 +173,7 @@ curl -X POST "$BARYNT_URL/api/v1/projects/$PROJECT_ID/issues" \
 
 Scope: `issues:read`
 
-Holt ein einzelnes Issue über die interne ID oder die Kennung "PREFIX-123" (z. B. "WEB-42") — zuerst wird es als ID versucht, als Kennung nur, wenn keine ID passt. `description` ist Markdown, im selben Dialekt, in dem sie geschrieben wird. Kommentare sind nicht eingebettet: `commentCount` nennt ihre Anzahl (0 = keine) — ist sie größer als 0, hole sie über GET /api/v1/issues/{id}/comments. Anhänge dagegen schon: `attachments` listet jede Datei und jeden Link mit einer `url` zum Ansehen (bei einer Datei ein signierter Download-Link, gültig bis `urlExpiresAt`).
+Holt ein einzelnes Issue über die interne ID oder die Kennung "PREFIX-123" (z. B. "WEB-42") — zuerst wird es als ID versucht, als Kennung nur, wenn keine ID passt. `description` ist Markdown, im selben Dialekt, in dem sie geschrieben wird. Kommentare sind nicht eingebettet: `commentCount` nennt ihre Anzahl (0 = keine) — ist sie größer als 0, hole sie über GET /api/v1/issues/{id}/comments. Anhänge dagegen schon: `attachments` listet jede Datei und jeden Link mit einer `url` zum Ansehen (bei einer Datei ein signierter Download-Link, gültig bis `urlExpiresAt`). Eine Datei, die in `description` steht, erscheint dort als `![name](attachment:<id>)`; unverändert zurückgeschickt, bleibt sie erhalten.
 
 **Pfad-Parameter**
 
@@ -231,6 +231,7 @@ curl "$BARYNT_URL/api/v1/issues/$ISSUE_ID" \
         "urlExpiresAt": "2026-03-04T16:40:00.000Z",
         "mimeType": "image/png",
         "size": 184213,
+        "markdown": "![safari-checkout.png](attachment:att_3f9c1d)",
         "author": { "id": "u_1a2b3c", "name": "Alex Kim" },
         "created": "2026-03-02T10:07:00.000Z"
       }
@@ -268,7 +269,7 @@ Scope: `issues:write`
 | Name | Typ | Pflicht | Beschreibung |
 | --- | --- | --- | --- |
 | `title` | `string` |  |  |
-| `description` | `string` |  | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
+| `description` | `string` |  | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. `![alt](attachment:<id>)` zeigt eine Datei des Issues an dieser Stelle im Text — das `markdown`, mit dem ein Anhang zurückkommt. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
 | `status` | `string` |  | Ein Status-Key des Projekts. |
 | `priority` | `integer` |  | 0–4. |
 | `assignee` | `string \| null` |  | Eine User-ID, oder null, um die Zuweisung zu entfernen. |

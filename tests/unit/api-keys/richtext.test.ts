@@ -9,12 +9,14 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 const mockWorkspaceMemberFindMany = mock();
 const mockProjectFindMany = mock();
 const mockIssueFindMany = mock();
+const mockAttachmentFindMany = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
     workspaceMember: { findMany: mockWorkspaceMemberFindMany },
     project: { findMany: mockProjectFindMany },
     issue: { findMany: mockIssueFindMany },
+    attachment: { findMany: mockAttachmentFindMany },
   },
 }));
 
@@ -25,6 +27,7 @@ function reset() {
   mockWorkspaceMemberFindMany.mockReset().mockResolvedValue([]);
   mockProjectFindMany.mockReset().mockResolvedValue([]);
   mockIssueFindMany.mockReset().mockResolvedValue([]);
+  mockAttachmentFindMany.mockReset().mockResolvedValue([]);
 }
 
 const firstParagraphNodes = (result: PMDoc) =>
@@ -356,5 +359,95 @@ describe("richTextFromApiMarkdown", () => {
       },
     ]);
     expect(mockWorkspaceMemberFindMany).not.toHaveBeenCalled();
+  });
+
+  // BARY-242: an image uploaded through the API/MCP placed in the text.
+  describe("attachment references", () => {
+    it("turns one of the issue's files into an inline attachment", async () => {
+      mockAttachmentFindMany.mockResolvedValue([{ id: "att-1" }]);
+      const result = await richTextFromApiMarkdown(
+        "See ![shot.png](attachment:att-1) here.",
+        "ws-1",
+        { attachmentsOf: "i-1" },
+      );
+      expect(firstParagraphNodes(result)).toEqual([
+        { type: "text", text: "See " },
+        { type: "attachment", attrs: { id: "att-1", width: null } },
+        { type: "text", text: " here." },
+      ]);
+      expect(mockAttachmentFindMany).toHaveBeenCalledWith({
+        where: { issueId: "i-1", kind: "file", id: { in: ["att-1"] } },
+        select: { id: true },
+      });
+    });
+
+    it("keeps the width and takes the form without a bang", async () => {
+      mockAttachmentFindMany.mockResolvedValue([{ id: "att-1" }]);
+      const result = await richTextFromApiMarkdown(
+        "[spec.pdf](attachment:att-1?width=480)",
+        "ws-1",
+        { attachmentsOf: "i-1" },
+      );
+      expect(firstParagraphNodes(result)).toEqual([
+        { type: "attachment", attrs: { id: "att-1", width: 480 } },
+      ]);
+    });
+
+    it("leaves a reference to another issue's file as typed", async () => {
+      const result = await richTextFromApiMarkdown(
+        "![x](attachment:att-9)",
+        "ws-1",
+        { attachmentsOf: "i-1" },
+      );
+      expect(firstParagraphNodes(result)).toEqual([
+        { type: "text", text: "![x](attachment:att-9)" },
+      ]);
+    });
+
+    it("leaves it as text where no issue is given (a comment, a new issue)", async () => {
+      const result = await richTextFromApiMarkdown(
+        "![x](attachment:att-1)",
+        "ws-1",
+      );
+      expect(firstParagraphNodes(result)).toEqual([
+        { type: "text", text: "![x](attachment:att-1)" },
+      ]);
+      expect(mockAttachmentFindMany).not.toHaveBeenCalled();
+    });
+
+    it("keeps a reference inside inline code literal", async () => {
+      mockAttachmentFindMany.mockResolvedValue([{ id: "att-1" }]);
+      const result = await richTextFromApiMarkdown(
+        "Write `![x](attachment:att-1)` for it.",
+        "ws-1",
+        { attachmentsOf: "i-1" },
+      );
+      expect(firstParagraphNodes(result)).toEqual([
+        { type: "text", text: "Write " },
+        {
+          type: "text",
+          text: "![x](attachment:att-1)",
+          marks: [{ type: "code" }],
+        },
+        { type: "text", text: " for it." },
+      ]);
+    });
+
+    it("resolves next to a link chip", async () => {
+      mockAttachmentFindMany.mockResolvedValue([{ id: "att-1" }]);
+      const result = await richTextFromApiMarkdown(
+        "![a](attachment:att-1) [docs|https://example.com]",
+        "ws-1",
+        { attachmentsOf: "i-1" },
+      );
+      expect(firstParagraphNodes(result)).toEqual([
+        { type: "attachment", attrs: { id: "att-1", width: null } },
+        { type: "text", text: " " },
+        {
+          type: "linkChip",
+          attrs: { href: "https://example.com", label: "docs" },
+        },
+      ]);
+    });
   });
 });
