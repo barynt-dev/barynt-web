@@ -155,6 +155,33 @@ export function issueLayoutFieldKind(
     : "content";
 }
 
+/**
+ * The phone's pinned bar under the header: every property of every group set
+ * to pin, in the order the layout lists them — the order they stand in
+ * below (BARY-240). Only properties: content has no place in one flat row.
+ * `shown` decides for a widget that shows only with (or without) a value.
+ * `target` is the group whose scrolling away brings the bar in: the first
+ * of them. `undefined` while nothing is pinned.
+ */
+export function issuePinnedFields(
+  layout: Pick<IssueLayout, "propertyGroups">,
+  fields: readonly IssueLayoutFieldEntry[],
+  shown: (entry: IssueLayoutFieldEntry) => boolean = () => true,
+): { target: string; fields: IssueLayoutField[] } | undefined {
+  const groups = layout.propertyGroups ?? {};
+  const pinned = fields.filter(
+    (entry) =>
+      !!entry.group &&
+      !!groups[entry.group]?.pin &&
+      issueLayoutFieldKind(entry.field) === "property" &&
+      shown(entry),
+  );
+  const target = pinned[0]?.group;
+  return target
+    ? { target, fields: pinned.map((entry) => entry.field) }
+    : undefined;
+}
+
 /** Groups can hold any widget except the issue title and structural dividers. */
 export function canJoinIssuePropertyGroup(field: IssueLayoutField): boolean {
   return (

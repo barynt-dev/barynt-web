@@ -512,6 +512,60 @@
   @include bp.sr-only;
 }
 
+/* The pinned bar of a custom layout (BARY-240): every pinned property in
+   the layout's order, one row that scrolls sideways once they don't fit —
+   centred while they do. */
+.pinnedRow {
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* One property: its value at the size it needs, up to a cap that leaves
+   room for the next; the name stays for screen readers only, as in
+   `.barField`. Rows (`IssueMeta`, `IssuePlanning`, custom fields) lose
+   their label column. */
+.pinnedField {
+  position: relative;
+  flex: none;
+  max-width: 12rem;
+  min-width: 0;
+
+  .row {
+    display: flex;
+    min-height: 0;
+  }
+
+  .rowLabel {
+    @include bp.sr-only;
+  }
+
+  :is(.value, .valueBtn) {
+    gap: 0.375rem;
+    width: auto;
+    max-width: 100%;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.375rem;
+    font-size: var(--text-sm);
+  }
+
+  .labelsSummary {
+    display: flex;
+    align-items: center;
+    min-height: 1.75rem;
+    padding: 0 0.375rem;
+  }
+}
+
 /* Time-estimate popover (BARY-4): a number and its unit as two adjacent
    controls, not crammed into one bordered box — a `<select>` needs its own
    click target and native chrome, unlike a purely decorative prefix/suffix. */
