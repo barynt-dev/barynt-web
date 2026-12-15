@@ -2483,17 +2483,24 @@ export function CustomIssueBody({
           compact
         />
       );
+    // A value button like the others in the bar: the tag in front, the
+    // chips (or "Add label") after it, the whole of it opening the picker.
     if (base === "labels")
       return (
-        <IssueLabels
-          issue={issue}
-          data={data}
-          layout="aside"
-          onPatch={onPatch}
-          config={layout.fields.find((entry) => entry.field === field)?.config}
-          summary
-          previewRows={1}
-        />
+        <span className={styles.pinnedLabels}>
+          <Icon icon="lucide:tag" width={14} aria-hidden="true" />
+          <IssueLabels
+            issue={issue}
+            data={data}
+            layout="aside"
+            onPatch={onPatch}
+            config={
+              layout.fields.find((entry) => entry.field === field)?.config
+            }
+            summary
+            previewRows={1}
+          />
+        </span>
       );
     return renderField(field, false);
   }
