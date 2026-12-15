@@ -670,7 +670,11 @@ function mapApiComment(
     issueId: row.issueId,
     author: mapUserRef(row.author),
     parentId: row.parentId,
-    body: toMarkdown(row.body, { mentionHandle: (id) => handles.get(id) }),
+    body: toMarkdown(row.body, {
+      mentionHandle: (id) => handles.get(id),
+      // Images as `![](attachment:<id>)`, as in a description (BARY-242).
+      attachmentRefs: true,
+    }),
     created: row.created,
     updated: row.updated,
     source: row.source,

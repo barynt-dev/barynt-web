@@ -62,7 +62,7 @@ Legt einen Kommentar an. Autor ist immer der Besitzer des Tokens, nie ein Feld i
 
 | Name | Typ | Pflicht | Beschreibung |
 | --- | --- | --- | --- |
-| `body` | `string` | ja | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
+| `body` | `string` | ja | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. `![alt](attachment:<id>)` zeigt eine Datei des Issues an dieser Stelle im Text — das `markdown`, mit dem ein Anhang zurückkommt. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
 | `parentId` | `string` |  | Die ID des Kommentars, auf den du antwortest. Weglassen für einen Kommentar auf oberster Ebene. |
 
 **Beispiel**
@@ -116,7 +116,7 @@ Scope: `comments:write`
 
 | Name | Typ | Pflicht | Beschreibung |
 | --- | --- | --- | --- |
-| `body` | `string` | ja | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
+| `body` | `string` | ja | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. `![alt](attachment:<id>)` zeigt eine Datei des Issues an dieser Stelle im Text — das `markdown`, mit dem ein Anhang zurückkommt. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
 
 **Beispiel**
 

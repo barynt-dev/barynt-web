@@ -263,12 +263,12 @@ List every comment on an issue, oldest first.
 
 Scope: `comments:write`
 
-Post a comment on an issue, optionally as a reply. Supports @mention/#issue-link/date/link-chip syntax — see create_issue.
+Post a comment on an issue, optionally as a reply. Supports @mention/#issue-link/date/link-chip syntax — see create_issue — and `![alt](attachment:<id>)` for one of the issue's files inline.
 
 | Name | Type | Description |
 | --- | --- | --- |
 | `issueId` \* | `string` |  |
-| `body` \* | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. All resolved server-side; unresolved ones are left as plain text. |
+| `body` \* | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip; `![alt](attachment:<id>)` shows one of the issue's files inline (an attachment's `markdown`, from add_attachment). All resolved server-side; unresolved ones are left as plain text. |
 | `parentId` | `string` | Id of the comment being replied to. |
 
 ### `update_comment`
@@ -280,7 +280,7 @@ Edit a comment's body. @mention/#issue-link/date/link-chip syntax still resolves
 | Name | Type | Description |
 | --- | --- | --- |
 | `commentId` \* | `string` |  |
-| `body` \* | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. All resolved server-side; unresolved ones are left as plain text. |
+| `body` \* | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip; `![alt](attachment:<id>)` shows one of the issue's files inline (an attachment's `markdown`, from add_attachment). All resolved server-side; unresolved ones are left as plain text. |
 
 ### `delete_comment`
 
