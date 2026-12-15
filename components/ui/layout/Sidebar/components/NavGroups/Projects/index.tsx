@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { getMyPreferences } from "@/features/account/queries";
 import { NewProjectButton } from "@/features/projects/components/NewProjectButton/NewProjectButton";
+import { projectLandingHref } from "@/features/projects/landing";
 import { viewIconOf } from "@/features/views/icons";
 import { getFavoriteProjects, getNavViews } from "@/features/views/queries";
 import { viewPath } from "@/features/views/url";
@@ -13,7 +14,6 @@ import { navEntryAllowed, PROJECT_NAV, projectPath } from "@/lib/nav";
 import { getAccess } from "@/lib/permissions";
 import styles from "../../../sidebar.module.scss";
 import TabList, { type TabGroup } from "../components/TabList";
-import { projectLandingHref } from "../landing";
 
 export default async function NavGroupProjects() {
   const t = await getTranslations();

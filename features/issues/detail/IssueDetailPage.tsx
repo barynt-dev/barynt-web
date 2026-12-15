@@ -2,7 +2,7 @@
 
 import type { IssueComposerData } from "@/features/issues/types";
 import { useRouter } from "@/i18n/navigation";
-import { projectPath } from "@/lib/nav";
+import { projectStartPath } from "@/lib/nav";
 import type { IssueDetail } from "@/types";
 import { IssueDetailPageView } from "./IssueDetailPageView";
 import { useIssueDetail } from "./useIssueDetail";
@@ -33,7 +33,7 @@ export function IssueDetailPage({
   // Where it goes back to: the issue's project, not the browser history —
   // a link that still works even when the page was opened directly.
   const backHref = project
-    ? projectPath(data.workspaceId, project.slug, "")
+    ? projectStartPath(data.workspaceId, project.slug)
     : `/${data.workspaceId}`;
 
   const {

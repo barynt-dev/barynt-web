@@ -6,6 +6,7 @@ import { useHasOpenModal } from "@/lib/context";
 import {
   projectPath,
   projectSettingsPath,
+  projectStartPath,
   workspacePath,
   workspaceSettingsPath,
 } from "@/lib/nav";
@@ -105,7 +106,7 @@ export function GoToShortcutsClient({
       const slug = projectSlugs[Number(event.key) - 1];
       if (!slug) return;
       event.preventDefault();
-      router.push(projectPath(workspaceId, slug, ""));
+      router.push(projectStartPath(workspaceId, slug));
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);

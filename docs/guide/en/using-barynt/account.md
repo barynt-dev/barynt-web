@@ -37,7 +37,7 @@ Where clicks take you, where you start, and how issues open.
 
 | Setting | What it decides |
 | --- | --- |
-| **Click on a project name** | Whether the sidebar opens the _Board_, the _Issues_ list, the _Dashboard_ or your own _Start view_. |
+| **Click on a project name** | Whether opening a project shows the _Board_, the _Issues_ list or the _Dashboard_. A project you gave a start view always opens that view. |
 | **Start page after signing in** | Where you land: the _Workspace_ overview, _My issues_, the _Inbox_, the _Dashboard_ or a view of your choice. |
 | **Project order** | Alphabetical or newest first. |
 | **Start with the sidebar collapsed** | Only icons until you expand it. |

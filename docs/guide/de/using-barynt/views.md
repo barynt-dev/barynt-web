@@ -52,7 +52,7 @@ Die Seite **Views** in der Seitenleiste listet jede View, die du sehen kannst, m
 An jeder View bietet das **…**-Menü:
 
 - **In der Sidebar anheften** und **Zu Favoriten** (der Stern): zwei persönliche Schalter, die bestimmen, was in deiner Seitenleiste erscheint. Niemand sonst sieht sie.
-- **Als Start-View des Projekts:** was sich öffnet, wenn du auf den Namen des Projekts klickst (sobald du unter _Persönliche Einstellungen → Navigation_ _Start-View_ gewählt hast).
+- **Als Start-View des Projekts:** Diese View öffnet sich immer, wenn du das Projekt öffnest, ob über die Seitenleiste, die Projektliste, den Pfad über einem Issue oder ein Tastenkürzel. Sie geht vor, was du unter _Persönliche Einstellungen → Navigation_ gewählt hast, und gilt nur für dich.
 - **Bearbeiten**, **Duplizieren**, **Link kopieren** und **Löschen**.
 
 Unter **Tabs anpassen** bestimmst du, welche Tabs du in einem Projekt siehst und in welcher Reihenfolge. Auch das ist persönlich.
