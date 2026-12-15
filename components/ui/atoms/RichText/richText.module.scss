@@ -7,6 +7,11 @@
 
 .richText {
   line-height: var(--leading-loose);
+  /* A long word or URL breaks instead of running past the edge (BARY-241).
+     `anywhere`, not `break-word`: only `anywhere` also lowers the text's
+     min-content width, so a flex or grid column around it isn't pushed
+     wider by one unbroken line. */
+  overflow-wrap: anywhere;
 
   > *:first-child {
     margin-top: 0;
@@ -146,6 +151,8 @@
 /* ─── Tables ─────────────────────────────────────────────────────────────── */
 
 .tableWrap {
+  /* Like the code block: a wide table scrolls, the column stays. */
+  contain: inline-size;
   margin: 0.7em 0;
   overflow-x: auto;
 
@@ -353,6 +360,10 @@
 /* ─── Code block ────────────────────────────────────────────────────────────── */
 
 .codeBlock {
+  /* Its long lines scroll inside the block (`pre`'s `overflow-x`) and never
+     widen what surrounds it: with its inline size contained, the block
+     takes the width it is given instead of its longest line's (BARY-241). */
+  contain: inline-size;
   margin: 0.7em 0;
   background: var(--surface-container-high);
   border: 1px solid var(--outline-variant);
