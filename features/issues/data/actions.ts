@@ -1679,7 +1679,9 @@ export async function addComment(
   const comment = await db.comment.create({
     data: {
       id: uid("c"),
-      body: body as unknown as Prisma.InputJsonValue,
+      // Attachments by id only, as in the description: the URL the editor
+      // shows is presigned and expires after an hour (BARY-242).
+      body: stripAttachmentAttrs(body) as unknown as Prisma.InputJsonValue,
       bodyText: toPlainText(body),
       issueId,
       authorId: userId,
@@ -1832,7 +1834,7 @@ export async function updateComment(commentId: string, body: PMDoc) {
   await db.comment.update({
     where: { id: commentId },
     data: {
-      body: body as unknown as Prisma.InputJsonValue,
+      body: stripAttachmentAttrs(body) as unknown as Prisma.InputJsonValue,
       bodyText: toPlainText(body),
       updated: new Date(),
     },

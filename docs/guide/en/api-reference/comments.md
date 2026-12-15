@@ -62,7 +62,7 @@ Create a comment on an issue. The author is always the token's owner, never a bo
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `body` | `string` | yes | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. All resolve server-side; unresolved ones are left as plain text. |
+| `body` | `string` | yes | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. `![alt](attachment:<id>)` shows one of the issue's files inline, where it stands — the `markdown` an attachment comes back with. All resolve server-side; unresolved ones are left as plain text. |
 | `parentId` | `string` |  | A comment id to reply to. Omit for a top-level comment. |
 
 **Example**
@@ -116,7 +116,7 @@ Update a comment. You can always edit your own; editing someone else's additiona
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
-| `body` | `string` | yes | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. All resolve server-side; unresolved ones are left as plain text. |
+| `body` | `string` | yes | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. `![alt](attachment:<id>)` shows one of the issue's files inline, where it stands — the `markdown` an attachment comes back with. All resolve server-side; unresolved ones are left as plain text. |
 
 **Example**
 

@@ -225,6 +225,9 @@ function renderNode(
       // (`features/issues/data/mappers.ts`, `withResolvedAttachments`) enriches
       // them before the document reaches here. If `url` is missing
       // (attachment deleted), a quiet placeholder remains instead of a broken image.
+      // Spans throughout: the node is inline and stands inside a `<p>`, where
+      // a `<div>` is invalid HTML and breaks hydration — the stylesheet gives
+      // each wrapper its display.
       const src = safeUrl(node.attrs?.url);
       const name = attr(node, "name");
       const mimeType = attr(node, "mimeType");
@@ -233,16 +236,16 @@ function renderNode(
 
       if (!src) {
         return (
-          <div key={key} className={styles.attachmentMissing}>
+          <span key={key} className={styles.attachmentMissing}>
             {labels.attachmentRemoved}
-          </div>
+          </span>
         );
       }
 
       if (mimeType.startsWith("image/")) {
         const width = clampAttachmentWidth(node.attrs?.width);
         return (
-          <div
+          <span
             key={key}
             className={styles.attachmentImage}
             style={{ width, maxWidth: "100%" }}
@@ -253,14 +256,14 @@ function renderNode(
               alt={name}
               className={styles.attachmentImagePreview}
             />
-          </div>
+          </span>
         );
       }
 
       if (mimeType.startsWith("video/")) {
         const width = clampAttachmentWidth(node.attrs?.width);
         return (
-          <div
+          <span
             key={key}
             className={styles.attachmentVideo}
             style={{ width, maxWidth: "100%" }}
@@ -278,13 +281,13 @@ function renderNode(
                 playsInline: true,
               })}
             />
-            <div className={styles.attachmentCaption}>
+            <span className={styles.attachmentCaption}>
               <span className={styles.attachmentName}>{name}</span>
               {sizeLabel && (
                 <span className={styles.attachmentSize}>{sizeLabel}</span>
               )}
-            </div>
-          </div>
+            </span>
+          </span>
         );
       }
 

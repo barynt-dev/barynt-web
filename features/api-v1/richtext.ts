@@ -426,9 +426,9 @@ export async function richTextFromApiMarkdown(
   markdown: string,
   workspaceId: string,
   options: {
-    /** The issue whose files `![alt](attachment:<id>)` may show — only a
-     *  description has inline attachments (`withIssueAttachments`); without
-     *  it such a reference stays text. */
+    /** The issue whose files `![alt](attachment:<id>)` may show, in its
+     *  description or a comment (`withIssueAttachments`); without it such a
+     *  reference stays text. */
     attachmentsOf?: string;
   } = {},
 ): Promise<PMDoc> {

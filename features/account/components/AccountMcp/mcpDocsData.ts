@@ -211,8 +211,8 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         name: "create_comment",
         scope: "comments:write",
         desc: {
-          en: "Post a comment on an issue, optionally as a reply. Supports @mention/#issue-link/date/link-chip syntax — see create_issue.",
-          de: "Schreibt einen Kommentar zu einem Issue, wahlweise als Antwort. Kennt dieselbe Syntax für Erwähnung, Issue-Link, Datum und Link-Chip — siehe create_issue.",
+          en: "Post a comment on an issue, optionally as a reply. Supports @mention/#issue-link/date/link-chip syntax — see create_issue — and `![alt](attachment:<id>)` for one of the issue's files inline.",
+          de: "Schreibt einen Kommentar zu einem Issue, wahlweise als Antwort. Kennt dieselbe Syntax für Erwähnung, Issue-Link, Datum und Link-Chip — siehe create_issue — und `![alt](attachment:<id>)` für eine Datei des Issues im Text.",
         },
       },
       {
