@@ -99,7 +99,14 @@ export async function putObject(
   try {
     const res = await client.fetch(objectUrl(config.endpoint, bucket, key), {
       method: "PUT",
-      headers: { "content-type": contentType },
+      // Stated outright: inside Next's patched `fetch` the body goes out
+      // chunked, and S3 (and RustFS) refuse a PutObject without a length
+      // (411 MissingContentLength) — every inline upload over the API/MCP
+      // failed with "Upload failed".
+      headers: {
+        "content-type": contentType,
+        "content-length": String(body.byteLength),
+      },
       body,
     });
     return res.ok;
