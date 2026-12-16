@@ -1,0 +1,90 @@
+@use "breakpoints" as bp;
+
+/* Filled wells instead of outlined boxes — the look of the invite link
+   panel and the dashboard: no border, a soft surface, the focus ring in
+   `--tertiary` as everywhere in the app. */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--on-surface-variant);
+}
+
+.emails {
+  width: 100%;
+  min-height: 5.5rem;
+  padding: 0.625rem 0.75rem;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  resize: vertical;
+  transition: box-shadow 0.12s;
+
+  &::placeholder {
+    color: var(--outline);
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--tertiary);
+  }
+}
+
+.hint {
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--on-surface-variant);
+}
+
+/* Half the dialog's width — the role is one short word. */
+.roleTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  width: min(100%, 15rem);
+  height: 2.25rem;
+  padding: 0 0.625rem;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  font-size: var(--text-sm);
+  transition: background 0.12s;
+
+  &:hover {
+    background: var(--surface-container-highest);
+  }
+
+  & > :last-child {
+    color: var(--on-surface-variant);
+  }
+
+  @include bp.phone {
+    width: 100%;
+  }
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+  font-size: var(--text-sm);
+  color: var(--error);
+}

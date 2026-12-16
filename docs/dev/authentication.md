@@ -54,7 +54,9 @@ them all:
   (never verified, no passkey, no provider) nothing can be hijacked, so the callback links it.
 - **IdP switch.** With `AUTH_OIDC_ALLOW_EMAIL_LINKING=true`, an unknown OIDC
   login is linked to the existing account with the same email. Off by default, and
-  only safe if the IdP verifies addresses.
+  only safe if the IdP verifies addresses. An address the account typed in itself
+  and never confirmed (`hasUnprovenEmail`, `lib/email-trust.ts`) is never linked:
+  the login is refused (`reason: "unproven_email"`).
 - A genuinely **new account** gets its `handle` and colour in the adapter's
   `createUser`, then `provisionNewUser()` runs (`lib/user-provisioning.ts`): if the
   address's domain is claimed by a workspace, the person joins it immediately.

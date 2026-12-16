@@ -41,7 +41,7 @@ import {
   currentUserId,
   visibleProjectIds,
 } from "@/lib/permissions";
-import { OWNER_ROLE_KEY } from "@/lib/rbac";
+import { DEFAULT_WORKSPACE_ROLE_KEY, OWNER_ROLE_KEY } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
 import { closedStatusIds } from "@/lib/statuses";
 import { resolveAvatarUrl } from "@/lib/storage";
@@ -867,10 +867,12 @@ export const getPendingWorkspaceInvitationsView = cache(
 );
 
 /** The workspace's shareable invitation link, along with the roles
- *  available for creating a new one. */
+ *  available for creating a new one. Takes the workspace from the route,
+ *  or explicitly from a Server Function, where the request store that
+ *  `requireWorkspaceId()` reads isn't seeded. */
 export const getWorkspaceInviteLinkView = cache(
-  async (): Promise<InviteLinkView | null> => {
-    const workspaceId = requireWorkspaceId();
+  async (id?: string): Promise<InviteLinkView | null> => {
+    const workspaceId = id ?? requireWorkspaceId();
     if (!(await currentUserCanEnterWorkspace(workspaceId))) return null;
 
     const actorId = await currentUserId();
@@ -887,9 +889,8 @@ export const getWorkspaceInviteLinkView = cache(
         orderBy: { createdAt: "desc" },
         select: {
           token: true,
-          roleId: true,
           expiresAt: true,
-          role: { select: { name: true } },
+          role: { select: { name: true, key: true } },
         },
       }),
     ]);
@@ -899,7 +900,7 @@ export const getWorkspaceInviteLinkView = cache(
         ? {
             token: link.token,
             url: inviteLinkUrl(link.token),
-            roleId: link.roleId,
+            roleId: link.role.key,
             roleName: link.role.name,
             expiresAt: link.expiresAt,
           }
@@ -910,6 +911,7 @@ export const getWorkspaceInviteLinkView = cache(
       assignableRoles: roles.filter(
         (r) => r.id !== OWNER_ROLE_KEY && r.rank <= ceiling,
       ),
+      defaultRole: DEFAULT_WORKSPACE_ROLE_KEY,
       canManage: true,
     };
   },

@@ -408,6 +408,15 @@ invitation gets no permissions until it's accepted. Before that, there was
 no path there in the first place — `pending` was set and never cleared
 again.
 
+Inviting an address that **already has an account** adds that account
+directly, without a token — unless the address isn't proven to be the
+account's: typed in by the person themselves (`addEmail`,
+`User.emailSelfAdded`) and never confirmed with a magic link
+(`emailVerified`). Then the invite is refused (`hasUnprovenEmail` in
+`lib/email-trust.ts`, BARY-248); otherwise anyone could claim an address and
+collect the role meant for its owner. `emailVerified` alone can't decide this:
+Auth.js leaves it empty for OAuth accounts and shadow accounts too.
+
 `/invite/<token>` is therefore public (`proxy.ts`): the token _is_ the
 authorization, and whoever redeems it doesn't have a password yet. Unknown,
 expired, already used, or workspace suspended all look identical — otherwise

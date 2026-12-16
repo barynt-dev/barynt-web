@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
 const mockUserFindUnique = mock();
+const mockUserUpdate = mock();
 const mockAccountDeleteMany = mock();
 const mockAuthenticatorDelete = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
-    user: { findUnique: mockUserFindUnique },
+    user: { findUnique: mockUserFindUnique, update: mockUserUpdate },
     account: { deleteMany: mockAccountDeleteMany },
     authenticator: { delete: mockAuthenticatorDelete },
   },
@@ -19,13 +20,18 @@ mock.module("@/lib/session", () => ({ getSession: mockGetSession }));
 mock.module("@/auth", () => ({ unstable_update: mock() }));
 mock.module("next/cache", () => ({ revalidatePath: mock() }));
 
-import { disconnectAccount, removePasskey } from "@/features/account/actions";
+import {
+  addEmail,
+  disconnectAccount,
+  removePasskey,
+} from "@/features/account/actions";
 
 const ME = "u-me";
 
 function reset() {
   for (const m of [
     mockUserFindUnique,
+    mockUserUpdate,
     mockAccountDeleteMany,
     mockAuthenticatorDelete,
     mockGetSession,
@@ -142,5 +148,26 @@ describe("removePasskey()", () => {
     });
     expect(await removePasskey("cred-1")).toEqual({ ok: true });
     expect(mockAuthenticatorDelete).toHaveBeenCalled();
+  });
+});
+
+describe("addEmail() (BARY-248)", () => {
+  beforeEach(reset);
+
+  it("marks the address as added by the person, not yet proven", async () => {
+    mockUserFindUnique
+      .mockResolvedValueOnce({ email: null }) // own account
+      .mockResolvedValueOnce(null); // address not taken
+    mockUserUpdate.mockResolvedValue({});
+
+    expect(await addEmail(" Ada@Example.com ")).toEqual({ ok: true });
+    expect(mockUserUpdate).toHaveBeenCalledWith({
+      where: { id: ME },
+      data: {
+        email: "ada@example.com",
+        emailVerified: null,
+        emailSelfAdded: true,
+      },
+    });
   });
 });
