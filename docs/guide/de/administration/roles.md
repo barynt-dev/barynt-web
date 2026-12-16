@@ -57,6 +57,7 @@ Sie bestimmen, was du innerhalb eines Projekts darfst.
 | Name, Farbe und Adresse des Workspace ändern | ✓ | ✓ | ✓ | | |
 | Den Workspace löschen | ✓ | | | | |
 | Webhooks verwalten | ✓ | ✓ | ✓ | | |
+| [Persönliche Webhooks](../integrations/webhooks.md#persönliche-webhooks) anlegen (auch Viewer, nicht Gäste) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Das Audit-Log ansehen | ✓ | ✓ | ✓ | | |
 | Rollen definieren | ✓ | ✓ | | | |
 | Mitglieder ansehen, einladen, entfernen und ihre Rollen ändern | ✓ | ✓ | ✓ | ✓ | |

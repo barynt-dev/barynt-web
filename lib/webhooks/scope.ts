@@ -159,10 +159,12 @@ async function migrateOne(hook: {
   id: string;
   url: string;
   workspaceId: string;
-  createdById: string;
+  createdById: string | null;
 }): Promise<ScopeMigration | null> {
   const [view, all] = await Promise.all([
-    creatorView(hook.createdById, hook.workspaceId),
+    hook.createdById
+      ? creatorView(hook.createdById, hook.workspaceId)
+      : { enters: false, projects: new Set<string>() },
     workspaceProjectIds(hook.workspaceId),
   ]);
   const outcome: ScopeMigration["outcome"] = !view.enters

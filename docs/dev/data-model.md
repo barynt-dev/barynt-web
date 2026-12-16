@@ -21,7 +21,7 @@ Components, Server Functions and route handlers, never in a client component.
 | **Workflow vocabulary** | `Status`, `Priority`, `IssueType` and their `Workspace*` join tables, `IssueStatusEvent` | The statuses, priorities and types, shared across workspaces. |
 | **Views and personal state** | `SavedView`, `SavedViewUserState`, `IssueViewPreference`, `MyIssuesViewPreference`, `ProjectUserState`, `UserPreferences` | Saved views and how each person arranged the app. |
 | **Dashboards** | `DashboardPreference`, `WorkspaceDashboardPreference`, `DashboardLayout`, `CustomWidget`, `DashboardNote` | Widget layouts and custom widgets. |
-| **Integrations** | `ApiKey`, `OAuthClient`, `OAuthAuthorizationCode`, `OAuthAccessToken`, `OAuthRefreshToken`, `Webhook`, `WebhookProject` | API keys, the OAuth server for MCP, outgoing webhooks and the projects each one reports on. |
+| **Integrations** | `ApiKey`, `OAuthClient`, `OAuthAuthorizationCode`, `OAuthAccessToken`, `OAuthRefreshToken`, `Webhook`, `WebhookProject` | API keys, the OAuth server for MCP, outgoing webhooks (a workspace's, or a member's own with `ownerId`) and the projects each workspace webhook reports on. |
 | **Operations** | `Notification`, `AuditLog`, `MailTemplate` | The inbox, the audit trail, admin-edited mail templates. |
 
 ## Ideas that shape the schema

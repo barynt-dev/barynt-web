@@ -181,6 +181,24 @@ projects today, `allProjects` if that's every one, none and turned off if the cr
 with a `webhook.restricted` / `webhook.disabled` audit entry for each that lost something.
 `instrumentation.ts` runs it at every start (plus a warning in the server log), and
 `bun run webhooks:audit` runs it from source and lists the webhooks without "all projects".
+
+**Personal webhooks** (BARY-266) are rows with an `ownerId`: created under Account →
+Developer (`features/webhooks/personal-actions.ts`, permission `webhook.personal`), they
+deliver with their owner's rights, looked up per event like a legacy row (`creatorView`), so
+the project selection plays no part and an owner who can't enter the workspace any more gets
+nothing. `onlyMine` narrows them to issues that concern the owner: `involvedPeople()` in
+`lib/webhooks/personal.ts` (assignee, reporter and watchers minus opt-outs as in the
+notifications, plus mentions read from the description and comments), resolved once per event
+from the `issue` ref every issue and comment event passes (`issue.deleted` carries a snapshot
+of assignee and reporter). An admin (`webhook.manage`) sees them summed up without address or
+secret and may set `suspended`; the workspace actions in `features/webhooks/actions.ts` only
+ever look up rows with `ownerId: null`. A personal webhook only reaches public addresses
+(SSRF): `lib/webhooks/destination.ts` posts through `node:http(s)` with a lookup that refuses any
+private answer and connects to the checked address, literal private hosts are refused at
+creation, and `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` lifts it. A role that loses
+`webhook.personal` stops its owner's webhooks at delivery; at most ten per owner and workspace. Create, delete, block and unblock are audited
+(`webhook.personal.*`, `webhook.(un)suspended`) with the owner's name as the label.
+
 Events:
 `lib/webhooks/events.ts`. Payload shapes and how to add an event: [API and MCP
 internals](api-and-mcp.md#adding-a-webhook-event). For receivers, see the user guide's

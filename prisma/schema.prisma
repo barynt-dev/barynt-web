@@ -201,6 +201,7 @@ model User {
   notificationsCaused Notification[]                 @relation("NotificationActor")
   apiKeys             ApiKey[]
   webhooksCreated     Webhook[]                       @relation("WebhookCreatedBy")
+  webhooksOwned       Webhook[]                       @relation("WebhookOwner")
   oauthAuthorizationCodes OAuthAuthorizationCode[]
   oauthAccessTokens       OAuthAccessToken[]
   oauthRefreshTokens      OAuthRefreshToken[]
@@ -356,7 +357,10 @@ model Webhook {
   events  String[]
   enabled Boolean  @default(true)
 
-  createdById String
+  /// Wer ihn angelegt hat — nur zur Info. Optional, damit das Löschen eines
+  /// Kontos nicht an einem Webhook hängen bleibt: Ein Workspace-Webhook läuft
+  /// dann ohne Ersteller weiter, ein persönlicher geht über `owner` mit.
+  createdById String?
   createdAt   DateTime @default(now())
 
   /// Aus welchen Projekten der Webhook Ereignisse bekommt (BARY-265): alle —
@@ -370,6 +374,21 @@ model Webhook {
   /// sie beim Serverstart auf eine Projektauswahl umstellt.
   legacyScope Boolean @default(false)
 
+  /// Gesetzt = persönlicher Webhook dieser Person (BARY-266, Konto →
+  /// Entwickler). Er liefert, was sie selbst sieht — bei jeder Zustellung
+  /// neu geprüft, `allProjects`/`projects` spielen keine Rolle. Kann sie den
+  /// Workspace nicht mehr betreten (entfernt, deaktiviert), kommt nichts mehr
+  /// an; wird ihr Konto gelöscht, geht er mit. `null` = Workspace-Webhook.
+  ownerId  String?
+  /// Nur Ereignisse zu Issues, die die Person betreffen: zugewiesen,
+  /// erstellt oder beobachtet (wie die Benachrichtigungen), oder in denen
+  /// sie erwähnt wurde. Nur für persönliche Webhooks.
+  onlyMine Boolean @default(false)
+  /// Von einem Workspace-Admin gesperrt (`webhook.manage`): liefert nichts,
+  /// und nur ein Admin hebt das wieder auf — anders als `enabled`, das die
+  /// Besitzerin selbst schaltet.
+  suspended Boolean @default(false)
+
   /// Ergebnis des letzten Zustellversuchs — ein Feld statt einer eigenen
   /// Log-Tabelle, weil es (noch) keinen Retry gibt: nur der letzte Versuch
   /// ist überhaupt relevant. `lastDeliveryStatus` ist der HTTP-Status bei
@@ -381,9 +400,11 @@ model Webhook {
   lastDeliveryError  String?
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy User      @relation("WebhookCreatedBy", fields: [createdById], references: [id])
+  createdBy User?     @relation("WebhookCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  owner     User?     @relation("WebhookOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId])
+  @@index([ownerId])
 }
 
 /// Ein Projekt, aus dem ein Webhook Ereignisse bekommt (BARY-265). Wird das

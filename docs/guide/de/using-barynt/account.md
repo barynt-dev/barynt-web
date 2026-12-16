@@ -67,9 +67,9 @@ Wähle für jedes Ereignis, ob du es **in der App**, **per E-Mail**, beides oder
 > [!TIP]
 > Barynt erinnert dich einmal daran, einen Passkey einzurichten. Das dauert zehn Sekunden und ist zugleich der sicherste Weg hinein.
 
-## API-Schlüssel und MCP
+## API-Schlüssel, MCP und Webhooks
 
-Zwei Bereiche dienen dazu, andere Werkzeuge zu verbinden. Sie stehen im Kapitel Integrationen: [REST-API](../integrations/api.md) für persönliche API-Schlüssel und [MCP-Server](../integrations/mcp.md), um einen KI-Assistenten zu verbinden.
+Drei Bereiche unter **Entwickler** dienen dazu, andere Werkzeuge zu verbinden. Sie stehen im Kapitel Integrationen: [REST-API](../integrations/api.md) für persönliche API-Schlüssel, [MCP-Server](../integrations/mcp.md), um einen KI-Assistenten zu verbinden, und [persönliche Webhooks](../integrations/webhooks.md#persönliche-webhooks), die deinen eigenen Werkzeugen melden, wenn etwas passiert, das du sehen kannst.
 
 ## Tastenkombinationen
 

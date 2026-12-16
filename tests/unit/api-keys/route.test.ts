@@ -400,7 +400,7 @@ function issueRow(overrides: Record<string, unknown> = {}) {
     created: new Date(),
     updated: new Date(),
     closedAt: null,
-    project: { id: "p-1", name: "Project", prefix: "PRJ" },
+    project: { id: "p-1", name: "Project", prefix: "PRJ", workspaceId: "ws-1" },
     parent: null,
     subIssues: [],
     relationsFrom: [],
@@ -504,6 +504,30 @@ describe("GET/PATCH /api/v1/issues/:id", () => {
     expect(body.data.commentCount).toBe(3);
     expect(body.data.attachmentCount).toBe(0);
     expect(body.data.attachments).toEqual([]);
+  });
+
+  it("shows only labels of the issue's workspace and own project", async () => {
+    mockResolveApiUser.mockResolvedValue(AUTH_READ_ONLY);
+    mockIssueFindUnique.mockResolvedValue(
+      issueRow({ labels: ["l-ws", "l-own", "l-private", "l-foreign"] }),
+    );
+    mockCan.mockResolvedValue(true);
+    mockLabelFindMany.mockResolvedValue([
+      { id: "l-ws", name: "Workspace", workspaceId: "ws-1", projectId: null },
+      { id: "l-own", name: "Own", workspaceId: "ws-1", projectId: "p-1" },
+      {
+        id: "l-private",
+        name: "Secret",
+        workspaceId: "ws-1",
+        projectId: "p-9",
+      },
+      { id: "l-foreign", name: "Other", workspaceId: "ws-9", projectId: null },
+    ]);
+    const body = await (await getIssue(req(), params("i-1"))).json();
+    expect(body.data.labels).toEqual([
+      { id: "l-ws", name: "Workspace" },
+      { id: "l-own", name: "Own" },
+    ]);
   });
 
   it("403s a key without issues:read scope on GET", async () => {

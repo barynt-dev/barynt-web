@@ -253,7 +253,8 @@
         "notifications": "E-Mail, Benachrichtigung, Erwähnung, Kommentar, Zuweisung, Status, Posteingang",
         "shortcuts": "Tastenkürzel, Tastatur, Kürzel, Hotkeys, Bestätigen vor dem Löschen",
         "apiKeys": "API, Token, Schlüssel, REST, Zugriff, Integration",
-        "mcp": "KI, AI, Claude, Assistent, Tools, Model Context Protocol"
+        "mcp": "KI, AI, Claude, Assistent, Tools, Model Context Protocol",
+        "webhooks": "Webhook, persönlich, Automation, Zapier, n8n, Ereignisse, mir zugewiesen"
       },
       "project": {
         "general": "Name, Beschreibung, Bezeichner, Kürzel, Farbe, Adresse, Sichtbarkeit, öffentlich, privat, Projekt löschen",
@@ -2205,6 +2206,7 @@
       "c5xx": "Der Empfänger ist beim Verarbeiten gescheitert. Sein Log zeigt den Fehler."
     },
     "net": {
+      "blocked": "Die Adresse liegt in einem privaten Netz (etwa localhost oder 10.x). Persönliche Webhooks dürfen nur an öffentliche Adressen schicken; erlauben kann das, wer Barynt betreibt (WEBHOOK_ALLOW_PRIVATE_NETWORKS).",
       "timeout": "Der Empfänger hat nicht innerhalb von zehn Sekunden geantwortet.",
       "dns": "Der Hostname der Adresse wurde nicht gefunden. Prüfe ihn auf Tippfehler und ob der Server ihn auflösen kann.",
       "refused": "Unter dieser Adresse und diesem Port hat niemand die Verbindung angenommen. Läuft der Empfänger, ist der Port offen?",
@@ -2230,7 +2232,30 @@
     "projectsEdit": "Projekte von {url} ändern",
     "projectsEditTitle": "Projekte ändern",
     "projectsKept": "{count, plural, one {Ein Projekt, das du nicht siehst, bleibt} other {# Projekte, die du nicht siehst, bleiben}} ausgewählt.",
-    "projectsFailed": "Die Projekte konnten nicht geändert werden."
+    "projectsFailed": "Die Projekte konnten nicht geändert werden.",
+    "filterLabel": "Ereignisse zu",
+    "filterAll": "Allem, was ich sehe",
+    "filterMine": "Nur, was mich betrifft",
+    "filterAllDesc": "Alle Ereignisse aus den Projekten, die du sehen kannst.",
+    "filterMineDesc": "Nur Issues, die dir zugewiesen sind, die du erstellt hast oder beobachtest, oder in denen du erwähnt wirst.",
+    "personalHint": "Der Webhook sieht immer genau das, was du siehst. Verlierst du den Zugriff auf ein Projekt oder den Workspace, kommt von dort nichts mehr an.",
+    "filterEdit": "Filter von {url} ändern",
+    "filterEditTitle": "Filter ändern",
+    "personalDesc": "Deine eigenen Webhooks in {workspace}: Sie schicken eine signierte HTTP-POST-Anfrage an deinen Endpunkt, wenn etwas passiert, das du sehen kannst.",
+    "personalNotAllowed": "Deine Rolle in diesem Workspace erlaubt keine persönlichen Webhooks. Deine bestehenden liefern deshalb nichts; löschen kannst du sie.",
+    "personalEmpty": "Du hast hier noch keine persönlichen Webhooks.",
+    "personalEmptyLocked": "Keine persönlichen Webhooks.",
+    "personalTitle": "Persönliche Webhooks",
+    "personalAdminDesc": "Mitglieder können unter Konto → Entwickler eigene Webhooks anlegen. Sie liefern nur, was die Person selbst sieht. Adresse und Secret siehst du nicht, du kannst einen Webhook aber sperren.",
+    "personalEvents": "{count, plural, one {# Ereignis} other {# Ereignisse}}",
+    "suspend": "Sperren",
+    "unsuspend": "Freigeben",
+    "suspendLabel": "Persönlichen Webhook von {name} sperren",
+    "unsuspendLabel": "Persönlichen Webhook von {name} freigeben",
+    "suspended": "Gesperrt",
+    "ownerGone": "Nicht mehr im Workspace",
+    "suspendedHint": "Ein Workspace-Admin hat diesen Webhook gesperrt: Er liefert nichts. Löschen kannst du ihn, einschalten nicht.",
+    "notAllowed": "Rolle erlaubt es nicht"
   },
   "audit": {
     "desc": "Wer war da, wer hat wem Rechte gegeben, wer hat etwas gelöscht — und jeder Notfall-Zugriff.",
@@ -2263,6 +2288,10 @@
       "systemSettingsUpdated": "Systemeinstellungen geändert",
       "webhookRestricted": "Webhook auf die Projekte des Erstellers beschränkt",
       "webhookDisabled": "Webhook ausgeschaltet: der Ersteller ist nicht mehr da",
+      "webhookPersonalCreated": "Persönlichen Webhook angelegt",
+      "webhookPersonalDeleted": "Persönlichen Webhook gelöscht",
+      "webhookSuspended": "Persönlichen Webhook gesperrt",
+      "webhookUnsuspended": "Persönlichen Webhook freigegeben",
       "projectCreated": "Projekt angelegt",
       "projectVisibilityChanged": "Sichtbarkeit geändert",
       "memberAdded": "Mitglied hinzugefügt",

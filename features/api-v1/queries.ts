@@ -120,15 +120,41 @@ export interface ApiLabel {
  */
 async function resolveLabels(
   labelIdLists: string[][],
-): Promise<Map<string, ApiLabel>> {
+): Promise<Map<string, LabelRow>> {
   const ids = [...new Set(labelIdLists.flat())];
   if (ids.length === 0) return new Map();
 
   const rows = await db.label.findMany({
     where: { id: { in: ids } },
-    select: { id: true, name: true },
+    select: { id: true, name: true, workspaceId: true, projectId: true },
   });
   return new Map(rows.map((row) => [row.id, row]));
+}
+
+/** A label as looked up, with what decides where it may show. */
+interface LabelRow extends ApiLabel {
+  workspaceId: string;
+  projectId: string | null;
+}
+
+/** The issue's labels that belong where it is: its workspace, and either the
+ *  whole workspace or its own project. Anything else (old data, an id from
+ *  elsewhere) drops out rather than showing a name from a project the
+ *  reader may not see. */
+function labelsOf(
+  row: { labels: string[]; project: { id: string; workspaceId: string } },
+  labelMap: Map<string, LabelRow>,
+): ApiLabel[] {
+  return row.labels.flatMap((id) => {
+    const label = labelMap.get(id);
+    if (
+      !label ||
+      label.workspaceId !== row.project.workspaceId ||
+      (label.projectId !== null && label.projectId !== row.project.id)
+    )
+      return [];
+    return [{ id: label.id, name: label.name }];
+  });
 }
 
 /** The project embedded in an `ApiIssue` — just enough to identify it, not
@@ -142,6 +168,9 @@ export interface ApiProjectRef {
 const projectRefSelect = {
   id: true,
   name: true,
+  /** Not exposed either — a label is only shown on an issue of its own
+   *  workspace (and project, for a project label). */
+  workspaceId: true,
   /** Not exposed on `ApiIssue.project` — kept in the select only to build
    *  `ref` ("PREFIX-123") in `mapApiIssue`. */
   prefix: true,
@@ -355,7 +384,7 @@ async function resolveMentionHandles(
 
 export async function mapApiIssue(
   row: IssueRow,
-  labelMap: Map<string, ApiLabel>,
+  labelMap: Map<string, LabelRow>,
   canView: (projectId: string) => Promise<boolean>,
   categories: Map<string, StatusCategory>,
   handles: Map<string, string>,
@@ -389,7 +418,7 @@ export async function mapApiIssue(
     statusCategory: categories.get(row.status) ?? null,
     priority: row.priority,
     type: row.type,
-    labels: row.labels.map((id) => labelMap.get(id)).filter((l) => l != null),
+    labels: labelsOf(row, labelMap),
     assignee: row.assignee ? mapUserRef(row.assignee) : null,
     reporter: mapUserRef(row.reporter),
     project: { id: row.project.id, name: row.project.name },

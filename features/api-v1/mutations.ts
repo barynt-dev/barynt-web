@@ -17,7 +17,7 @@ import {
   resolveIssueId,
 } from "@/features/api-v1/queries";
 import { richTextFromApiMarkdown } from "@/features/api-v1/richtext";
-import { issueWebhook } from "@/features/api-v1/webhooks";
+import { commentWebhook, issueWebhook } from "@/features/api-v1/webhooks";
 import {
   issueAuditCtx,
   issueRef,
@@ -40,6 +40,7 @@ import type { RelationChangeMeta } from "@/lib/audit/actions";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { recordStatusEvent } from "@/lib/issue-status-events";
+import { labelsForProject } from "@/lib/labels";
 import { notify } from "@/lib/notify";
 import { can } from "@/lib/permissions";
 import { enrollMember, enrollWorkspaceMembers } from "@/lib/project-membership";
@@ -353,7 +354,10 @@ export async function createIssueForUser(
       ...((await isClosedStatus(status)) ? { closedAt: new Date() } : {}),
       priority: input.priority ?? 0,
       assigneeId: input.assignee ?? null,
-      labels: input.labels ?? [],
+      labels: await labelsForProject(input.labels ?? [], {
+        workspaceId,
+        projectId,
+      }),
       type: input.type ?? "feature",
       reporterId: userId,
       source,
@@ -543,6 +547,15 @@ export async function updateIssueForUser(
     fieldValues = translated.values;
   }
 
+  // Only labels this issue may carry (`labelsForProject`).
+  const labels =
+    patch.labels !== undefined
+      ? await labelsForProject(patch.labels, {
+          workspaceId: issue.project.workspaceId,
+          projectId: issue.projectId,
+        })
+      : undefined;
+
   await db.issue.update({
     where: { id: issueId },
     data: {
@@ -551,7 +564,7 @@ export async function updateIssueForUser(
       ...(patch.priority !== undefined && { priority: patch.priority }),
       ...(patch.type !== undefined && { type: patch.type }),
       ...(patch.assignee !== undefined && { assigneeId: patch.assignee }),
-      ...(patch.labels !== undefined && { labels: patch.labels }),
+      ...(labels !== undefined && { labels }),
       ...(patch.title !== undefined && { title: patch.title }),
       ...(patch.parentId !== undefined && { parentId: patch.parentId }),
       ...(dueDate !== undefined && { dueDate }),
@@ -722,13 +735,13 @@ export async function updateIssueForUser(
     );
   }
 
-  if (patch.labels !== undefined) {
+  if (labels !== undefined) {
     await recordLabelsChangeAudit(
       issueId,
       auditCtx,
       userId,
       issue.labels,
-      patch.labels,
+      labels,
     );
   }
 
@@ -1080,10 +1093,11 @@ export async function createCommentForUser(
 
   const data = await getCommentUnchecked(row.id);
   if (!data) return fail(404);
-  fireWebhookEvent(issue.project.workspaceId, "comment.created", {
-    projectId: issue.projectId,
-    payload: { data },
-  });
+  fireWebhookEvent(
+    issue.project.workspaceId,
+    "comment.created",
+    commentWebhook(issueId, issue.projectId, data),
+  );
   await notifyMentions(
     mentionedUserIds(doc),
     {

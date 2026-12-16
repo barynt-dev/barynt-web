@@ -554,6 +554,14 @@ export const ACCOUNT_SETTINGS_NAV: NavEntry[] = [
     labelKey: "mcp",
     group: "developer",
   },
+  // Your own webhooks in this workspace (BARY-266). Open to everyone: the
+  // page says so when the role doesn't allow creating one.
+  {
+    section: "webhooks",
+    icon: "lucide:webhook",
+    labelKey: "webhooks",
+    group: "developer",
+  },
 ];
 
 /**

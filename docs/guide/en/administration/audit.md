@@ -36,6 +36,7 @@ The log is deliberately selective. It does **not** record every page view, becau
 - Mail templates and system settings changed
 - Mail templates and system settings changed
 - A webhook limited to the projects its creator can see, or turned off because its creator is gone, when it moved to a project selection after an update (once per webhook, see [Webhooks](../integrations/webhooks.md#what-a-webhook-may-see))
+- A personal webhook created, deleted, blocked or unblocked, named by its owner, never by its address (see [Personal webhooks](../integrations/webhooks.md#personal-webhooks))
 
 **Everyday events** in workspaces and projects:
 

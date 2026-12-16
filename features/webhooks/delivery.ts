@@ -80,6 +80,7 @@ export function statusExplanation(status: number): StatusExplanation {
  *  read from the message `deliverOne` stored — Node's codes where it has
  *  them (`fetch failed (ECONNREFUSED)`). */
 export type NetworkFailure =
+  | "blocked"
   | "timeout"
   | "dns"
   | "refused"
@@ -89,6 +90,7 @@ export type NetworkFailure =
 
 export function networkFailure(message: string | null): NetworkFailure {
   const m = message ?? "";
+  if (/EPRIVATE/.test(m)) return "blocked";
   if (/timeout|timed out|abort/i.test(m)) return "timeout";
   if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(m)) return "dns";
   if (/ECONNREFUSED/i.test(m)) return "refused";

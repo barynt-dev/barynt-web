@@ -65,7 +65,7 @@ A company login only exists if you set it up with `AUTH_<PROVIDER>_ID` and `AUTH
 
 ## Webhooks
 
-A webhook sends a message to an address someone entered in the workspace settings, every time a matching event happens. The message carries issue content, such as the title and description. There are none until someone creates one; turn one off or delete it in the workspace settings. Who may create them is decided by the permission `webhook.manage`, see [Roles and permissions](roles.md) and [Webhooks](../integrations/webhooks.md).
+A webhook sends a message to an address someone entered in the workspace settings, every time a matching event happens. The message carries issue content, such as the title and description. There are none until someone creates one; turn one off or delete it in the workspace settings. Who may create them is decided by the permission `webhook.manage`, see [Roles and permissions](roles.md) and [Webhooks](../integrations/webhooks.md). Members can also set up [personal webhooks](../integrations/webhooks.md#personal-webhooks) (permission `webhook.personal`); those only send to public addresses unless `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true`.
 
 ## Embeds and linked images
 

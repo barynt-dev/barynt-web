@@ -1,7 +1,16 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { db } from "@/lib/db";
+import {
+  postToPublicAddress,
+  privateNetworksAllowed,
+} from "@/lib/webhooks/destination";
 import type { WebhookEvent } from "@/lib/webhooks/events";
+import {
+  involvedPeople,
+  ownerMayDeliver,
+  type WebhookIssueRef,
+} from "@/lib/webhooks/personal";
 import {
   type CreatorView,
   creatorView,
@@ -29,12 +38,18 @@ export interface WebhookEventInput {
    *  (a shared view of the whole workspace). */
   projectId: string | null;
   payload: WebhookPayload;
+  /** The issue the event is about (issue and comment events) — what a
+   *  personal webhook's "only mine" filter goes by (BARY-266). An event
+   *  without one (a view) never counts as "mine". */
+  issue?: WebhookIssueRef;
 }
 
 /**
  * Fires a webhook event at every enabled webhook of a workspace that's
  * subscribed to it and has the event's project in its scope (BARY-265; a
- * webhook from before that still goes by its creator's rights, BARY-249). Fire-and-forget from the caller's point of view — call this
+ * webhook from before that still goes by its creator's rights, BARY-249).
+ * A personal webhook (BARY-266) goes by its owner's rights instead, and with
+ * "only mine" only gets events about issues that concern them. Fire-and-forget from the caller's point of view — call this
  * without `await`, same as the `lastUsedAt` touch in `lib/api-auth.ts`.
  * Never throws.
  *
@@ -57,15 +72,22 @@ export function fireWebhookEvent(
 export async function deliverWebhookEvent(
   workspaceId: string,
   event: WebhookEvent,
-  { projectId, payload }: WebhookEventInput,
+  { projectId, payload, issue }: WebhookEventInput,
 ): Promise<void> {
   const hooks = await db.webhook.findMany({
-    where: { workspaceId, enabled: true, events: { has: event } },
+    where: {
+      workspaceId,
+      enabled: true,
+      suspended: false,
+      events: { has: event },
+    },
     select: {
       id: true,
       url: true,
       secret: true,
       createdById: true,
+      ownerId: true,
+      onlyMine: true,
       allProjects: true,
       legacyScope: true,
       projects: { select: { projectId: true } },
@@ -73,8 +95,8 @@ export async function deliverWebhookEvent(
   });
   if (hooks.length === 0) return;
 
-  // Legacy webhooks look through their creator's eyes — one look per
-  // creator, several webhooks are often set up by the same person.
+  // Personal and legacy webhooks look through a person's eyes — one look
+  // per person, several webhooks are often set up by the same one.
   const views = new Map<string, Promise<CreatorView>>();
   const viewOf = (userId: string) => {
     let view = views.get(userId);
@@ -83,6 +105,26 @@ export async function deliverWebhookEvent(
       views.set(userId, view);
     }
     return view;
+  };
+
+  // Whether an owner's role still allows personal webhooks — once per owner.
+  const allowed = new Map<string, Promise<boolean>>();
+  const allowedOf = (userId: string) => {
+    let may = allowed.get(userId);
+    if (!may) {
+      may = ownerMayDeliver(userId, workspaceId);
+      allowed.set(userId, may);
+    }
+    return may;
+  };
+
+  // Who the event's issue concerns — looked up once, and only when a
+  // personal webhook with "only mine" asks.
+  let involved: Promise<Set<string>> | undefined;
+  const concerns = async (userId: string) => {
+    if (!issue) return false;
+    involved ??= involvedPeople(issue);
+    return (await involved).has(userId);
   };
 
   // The workspace's projects: "all projects" means all of *this* workspace,
@@ -99,7 +141,14 @@ export async function deliverWebhookEvent(
   await Promise.all(
     hooks.map(async (hook) => {
       let canView: ProjectVisibility;
-      if (hook.legacyScope) {
+      if (hook.ownerId) {
+        const view = await viewOf(hook.ownerId);
+        if (!mayReceive(view, projectId)) return;
+        if (!(await allowedOf(hook.ownerId))) return;
+        if (hook.onlyMine && !(await concerns(hook.ownerId))) return;
+        canView = async (id) => view.projects.has(id);
+      } else if (hook.legacyScope) {
+        if (!hook.createdById) return;
         const view = await viewOf(hook.createdById);
         if (!mayReceive(view, projectId)) return;
         canView = async (id) => view.projects.has(id);
@@ -112,7 +161,9 @@ export async function deliverWebhookEvent(
         "data" in payload ? payload.data : await payload.build(canView);
       if (data == null) return;
       const body = JSON.stringify({ event, timestamp, data });
-      await deliverOne(hook, body);
+      // A personal webhook only reaches public addresses (SSRF), unless
+      // this install allows its own network.
+      await deliverOne(hook, body, !!hook.ownerId && !privateNetworksAllowed());
     }),
   );
 }
@@ -134,29 +185,35 @@ export function signPayload(
 async function deliverOne(
   hook: { id: string; url: string; secret: string },
   payload: string,
+  publicOnly: boolean,
 ): Promise<void> {
   const timestamp = Date.now().toString();
   const signature = signPayload(hook.secret, timestamp, payload);
+  const headers = {
+    "content-type": "application/json",
+    "x-barynt-signature": signature,
+    "x-barynt-timestamp": timestamp,
+  };
 
   try {
-    const res = await fetch(hook.url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-barynt-signature": signature,
-        "x-barynt-timestamp": timestamp,
-      },
-      body: payload,
-      // A redirect is reported (3xx), not followed: the webhook only ever
-      // talks to the address it was set up with.
-      redirect: "manual",
-      signal: AbortSignal.timeout(10_000),
-    });
+    const status = publicOnly
+      ? await postToPublicAddress(hook.url, payload, headers, 10_000)
+      : (
+          await fetch(hook.url, {
+            method: "POST",
+            headers,
+            body: payload,
+            // A redirect is reported (3xx), not followed: the webhook only
+            // ever talks to the address it was set up with.
+            redirect: "manual",
+            signal: AbortSignal.timeout(10_000),
+          })
+        ).status;
     await db.webhook.update({
       where: { id: hook.id },
       data: {
         lastDeliveryAt: new Date(),
-        lastDeliveryStatus: res.status,
+        lastDeliveryStatus: status,
         lastDeliveryError: null,
       },
     });

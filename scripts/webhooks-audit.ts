@@ -28,7 +28,8 @@ if (moved.length > 0) {
 }
 
 const hooks = await db.webhook.findMany({
-  where: { allProjects: false },
+  // Workspace webhooks only: a personal one (BARY-266) has no selection.
+  where: { allProjects: false, ownerId: null },
   select: {
     url: true,
     enabled: true,

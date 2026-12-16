@@ -5,7 +5,7 @@ import {
   getCommentUnchecked,
   getIssueUnchecked,
 } from "@/features/api-v1/queries";
-import { issueWebhook } from "@/features/api-v1/webhooks";
+import { commentWebhook, issueWebhook } from "@/features/api-v1/webhooks";
 import {
   resolveFieldValues,
   writeIssueFieldValues,
@@ -40,6 +40,7 @@ import {
   newIssueShareToken,
 } from "@/lib/issue-share";
 import { recordStatusEvent } from "@/lib/issue-status-events";
+import { labelsForProject } from "@/lib/labels";
 import { sendIssueShareLinkEmail } from "@/lib/mail";
 import { notify } from "@/lib/notify";
 import {
@@ -68,6 +69,7 @@ import {
 import { uid } from "@/lib/utils/id";
 import { isValidEmail } from "@/lib/utils/parse-emails";
 import { fireWebhookEvent } from "@/lib/webhooks/deliver";
+import { involvedBeforeDelete } from "@/lib/webhooks/personal";
 import type {
   EstimateUnit,
   IssueAttachment,
@@ -363,6 +365,14 @@ export async function updateIssue(id: string, patch: IssuePatch) {
   if (patch.assignee !== undefined) {
     await requirePermission("issue.assign", ctx);
   }
+  if (patch.labels !== undefined)
+    patch = {
+      ...patch,
+      labels: await labelsForProject(patch.labels, {
+        workspaceId: issue.project.workspaceId,
+        projectId: issue.projectId,
+      }),
+    };
 
   // Custom field values go first: a value that doesn't fit throws before
   // anything else of this patch is written.
@@ -857,7 +867,10 @@ export async function createIssue(data: {
       ...((await isClosedStatus(data.status)) ? { closedAt: new Date() } : {}),
       priority: data.priority,
       assigneeId: data.assignee,
-      labels: data.labels,
+      labels: await labelsForProject(data.labels, {
+        workspaceId,
+        projectId: data.projectId,
+      }),
       type: data.type,
       projectId: data.projectId,
       reporterId: userId,
@@ -1173,6 +1186,7 @@ export async function deleteIssue(id: string) {
       ownerIds: [issue.reporterId, issue.assigneeId],
     },
   ]);
+  const involved = await involvedBeforeDelete(issue.project.workspaceId, id);
   await db.issue.delete({ where: { id } });
 
   await recordIssueAudit("issue.deleted", id, issue, actorId, issue.title);
@@ -1189,6 +1203,11 @@ export async function deleteIssue(id: string) {
         projectId: issue.projectId,
         title: issue.title,
       },
+    },
+    // The issue is gone: who it concerned was taken just before.
+    issue: {
+      issueId: id,
+      people: involved ?? [issue.assigneeId, issue.reporterId],
     },
   });
 
@@ -1268,7 +1287,10 @@ async function createCopy(
       closedAt: source.closedAt ? new Date() : null,
       priority: source.priority,
       type: source.type,
-      labels: source.labels,
+      labels: await labelsForProject(source.labels, {
+        workspaceId,
+        projectId: source.projectId,
+      }),
       assigneeId,
       reporterId: actorId,
       projectId: source.projectId,
@@ -1341,27 +1363,59 @@ export async function cloneIssue(
         orderBy: { created: "asc" },
       })
     : [];
-  const sources = [
-    issue,
-    ...(await Promise.all(children.map((child) => issueContext(child.id)))),
-  ];
-  // Assigning someone else needs the assign permission, as anywhere.
-  if (
-    options.assignee !== false &&
-    sources.some((s) => s.assigneeId && s.assigneeId !== actorId)
-  )
-    await requirePermission("issue.assign", { projectId: issue.projectId });
+  const workspaceId = issue.project.workspaceId;
+  // Sub-issues are copied into their own projects, so creating there is
+  // checked too; one from another workspace (old data) stays behind.
+  const kids = (
+    await Promise.all(
+      children.map(async (child) => ({
+        id: child.id,
+        ...(await issueContext(child.id)),
+      })),
+    )
+  ).filter((child) => child.project.workspaceId === workspaceId);
+  const sources = [issue, ...kids];
+  for (const projectId of new Set(kids.map((kid) => kid.projectId)))
+    if (projectId !== issue.projectId)
+      await requirePermission("issue.create", { projectId });
+  // Assigning someone else needs the assign permission, as anywhere — in
+  // each project a copy lands in.
+  if (options.assignee !== false)
+    for (const projectId of new Set(
+      sources
+        .filter((s) => s.assigneeId && s.assigneeId !== actorId)
+        .map((s) => s.projectId),
+    ))
+      await requirePermission("issue.assign", { projectId });
+
+  // A parent or related issue from another workspace isn't linked again.
+  const sameWorkspace = async (ids: string[]) =>
+    new Set(
+      ids.length === 0
+        ? []
+        : (
+            await db.issue.findMany({
+              where: { id: { in: ids }, project: { workspaceId } },
+              select: { id: true },
+            })
+          ).map((row) => row.id),
+    );
+  const parentId =
+    issue.parentId &&
+    (await sameWorkspace([issue.parentId])).has(issue.parentId)
+      ? issue.parentId
+      : null;
 
   const copy = await createCopy(
     id,
     issue,
     { ...options, title: options.title.trim().slice(0, 500) || issue.title },
-    issue.parentId,
+    parentId,
     actorId,
   );
-  for (const [index, child] of sources.slice(1).entries())
+  for (const child of kids)
     await createCopy(
-      children[index].id,
+      child.id,
       child,
       { ...options, title: child.title },
       copy.id,
@@ -1373,9 +1427,17 @@ export async function cloneIssue(
       where: { OR: [{ issueId: id }, { relatedId: id }] },
       select: { type: true, issueId: true, relatedId: true },
     });
-    if (edges.length)
+    const others = await sameWorkspace(
+      edges.map((edge) =>
+        edge.issueId === id ? edge.relatedId : edge.issueId,
+      ),
+    );
+    const kept = edges.filter((edge) =>
+      others.has(edge.issueId === id ? edge.relatedId : edge.issueId),
+    );
+    if (kept.length)
       await db.issueRelation.createMany({
-        data: edges.map((edge) => ({
+        data: kept.map((edge) => ({
           id: uid("ir"),
           type: edge.type,
           issueId: edge.issueId === id ? copy.id : edge.issueId,
@@ -1711,10 +1773,11 @@ export async function addComment(
 
   const commentForWebhook = await getCommentUnchecked(comment.id);
   if (commentForWebhook) {
-    fireWebhookEvent(issue.project.workspaceId, "comment.created", {
-      projectId: issue.projectId,
-      payload: { data: commentForWebhook },
-    });
+    fireWebhookEvent(
+      issue.project.workspaceId,
+      "comment.created",
+      commentWebhook(issueId, issue.projectId, commentForWebhook),
+    );
   }
 
   const text = toPreview(body);

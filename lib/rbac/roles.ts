@@ -180,6 +180,7 @@ const WORKSPACE_ROLES: SystemRole[] = [
       "customfield.manage",
       "view.share",
       "view.manage",
+      "webhook.personal",
     ],
     defaultProjectRoleKey: "project_admin",
   },
@@ -189,7 +190,7 @@ const WORKSPACE_ROLES: SystemRole[] = [
     name: "Member",
     desc: "The default role. Creates workspace-wide labels and shared views; what it may do in a project is decided by the project role there.",
     rank: 2,
-    allow: ["label.create", "label.update", "view.share"],
+    allow: ["label.create", "label.update", "view.share", "webhook.personal"],
     defaultProjectRoleKey: "contributor",
   },
   {
@@ -198,7 +199,7 @@ const WORKSPACE_ROLES: SystemRole[] = [
     name: "Viewer",
     desc: "Read access to the workspace. Enrolled as a reader in projects.",
     rank: 1,
-    allow: [],
+    allow: ["webhook.personal"],
     defaultProjectRoleKey: "project_viewer",
   },
   {

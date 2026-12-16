@@ -141,3 +141,17 @@
   padding: 0;
   list-style: none;
 }
+
+/* Why there's no "New webhook" here: the role doesn't allow personal
+   webhooks (BARY-266). */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.5625rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+}
