@@ -32,6 +32,7 @@ barynt config SMTP_HOST=smtp.example.com UPDATE_CHECK=false
 | `DOMAIN` | Die Domain, für die der mitgelieferte Webserver (Caddy) ein Zertifikat bekommt. |
 | `POSTGRES_PASSWORD` | Das Passwort der mitgelieferten Datenbank. Es wird beim ersten Start gesetzt und lässt sich danach nicht mehr ändern. |
 | `UPDATE_CHECK` | `false` hält Barynt davon ab, bei GitHub nachzufragen, ob es eine neuere Version gibt. Es ist der einzige Aufruf, den Barynt von sich aus macht. |
+| `LINK_PREVIEW` | `false` hält Barynts Server davon ab, Symbol und Titel verlinkter Seiten abzurufen. Jede ausgehende Verbindung steht unter [Ausgehende Verbindungen](../administration/connections.md). |
 
 ## Anmeldung
 

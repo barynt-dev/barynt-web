@@ -11,7 +11,7 @@
 
 <p align="center">
   Boards, lists, dashboards and a keyboard-first workflow for your team, with roles, SSO and an API included.<br>
-  One <code>curl</code> to install. MIT licensed. No seats, no tiers, no tracking.
+  One <code>curl</code> to install. MIT licensed. No seats, no tiers, no telemetry: the only call it makes on its own is an optional update check (<code>UPDATE_CHECK=false</code>).
 </p>
 
 <p align="center">

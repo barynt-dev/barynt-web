@@ -24,7 +24,7 @@ That is deliberate. The person who keeps the server running should not automatic
 
 The first page shows the state of the platform: the totals of **issues, comments, workspaces, projects and users**, and, for a time range you choose, charts of the **work over time** (counted, never read), the **platform growth**, **sign-ins** with failed attempts highlighted, and the **largest workspaces**. A **Needs attention** block points at deactivated accounts, orphaned projects (no owner or no members) and the number of emergency accesses in the last 30 days.
 
-When a newer Barynt version exists, a card above your name says so and links to the release notes. This is the only thing Barynt looks up on its own, and `UPDATE_CHECK=false` switches it off, see [Configuration](../getting-started/config.md).
+When a newer Barynt version exists, a card above your name says so and links to the release notes. This is the only thing Barynt looks up on its own, and `UPDATE_CHECK=false` switches it off, see [Configuration](../getting-started/config.md) and [Outgoing connections](connections.md).
 
 ## Users
 
