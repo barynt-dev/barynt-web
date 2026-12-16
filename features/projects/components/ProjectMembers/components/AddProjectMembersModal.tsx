@@ -27,7 +27,10 @@ import {
   loadProjectInviteLinkView,
 } from "@/features/projects/actions";
 import { InviteLinkStep } from "@/features/workspaces/components/InviteLinkStep/InviteLinkStep";
-import { InviteResults } from "@/features/workspaces/components/InviteResults/InviteResults";
+import {
+  InviteResults,
+  needsInviteLink,
+} from "@/features/workspaces/components/InviteResults/InviteResults";
 import { parseEmailList } from "@/lib/utils/parse-emails";
 import { fullName } from "@/lib/utils/string";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
@@ -204,10 +207,7 @@ export function AddProjectMembersModal({
               create={createProjectInviteLink.bind(null, projectId)}
             />
           ) : (
-            <InviteResults
-              rows={rows}
-              onSendInviteLink={() => setLinkStep(true)}
-            />
+            <InviteResults rows={rows} />
           )}
         </ModalBody>
       ) : (
@@ -350,10 +350,16 @@ export function AddProjectMembersModal({
       >
         {done ? (
           <>
-            {linkStep && (
+            {linkStep ? (
               <Button variant="ghost" onClick={() => setLinkStep(false)}>
                 {t("members.backToResults")}
               </Button>
+            ) : (
+              needsInviteLink(rows) && (
+                <Button variant="text" onClick={() => setLinkStep(true)}>
+                  {t("members.sendInviteLink")}
+                </Button>
+              )
             )}
             <Button variant="primary" onClick={finish}>
               {t("actions.close")}

@@ -21,7 +21,10 @@ import {
   loadWorkspaceInviteLinkView,
 } from "@/features/workspaces/actions";
 import { InviteLinkStep } from "@/features/workspaces/components/InviteLinkStep/InviteLinkStep";
-import { InviteResults } from "@/features/workspaces/components/InviteResults/InviteResults";
+import {
+  InviteResults,
+  needsInviteLink,
+} from "@/features/workspaces/components/InviteResults/InviteResults";
 import { roleColor } from "@/lib/rbac";
 import { parseEmailList } from "@/lib/utils/parse-emails";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
@@ -155,10 +158,7 @@ export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
             create={createWorkspaceInviteLink.bind(null, workspaceId)}
           />
         ) : rows ? (
-          <InviteResults
-            rows={rows}
-            onSendInviteLink={() => setLinkStep(true)}
-          />
+          <InviteResults rows={rows} />
         ) : (
           <>
             <p className={styles.desc}>{t("members.inviteDesc")}</p>
@@ -233,10 +233,16 @@ export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
       >
         {done ? (
           <>
-            {step === "link" && (
+            {step === "link" ? (
               <Button variant="ghost" onClick={() => setLinkStep(false)}>
                 {t("members.backToResults")}
               </Button>
+            ) : (
+              needsInviteLink(rows) && (
+                <Button variant="text" onClick={() => setLinkStep(true)}>
+                  {t("members.sendInviteLink")}
+                </Button>
+              )
             )}
             <Button variant="primary" onClick={finish}>
               {t("actions.close")}
