@@ -91,6 +91,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
+  padding-block: 0.125rem;
+}
+
+/* The events and the delivery status: `Badge`'s small size is made for a
+   count, too tight for a word — room around the text, same small type.
+   Doubled to outweigh `Badge`'s own `.chip.sm`. */
+.badge.badge {
+  height: 1.5rem;
+  padding: 0 0.625rem;
+  font-size: var(--text-xs);
 }
 
 .delivery {

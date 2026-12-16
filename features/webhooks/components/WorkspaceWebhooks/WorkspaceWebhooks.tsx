@@ -132,7 +132,12 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
       <span className={styles.rowDesc}>
         <span className={styles.eventBadges}>
           {hook.events.map((event) => (
-            <Badge key={event} size="sm" mono={false}>
+            <Badge
+              key={event}
+              size="sm"
+              mono={false}
+              className={styles.badge}
+            >
               {eventLabel[event]}
             </Badge>
           ))}
@@ -158,6 +163,7 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
           <Badge
             size="sm"
             mono={false}
+            className={styles.badge}
             active={
               hook.lastDeliveryStatus !== null && hook.lastDeliveryStatus < 300
             }
