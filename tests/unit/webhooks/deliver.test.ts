@@ -11,17 +11,27 @@ import { createHmac } from "node:crypto";
 const mockWebhookFindMany = mock();
 const mockWebhookUpdate = mock();
 const mockProjectCount = mock();
+const mockProjectFindMany = mock();
+const mockWebhookUpdateMany = mock();
 const mockLinkDelete = mock();
 const mockLinkCreate = mock();
 
-mock.module("@/lib/db", () => ({
-  db: {
-    webhook: { findMany: mockWebhookFindMany, update: mockWebhookUpdate },
-    webhookProject: { deleteMany: mockLinkDelete, createMany: mockLinkCreate },
-    project: { count: mockProjectCount },
-    $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
+const mockDb: Record<string, unknown> = {
+  webhook: {
+    findMany: mockWebhookFindMany,
+    update: mockWebhookUpdate,
+    updateMany: mockWebhookUpdateMany,
   },
-}));
+  webhookProject: { deleteMany: mockLinkDelete, createMany: mockLinkCreate },
+  project: { count: mockProjectCount, findMany: mockProjectFindMany },
+  // An array, or a callback that gets the same client (no isolation —
+  // the conditional claim is what's checked here).
+  $transaction: (arg: unknown) =>
+    typeof arg === "function"
+      ? (arg as (tx: unknown) => Promise<unknown>)(mockDb)
+      : Promise.all(arg as Promise<unknown>[]),
+};
+mock.module("@/lib/db", () => ({ db: mockDb }));
 
 const mockCanEnter = mock();
 const mockAccessible = mock();
@@ -92,6 +102,8 @@ function reset() {
     mockWebhookFindMany,
     mockWebhookUpdate,
     mockProjectCount,
+    mockProjectFindMany,
+    mockWebhookUpdateMany,
     mockLinkDelete,
     mockLinkCreate,
     mockCanEnter,
@@ -102,6 +114,8 @@ function reset() {
   mockWebhookFindMany.mockResolvedValue([HOOK]);
   mockWebhookUpdate.mockResolvedValue({});
   mockProjectCount.mockResolvedValue(2);
+  mockProjectFindMany.mockResolvedValue([{ id: PUBLIC }, { id: PRIVATE }]);
+  mockWebhookUpdateMany.mockResolvedValue({ count: 1 });
   mockLinkDelete.mockResolvedValue({});
   mockLinkCreate.mockResolvedValue({});
   mockCanEnter.mockImplementation(async (userId: string) => userId in SEES);
@@ -308,6 +322,25 @@ describe("deliverWebhookEvent()", () => {
   });
 });
 
+describe("deliverWebhookEvent() — other workspaces", () => {
+  beforeEach(reset);
+
+  it("never lets “all projects” reach into another workspace", async () => {
+    const seen: Record<string, boolean> = {};
+    await deliverWebhookEvent("ws-1", "issue.updated", {
+      projectId: PUBLIC,
+      payload: {
+        build: async (canView) => {
+          seen.own = await canView(PRIVATE);
+          seen.foreign = await canView("p-other-workspace");
+          return { id: "i-1" };
+        },
+      },
+    });
+    expect(seen).toEqual({ own: true, foreign: false });
+  });
+});
+
 describe("errorText()", () => {
   it("adds the cause's code that fetch keeps to itself", () => {
     const err = new TypeError("fetch failed", {
@@ -401,7 +434,11 @@ describe("migrateLegacyScopes()", () => {
       ["wh-gone", "off", 0],
     ]);
     const updates = Object.fromEntries(
-      mockWebhookUpdate.mock.calls.map(([arg]) => [arg.where.id, arg.data]),
+      mockWebhookUpdateMany.mock.calls.map(([arg]) => {
+        // Claimed only while still legacy.
+        expect(arg.where.legacyScope).toBe(true);
+        return [arg.where.id, arg.data];
+      }),
     );
     expect(updates["wh-owner"]).toEqual({
       legacyScope: false,
@@ -437,6 +474,16 @@ describe("migrateLegacyScopes()", () => {
       ["webhook.restricted", "wh-manager"],
       ["webhook.disabled", "wh-gone"],
     ]);
+  });
+
+  it("leaves a webhook alone that someone moved in the meantime", async () => {
+    mockWebhookFindMany.mockResolvedValue([legacy("wh-manager", MANAGER)]);
+    mockWebhookUpdateMany.mockResolvedValue({ count: 0 });
+
+    expect(await migrateLegacyScopes()).toEqual([]);
+    expect(mockLinkDelete).not.toHaveBeenCalled();
+    expect(mockLinkCreate).not.toHaveBeenCalled();
+    expect(mockRecordAudit).not.toHaveBeenCalled();
   });
 
   it("looks only at legacy webhooks", async () => {

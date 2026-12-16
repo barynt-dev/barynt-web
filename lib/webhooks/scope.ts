@@ -51,11 +51,26 @@ export async function projectChoice(
   userId: string,
   workspaceId: string,
 ): Promise<ProjectChoice> {
-  const [visible, total] = await Promise.all([
+  const [visible, all] = await Promise.all([
     accessibleProjectIds(userId, workspaceId),
-    db.project.count({ where: { workspaceId } }),
+    workspaceProjectIds(workspaceId),
   ]);
-  return { visible, mayPickAll: visible.size >= total };
+  return { visible, mayPickAll: seesEvery(visible, all) };
+}
+
+/** The ids of a workspace's projects. */
+async function workspaceProjectIds(workspaceId: string): Promise<string[]> {
+  const rows = await db.project.findMany({
+    where: { workspaceId },
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
+}
+
+/** Every one of the workspace's projects is in `visible` — by id, not by
+ *  count, so a project deleted in between can't make up for a hidden one. */
+function seesEvery(visible: ReadonlySet<string>, all: string[]): boolean {
+  return all.every((id) => visible.has(id));
 }
 
 /** A pick from the dialog: every project, or these. */
@@ -140,6 +155,62 @@ export interface ScopeMigration {
  * noted in the audit log. Idempotent: a moved webhook isn't `legacyScope`
  * any more.
  */
+async function migrateOne(hook: {
+  id: string;
+  url: string;
+  workspaceId: string;
+  createdById: string;
+}): Promise<ScopeMigration | null> {
+  const [view, all] = await Promise.all([
+    creatorView(hook.createdById, hook.workspaceId),
+    workspaceProjectIds(hook.workspaceId),
+  ]);
+  const outcome: ScopeMigration["outcome"] = !view.enters
+    ? "off"
+    : seesEvery(view.projects, all)
+      ? "all"
+      : "some";
+  const kept = all.filter((id) => view.projects.has(id));
+  const hidden = outcome === "some" ? all.length - kept.length : 0;
+
+  const claimed = await db.$transaction(async (tx) => {
+    // Claim the row: only while it's still legacy. Someone who picked its
+    // projects by hand in the meantime, or another server that got there
+    // first, wins — nothing is overwritten.
+    const { count } = await tx.webhook.updateMany({
+      where: { id: hook.id, legacyScope: true },
+      data: {
+        legacyScope: false,
+        allProjects: outcome === "all",
+        ...(outcome === "off" ? { enabled: false } : {}),
+      },
+    });
+    if (count === 0) return false;
+    await tx.webhookProject.deleteMany({ where: { webhookId: hook.id } });
+    if (outcome === "some")
+      await tx.webhookProject.createMany({
+        data: kept.map((projectId) => ({ webhookId: hook.id, projectId })),
+        skipDuplicates: true,
+      });
+    return true;
+  });
+  if (!claimed) return null;
+
+  if (outcome !== "all") {
+    await recordAudit({
+      action: outcome === "off" ? "webhook.disabled" : "webhook.restricted",
+      actorLabel: "Barynt",
+      target: { type: "webhook", id: hook.id, label: hook.url },
+      workspaceId: hook.workspaceId,
+      meta: {
+        createdById: hook.createdById,
+        ...(outcome === "some" ? { hiddenProjects: hidden } : {}),
+      },
+    });
+  }
+  return { hook, outcome, hidden };
+}
+
 export async function migrateLegacyScopes(): Promise<ScopeMigration[]> {
   const hooks = await db.webhook.findMany({
     where: { legacyScope: true },
@@ -149,53 +220,13 @@ export async function migrateLegacyScopes(): Promise<ScopeMigration[]> {
   const report: ScopeMigration[] = [];
 
   for (const hook of hooks) {
-    const [view, total] = await Promise.all([
-      creatorView(hook.createdById, hook.workspaceId),
-      db.project.count({ where: { workspaceId: hook.workspaceId } }),
-    ]);
-    const outcome: ScopeMigration["outcome"] = !view.enters
-      ? "off"
-      : view.projects.size >= total
-        ? "all"
-        : "some";
-    const hidden = outcome === "some" ? total - view.projects.size : 0;
-
-    await db.$transaction([
-      db.webhookProject.deleteMany({ where: { webhookId: hook.id } }),
-      ...(outcome === "some"
-        ? [
-            db.webhookProject.createMany({
-              data: [...view.projects].map((projectId) => ({
-                webhookId: hook.id,
-                projectId,
-              })),
-              skipDuplicates: true,
-            }),
-          ]
-        : []),
-      db.webhook.update({
-        where: { id: hook.id },
-        data: {
-          legacyScope: false,
-          allProjects: outcome === "all",
-          ...(outcome === "off" ? { enabled: false } : {}),
-        },
-      }),
-    ]);
-
-    if (outcome !== "all") {
-      await recordAudit({
-        action: outcome === "off" ? "webhook.disabled" : "webhook.restricted",
-        actorLabel: "Barynt",
-        target: { type: "webhook", id: hook.id, label: hook.url },
-        workspaceId: hook.workspaceId,
-        meta: {
-          createdById: hook.createdById,
-          ...(outcome === "some" ? { hiddenProjects: hidden } : {}),
-        },
-      });
+    try {
+      const moved = await migrateOne(hook);
+      if (moved) report.push(moved);
+    } catch (error) {
+      // One bad row mustn't keep the rest on their creator's rights.
+      console.error("[webhooks] Not moved:", hook.id, error);
     }
-    report.push({ hook, outcome, hidden });
   }
   return report;
 }
