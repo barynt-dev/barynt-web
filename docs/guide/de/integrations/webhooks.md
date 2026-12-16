@@ -53,7 +53,9 @@ Er funktioniert wie ein Workspace-Webhook, mit Adresse, Ereignissen, Secret, Sta
 
 - Er liefert **genau das, was du sehen darfst**, bei jeder Nachricht neu geprüft. Trittst du einem Projekt bei, kommen seine Ereignisse an; verlierst du den Zugriff, hören sie auf. Projekte wählst du keine.
 - **Nur, was mich betrifft** schränkt ihn auf Issues ein, die dir zugewiesen sind, die du erstellt hast oder beobachtest, oder in denen du erwähnt wirst. Ereignisse geteilter Views zählen nie dazu. Das wählst du beim Anlegen und änderst es mit einem Klick auf den Filter in seiner Karte.
-- Verlässt du den Workspace oder wird dein Konto deaktiviert, liefert er nichts mehr. Wird dein Konto gelöscht, wird er mitgelöscht.
+- Verlässt du den Workspace oder wird dein Konto deaktiviert, liefert er nichts mehr, ebenso wenn deine Rolle keine persönlichen Webhooks mehr erlaubt. Wird dein Konto gelöscht, wird er mitgelöscht.
+- Er schickt nur an **öffentliche Adressen**: nicht an `localhost` oder ein privates Netz wie `10.x` oder `192.168.x`, damit niemand den Server an interne Dienste schicken kann. Laufen deine Automatisierungen im eigenen Netz, kann das erlauben, wer Barynt betreibt: `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` (siehe [Konfiguration](../getting-started/config.md)).
+- Du kannst bis zu zehn pro Workspace haben.
 
 Persönliche Webhooks gehören zu einem Workspace, wie die Kontoseite, von der aus du sie öffnest: Wechsle den Workspace, um für einen anderen einen anzulegen.
 

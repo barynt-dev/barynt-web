@@ -53,7 +53,9 @@ It works like a workspace webhook, with the same address, events, secret, status
 
 - It delivers **exactly what you can see**, checked again for every message. Join a project and its events start arriving; lose access to it and they stop. There are no projects to pick.
 - **Only what concerns me** narrows it to issues that are assigned to you, that you created or watch, or that mention you. Events of shared views never count as yours. You choose this when you create it and can change it by clicking the filter on its card.
-- If you leave the workspace or your account is deactivated, it delivers nothing more. If your account is deleted, it is deleted too.
+- If you leave the workspace or your account is deactivated, it delivers nothing more, and the same goes when your role no longer allows personal webhooks. If your account is deleted, it is deleted too.
+- It only sends to **public addresses**: not to `localhost` or a private network such as `10.x` or `192.168.x`, so nobody can make the server reach internal services. If your automations run inside your own network, whoever runs Barynt can allow it with `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` (see [Configuration](../getting-started/config.md)).
+- You can have up to ten per workspace.
 
 Personal webhooks belong to one workspace, like the account page you open them from: switch the workspace to set one up for another.
 

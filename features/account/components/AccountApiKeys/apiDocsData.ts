@@ -1903,8 +1903,8 @@ export const API_DOC_WEBHOOK_EVENTS: ApiDocWebhookEvent[] = [
   {
     event: "view.updated",
     desc: {
-      en: "A shared view changed — the full stored view. Also sent when a shared view goes private; visibility then says PRIVATE.",
-      de: "Eine geteilte View hat sich geändert — die vollständige gespeicherte View. Kommt auch, wenn eine geteilte View privat wird; visibility ist dann PRIVATE.",
+      en: "A shared view changed — the full stored view. Also sent when a shared view goes private, but then only id, its last shared name, workspaceId, projectId and visibility PRIVATE.",
+      de: "Eine geteilte View hat sich geändert — die vollständige gespeicherte View. Kommt auch, wenn eine geteilte View privat wird, dann aber nur mit id, ihrem zuletzt geteilten Namen, workspaceId, projectId und visibility PRIVATE.",
     },
     payload: `{
   "event": "view.updated",

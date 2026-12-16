@@ -192,7 +192,11 @@ notifications, plus mentions read from the description and comments), resolved o
 from the `issue` ref every issue and comment event passes (`issue.deleted` carries a snapshot
 of assignee and reporter). An admin (`webhook.manage`) sees them summed up without address or
 secret and may set `suspended`; the workspace actions in `features/webhooks/actions.ts` only
-ever look up rows with `ownerId: null`. Create, delete, block and unblock are audited
+ever look up rows with `ownerId: null`. A personal webhook only reaches public addresses
+(SSRF): `lib/webhooks/destination.ts` posts through `node:http(s)` with a lookup that refuses any
+private answer and connects to the checked address, literal private hosts are refused at
+creation, and `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` lifts it. A role that loses
+`webhook.personal` stops its owner's webhooks at delivery; at most ten per owner and workspace. Create, delete, block and unblock are audited
 (`webhook.personal.*`, `webhook.(un)suspended`) with the owner's name as the label.
 
 Events:

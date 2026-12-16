@@ -135,7 +135,7 @@ A shared view (project or workspace) was saved. Private views never send events.
 
 ## `view.updated`
 
-A shared view changed — the full stored view. Also sent when a shared view goes private; visibility then says PRIVATE.
+A shared view changed — the full stored view. Also sent when a shared view goes private, but then only id, its last shared name, workspaceId, projectId and visibility PRIVATE.
 
 ```json
 {

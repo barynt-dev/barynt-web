@@ -11,7 +11,15 @@ import {
   requirePermission,
 } from "@/lib/permissions";
 import { fullName } from "@/lib/utils/string";
+import {
+  literalPrivateHost,
+  privateNetworksAllowed,
+} from "@/lib/webhooks/destination";
 import type { WebhookEvent } from "@/lib/webhooks/events";
+
+/** How many personal webhooks one person may have per workspace: every one
+ *  is a request on every matching event. */
+const MAX_PER_OWNER = 10;
 
 // ─── Personal webhooks (BARY-266) ────────────────────────────────────────────
 //
@@ -32,6 +40,21 @@ export async function createPersonalWebhook(
 
   const parsed = parseWebhookInput(input);
   if ("error" in parsed) return parsed;
+
+  // What's clearly private is refused right away; a host name that resolves
+  // to a private address is caught at delivery (`lib/webhooks/destination`).
+  if (!privateNetworksAllowed() && literalPrivateHost(new URL(parsed.url)))
+    return {
+      error: "Personal webhooks can only send to public addresses.",
+    };
+
+  const count = await db.webhook.count({
+    where: { workspaceId, ownerId: userId },
+  });
+  if (count >= MAX_PER_OWNER)
+    return {
+      error: `You can have at most ${MAX_PER_OWNER} personal webhooks here.`,
+    };
 
   // Same kind of secret as a workspace webhook (`createWebhook`).
   const secret = randomBytes(32).toString("base64url");
@@ -79,12 +102,17 @@ export async function setPersonalWebhookEnabled(
   revalidatePath("/", "layout");
 }
 
-/** "Only mine" on or off: only events about issues that concern you. */
+/** "Only mine" on or off: only events about issues that concern you.
+ *  Widening it to everything takes `webhook.personal`; narrowing doesn't. */
 export async function setPersonalWebhookOnlyMine(
   id: string,
   onlyMine: boolean,
 ): Promise<void> {
-  await ownHook(id);
+  const hook = await ownHook(id);
+  if (!onlyMine)
+    await requirePermission("webhook.personal", {
+      workspaceId: hook.workspaceId,
+    });
   await db.webhook.update({ where: { id }, data: { onlyMine } });
   revalidatePath("/", "layout");
 }

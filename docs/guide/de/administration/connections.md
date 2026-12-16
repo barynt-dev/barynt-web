@@ -65,7 +65,7 @@ Einen Firmen-Login gibt es nur, wenn du ihn mit `AUTH_<PROVIDER>_ID` und `AUTH_<
 
 ## Webhooks
 
-Ein Webhook schickt bei jedem passenden Ereignis eine Nachricht an eine Adresse, die jemand in den Workspace-Einstellungen eingetragen hat. Die Nachricht enthält Inhalte des Issues, etwa Titel und Beschreibung. Es gibt keine, bis jemand einen anlegt; ausschalten oder löschen kannst du ihn in den Workspace-Einstellungen. Wer Webhooks anlegen darf, regelt die Berechtigung `webhook.manage`, siehe [Rollen und Berechtigungen](roles.md) und [Webhooks](../integrations/webhooks.md).
+Ein Webhook schickt bei jedem passenden Ereignis eine Nachricht an eine Adresse, die jemand in den Workspace-Einstellungen eingetragen hat. Die Nachricht enthält Inhalte des Issues, etwa Titel und Beschreibung. Es gibt keine, bis jemand einen anlegt; ausschalten oder löschen kannst du ihn in den Workspace-Einstellungen. Wer Webhooks anlegen darf, regelt die Berechtigung `webhook.manage`, siehe [Rollen und Berechtigungen](roles.md) und [Webhooks](../integrations/webhooks.md). Mitglieder können außerdem [persönliche Webhooks](../integrations/webhooks.md#persönliche-webhooks) anlegen (Berechtigung `webhook.personal`); die schicken nur an öffentliche Adressen, außer mit `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true`.
 
 ## Einbettungen und verlinkte Bilder
 

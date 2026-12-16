@@ -125,6 +125,9 @@ function reset() {
   ])
     m.mockReset();
   mockCan.mockResolvedValue(true);
+  // Personal webhooks go through `fetch` like the rest here; the public-
+  // address path has its own test below and in `destination.test.ts`.
+  process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS = "true";
   mockIssueFind.mockResolvedValue(null);
   mockWatchFindMany.mockResolvedValue([]);
   mockCommentFindMany.mockResolvedValue([]);
@@ -396,6 +399,30 @@ describe("deliverWebhookEvent() — personal webhooks", () => {
     await deliverWebhookEvent("ws-1", "view.created", event(null));
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("only reaches public addresses unless the install allows more", async () => {
+    delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
+    mockWebhookFindMany.mockResolvedValue([
+      { ...PERSONAL_HOOK, url: "http://127.0.0.1:5432/" },
+    ]);
+
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockWebhookUpdate.mock.calls[0][0].data).toMatchObject({
+      lastDeliveryStatus: null,
+      lastDeliveryError: expect.stringContaining("EPRIVATE"),
+    });
+  });
+
+  it("leaves workspace webhooks to the admins' choice", async () => {
+    delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
+    mockWebhookFindMany.mockResolvedValue([
+      { ...HOOK, url: "http://127.0.0.1:5432/" },
+    ]);
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("stops when its owner's role loses webhook.personal", async () => {
@@ -702,4 +729,5 @@ describe("migrateLegacyScopes()", () => {
 
 afterAll(() => {
   global.fetch = originalFetch;
+  delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
 });

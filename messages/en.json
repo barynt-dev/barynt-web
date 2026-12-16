@@ -2206,6 +2206,7 @@
       "c5xx": "The receiver failed while handling the message. Its log shows the error."
     },
     "net": {
+      "blocked": "The address is in a private network (such as localhost or 10.x). Personal webhooks may only send to public addresses; whoever runs Barynt can allow it (WEBHOOK_ALLOW_PRIVATE_NETWORKS).",
       "timeout": "The receiver did not answer within ten seconds.",
       "dns": "The address's host name could not be found. Check it for typos, and whether the server can resolve it.",
       "refused": "Nothing accepted the connection at that address and port. Is the receiver running, and is the port open?",

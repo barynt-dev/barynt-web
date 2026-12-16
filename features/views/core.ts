@@ -224,11 +224,26 @@ export async function updateViewFor(
   });
 
   // Shared before or after: a view that just went private is news too —
-  // the payload's `visibility` says so.
-  if (row.visibility !== "PRIVATE" || updated.visibility !== "PRIVATE") {
+  // but only that it went: what it looks like now is its owner's alone, so
+  // it gets what was already shared (id, old name, scope) and its new
+  // `visibility`, nothing it was changed to.
+  if (updated.visibility !== "PRIVATE") {
     fireWebhookEvent(row.workspaceId, "view.updated", {
       projectId: updated.projectId,
       payload: { data: viewPayload(updated) },
+    });
+  } else if (row.visibility !== "PRIVATE") {
+    fireWebhookEvent(row.workspaceId, "view.updated", {
+      projectId: row.projectId,
+      payload: {
+        data: {
+          id: row.id,
+          name: row.name,
+          workspaceId: row.workspaceId,
+          projectId: row.projectId,
+          visibility: "PRIVATE",
+        },
+      },
     });
   }
   return { ok: true, data: mapView(updated, facts) };

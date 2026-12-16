@@ -71,3 +71,31 @@ export function ownerMayDeliver(
 ): Promise<boolean> {
   return can(ownerId, "webhook.personal", { workspaceId });
 }
+
+/**
+ * Who an issue concerns, taken before it's deleted — its watches and
+ * comments go with it. Only looked up when some personal webhook of the
+ * workspace filters `issue.deleted` by "only mine"; otherwise `undefined`.
+ */
+export async function involvedBeforeDelete(
+  workspaceId: string,
+  issueId: string,
+): Promise<string[] | undefined> {
+  // A webhook mustn't stand in the way of deleting an issue.
+  try {
+    const wanted = await db.webhook.count({
+      where: {
+        workspaceId,
+        ownerId: { not: null },
+        onlyMine: true,
+        enabled: true,
+        suspended: false,
+        events: { has: "issue.deleted" },
+      },
+    });
+    if (wanted === 0) return undefined;
+    return [...(await involvedPeople({ issueId }))];
+  } catch {
+    return undefined;
+  }
+}

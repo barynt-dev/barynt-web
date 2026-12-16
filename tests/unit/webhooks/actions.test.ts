@@ -10,6 +10,7 @@ const mockProjectFindMany = mock();
 const mockLinkDelete = mock();
 const mockLinkCreate = mock();
 const mockAuditCreate = mock();
+const mockWebhookCount = mock();
 
 const mockDb: Record<string, unknown> = {
   webhook: {
@@ -18,6 +19,7 @@ const mockDb: Record<string, unknown> = {
     // The workspace actions look a webhook up with `ownerId: null`, so a
     // personal one is out of their reach (BARY-266).
     findFirst: mockWebhookFindUnique,
+    count: mockWebhookCount,
     update: mockWebhookUpdate,
     delete: mockWebhookDelete,
   },
@@ -78,12 +80,14 @@ function reset() {
     mockLinkCreate,
     mockCurrentUserId,
     mockAuditCreate,
+    mockWebhookCount,
   ]) {
     m.mockReset();
   }
   mockRequirePermission.mockResolvedValue(ME);
   mockCurrentUserId.mockResolvedValue(ME);
   mockAuditCreate.mockResolvedValue({});
+  mockWebhookCount.mockResolvedValue(0);
   mockWebhookCreate.mockResolvedValue({ id: "wh-1" });
   mockWebhookFindUnique.mockResolvedValue({
     workspaceId: WORKSPACE_ID,
@@ -396,6 +400,50 @@ describe("createPersonalWebhook()", () => {
     expect(mockWebhookCreate).not.toHaveBeenCalled();
   });
 
+  it("refuses an address in a private network", async () => {
+    for (const url of [
+      "http://localhost:5432",
+      "http://127.0.0.1/x",
+      "http://169.254.169.254/latest/meta-data",
+    ])
+      expect(
+        await createPersonalWebhook(WORKSPACE_ID, {
+          url,
+          events: ["issue.updated"],
+          onlyMine: false,
+        }),
+      ).toEqual({
+        error: "Personal webhooks can only send to public addresses.",
+      });
+    expect(mockWebhookCreate).not.toHaveBeenCalled();
+  });
+
+  it("allows it when the install says so", async () => {
+    process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS = "true";
+    try {
+      const result = await createPersonalWebhook(WORKSPACE_ID, {
+        url: "http://localhost:5678/hook",
+        events: ["issue.updated"],
+        onlyMine: false,
+      });
+      expect(result).toMatchObject({ ok: true });
+    } finally {
+      delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
+    }
+  });
+
+  it("stops at ten per person and workspace", async () => {
+    mockWebhookCount.mockResolvedValue(10);
+    expect(
+      await createPersonalWebhook(WORKSPACE_ID, {
+        url: "https://example.com",
+        events: ["issue.updated"],
+        onlyMine: false,
+      }),
+    ).toHaveProperty("error");
+    expect(mockWebhookCreate).not.toHaveBeenCalled();
+  });
+
   it("refuses without webhook.personal", async () => {
     mockRequirePermission.mockRejectedValue(new Error("denied"));
     await expect(
@@ -431,6 +479,15 @@ describe("the owner's row actions", () => {
       where: { id: "wh-p" },
       data: { onlyMine: true },
     });
+  });
+
+  it("needs webhook.personal to widen the filter, not to narrow it", async () => {
+    await setPersonalWebhookOnlyMine("wh-p", true);
+    expect(mockRequirePermission).not.toHaveBeenCalled();
+
+    mockRequirePermission.mockRejectedValue(new Error("denied"));
+    await expect(setPersonalWebhookOnlyMine("wh-p", false)).rejects.toThrow();
+    expect(mockWebhookUpdate).toHaveBeenCalledTimes(1);
   });
 
   it("refuse someone else's webhook", async () => {

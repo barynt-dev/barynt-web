@@ -1,6 +1,10 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { db } from "@/lib/db";
+import {
+  postToPublicAddress,
+  privateNetworksAllowed,
+} from "@/lib/webhooks/destination";
 import type { WebhookEvent } from "@/lib/webhooks/events";
 import {
   involvedPeople,
@@ -157,7 +161,9 @@ export async function deliverWebhookEvent(
         "data" in payload ? payload.data : await payload.build(canView);
       if (data == null) return;
       const body = JSON.stringify({ event, timestamp, data });
-      await deliverOne(hook, body);
+      // A personal webhook only reaches public addresses (SSRF), unless
+      // this install allows its own network.
+      await deliverOne(hook, body, !!hook.ownerId && !privateNetworksAllowed());
     }),
   );
 }
@@ -179,29 +185,35 @@ export function signPayload(
 async function deliverOne(
   hook: { id: string; url: string; secret: string },
   payload: string,
+  publicOnly: boolean,
 ): Promise<void> {
   const timestamp = Date.now().toString();
   const signature = signPayload(hook.secret, timestamp, payload);
+  const headers = {
+    "content-type": "application/json",
+    "x-barynt-signature": signature,
+    "x-barynt-timestamp": timestamp,
+  };
 
   try {
-    const res = await fetch(hook.url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-barynt-signature": signature,
-        "x-barynt-timestamp": timestamp,
-      },
-      body: payload,
-      // A redirect is reported (3xx), not followed: the webhook only ever
-      // talks to the address it was set up with.
-      redirect: "manual",
-      signal: AbortSignal.timeout(10_000),
-    });
+    const status = publicOnly
+      ? await postToPublicAddress(hook.url, payload, headers, 10_000)
+      : (
+          await fetch(hook.url, {
+            method: "POST",
+            headers,
+            body: payload,
+            // A redirect is reported (3xx), not followed: the webhook only
+            // ever talks to the address it was set up with.
+            redirect: "manual",
+            signal: AbortSignal.timeout(10_000),
+          })
+        ).status;
     await db.webhook.update({
       where: { id: hook.id },
       data: {
         lastDeliveryAt: new Date(),
-        lastDeliveryStatus: res.status,
+        lastDeliveryStatus: status,
         lastDeliveryError: null,
       },
     });

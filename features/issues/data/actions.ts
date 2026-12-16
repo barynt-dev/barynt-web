@@ -68,6 +68,7 @@ import {
 import { uid } from "@/lib/utils/id";
 import { isValidEmail } from "@/lib/utils/parse-emails";
 import { fireWebhookEvent } from "@/lib/webhooks/deliver";
+import { involvedBeforeDelete } from "@/lib/webhooks/personal";
 import type {
   EstimateUnit,
   IssueAttachment,
@@ -1173,6 +1174,7 @@ export async function deleteIssue(id: string) {
       ownerIds: [issue.reporterId, issue.assigneeId],
     },
   ]);
+  const involved = await involvedBeforeDelete(issue.project.workspaceId, id);
   await db.issue.delete({ where: { id } });
 
   await recordIssueAudit("issue.deleted", id, issue, actorId, issue.title);
@@ -1190,9 +1192,11 @@ export async function deleteIssue(id: string) {
         title: issue.title,
       },
     },
-    // Gone with the issue are its watchers; who it was assigned to and who
-    // created it still decide whether it was "mine".
-    issue: { issueId: id, people: [issue.assigneeId, issue.reporterId] },
+    // The issue is gone: who it concerned was taken just before.
+    issue: {
+      issueId: id,
+      people: involved ?? [issue.assigneeId, issue.reporterId],
+    },
   });
 
   // No `issueId` here — the issue is gone, so a subscriber's card just needs

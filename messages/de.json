@@ -2206,6 +2206,7 @@
       "c5xx": "Der Empfänger ist beim Verarbeiten gescheitert. Sein Log zeigt den Fehler."
     },
     "net": {
+      "blocked": "Die Adresse liegt in einem privaten Netz (etwa localhost oder 10.x). Persönliche Webhooks dürfen nur an öffentliche Adressen schicken; erlauben kann das, wer Barynt betreibt (WEBHOOK_ALLOW_PRIVATE_NETWORKS).",
       "timeout": "Der Empfänger hat nicht innerhalb von zehn Sekunden geantwortet.",
       "dns": "Der Hostname der Adresse wurde nicht gefunden. Prüfe ihn auf Tippfehler und ob der Server ihn auflösen kann.",
       "refused": "Unter dieser Adresse und diesem Port hat niemand die Verbindung angenommen. Läuft der Empfänger, ist der Port offen?",
