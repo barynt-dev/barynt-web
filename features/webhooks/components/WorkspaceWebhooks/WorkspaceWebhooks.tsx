@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import { CopyField } from "@/components/ui/atoms/CopyField/CopyField";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import { SettingsBody } from "@/components/ui/layout/SettingsList/SettingsList";
@@ -15,13 +14,16 @@ import {
   setWebhookEnabled,
   setWebhookProjects,
 } from "@/features/webhooks/actions";
+import { setPersonalWebhookSuspended } from "@/features/webhooks/personal-actions";
 import type { WebhookRow, WebhooksView } from "@/features/webhooks/types";
 import { useModal } from "@/lib/context";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
-import type { WebhookEvent } from "@/lib/webhooks/events";
 import { EditProjectsModal } from "./EditProjectsModal";
 import { type NewWebhookInput, NewWebhookModal } from "./NewWebhookModal";
-import { WebhookCard } from "./WebhookCard";
+import { PersonalWebhookList } from "./PersonalWebhookList";
+import { SecretReveal } from "./SecretReveal";
+import { useEventLabels } from "./useEventLabels";
+import { ProjectsLine, WebhookCard } from "./WebhookCard";
 import styles from "./workspaceWebhooks.module.scss";
 
 interface Props extends WebhooksView {
@@ -34,7 +36,9 @@ interface Props extends WebhooksView {
  * workspace's picked projects. Unlike API keys, these belong to the
  * workspace, not a person: an integration like a Slack or CI notification
  * is shared configuration, and it keeps working when its author leaves
- * (BARY-265).
+ * (BARY-265). Below them, the members' personal webhooks (BARY-266) —
+ * whose they are and how they're doing, with a way to block one, but never
+ * where they send.
  *
  * Structurally mirrors `AccountApiKeys` (create form, reveal-the-secret-
  * once) for the create/reveal shape; each webhook is a card
@@ -48,6 +52,7 @@ export function WorkspaceWebhooks({
   webhooks,
   projects,
   mayPickAll,
+  personal,
 }: Props) {
   const t = useTranslations();
   const router = useRouter();
@@ -59,15 +64,7 @@ export function WorkspaceWebhooks({
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
 
-  const eventLabel: Record<WebhookEvent, string> = {
-    "issue.created": t("webhooks.eventIssueCreated"),
-    "issue.updated": t("webhooks.eventIssueUpdated"),
-    "issue.deleted": t("webhooks.eventIssueDeleted"),
-    "comment.created": t("webhooks.eventCommentCreated"),
-    "view.created": t("webhooks.eventViewCreated"),
-    "view.updated": t("webhooks.eventViewUpdated"),
-    "view.deleted": t("webhooks.eventViewDeleted"),
-  };
+  const eventLabel = useEventLabels();
 
   const run = (action: () => Promise<unknown>, failure: string) =>
     startTransition(async () => {
@@ -97,8 +94,7 @@ export function WorkspaceWebhooks({
           close={close}
           sheet={isPhone}
           eventLabel={eventLabel}
-          projects={projects}
-          mayPickAll={mayPickAll}
+          scope={{ kind: "workspace", projects, mayPickAll }}
           onCreate={createHook}
         />
       ),
@@ -172,20 +168,10 @@ export function WorkspaceWebhooks({
         )}
 
         {createdSecret && (
-          <div className={styles.reveal}>
-            <p className={styles.revealTitle}>{t("webhooks.createdTitle")}</p>
-            <p className={styles.revealDesc}>{t("webhooks.createdDesc")}</p>
-            <CopyField
-              value={createdSecret}
-              copyLabel={t("apiKeys.copyLabel")}
-              copiedLabel={t("apiKeys.copiedLabel")}
-            />
-            <div className={styles.actions}>
-              <Button variant="text" onClick={() => setCreatedSecret(null)}>
-                {t("actions.close")}
-              </Button>
-            </div>
-          </div>
+          <SecretReveal
+            secret={createdSecret}
+            onClose={() => setCreatedSecret(null)}
+          />
         )}
 
         {webhooks.length > 0 ? (
@@ -203,12 +189,31 @@ export function WorkspaceWebhooks({
                   )
                 }
                 onDelete={() => remove(hook.id, hook.url)}
-                onEditProjects={() => openEditProjects(hook)}
+                footer={
+                  <ProjectsLine
+                    hook={hook}
+                    pending={isPending}
+                    onEdit={() => openEditProjects(hook)}
+                  />
+                }
               />
             ))}
           </ul>
         ) : (
           <p className={styles.empty}>{t("webhooks.empty")}</p>
+        )}
+
+        {personal.length > 0 && (
+          <PersonalWebhookList
+            hooks={personal}
+            pending={isPending}
+            onSuspend={(id, suspended) =>
+              run(
+                () => setPersonalWebhookSuspended(id, suspended),
+                t("webhooks.toggleFailed"),
+              )
+            }
+          />
         )}
       </SettingsBody>
     </>

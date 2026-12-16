@@ -20,7 +20,7 @@ Für manches braucht es einen Entwickler oder ein Werkzeug wie Zapier, Make oder
 
 ## Einen einrichten
 
-Öffne **Workspace-Einstellungen → Webhooks** (du brauchst das Recht, Webhooks zu verwalten, das Owner, Admins und Manager haben) und klicke auf **Neuer Webhook**.
+Öffne **Workspace-Einstellungen → Webhooks** (du brauchst das Recht, Webhooks zu verwalten, das Owner, Admins und Manager haben) und klicke auf **Neuer Webhook**. Für einen Webhook nur für dich siehe [Persönliche Webhooks](#persönliche-webhooks).
 
 ![Einen Webhook anlegen](../../assets/de/webhook-dialog.webp)
 
@@ -44,6 +44,20 @@ Ein Webhook meldet Ereignisse aus den **für ihn gewählten Projekten** und sons
 Ein Webhook gehört dem Workspace, nicht der Person, die ihn eingerichtet hat: Er läuft weiter, wenn sie geht. Gewählte Projekte, die du nicht siehst, erscheinen nur als Zahl („+1 Projekt, das du nicht siehst“); änderst du die Auswahl, bleiben sie gewählt.
 
 Nach einem Update bekommt jeder bestehende Webhook die Projekte, die sein Ersteller in diesem Moment sieht, oder **Alle Projekte**, wenn das alle sind. Ein Webhook, dessen Ersteller schon weg ist, bekommt keine und wird ausgeschaltet. Jeder, der dabei etwas verliert, steht einmal im [Audit-Log](../administration/audit.md) („Webhook auf die Projekte des Erstellers beschränkt“ oder „Webhook ausgeschaltet: der Ersteller ist nicht mehr da“), und das Log des Servers listet sie beim Start auf (`barynt logs`); bei einer Installation aus dem Quellcode macht `bun run webhooks:audit` dasselbe. Bis der Server einmal gestartet ist, zeigt so ein Webhook „Wird beim nächsten Serverstart auf eine Projektauswahl umgestellt“.
+
+## Persönliche Webhooks
+
+Ein Workspace-Webhook ist geteilte Einrichtung für das ganze Team. Für deine **eigene** Automatisierung, etwa einen Zapier-Ablauf, wenn dir ein Issue zugewiesen wird, legst du unter **Konto → Entwickler → Webhooks** einen **persönlichen Webhook** an. Das darf jedes Mitglied außer Gästen (Berechtigung `webhook.personal`, siehe [Rollen und Berechtigungen](../administration/roles.md)).
+
+Er funktioniert wie ein Workspace-Webhook, mit Adresse, Ereignissen, Secret, Status und Schalter, meldet aber anders:
+
+- Er liefert **genau das, was du sehen darfst**, bei jeder Nachricht neu geprüft. Trittst du einem Projekt bei, kommen seine Ereignisse an; verlierst du den Zugriff, hören sie auf. Projekte wählst du keine.
+- **Nur, was mich betrifft** schränkt ihn auf Issues ein, die dir zugewiesen sind, die du erstellt hast oder beobachtest, oder in denen du erwähnt wirst. Ereignisse geteilter Views zählen nie dazu. Das wählst du beim Anlegen und änderst es mit einem Klick auf den Filter in seiner Karte.
+- Verlässt du den Workspace oder wird dein Konto deaktiviert, liefert er nichts mehr. Wird dein Konto gelöscht, wird er mitgelöscht.
+
+Persönliche Webhooks gehören zu einem Workspace, wie die Kontoseite, von der aus du sie öffnest: Wechsle den Workspace, um für einen anderen einen anzulegen.
+
+Workspace-Admins (wer Webhooks verwalten darf) sehen unter **Workspace-Einstellungen → Webhooks** eine Liste der persönlichen Webhooks der Mitglieder: wem er gehört, auf wie viele Ereignisse er hört, seinen Filter und seinen letzten Status. Adresse und Secret sehen sie nie. Sie können einen **sperren**: Er liefert dann nichts und zeigt seiner Besitzerin oder seinem Besitzer „Gesperrt“; löschen geht, einschalten erst wieder, wenn ein Admin ihn freigibt. Anlegen, Löschen, Sperren und Freigeben stehen im [Audit-Log](../administration/audit.md).
 
 ## Ereignisse
 
@@ -164,6 +178,7 @@ app.listen(3000);
 | --- | --- |
 | „Noch kein Zustellversuch“ | Es ist noch nichts passiert, worauf der Webhook hört, er ist ausgeschaltet, oder er gehört zu einem anderen Workspace. |
 | Ereignisse aus einem Projekt kommen nie an | Das Projekt ist nicht in der Auswahl des Webhooks: Klicke auf die Projekte in seiner Karte und füge es hinzu, siehe [Was ein Webhook sehen darf](#was-ein-webhook-sehen-darf). |
+| Ein persönlicher Webhook zeigt „Gesperrt“ | Ein Workspace-Admin hat ihn gesperrt, siehe [Persönliche Webhooks](#persönliche-webhooks). |
 | Ein Fehler wie `fetch failed` oder `The operation was aborted` | Der Empfänger war nicht erreichbar oder brauchte länger als zehn Sekunden. Prüfe Adresse, Firewall und TLS-Zertifikate. |
 | Ein Status `4xx`/`5xx` | Der Empfänger wurde erreicht, hat die Nachricht aber abgelehnt. Schau in sein Protokoll: Meist ist es die Signaturprüfung, weil der Body vor dem Prüfen verändert wurde. |
 | Signaturen passen nie | Der Body wurde geparst und neu serialisiert, bevor geprüft wurde, das falsche Secret wurde benutzt, oder der Timestamp fehlt im signierten Text. |

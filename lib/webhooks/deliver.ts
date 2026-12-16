@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { db } from "@/lib/db";
 import type { WebhookEvent } from "@/lib/webhooks/events";
+import { involvedPeople, type WebhookIssueRef } from "@/lib/webhooks/personal";
 import {
   type CreatorView,
   creatorView,
@@ -29,12 +30,18 @@ export interface WebhookEventInput {
    *  (a shared view of the whole workspace). */
   projectId: string | null;
   payload: WebhookPayload;
+  /** The issue the event is about (issue and comment events) — what a
+   *  personal webhook's "only mine" filter goes by (BARY-266). An event
+   *  without one (a view) never counts as "mine". */
+  issue?: WebhookIssueRef;
 }
 
 /**
  * Fires a webhook event at every enabled webhook of a workspace that's
  * subscribed to it and has the event's project in its scope (BARY-265; a
- * webhook from before that still goes by its creator's rights, BARY-249). Fire-and-forget from the caller's point of view — call this
+ * webhook from before that still goes by its creator's rights, BARY-249).
+ * A personal webhook (BARY-266) goes by its owner's rights instead, and with
+ * "only mine" only gets events about issues that concern them. Fire-and-forget from the caller's point of view — call this
  * without `await`, same as the `lastUsedAt` touch in `lib/api-auth.ts`.
  * Never throws.
  *
@@ -57,15 +64,22 @@ export function fireWebhookEvent(
 export async function deliverWebhookEvent(
   workspaceId: string,
   event: WebhookEvent,
-  { projectId, payload }: WebhookEventInput,
+  { projectId, payload, issue }: WebhookEventInput,
 ): Promise<void> {
   const hooks = await db.webhook.findMany({
-    where: { workspaceId, enabled: true, events: { has: event } },
+    where: {
+      workspaceId,
+      enabled: true,
+      suspended: false,
+      events: { has: event },
+    },
     select: {
       id: true,
       url: true,
       secret: true,
       createdById: true,
+      ownerId: true,
+      onlyMine: true,
       allProjects: true,
       legacyScope: true,
       projects: { select: { projectId: true } },
@@ -73,8 +87,8 @@ export async function deliverWebhookEvent(
   });
   if (hooks.length === 0) return;
 
-  // Legacy webhooks look through their creator's eyes — one look per
-  // creator, several webhooks are often set up by the same person.
+  // Personal and legacy webhooks look through a person's eyes — one look
+  // per person, several webhooks are often set up by the same one.
   const views = new Map<string, Promise<CreatorView>>();
   const viewOf = (userId: string) => {
     let view = views.get(userId);
@@ -85,11 +99,25 @@ export async function deliverWebhookEvent(
     return view;
   };
 
+  // Who the event's issue concerns — looked up once, and only when a
+  // personal webhook with "only mine" asks.
+  let involved: Promise<Set<string>> | undefined;
+  const concerns = async (userId: string) => {
+    if (!issue) return false;
+    involved ??= involvedPeople(issue);
+    return (await involved).has(userId);
+  };
+
   const timestamp = Date.now();
   await Promise.all(
     hooks.map(async (hook) => {
       let canView: ProjectVisibility;
-      if (hook.legacyScope) {
+      if (hook.ownerId) {
+        const view = await viewOf(hook.ownerId);
+        if (!mayReceive(view, projectId)) return;
+        if (hook.onlyMine && !(await concerns(hook.ownerId))) return;
+        canView = async (id) => view.projects.has(id);
+      } else if (hook.legacyScope) {
         const view = await viewOf(hook.createdById);
         if (!mayReceive(view, projectId)) return;
         canView = async (id) => view.projects.has(id);

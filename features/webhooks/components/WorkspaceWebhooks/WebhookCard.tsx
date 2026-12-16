@@ -14,25 +14,31 @@ import {
   REASON_PHRASES,
   statusExplanation,
 } from "@/features/webhooks/delivery";
-import type { WebhookRow } from "@/features/webhooks/types";
+import type { WebhookCardData, WebhookRow } from "@/features/webhooks/types";
 import { useTimeAgo } from "@/lib/utils/useTimeAgo";
 import type { WebhookEvent } from "@/lib/webhooks/events";
 import styles from "./webhookCard.module.scss";
 
 interface Props {
-  hook: WebhookRow;
+  hook: WebhookCardData;
   eventLabel: Record<WebhookEvent, string>;
   pending: boolean;
   onToggle: (enabled: boolean) => void;
   onDelete: () => void;
-  onEditProjects: () => void;
+  /** The footer's left side: the projects of a workspace webhook
+   *  (`ProjectsLine`), the filter of a personal one. */
+  footer: React.ReactNode;
+  /** Why it can't be switched on (blocked by an admin): a tag in place of
+   *  "Off" with its explanation on hover, and the switch is locked. */
+  lock?: { label: string; hint: string };
 }
 
 /**
- * One webhook as a card, in the dashboard widgets' look. Everything has a
- * fixed place: the address and its controls on top, the events, then a
- * footer with the projects it hears about on the left (a click changes
- * them, BARY-265) and the last delivery (status
+ * One webhook as a card, in the dashboard widgets' look — workspace and
+ * personal webhooks alike. Everything has a fixed place: the address and its
+ * controls on top, the events, then a footer with what it hears about on the
+ * left (`footer`: projects, BARY-265, or a personal filter, BARY-266) and
+ * the last delivery (status
  * and time) in the bottom-right corner. Hovering or focusing the status
  * explains the code; when a delivery failed, the status also unfolds what
  * went wrong under the card.
@@ -43,7 +49,8 @@ export function WebhookCard({
   pending,
   onToggle,
   onDelete,
-  onEditProjects,
+  footer,
+  lock,
 }: Props) {
   const t = useTranslations();
   const health = deliveryHealth(hook);
@@ -55,22 +62,28 @@ export function WebhookCard({
     <li
       className={styles.card}
       data-health={health}
-      data-off={!hook.enabled || undefined}
+      data-off={!hook.enabled || !!lock || undefined}
     >
       <div className={styles.head}>
         <span className={styles.url} title={hook.url}>
           {breakable(hook.url)}
         </span>
-        {!hook.enabled && (
-          <span className={styles.offTag}>{t("webhooks.off")}</span>
+        {lock ? (
+          <span className={styles.offTag} data-lock title={lock.hint}>
+            {lock.label}
+          </span>
+        ) : (
+          !hook.enabled && (
+            <span className={styles.offTag}>{t("webhooks.off")}</span>
+          )
         )}
         <div className={styles.controls}>
           <Switch
             id={`webhook-enabled-${hook.id}`}
             label={t("webhooks.toggleLabel", { url: hook.url })}
             labelHidden
-            checked={hook.enabled}
-            disabled={pending}
+            checked={hook.enabled && !lock}
+            disabled={pending || !!lock}
             onChange={onToggle}
           />
           <Button
@@ -93,7 +106,7 @@ export function WebhookCard({
       </ul>
 
       <div className={styles.foot}>
-        <ProjectsLine hook={hook} pending={pending} onEdit={onEditProjects} />
+        {footer}
         <DeliveryStatus
           hook={hook}
           health={health}
@@ -117,7 +130,7 @@ function DeliveryStatus({
   health,
   disclosure,
 }: {
-  hook: WebhookRow;
+  hook: WebhookCardData;
   health: DeliveryHealth;
   disclosure: { open: boolean; controls: string; toggle: () => void } | null;
 }) {
@@ -178,7 +191,7 @@ function DeliveryStatus({
 
 /** Unfolded from a failed delivery's chip: what happened and what to check,
  *  and for a connection error the raw message. */
-function DeliveryProblem({ id, hook }: { id: string; hook: WebhookRow }) {
+function DeliveryProblem({ id, hook }: { id: string; hook: WebhookCardData }) {
   const t = useTranslations();
   const explanation = useExplanation(hook);
   const status = hook.lastDeliveryStatus;
@@ -209,7 +222,7 @@ function statusTitle(status: number | null, noAnswer: string): string {
 }
 
 /** What the last delivery's outcome means, in plain words. */
-function useExplanation(hook: WebhookRow): string {
+function useExplanation(hook: WebhookCardData): string {
   const t = useTranslations("webhooks");
   return hook.lastDeliveryStatus === null
     ? t(`net.${networkFailure(hook.lastDeliveryError)}`)
@@ -233,7 +246,7 @@ const SHOWN_PROJECTS = 3;
 
 /** The projects a webhook hears about — a button that opens "Change
  *  projects". Who created it is in the tooltip, for reference. */
-function ProjectsLine({
+export function ProjectsLine({
   hook,
   pending,
   onEdit,

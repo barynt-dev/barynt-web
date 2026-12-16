@@ -13,12 +13,18 @@ const mockWebhookUpdate = mock();
 const mockProjectCount = mock();
 const mockLinkDelete = mock();
 const mockLinkCreate = mock();
+const mockIssueFind = mock();
+const mockWatchFindMany = mock();
+const mockCommentFindMany = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
     webhook: { findMany: mockWebhookFindMany, update: mockWebhookUpdate },
     webhookProject: { deleteMany: mockLinkDelete, createMany: mockLinkCreate },
     project: { count: mockProjectCount },
+    issue: { findUnique: mockIssueFind },
+    issueWatch: { findMany: mockWatchFindMany },
+    comment: { findMany: mockCommentFindMany },
     $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
   },
 }));
@@ -38,6 +44,7 @@ import {
   errorText,
   signPayload,
 } from "@/lib/webhooks/deliver";
+import { involvedPeople } from "@/lib/webhooks/personal";
 import {
   inScope,
   migrateLegacyScopes,
@@ -97,8 +104,14 @@ function reset() {
     mockCanEnter,
     mockAccessible,
     mockRecordAudit,
+    mockIssueFind,
+    mockWatchFindMany,
+    mockCommentFindMany,
   ])
     m.mockReset();
+  mockIssueFind.mockResolvedValue(null);
+  mockWatchFindMany.mockResolvedValue([]);
+  mockCommentFindMany.mockResolvedValue([]);
   mockWebhookFindMany.mockResolvedValue([HOOK]);
   mockWebhookUpdate.mockResolvedValue({});
   mockProjectCount.mockResolvedValue(2);
@@ -154,13 +167,14 @@ describe("deliverWebhookEvent()", () => {
     expect(mockWebhookUpdate).not.toHaveBeenCalled();
   });
 
-  it("looks up only enabled webhooks subscribed to this event", async () => {
+  it("looks up only enabled, unblocked webhooks subscribed to this event", async () => {
     mockWebhookFindMany.mockResolvedValue([]);
     await deliverWebhookEvent("ws-1", "comment.created", event(PUBLIC));
     expect(mockWebhookFindMany).toHaveBeenCalledWith({
       where: {
         workspaceId: "ws-1",
         enabled: true,
+        suspended: false,
         events: { has: "comment.created" },
       },
       select: {
@@ -168,6 +182,8 @@ describe("deliverWebhookEvent()", () => {
         url: true,
         secret: true,
         createdById: true,
+        ownerId: true,
+        onlyMine: true,
         allProjects: true,
         legacyScope: true,
         projects: { select: { projectId: true } },
@@ -305,6 +321,179 @@ describe("deliverWebhookEvent()", () => {
     await deliverWebhookEvent("ws-1", "view.created", event(null));
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+// ── BARY-266: personal webhooks ──────────────────────────────────────────────
+
+/** The manager's own webhook: what they see, nothing else. */
+const PERSONAL_HOOK = {
+  id: "wh-p",
+  url: "https://example.com/mine",
+  secret: "own",
+  createdById: MANAGER,
+  ownerId: MANAGER,
+  onlyMine: false,
+  allProjects: false,
+  legacyScope: false,
+  projects: [] as { projectId: string }[],
+};
+
+const issueEvent = (projectId: string, issueId = "i-1") => ({
+  ...event(projectId),
+  issue: { issueId },
+});
+
+/** A mention of `userId` as a ProseMirror document. */
+const mentionDoc = (userId: string) => ({
+  type: "doc",
+  content: [
+    {
+      type: "paragraph",
+      content: [{ type: "mention", attrs: { id: userId, label: "x" } }],
+    },
+  ],
+});
+
+describe("deliverWebhookEvent() — personal webhooks", () => {
+  beforeEach(reset);
+
+  it("delivers what its owner sees, whatever the projects say", async () => {
+    mockWebhookFindMany.mockResolvedValue([PERSONAL_HOOK]);
+
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+    expect(Object.keys(delivered())).toEqual([PERSONAL_HOOK.url]);
+
+    fetchMock.mockClear();
+    await deliverWebhookEvent("ws-1", "issue.created", event(PRIVATE));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("delivers nothing once its owner can't enter the workspace", async () => {
+    mockWebhookFindMany.mockResolvedValue([
+      { ...PERSONAL_HOOK, ownerId: "u-gone", createdById: "u-gone" },
+    ]);
+
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+    await deliverWebhookEvent("ws-1", "view.created", event(null));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("builds the payload with its owner's eyes", async () => {
+    mockWebhookFindMany.mockResolvedValue([PERSONAL_HOOK]);
+    const seen: Record<string, boolean> = {};
+
+    await deliverWebhookEvent("ws-1", "issue.updated", {
+      projectId: PUBLIC,
+      payload: {
+        build: async (canView) => {
+          seen.public = await canView(PUBLIC);
+          seen.private = await canView(PRIVATE);
+          return { id: "i-1" };
+        },
+      },
+    });
+
+    expect(seen).toEqual({ public: true, private: false });
+  });
+
+  describe("with “only mine”", () => {
+    const ONLY_MINE = { ...PERSONAL_HOOK, onlyMine: true };
+
+    beforeEach(() => {
+      mockWebhookFindMany.mockResolvedValue([ONLY_MINE]);
+      mockIssueFind.mockResolvedValue({
+        assigneeId: null,
+        reporterId: OWNER,
+        description: null,
+      });
+    });
+
+    it("skips an issue that doesn't concern its owner", async () => {
+      await deliverWebhookEvent("ws-1", "issue.updated", issueEvent(PUBLIC));
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("delivers an issue assigned to its owner", async () => {
+      mockIssueFind.mockResolvedValue({
+        assigneeId: MANAGER,
+        reporterId: OWNER,
+        description: null,
+      });
+      await deliverWebhookEvent("ws-1", "issue.updated", issueEvent(PUBLIC));
+      expect(Object.keys(delivered())).toEqual([ONLY_MINE.url]);
+    });
+
+    it("delivers an issue its owner watches or is mentioned in", async () => {
+      mockWatchFindMany.mockResolvedValue([
+        { userId: MANAGER, watching: true },
+      ]);
+      await deliverWebhookEvent("ws-1", "issue.updated", issueEvent(PUBLIC));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      fetchMock.mockClear();
+      mockWatchFindMany.mockResolvedValue([]);
+      mockCommentFindMany.mockResolvedValue([{ body: mentionDoc(MANAGER) }]);
+      await deliverWebhookEvent("ws-1", "comment.created", issueEvent(PUBLIC));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("still never delivers what its owner can't see", async () => {
+      mockIssueFind.mockResolvedValue({
+        assigneeId: MANAGER,
+        reporterId: MANAGER,
+        description: null,
+      });
+      await deliverWebhookEvent("ws-1", "issue.updated", issueEvent(PRIVATE));
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("skips events about no issue (views)", async () => {
+      await deliverWebhookEvent("ws-1", "view.created", event(null));
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("looks the issue up once for several webhooks", async () => {
+      mockWebhookFindMany.mockResolvedValue([
+        ONLY_MINE,
+        { ...ONLY_MINE, id: "wh-p2", url: "https://example.com/mine2" },
+      ]);
+      await deliverWebhookEvent("ws-1", "issue.updated", issueEvent(PUBLIC));
+      expect(mockIssueFind).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe("involvedPeople()", () => {
+  beforeEach(reset);
+
+  it("counts assignee, reporter, watchers and mentions, minus opt-outs", async () => {
+    mockIssueFind.mockResolvedValue({
+      assigneeId: "u-a",
+      reporterId: "u-r",
+      description: mentionDoc("u-m1"),
+    });
+    mockWatchFindMany.mockResolvedValue([
+      { userId: "u-w", watching: true },
+      { userId: "u-r", watching: false },
+      { userId: "u-a", watching: false },
+    ]);
+    mockCommentFindMany.mockResolvedValue([{ body: mentionDoc("u-m2") }]);
+
+    const people = await involvedPeople({ issueId: "i-1" });
+
+    // The reporter opted out; the assignee did too, but it's their work.
+    expect([...people].sort()).toEqual(["u-a", "u-m1", "u-m2", "u-w"]);
+  });
+
+  it("falls back to the snapshot for an issue that's gone", async () => {
+    mockIssueFind.mockResolvedValue(null);
+    const people = await involvedPeople({
+      issueId: "i-gone",
+      people: ["u-a", null],
+    });
+    expect([...people]).toEqual(["u-a"]);
   });
 });
 

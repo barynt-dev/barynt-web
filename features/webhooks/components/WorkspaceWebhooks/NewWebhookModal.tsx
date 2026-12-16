@@ -13,21 +13,29 @@ import type { WebhookProjectRef } from "@/features/webhooks/types";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import { WEBHOOK_EVENTS, type WebhookEvent } from "@/lib/webhooks/events";
 import type { ProjectPick } from "@/lib/webhooks/scope";
+import { FilterPicker } from "./FilterPicker";
 import { ProjectPicker } from "./ProjectPicker";
 import styles from "./workspaceWebhooks.module.scss";
 
 export interface NewWebhookInput {
   url: string;
   events: WebhookEvent[];
+  /** A workspace webhook's projects (BARY-265). */
   projects: ProjectPick;
+  /** A personal webhook's filter (BARY-266). */
+  onlyMine: boolean;
 }
+
+/** What the webhook hears about beyond its events: a workspace webhook's
+ *  projects, or a personal one's filter. */
+export type NewWebhookScope =
+  | { kind: "workspace"; projects: WebhookProjectRef[]; mayPickAll: boolean }
+  | { kind: "personal" };
 
 interface NewWebhookModalProps {
   /** One label per event, translated by the caller. */
   eventLabel: Record<WebhookEvent, string>;
-  /** The projects the author may pick, and whether "all" is theirs. */
-  projects: WebhookProjectRef[];
-  mayPickAll: boolean;
+  scope: NewWebhookScope;
   /** Creates the webhook. `null` = done, otherwise the error text to show. */
   onCreate: (input: NewWebhookInput) => Promise<string | null>;
   close: () => void;
@@ -37,15 +45,15 @@ interface NewWebhookModalProps {
 
 /**
  * "New webhook": the address, the events it should hear about and the
- * projects they come from (BARY-265). A dialog
+ * projects they come from (BARY-265) — or, for a personal webhook, whether
+ * only what concerns its owner (BARY-266). A dialog
  * from a tablet up, a bottom sheet on a phone (`sheet`). The one-time reveal
  * of the signing secret stays on the page (`WorkspaceWebhooks`), so it isn't
  * lost with this window.
  */
 export function NewWebhookModal({
   eventLabel,
-  projects,
-  mayPickAll,
+  scope,
   onCreate,
   close,
   sheet,
@@ -53,7 +61,11 @@ export function NewWebhookModal({
   const t = useTranslations();
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<Set<WebhookEvent>>(new Set());
-  const [pick, setPick] = useState<ProjectPick>(mayPickAll ? "all" : []);
+  const workspace = scope.kind === "workspace" ? scope : null;
+  const [pick, setPick] = useState<ProjectPick>(
+    !workspace || workspace.mayPickAll ? "all" : [],
+  );
+  const [onlyMine, setOnlyMine] = useState(false);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -80,6 +92,7 @@ export function NewWebhookModal({
         url: url.trim(),
         events: [...events],
         projects: pick,
+        onlyMine,
       });
       if (failure) setError(failure);
       else close();
@@ -138,13 +151,21 @@ export function NewWebhookModal({
           </div>
         </div>
 
-        <ProjectPicker
-          projects={projects}
-          mayPickAll={mayPickAll}
-          value={pick}
-          onChange={setPick}
-          disabled={isPending}
-        />
+        {workspace ? (
+          <ProjectPicker
+            projects={workspace.projects}
+            mayPickAll={workspace.mayPickAll}
+            value={pick}
+            onChange={setPick}
+            disabled={isPending}
+          />
+        ) : (
+          <FilterPicker
+            onlyMine={onlyMine}
+            onChange={setOnlyMine}
+            disabled={isPending}
+          />
+        )}
 
         {error && (
           <p className={styles.error} role="alert">

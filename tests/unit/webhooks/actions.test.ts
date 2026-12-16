@@ -9,27 +9,37 @@ const mockWebhookDelete = mock();
 const mockProjectCount = mock();
 const mockLinkDelete = mock();
 const mockLinkCreate = mock();
+const mockAuditCreate = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
     webhook: {
       create: mockWebhookCreate,
       findUnique: mockWebhookFindUnique,
+      // The workspace actions look a webhook up with `ownerId: null`, so a
+      // personal one is out of their reach (BARY-266).
+      findFirst: mockWebhookFindUnique,
       update: mockWebhookUpdate,
       delete: mockWebhookDelete,
     },
     webhookProject: { deleteMany: mockLinkDelete, createMany: mockLinkCreate },
     project: { count: mockProjectCount },
+    // The real `recordAudit` runs — `@/lib/audit` isn't mocked, so the
+    // other files in this process keep the real one too.
+    auditLog: { create: mockAuditCreate },
+    user: { findUnique: async () => null },
     $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
   },
 }));
 
 const mockRequirePermission = mock();
 const mockAccessible = mock();
+const mockCurrentUserId = mock();
 mock.module("@/lib/permissions", () => ({
   requirePermission: mockRequirePermission,
   accessibleProjectIds: mockAccessible,
   canEnterWorkspace: async () => true,
+  currentUserId: mockCurrentUserId,
   PermissionError: class PermissionError extends Error {},
 }));
 
@@ -41,6 +51,13 @@ import {
   setWebhookEnabled,
   setWebhookProjects,
 } from "@/features/webhooks/actions";
+import {
+  createPersonalWebhook,
+  deletePersonalWebhook,
+  setPersonalWebhookEnabled,
+  setPersonalWebhookOnlyMine,
+  setPersonalWebhookSuspended,
+} from "@/features/webhooks/personal-actions";
 
 const ME = "u-me";
 const WORKSPACE_ID = "ws-1";
@@ -56,10 +73,14 @@ function reset() {
     mockProjectCount,
     mockLinkDelete,
     mockLinkCreate,
+    mockCurrentUserId,
+    mockAuditCreate,
   ]) {
     m.mockReset();
   }
   mockRequirePermission.mockResolvedValue(ME);
+  mockCurrentUserId.mockResolvedValue(ME);
+  mockAuditCreate.mockResolvedValue({});
   mockWebhookCreate.mockResolvedValue({ id: "wh-1" });
   mockWebhookFindUnique.mockResolvedValue({
     workspaceId: WORKSPACE_ID,
@@ -282,5 +303,183 @@ describe("deleteWebhook()", () => {
       workspaceId: WORKSPACE_ID,
     });
     expect(mockWebhookDelete).toHaveBeenCalledWith({ where: { id: "wh-1" } });
+  });
+});
+
+// ── BARY-266: personal webhooks ──────────────────────────────────────────────
+
+describe("workspace actions and personal webhooks", () => {
+  beforeEach(reset);
+
+  it("only ever look up workspace webhooks", async () => {
+    await setWebhookEnabled("wh-1", false);
+    await deleteWebhook("wh-1");
+    await setWebhookProjects("wh-1", "all");
+    for (const [arg] of mockWebhookFindUnique.mock.calls)
+      expect(arg.where).toEqual({ id: "wh-1", ownerId: null });
+  });
+});
+
+describe("createPersonalWebhook()", () => {
+  beforeEach(() => {
+    reset();
+    mockWebhookCreate.mockResolvedValue({
+      id: "wh-p",
+      owner: { firstName: "Me", lastName: "Myself" },
+    });
+  });
+
+  it("requires webhook.personal and makes the caller its owner", async () => {
+    const result = await createPersonalWebhook(WORKSPACE_ID, {
+      url: "https://example.com/mine",
+      events: ["issue.updated"],
+      onlyMine: true,
+    });
+
+    expect(mockRequirePermission).toHaveBeenCalledWith("webhook.personal", {
+      workspaceId: WORKSPACE_ID,
+    });
+    expect(result).toMatchObject({ ok: true, id: "wh-p" });
+    const { data } = mockWebhookCreate.mock.calls[0][0];
+    expect(data).toMatchObject({
+      workspaceId: WORKSPACE_ID,
+      url: "https://example.com/mine",
+      events: ["issue.updated"],
+      createdById: ME,
+      ownerId: ME,
+      onlyMine: true,
+    });
+    expect(data.secret).toEqual(expect.any(String));
+  });
+
+  it("notes it in the audit log by its owner's name, not its address", async () => {
+    await createPersonalWebhook(WORKSPACE_ID, {
+      url: "https://secret.example.com/mine",
+      events: ["issue.updated"],
+      onlyMine: false,
+    });
+    const entry = mockAuditCreate.mock.calls[0][0].data;
+    expect(entry).toMatchObject({
+      action: "webhook.personal.created",
+      targetType: "webhook",
+      targetId: "wh-p",
+      targetLabel: "Me Myself",
+    });
+    expect(JSON.stringify(entry)).not.toContain("secret.example.com");
+  });
+
+  it("validates like a workspace webhook", async () => {
+    expect(
+      await createPersonalWebhook(WORKSPACE_ID, {
+        url: "ftp://example.com",
+        events: ["issue.updated"],
+        onlyMine: false,
+      }),
+    ).toEqual({ error: "The URL must start with http:// or https://." });
+    expect(
+      await createPersonalWebhook(WORKSPACE_ID, {
+        url: "https://example.com",
+        events: [],
+        onlyMine: false,
+      }),
+    ).toEqual({ error: "Select at least one event." });
+    expect(mockWebhookCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuses without webhook.personal", async () => {
+    mockRequirePermission.mockRejectedValue(new Error("denied"));
+    await expect(
+      createPersonalWebhook(WORKSPACE_ID, {
+        url: "https://example.com",
+        events: ["issue.updated"],
+        onlyMine: false,
+      }),
+    ).rejects.toThrow();
+    expect(mockWebhookCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("the owner's row actions", () => {
+  const OWN = {
+    workspaceId: WORKSPACE_ID,
+    suspended: false,
+    owner: { firstName: "Me", lastName: "Myself" },
+  };
+
+  beforeEach(() => {
+    reset();
+    mockWebhookFindUnique.mockResolvedValue(OWN);
+  });
+
+  it("reach only the caller's own webhook", async () => {
+    await setPersonalWebhookOnlyMine("wh-p", true);
+    expect(mockWebhookFindUnique.mock.calls[0][0].where).toEqual({
+      id: "wh-p",
+      ownerId: ME,
+    });
+    expect(mockWebhookUpdate).toHaveBeenCalledWith({
+      where: { id: "wh-p" },
+      data: { onlyMine: true },
+    });
+  });
+
+  it("refuse someone else's webhook", async () => {
+    mockWebhookFindUnique.mockResolvedValue(null);
+    await expect(setPersonalWebhookEnabled("wh-x", false)).rejects.toThrow();
+    await expect(deletePersonalWebhook("wh-x")).rejects.toThrow();
+    expect(mockWebhookUpdate).not.toHaveBeenCalled();
+    expect(mockWebhookDelete).not.toHaveBeenCalled();
+  });
+
+  it("won't turn a blocked webhook back on", async () => {
+    mockWebhookFindUnique.mockResolvedValue({ ...OWN, suspended: true });
+    await expect(setPersonalWebhookEnabled("wh-p", true)).rejects.toThrow();
+    expect(mockWebhookUpdate).not.toHaveBeenCalled();
+  });
+
+  it("lets the owner delete it, blocked or not, without the permission", async () => {
+    mockWebhookFindUnique.mockResolvedValue({ ...OWN, suspended: true });
+    await deletePersonalWebhook("wh-p");
+    expect(mockRequirePermission).not.toHaveBeenCalled();
+    expect(mockWebhookDelete).toHaveBeenCalledWith({ where: { id: "wh-p" } });
+  });
+});
+
+describe("setPersonalWebhookSuspended()", () => {
+  beforeEach(() => {
+    reset();
+    mockWebhookFindUnique.mockResolvedValue({
+      workspaceId: WORKSPACE_ID,
+      owner: { firstName: "Ann", lastName: "Other" },
+    });
+  });
+
+  it("needs webhook.manage and is logged", async () => {
+    await setPersonalWebhookSuspended("wh-p", true);
+
+    expect(mockWebhookFindUnique.mock.calls[0][0].where).toEqual({
+      id: "wh-p",
+      ownerId: { not: null },
+    });
+    expect(mockRequirePermission).toHaveBeenCalledWith("webhook.manage", {
+      workspaceId: WORKSPACE_ID,
+    });
+    expect(mockWebhookUpdate).toHaveBeenCalledWith({
+      where: { id: "wh-p" },
+      data: { suspended: true },
+    });
+    expect(mockAuditCreate.mock.calls[0][0].data).toMatchObject({
+      action: "webhook.suspended",
+      targetType: "webhook",
+      targetId: "wh-p",
+      targetLabel: "Ann Other",
+    });
+  });
+
+  it("logs freeing it as its own event", async () => {
+    await setPersonalWebhookSuspended("wh-p", false);
+    expect(mockAuditCreate.mock.calls[0][0].data.action).toBe(
+      "webhook.unsuspended",
+    );
   });
 });

@@ -133,7 +133,9 @@ migration. Then use it in the routes and tools, and describe it in the user guid
    snapshot instead (id, reference, title). Always pass the event's `projectId` (`null` only for
    something workspace-wide): a webhook only gets events from its picked projects. A
    shape that names objects in other projects is built per webhook (`payload: { build }`, see
-   `issueWebhook()`), so the selection applies to those too.
+   `issueWebhook()`), so the selection applies to those too. An event about an issue also
+   passes `issue: { issueId }` (`issueWebhook()` does), which a personal webhook's "only mine"
+   filter goes by; without it the event never counts as the owner's.
 4. Add the event to the new-webhook dialog (labels in `messages/*`, list in
    `features/webhooks/components`) and an example payload to `API_DOC_WEBHOOK_EVENTS` in
    `apiDocsData.ts`; run `bun run docs:api`.

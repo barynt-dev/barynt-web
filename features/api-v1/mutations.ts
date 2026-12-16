@@ -1056,6 +1056,7 @@ export async function createCommentForUser(
   fireWebhookEvent(issue.project.workspaceId, "comment.created", {
     projectId: issue.projectId,
     payload: { data },
+    issue: { issueId },
   });
   await notifyMentions(
     mentionedUserIds(doc),

@@ -2,15 +2,21 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { parseWebhookInput } from "@/features/webhooks/input";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/permissions";
-import { isWebhookEvent, type WebhookEvent } from "@/lib/webhooks/events";
+import type { WebhookEvent } from "@/lib/webhooks/events";
 import {
   type ProjectPick,
   projectChoice,
   resolvePick,
 } from "@/lib/webhooks/scope";
 
+// These are the workspace's webhooks. A personal one (`ownerId` set,
+// BARY-266) belongs to its owner: an admin can only block it
+// (`setPersonalWebhookSuspended` in `./personal-actions.ts`), so every lookup
+// here leaves it out.
+//
 // `createWebhook` is wired to a form and returns `{error}` for validation
 // (bad URL, no events) — same convention as `inviteWorkspaceMember`.
 // `setWebhookEnabled`/`deleteWebhook` are row actions and throw on failure,
@@ -24,19 +30,9 @@ export async function createWebhook(
 ): Promise<{ ok: true; secret: string; id: string } | { error: string }> {
   const userId = await requirePermission("webhook.manage", { workspaceId });
 
-  const url = input.url.trim();
-  if (!url) return { error: "URL is required." };
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return { error: "The URL must start with http:// or https://." };
-    }
-  } catch {
-    return { error: "Enter a valid URL." };
-  }
-
-  const events = [...new Set(input.events)].filter(isWebhookEvent);
-  if (events.length === 0) return { error: "Select at least one event." };
+  const parsed = parseWebhookInput(input);
+  if ("error" in parsed) return parsed;
+  const { url, events } = parsed;
 
   // Only projects the author sees themselves (BARY-265): a webhook mustn't
   // become a way to read a private project from outside.
@@ -76,8 +72,8 @@ export async function setWebhookEnabled(
   id: string,
   enabled: boolean,
 ): Promise<void> {
-  const webhook = await db.webhook.findUnique({
-    where: { id },
+  const webhook = await db.webhook.findFirst({
+    where: { id, ownerId: null },
     select: { workspaceId: true },
   });
   if (!webhook) return;
@@ -90,8 +86,8 @@ export async function setWebhookEnabled(
 }
 
 export async function deleteWebhook(id: string): Promise<void> {
-  const webhook = await db.webhook.findUnique({
-    where: { id },
+  const webhook = await db.webhook.findFirst({
+    where: { id, ownerId: null },
     select: { workspaceId: true },
   });
   if (!webhook) return;
@@ -113,8 +109,8 @@ export async function setWebhookProjects(
   id: string,
   projects: ProjectPick,
 ): Promise<{ ok: true } | { error: string }> {
-  const webhook = await db.webhook.findUnique({
-    where: { id },
+  const webhook = await db.webhook.findFirst({
+    where: { id, ownerId: null },
     select: {
       workspaceId: true,
       projects: { select: { projectId: true } },

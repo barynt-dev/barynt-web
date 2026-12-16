@@ -67,9 +67,9 @@ For each event, choose whether you want it **in the app**, **by email**, both or
 > [!TIP]
 > Barynt nudges you to set up a passkey once. It takes ten seconds, and it is also the safest way in.
 
-## API keys and MCP
+## API keys, MCP and webhooks
 
-Two sections are for connecting other tools. They are covered in the integrations chapter: [REST API](../integrations/api.md) for personal API keys, and [MCP server](../integrations/mcp.md) for connecting an AI assistant.
+Three sections under **Developer** are for connecting other tools. They are covered in the integrations chapter: [REST API](../integrations/api.md) for personal API keys, [MCP server](../integrations/mcp.md) for connecting an AI assistant, and [personal webhooks](../integrations/webhooks.md#personal-webhooks) that tell your own tools when something you can see happens.
 
 ## Keyboard shortcuts
 

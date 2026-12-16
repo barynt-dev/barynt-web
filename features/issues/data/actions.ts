@@ -1190,6 +1190,9 @@ export async function deleteIssue(id: string) {
         title: issue.title,
       },
     },
+    // Gone with the issue are its watchers; who it was assigned to and who
+    // created it still decide whether it was "mine".
+    issue: { issueId: id, people: [issue.assigneeId, issue.reporterId] },
   });
 
   // No `issueId` here — the issue is gone, so a subscriber's card just needs
@@ -1714,6 +1717,7 @@ export async function addComment(
     fireWebhookEvent(issue.project.workspaceId, "comment.created", {
       projectId: issue.projectId,
       payload: { data: commentForWebhook },
+      issue: { issueId },
     });
   }
 

@@ -19,21 +19,59 @@ export type WebhookScopeView =
   | { kind: "some"; projects: WebhookProjectRef[]; hidden: number }
   | { kind: "legacy" };
 
-/** A workspace's webhook endpoint. Never carries the secret — that's only
- *  ever returned once, at creation (`createWebhook`). */
-export interface WebhookRow {
+/** What a webhook card shows of any webhook, workspace or personal: the
+ *  address, the events and the last delivery. Never carries the secret —
+ *  that's only ever returned once, at creation. */
+export interface WebhookCardData {
   id: string;
   url: string;
   events: WebhookEvent[];
   enabled: boolean;
-  createdAt: Date;
   lastDeliveryAt: Date | null;
   lastDeliveryStatus: number | null;
   lastDeliveryError: string | null;
+}
+
+/** A workspace's webhook endpoint. */
+export interface WebhookRow extends WebhookCardData {
+  createdAt: Date;
   /** Who set it up — shown for reference; it no longer decides what the
    *  webhook gets (BARY-265). */
   creatorName: string;
   scope: WebhookScopeView;
+}
+
+/** One of your own webhooks (Account → Developer, BARY-266). */
+export interface PersonalWebhookRow extends WebhookCardData {
+  /** Only events about issues that concern you. */
+  onlyMine: boolean;
+  /** Blocked by a workspace admin: delivers nothing, and only they lift it. */
+  suspended: boolean;
+}
+
+export interface PersonalWebhooksView {
+  webhooks: PersonalWebhookRow[];
+  /** Whether your role here lets you set one up (`webhook.personal`). */
+  mayCreate: boolean;
+  workspaceName: string;
+}
+
+/**
+ * Someone's personal webhook, as a workspace admin sees it in the
+ * workspace's list: whose it is and how it's doing — not where it sends
+ * (no address, no error text that could name the host).
+ */
+export interface PersonalWebhookSummary {
+  id: string;
+  owner: { name: string; color: string };
+  /** The owner can no longer enter the workspace: it delivers nothing. */
+  ownerGone: boolean;
+  eventCount: number;
+  onlyMine: boolean;
+  enabled: boolean;
+  suspended: boolean;
+  lastDeliveryAt: Date | null;
+  lastDeliveryStatus: number | null;
 }
 
 export interface WebhooksView {
@@ -42,4 +80,6 @@ export interface WebhooksView {
   projects: WebhookProjectRef[];
   /** Whether "all projects" is theirs to give: they see every project. */
   mayPickAll: boolean;
+  /** The members' personal webhooks, summed up (BARY-266). */
+  personal: PersonalWebhookSummary[];
 }
