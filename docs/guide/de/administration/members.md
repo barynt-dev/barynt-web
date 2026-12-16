@@ -24,6 +24,7 @@ Klicke auf **Mitglied einladen**, trage eine oder mehrere Adressen ein (getrennt
 Was dann passiert, hängt von der Adresse ab:
 
 - Hat die Person **schon ein Konto** auf diesem Server, wird sie sofort hinzugefügt. Sie bekommt eine Benachrichtigung, mehr ist nicht nötig.
+  - **Ausnahme:** Das Konto hat diese Adresse selbst in seinen Einstellungen eingetragen und nie bestätigt. Dann lehnt Barynt die Einladung ab, denn dort kann jeder eine fremde Adresse eintippen. Die Person bestätigt die Adresse, indem sie sich einmal per Magic Link anmeldet, oder du schickst ihr einen **Einladungslink** (unten).
 - Ist die Adresse **neu**, legt Barynt eine Einladung an. Die Person bekommt eine E-Mail mit einem Link. Ein Klick darauf richtet ihren Zugang ein, und sie ist drin. Die Einladung gilt **14 Tage**.
 
 Nach dem Absenden sagt dir Barynt für jede Adresse, was passiert ist: _Ist jetzt dabei_, _Einladung per Mail verschickt_ oder, wenn kein Mailserver eingerichtet ist, _Kein Mailversand eingerichtet — Link kopieren_ mit einer Schaltfläche zum Kopieren.

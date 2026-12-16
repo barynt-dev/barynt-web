@@ -131,6 +131,13 @@ model User {
   color          String
   // Auth.js-Adapter-Felder (OAuth). handle/color werden im createUser-Override gefüllt.
   emailVerified  DateTime?
+  /// Die Adresse hat die Person selbst nachgetragen (`addEmail`), ohne sie zu
+  /// bestätigen. Solange `emailVerified` leer ist, gehört sie damit nicht
+  /// nachweislich diesem Konto: Einladungen an sie werden abgelehnt, und ein
+  /// OIDC-Login mit dieser Adresse wird nicht mit dem Konto verknüpft
+  /// (BARY-248, `lib/email-trust.ts`). Ein Klick auf einen Magic Link setzt
+  /// `emailVerified` und hebt das auf.
+  emailSelfAdded Boolean   @default(false)
   image          String?
   /// Objektschlüssel im `avatars`-Bucket (`lib/storage`) für ein selbst
   /// hochgeladenes Bild — getrennt von `image` (roher OAuth-Avatar-Link,

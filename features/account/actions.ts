@@ -389,8 +389,10 @@ export async function setNotification(
  * operation that would require confirming the new address, and this app
  * doesn't have a token system for that yet (`lib/mail`'s `emailVerification.ts`
  * is "not wired up yet"). The freshly added address therefore lands as
- * `emailVerified: null` — unverified, but usable for magic link/invitation/
- * notification, exactly like any other unverified address in this app.
+ * `emailVerified: null` and `emailSelfAdded: true` — usable for magic link and
+ * notifications, but not proven to be this account's: invitations to it are
+ * refused and an OIDC login with it isn't linked to it until a magic-link
+ * click confirms it (`lib/email-trust.ts`, BARY-248).
  */
 export async function addEmail(email: string): Promise<Result> {
   const session = await getSession();
@@ -418,7 +420,7 @@ export async function addEmail(email: string): Promise<Result> {
 
   await db.user.update({
     where: { id: session.userId },
-    data: { email: trimmed, emailVerified: null },
+    data: { email: trimmed, emailVerified: null, emailSelfAdded: true },
   });
 
   revalidatePath("/", "layout");

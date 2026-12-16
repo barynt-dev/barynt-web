@@ -24,6 +24,7 @@ Click **Invite member**, enter one or more addresses (separated by commas or lin
 What happens next depends on the address:
 
 - If the person **already has an account** on this server, they are added straight away. They get a notification, and nothing more is needed.
+  - **Exception:** the account entered this address itself in its settings and never confirmed it. Then Barynt refuses the invitation, because anyone can type someone else's address there. The person confirms the address by signing in once with a magic link, or you send them an **invite link** (below).
 - If the address is **new**, Barynt creates an invitation. The person gets an email with a link. One click on it sets up their access and they are in. The invitation is valid for **14 days**.
 
 After sending, Barynt tells you for every address what happened: _Now added_, _Invitation sent by email_, or, when no mail server is set up, _Copy this link_ with a button to copy it yourself.

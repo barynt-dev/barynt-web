@@ -14,6 +14,7 @@ import {
 import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import { touchLastSeen } from "@/lib/presence";
@@ -256,8 +257,19 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         if (!linked) {
           const byEmail = await db.user.findUnique({
             where: { email: user.email },
-            select: { id: true },
+            select: { id: true, ...EMAIL_TRUST_SELECT },
           });
+          // An address someone typed into their own account and never
+          // confirmed proves nothing: linking would put the IdP's user into
+          // that account (BARY-248). Refused instead of linked.
+          if (byEmail && hasUnprovenEmail(byEmail)) {
+            await recordAudit({
+              action: "auth.login.failed",
+              actorId: byEmail.id,
+              meta: { reason: "unproven_email", provider: account.provider },
+            });
+            return false;
+          }
           if (byEmail) userId = byEmail.id;
         }
       }

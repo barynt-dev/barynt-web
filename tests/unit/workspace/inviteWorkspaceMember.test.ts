@@ -215,6 +215,52 @@ describe("inviteWorkspaceMember() — known account", () => {
     });
   });
 
+  it("refuses an address the account added itself and never confirmed (BARY-248)", async () => {
+    // Anyone with a passkey account can type any address in — an invite to
+    // it must not hand them the role.
+    mockUserFindUnique.mockResolvedValue({
+      id: "u-squat",
+      emailSelfAdded: true,
+      emailVerified: null,
+    });
+
+    const result = await invite({ role: "admin" });
+
+    expect(result).toEqual({
+      error:
+        "This address belongs to an account that hasn't confirmed it yet. Ask the person to sign in once with a magic link to confirm it, or send them an invite link.",
+    });
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockNotificationCreateMany).not.toHaveBeenCalled();
+  });
+
+  it("admits an added address once a magic link confirmed it", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      id: "u-1",
+      emailSelfAdded: true,
+      emailVerified: new Date("2026-12-01"),
+    });
+
+    expect(await invite()).toEqual({ ok: true });
+    expect(mockTx.workspaceMember.create.mock.calls[0][0].data).toMatchObject({
+      userId: "u-1",
+      pending: false,
+    });
+  });
+
+  it("admits an account whose address came with it (OAuth, shadow account)", async () => {
+    // Auth.js leaves `emailVerified` empty for OAuth accounts — that alone
+    // is no reason to refuse.
+    mockUserFindUnique.mockResolvedValue({
+      id: "u-1",
+      emailSelfAdded: false,
+      emailVerified: null,
+    });
+
+    expect(await invite()).toEqual({ ok: true });
+    expect(mockTx.workspaceMember.create).toHaveBeenCalled();
+  });
+
   it("notices when the person is already a member", async () => {
     mockUserFindUnique.mockResolvedValue({ id: "u-1" });
     mockWorkspaceMemberFindUnique.mockResolvedValue({ userId: "u-1" });

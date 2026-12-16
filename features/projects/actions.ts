@@ -21,6 +21,11 @@ import type {
 import type { PendingInvitationRow } from "@/features/workspaces/types";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import {
+  EMAIL_TRUST_SELECT,
+  hasUnprovenEmail,
+  UNPROVEN_EMAIL_INVITE_ERROR,
+} from "@/lib/email-trust";
 import { createInvitation, invitationUrl } from "@/lib/invitations";
 import { createInviteLink, inviteLinkUrl } from "@/lib/invite-links";
 import {
@@ -921,10 +926,21 @@ async function inviteOneProjectMember(params: {
 
   const existing = await db.user.findUnique({
     where: { email },
-    select: { id: true, firstName: true, lastName: true, color: true },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      color: true,
+      ...EMAIL_TRUST_SELECT,
+    },
   });
 
   if (existing) {
+    // As in `inviteOneWorkspaceMember`: only an address proven to be this
+    // account's lets it join directly (BARY-248).
+    if (hasUnprovenEmail(existing))
+      return { error: UNPROVEN_EMAIL_INVITE_ERROR };
+
     const member = await db.projectMember.findUnique({
       where: {
         projectId_userId: { projectId, userId: existing.id },
