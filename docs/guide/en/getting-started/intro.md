@@ -11,7 +11,7 @@ sidebar:
 
 Barynt is an issue tracker. In plain words: a shared to-do list for a whole team, built for work that has many moving parts. Every task, bug report and idea becomes an **issue** that someone owns, that moves through stages (_Todo_, _In Progress_, _Done_), and that keeps its whole story: the discussion, the files, who changed what and when.
 
-If you have used Jira, Linear or Trello, you will feel at home. The difference is that Barynt runs on **your own server**. Your data stays with you, there is no per-seat price, and the code is open source (MIT).
+If you have used an issue tracker or a task board before, you will feel at home. The difference is that Barynt runs on **your own server**. Your data stays with you, there is no per-seat price, and the code is open source (MIT).
 
 ## Who is it for?
 
