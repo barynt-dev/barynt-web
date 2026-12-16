@@ -31,6 +31,10 @@ Button/
   Prisma. `atoms/` are the smallest units (Button, Badge, Input, Switch, Tooltip, …),
   `layout/` the structural ones (AppShell, Sidebar, TabBar, Modal, Table, Tabs, …),
   `charts/` the dashboard charts. Check there before writing something new.
+- **Every on/off setting is `atoms/Switch`** — never a hand-made toggle. It
+  takes an optional `color` (`primary` by default, or `secondary`, `tertiary`,
+  `success`, `warning`, `danger`, `info`: the app's tokens, not free values) for
+  a switch whose meaning has a colour of its own.
 - **Domain components** live with their domain: `features/<domain>/components/`.
 - Split **logic and rendering**: a Server Component fetches and decides, a `*View`
   or `*UI` component only renders what it is given. Client Components receive data
