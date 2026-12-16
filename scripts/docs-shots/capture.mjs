@@ -146,6 +146,13 @@ async function newContext(
       try {
         Object.defineProperty(navigator, "platform", { get: () => "MacIntel" });
       } catch {}
+      // Recording against `next dev`: its indicator ("N") stays out of the
+      // picture.
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent = "nextjs-portal { display: none !important; }";
+        document.head.append(style);
+      });
     }, session.userId);
   }
   return ctx;

@@ -288,7 +288,7 @@
     "removeTitle": "Mitglied entfernen",
     "activeProjects": "{count, plural, one {# aktives Projekt} other {# aktive Projekte}}",
     "inviteTitle": "Mitglied einladen",
-    "inviteDesc": "Trage eine oder mehrere Adressen ein — sie bekommen Zugriff auf diesen Workspace und seine öffentlichen Projekte.",
+    "inviteHint": "Sie bekommen Zugriff auf diesen Workspace und seine öffentlichen Projekte.",
     "inviteLinkCopy": "Link kopieren",
     "inviteLinkCopied": "Kopiert",
     "emailsLabel": "E-Mail-Adressen",

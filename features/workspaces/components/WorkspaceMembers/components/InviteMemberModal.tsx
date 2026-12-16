@@ -5,9 +5,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
-import { Label } from "@/components/ui/atoms/Label/Label";
-import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import {
   ModalFooter,
   ModalShortcut,
@@ -20,12 +17,16 @@ import {
   inviteWorkspaceMembers,
   loadWorkspaceInviteLinkView,
 } from "@/features/workspaces/actions";
+import {
+  InviteEmailsField,
+  InviteError,
+  InviteRoleField,
+} from "@/features/workspaces/components/InviteFields/InviteFields";
 import { InviteLinkStep } from "@/features/workspaces/components/InviteLinkStep/InviteLinkStep";
 import {
   InviteResults,
   needsInviteLink,
 } from "@/features/workspaces/components/InviteResults/InviteResults";
-import { roleColor } from "@/lib/rbac";
 import { parseEmailList } from "@/lib/utils/parse-emails";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
@@ -75,7 +76,6 @@ export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
 
   const [linkStep, setLinkStep] = useState(false);
 
-  const selected = roles.find((r) => r.id === role);
   const done = rows !== null;
   const step: Step = linkStep ? "link" : done ? "results" : "form";
   const title = {
@@ -161,63 +161,13 @@ export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
           <InviteResults rows={rows} />
         ) : (
           <>
-            <p className={styles.desc}>{t("members.inviteDesc")}</p>
-
-            <div className={styles.field}>
-              <span className={styles.label}>{t("members.emailsLabel")}</span>
-              <textarea
-                className={styles.emailsInput}
-                placeholder={t("members.emailsPlaceholder")}
-                value={emailsText}
-                onChange={(e) => setEmailsText(e.target.value)}
-                rows={3}
-                spellCheck={false}
-              />
-              <span className={styles.hint}>{t("members.emailsHint")}</span>
-            </div>
-
-            <div className={styles.field}>
-              <span className={styles.label}>{t("fields.role")}</span>
-              <InlinePicker
-                trigger={
-                  <button type="button" className={styles.roleTrigger}>
-                    <Label
-                      size="sm"
-                      filled
-                      color={roleColor(selected?.rank ?? 0)}
-                    >
-                      {selected?.name ?? role}
-                    </Label>
-                    <Icon icon="lucide:chevron-down" width={14} />
-                  </button>
-                }
-                width={240}
-                stop
-              >
-                {(closePicker) => (
-                  <SelectMenu
-                    items={roles.map((r) => ({
-                      value: r.id,
-                      label: r.name,
-                      hint: r.desc,
-                    }))}
-                    value={role}
-                    onPick={(value) => {
-                      setRole(String(value));
-                      closePicker();
-                    }}
-                    onClose={closePicker}
-                  />
-                )}
-              </InlinePicker>
-            </div>
-
-            {error && (
-              <p className={styles.error} role="alert">
-                <Icon icon="lucide:circle-alert" width={14} />
-                {error}
-              </p>
-            )}
+            <InviteEmailsField
+              value={emailsText}
+              onChange={setEmailsText}
+              scopeHint={t("members.inviteHint")}
+            />
+            <InviteRoleField roles={roles} value={role} onChange={setRole} />
+            <InviteError error={error} />
           </>
         )}
       </ModalBody>

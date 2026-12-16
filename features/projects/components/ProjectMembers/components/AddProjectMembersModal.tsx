@@ -4,14 +4,11 @@ import { Icon } from "@iconify/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
-import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
-import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
-import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { UserCell } from "@/components/ui/atoms/UserCell/UserCell";
 import {
   ModalFooter,
@@ -26,6 +23,11 @@ import {
   inviteProjectMembers,
   loadProjectInviteLinkView,
 } from "@/features/projects/actions";
+import {
+  InviteEmailsField,
+  InviteError,
+  InviteRoleField,
+} from "@/features/workspaces/components/InviteFields/InviteFields";
 import { InviteLinkStep } from "@/features/workspaces/components/InviteLinkStep/InviteLinkStep";
 import {
   InviteResults,
@@ -92,8 +94,6 @@ export function AddProjectMembersModal({
   // password, and their link is the only way in. An invalid or already-taken
   // address doesn't block the remaining rows.
   const [rows, setRows] = useState<BulkRow[] | null>(null);
-
-  const roleName = roles.find((r) => r.id === role)?.name ?? role;
 
   const needle = query.trim().toLowerCase();
   const filtered = needle
@@ -292,48 +292,15 @@ export function AddProjectMembersModal({
               </>
             )
           ) : (
-            <div className={styles.field}>
-              <span className={styles.label}>{t("members.emailsLabel")}</span>
-              <textarea
-                className={styles.emailsInput}
-                placeholder={t("members.emailsPlaceholder")}
-                value={emailsText}
-                onChange={(e) => setEmailsText(e.target.value)}
-                rows={3}
-                spellCheck={false}
-              />
-              <span className={styles.hint}>
-                {t("projectMembers.inviteHint")} {t("members.emailsHint")}
-              </span>
-            </div>
+            <InviteEmailsField
+              value={emailsText}
+              onChange={setEmailsText}
+              scopeHint={t("projectMembers.inviteHint")}
+            />
           )}
 
-          <div className={styles.roleRow}>
-            <span className={styles.roleLabel}>{t("fields.role")}</span>
-            <InlinePicker
-              trigger={
-                <Badge as="button" mono={false} active>
-                  {roleName}
-                  <Icon icon="lucide:chevron-down" width={12} />
-                </Badge>
-              }
-              width={220}
-            >
-              {(closePicker) => (
-                <SelectMenu
-                  items={roles.map((r) => ({ value: r.id, label: r.name }))}
-                  value={role}
-                  onPick={(value) => {
-                    setRole(String(value));
-                    closePicker();
-                  }}
-                  onClose={closePicker}
-                />
-              )}
-            </InlinePicker>
-          </div>
-
-          {error && <p className={styles.error}>{error}</p>}
+          <InviteRoleField roles={roles} value={role} onChange={setRole} />
+          <InviteError error={error} />
         </ModalBody>
       )}
 
