@@ -125,14 +125,28 @@ export async function setWebhookProjects(
     // current selection is read only after the lock, so projects kept
     // because this person can't see them are the ones stored right now.
     await tx.$executeRaw`SELECT 1 FROM "Webhook" WHERE id = ${id} FOR UPDATE`;
-    const current = await tx.webhookProject.findMany({
-      where: { webhookId: id },
-      select: { projectId: true },
+    const locked = await tx.webhook.findFirst({
+      where: { id, ownerId: null },
+      select: { allProjects: true },
     });
+    if (!locked) return { error: "Webhook not found." };
+    // "All projects" has no rows: every project of the workspace counts as
+    // picked, so the ones this person can't see stay in.
+    const current = locked.allProjects
+      ? await tx.project.findMany({
+          where: { workspaceId: webhook.workspaceId },
+          select: { id: true },
+        })
+      : (
+          await tx.webhookProject.findMany({
+            where: { webhookId: id },
+            select: { projectId: true },
+          })
+        ).map((p) => ({ id: p.projectId }));
     const scope = resolvePick(
       projects,
       choice,
-      current.map((p) => p.projectId),
+      current.map((p) => p.id),
     );
     if ("error" in scope) return scope;
     await tx.webhookProject.deleteMany({ where: { webhookId: id } });
