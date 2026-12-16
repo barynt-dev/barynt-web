@@ -28,11 +28,21 @@ Open **Workspace settings → Webhooks** (you need the permission to manage webh
 2. **Events:** choose what you want to hear about. At least one.
 3. Click **Create webhook**. Barynt shows the **secret** once: copy it now. The receiver needs it to check that a message really came from your Barynt.
 
-The list shows each webhook with the events it listens to, its **last delivery** (the HTTP status, or the error) and a switch to turn it **on or off**. A webhook that has never delivered anything says so ("Never delivered"). **Deleting** one stops it immediately.
+The list shows each webhook as a card with the events it listens to, its **last delivery** and a switch to turn it **on or off**. A webhook that has never delivered anything says so ("No delivery attempts yet"). **Deleting** one stops it immediately.
+
+The last delivery is the receiver's HTTP status in the usual colours: green for success (`2xx`), blue for a redirect (`3xx`; Barynt does not follow it, use the final address), amber when the receiver refused the message (`4xx`), red when it failed (`5xx`) or no answer came at all ("Failed"). Point at the status, or tap it, to read what the code means. When a delivery was refused or failed, clicking the status unfolds **what went wrong** and what to check; for a connection error it also shows the raw error, such as `fetch failed (ECONNREFUSED)`.
 
 A webhook's address and events cannot be edited afterwards. To change them, create a new webhook and delete the old one. The same goes for a **new secret**, for example after it leaked: delete the webhook and create it again.
 
 Webhooks belong to **one workspace** and only report events of that workspace. A project's issues, comments and shared views all count, whoever changed them and wherever: in the app, through the [REST API](api.md) or by an AI assistant through [MCP](mcp.md).
+
+### What a webhook may see
+
+A webhook only ever carries what the person who **created** it may read. It reports events from the projects that person can see, and leaves out the rest: a manager who is not in a private project gets nothing from it. An issue's parent, sub-issues and relations in a project they cannot see are left out of the message too (`null` or missing from the list). This is checked at every delivery, so it follows role changes. When the creator leaves the workspace or their account is deactivated, the webhook delivers nothing.
+
+The list says under each webhook who created it and whether it reaches **all projects**. A note in amber names how many projects it does not report on; a note in red says its creator is gone. To cover everything, have an owner or admin create the webhook.
+
+When a webhook first holds back an event, the [audit log](../administration/audit.md) records it once ("Webhook limited to its creator's projects"). After an update, the server's log also lists the affected webhooks when it starts (`barynt logs`); on an install from source, `bun run webhooks:audit` lists them.
 
 ## Events
 
@@ -151,7 +161,8 @@ app.listen(3000);
 
 | What you see | Likely cause |
 | --- | --- |
-| "Never delivered" | Nothing has happened yet that the webhook listens to, or it is turned off, or it belongs to another workspace. |
+| "No delivery attempts yet" | Nothing has happened yet that the webhook listens to, or it is turned off, or it belongs to another workspace. |
+| Events from one project never arrive | The webhook's creator cannot see that project, see [What a webhook may see](#what-a-webhook-may-see). |
 | An error such as `fetch failed` or `The operation was aborted` | The receiver was not reachable or took longer than ten seconds. Check the address, the firewall and TLS certificates. |
 | A status of `4xx`/`5xx` | The receiver was reached but rejected the message. Look at its log: most often the signature check, because the body was changed before checking. |
 | Signatures never match | The body was parsed and re-serialised before checking, the wrong secret was used, or the timestamp was left out of the signed string. |

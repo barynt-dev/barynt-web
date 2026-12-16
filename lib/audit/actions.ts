@@ -46,6 +46,9 @@ export const AUDIT_ACTIONS = {
   "mail.template.updated": "Mail template edited",
   "mail.template.reset": "Mail template reset to default",
   "system.settings.updated": "System settings changed",
+  // A webhook delivers less than before (BARY-249): its creator can't see
+  // every project, or no longer the workspace. Once per webhook.
+  "webhook.restricted": "Webhook limited to its creator's projects",
 
   // ── Everyday events in project and workspace ───────────────────────────────
   //
@@ -135,7 +138,8 @@ export type AuditTargetType =
   | "issue"
   | "label"
   | "customField"
-  | "view";
+  | "view"
+  | "webhook";
 
 export interface AuditTarget {
   type: AuditTargetType;

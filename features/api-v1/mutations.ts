@@ -17,6 +17,7 @@ import {
   resolveIssueId,
 } from "@/features/api-v1/queries";
 import { richTextFromApiMarkdown } from "@/features/api-v1/richtext";
+import { issueWebhook } from "@/features/api-v1/webhooks";
 import {
   issueAuditCtx,
   issueRef,
@@ -360,7 +361,7 @@ export async function createIssueForUser(
   // returns for the same issue.
   const data = await getIssueUnchecked(id);
   if (!data) return fail(404);
-  fireWebhookEvent(workspaceId, "issue.created", data);
+  fireWebhookEvent(workspaceId, "issue.created", issueWebhook(id, projectId));
   await notifyMentions(
     mentionedUserIds(doc),
     { workspaceId, projectId, issueId: id, text: toPreview(doc) },
@@ -565,7 +566,11 @@ export async function updateIssueForUser(
   // second `can()` call would be redundant.
   const updated = await getIssueUnchecked(issueId);
   if (updated)
-    fireWebhookEvent(issue.project.workspaceId, "issue.updated", updated);
+    fireWebhookEvent(
+      issue.project.workspaceId,
+      "issue.updated",
+      issueWebhook(issueId, updated.project.id),
+    );
 
   if (doc !== null) {
     const before = new Set(mentionedUserIds(issue.description));
@@ -1048,7 +1053,10 @@ export async function createCommentForUser(
 
   const data = await getCommentUnchecked(row.id);
   if (!data) return fail(404);
-  fireWebhookEvent(issue.project.workspaceId, "comment.created", data);
+  fireWebhookEvent(issue.project.workspaceId, "comment.created", {
+    projectId: issue.projectId,
+    payload: { data },
+  });
   await notifyMentions(
     mentionedUserIds(doc),
     {

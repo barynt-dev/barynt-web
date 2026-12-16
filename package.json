@@ -21,6 +21,7 @@
     "db:reset": "docker compose down -v && docker compose up -d --wait && bun prisma generate && bun prisma migrate deploy && bun prisma db seed",
     "db:logs": "docker compose logs -f postgres",
     "docs:api": "bun scripts/docs-api/generate.ts",
+    "webhooks:audit": "bun scripts/webhooks-audit.ts",
     "docs:api:check": "bun scripts/docs-api/generate.ts --check",
     "test": "bun run scripts/run-tests.ts",
     "test:watch": "bun test --watch tests/",

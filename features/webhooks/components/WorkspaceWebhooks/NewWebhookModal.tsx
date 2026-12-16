@@ -117,6 +117,7 @@ export function NewWebhookModal({
               </label>
             ))}
           </div>
+          <span className={styles.scopeHint}>{t("webhooks.scopeHint")}</span>
         </div>
 
         {error && (
