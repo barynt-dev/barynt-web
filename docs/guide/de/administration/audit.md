@@ -34,7 +34,7 @@ Das Protokoll ist bewusst wählerisch. Es zeichnet **nicht** jeden Seitenaufruf 
 - Notfallzugriff auf ein Projekt (mit Begründung)
 - Projekt gelöscht, archiviert oder neu zugeordnet; Workspace gelöscht oder gesperrt
 - Mail-Vorlagen und Systemeinstellungen geändert
-- Ein Webhook auf die Projekte seines Erstellers beschränkt (einmal je Webhook, siehe [Webhooks](../integrations/webhooks.md#was-ein-webhook-sehen-darf))
+- Ein Webhook beim Update auf die Projekte seines Erstellers beschränkt oder ausgeschaltet, weil der Ersteller nicht mehr da ist (einmal je Webhook, siehe [Webhooks](../integrations/webhooks.md#was-ein-webhook-sehen-darf))
 
 **Alltagsereignisse** in Workspaces und Projekten:
 

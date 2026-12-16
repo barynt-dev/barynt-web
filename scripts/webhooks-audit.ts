@@ -1,11 +1,11 @@
-// Which webhooks deliver less since BARY-249: each webhook only carries
-// events from projects its creator can read, and nothing once the creator
-// has left the workspace or been deactivated.
+// Moves webhooks from before BARY-265 to a project selection — the
+// projects their creator sees today, or turned off when the creator is
+// gone — and lists every webhook that delivers from less than every
+// project of its workspace.
 //
-//   bun run webhooks:audit            # list them
-//   bun run webhooks:audit --record   # and note each in the audit log (once)
+//   bun run webhooks:audit
 //
-// Runs against DATABASE_URL from `.env`. A Docker install does the same at
+// Runs against DATABASE_URL from `.env`. A Docker install moves them at
 // every start and writes the result to the app's log (`barynt logs`).
 
 import { plugin } from "bun";
@@ -20,39 +20,36 @@ plugin({
 });
 
 const { db } = await import("@/lib/db");
-const { auditWebhookReach } = await import("@/lib/webhooks/reach");
+const { migrateLegacyScopes } = await import("@/lib/webhooks/scope");
 
-const record = process.argv.includes("--record");
-const report = await auditWebhookReach({ record });
+const moved = await migrateLegacyScopes();
+if (moved.length > 0) {
+  console.log(`Moved ${moved.length} webhook(s) to a project selection.\n`);
+}
 
-if (report.length === 0) {
-  console.log("All webhooks reach every project of their workspace.");
+const hooks = await db.webhook.findMany({
+  where: { allProjects: false },
+  select: {
+    url: true,
+    enabled: true,
+    workspace: { select: { slug: true } },
+    _count: { select: { projects: true } },
+  },
+  orderBy: { createdAt: "asc" },
+});
+
+if (hooks.length === 0) {
+  console.log("Every webhook delivers from all projects of its workspace.");
 } else {
-  const workspaces = new Map(
-    (
-      await db.workspace.findMany({
-        where: { id: { in: report.map((r) => r.hook.workspaceId) } },
-        select: { id: true, slug: true },
-      })
-    ).map((w) => [w.id, w.slug]),
-  );
   console.log(
-    `${report.length} webhook(s) deliver less than before (BARY-249):\n`,
+    `${hooks.length} webhook(s) deliver from picked projects only:\n`,
   );
-  for (const { hook, reach } of report) {
-    const where = workspaces.get(hook.workspaceId) ?? hook.workspaceId;
-    const what =
-      reach.kind === "none"
-        ? "nothing — its creator is no longer in the workspace"
-        : `not for ${reach.hidden} project(s) its creator can't see`;
-    const off = hook.enabled ? "" : " (disabled)";
-    console.log(`  ${where}  ${hook.url}${off}\n    ${what}`);
+  for (const hook of hooks) {
+    const off = hook.enabled ? "" : " (turned off)";
+    console.log(
+      `  ${hook.workspace.slug}  ${hook.url}${off}\n    ${hook._count.projects} project(s)`,
+    );
   }
-  console.log(
-    record
-      ? "\nNoted in the audit log (once per webhook)."
-      : "\nRun with --record to note them in the audit log.",
-  );
 }
 
 await db.$disconnect();

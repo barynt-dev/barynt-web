@@ -13,11 +13,13 @@ import {
   createWebhook,
   deleteWebhook,
   setWebhookEnabled,
+  setWebhookProjects,
 } from "@/features/webhooks/actions";
-import type { WebhooksView } from "@/features/webhooks/types";
+import type { WebhookRow, WebhooksView } from "@/features/webhooks/types";
 import { useModal } from "@/lib/context";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import type { WebhookEvent } from "@/lib/webhooks/events";
+import { EditProjectsModal } from "./EditProjectsModal";
 import { type NewWebhookInput, NewWebhookModal } from "./NewWebhookModal";
 import { WebhookCard } from "./WebhookCard";
 import styles from "./workspaceWebhooks.module.scss";
@@ -29,8 +31,10 @@ interface Props extends WebhooksView {
 /**
  * A workspace's webhook endpoints — sends a signed HTTP POST request
  * (`lib/webhooks/deliver.ts`) whenever a subscribed event happens in this
- * workspace. Unlike API keys, these belong to the workspace, not a person:
- * an integration like a Slack or CI notification is shared configuration.
+ * workspace's picked projects. Unlike API keys, these belong to the
+ * workspace, not a person: an integration like a Slack or CI notification
+ * is shared configuration, and it keeps working when its author leaves
+ * (BARY-265).
  *
  * Structurally mirrors `AccountApiKeys` (create form, reveal-the-secret-
  * once) for the create/reveal shape; each webhook is a card
@@ -39,7 +43,12 @@ interface Props extends WebhooksView {
  * delete) that throw on failure rather than returning `{error}` — same
  * split as `setMemberRole`/`removeMember` there.
  */
-export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
+export function WorkspaceWebhooks({
+  workspaceId,
+  webhooks,
+  projects,
+  mayPickAll,
+}: Props) {
   const t = useTranslations();
   const router = useRouter();
   const confirm = useConfirm();
@@ -71,8 +80,8 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
       }
     });
 
-  const createHook = async ({ url, events }: NewWebhookInput) => {
-    const result = await createWebhook(workspaceId, { url, events });
+  const createHook = async (input: NewWebhookInput) => {
+    const result = await createWebhook(workspaceId, input);
     if ("error" in result) return result.error;
     setError("");
     setCreatedSecret(result.secret);
@@ -88,12 +97,38 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
           close={close}
           sheet={isPhone}
           eventLabel={eventLabel}
+          projects={projects}
+          mayPickAll={mayPickAll}
           onCreate={createHook}
         />
       ),
       {
         ...(isPhone ? { placement: "bottom" as const } : {}),
         label: t("webhooks.newWebhook"),
+      },
+    );
+
+  const openEditProjects = (hook: WebhookRow) =>
+    openModal(
+      ({ close }) => (
+        <EditProjectsModal
+          close={close}
+          sheet={isPhone}
+          url={hook.url}
+          scope={hook.scope}
+          projects={projects}
+          mayPickAll={mayPickAll}
+          onSave={async (pick) => {
+            const result = await setWebhookProjects(hook.id, pick);
+            if ("error" in result) return result.error;
+            router.refresh();
+            return null;
+          }}
+        />
+      ),
+      {
+        ...(isPhone ? { placement: "bottom" as const } : {}),
+        label: t("webhooks.projectsEditTitle"),
       },
     );
 
@@ -168,6 +203,7 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
                   )
                 }
                 onDelete={() => remove(hook.id, hook.url)}
+                onEditProjects={() => openEditProjects(hook)}
               />
             ))}
           </ul>

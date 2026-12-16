@@ -9,18 +9,25 @@ import { ModalFooter } from "@/components/ui/layout/Modal/components/ModalFooter
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
+import type { WebhookProjectRef } from "@/features/webhooks/types";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import { WEBHOOK_EVENTS, type WebhookEvent } from "@/lib/webhooks/events";
+import type { ProjectPick } from "@/lib/webhooks/scope";
+import { ProjectPicker } from "./ProjectPicker";
 import styles from "./workspaceWebhooks.module.scss";
 
 export interface NewWebhookInput {
   url: string;
   events: WebhookEvent[];
+  projects: ProjectPick;
 }
 
 interface NewWebhookModalProps {
   /** One label per event, translated by the caller. */
   eventLabel: Record<WebhookEvent, string>;
+  /** The projects the author may pick, and whether "all" is theirs. */
+  projects: WebhookProjectRef[];
+  mayPickAll: boolean;
   /** Creates the webhook. `null` = done, otherwise the error text to show. */
   onCreate: (input: NewWebhookInput) => Promise<string | null>;
   close: () => void;
@@ -29,13 +36,16 @@ interface NewWebhookModalProps {
 }
 
 /**
- * "New webhook": the address and the events it should hear about. A dialog
+ * "New webhook": the address, the events it should hear about and the
+ * projects they come from (BARY-265). A dialog
  * from a tablet up, a bottom sheet on a phone (`sheet`). The one-time reveal
  * of the signing secret stays on the page (`WorkspaceWebhooks`), so it isn't
  * lost with this window.
  */
 export function NewWebhookModal({
   eventLabel,
+  projects,
+  mayPickAll,
   onCreate,
   close,
   sheet,
@@ -43,6 +53,7 @@ export function NewWebhookModal({
   const t = useTranslations();
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<Set<WebhookEvent>>(new Set());
+  const [pick, setPick] = useState<ProjectPick>(mayPickAll ? "all" : []);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -56,12 +67,20 @@ export function NewWebhookModal({
       return next;
     });
 
-  const canCreate = !!url.trim() && events.size > 0 && !isPending;
+  const canCreate =
+    !!url.trim() &&
+    events.size > 0 &&
+    (pick === "all" || pick.length > 0) &&
+    !isPending;
 
   const create = () => {
     if (!canCreate) return;
     startTransition(async () => {
-      const failure = await onCreate({ url: url.trim(), events: [...events] });
+      const failure = await onCreate({
+        url: url.trim(),
+        events: [...events],
+        projects: pick,
+      });
       if (failure) setError(failure);
       else close();
     });
@@ -117,8 +136,15 @@ export function NewWebhookModal({
               </label>
             ))}
           </div>
-          <span className={styles.scopeHint}>{t("webhooks.scopeHint")}</span>
         </div>
+
+        <ProjectPicker
+          projects={projects}
+          mayPickAll={mayPickAll}
+          value={pick}
+          onChange={setPick}
+          disabled={isPending}
+        />
 
         {error && (
           <p className={styles.error} role="alert">

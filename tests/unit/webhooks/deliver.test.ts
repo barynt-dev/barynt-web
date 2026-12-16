@@ -2,20 +2,24 @@ import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { createHmac } from "node:crypto";
 
 // Own process (`scripts/run-tests.ts`): mocks `@/lib/permissions` and
-// `@/lib/audit` differently from `actions.test.ts` next door.
+// `@/lib/audit` differently from `actions.test.ts` next door. Covers
+// delivery (`lib/webhooks/deliver.ts`) and the project scope
+// (`lib/webhooks/scope.ts`, BARY-265).
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
 const mockWebhookFindMany = mock();
 const mockWebhookUpdate = mock();
 const mockProjectCount = mock();
-const mockAuditFindFirst = mock();
+const mockLinkDelete = mock();
+const mockLinkCreate = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
     webhook: { findMany: mockWebhookFindMany, update: mockWebhookUpdate },
+    webhookProject: { deleteMany: mockLinkDelete, createMany: mockLinkCreate },
     project: { count: mockProjectCount },
-    auditLog: { findFirst: mockAuditFindFirst },
+    $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
   },
 }));
 
@@ -34,24 +38,44 @@ import {
   errorText,
   signPayload,
 } from "@/lib/webhooks/deliver";
-import { auditWebhookReach, reachOf } from "@/lib/webhooks/reach";
+import {
+  inScope,
+  migrateLegacyScopes,
+  resolvePick,
+} from "@/lib/webhooks/scope";
 
 const OWNER = "u-owner";
 const MANAGER = "u-manager";
 const PUBLIC = "p-public";
 const PRIVATE = "p-private";
 
+/** Every project, picked by the owner (BARY-265). */
 const HOOK = {
   id: "wh-1",
   url: "https://example.com/hook",
   secret: "shh",
   createdById: OWNER,
+  allProjects: true,
+  legacyScope: false,
+  projects: [] as { projectId: string }[],
 };
-const MANAGER_HOOK = {
+/** Only the public project, picked by the manager. */
+const PICKED_HOOK = {
   id: "wh-2",
-  url: "https://example.com/manager",
+  url: "https://example.com/picked",
   secret: "psst",
   createdById: MANAGER,
+  allProjects: false,
+  legacyScope: false,
+  projects: [{ projectId: PUBLIC }],
+};
+/** From before BARY-265: still goes by the manager's rights. */
+const LEGACY_HOOK = {
+  ...PICKED_HOOK,
+  id: "wh-3",
+  url: "https://example.com/legacy",
+  legacyScope: true,
+  projects: [],
 };
 
 /** Who sees what: the owner every project, the manager the public one. */
@@ -68,7 +92,8 @@ function reset() {
     mockWebhookFindMany,
     mockWebhookUpdate,
     mockProjectCount,
-    mockAuditFindFirst,
+    mockLinkDelete,
+    mockLinkCreate,
     mockCanEnter,
     mockAccessible,
     mockRecordAudit,
@@ -77,7 +102,8 @@ function reset() {
   mockWebhookFindMany.mockResolvedValue([HOOK]);
   mockWebhookUpdate.mockResolvedValue({});
   mockProjectCount.mockResolvedValue(2);
-  mockAuditFindFirst.mockResolvedValue(null);
+  mockLinkDelete.mockResolvedValue({});
+  mockLinkCreate.mockResolvedValue({});
   mockCanEnter.mockImplementation(async (userId: string) => userId in SEES);
   mockAccessible.mockImplementation(
     async (userId: string) => new Set(SEES[userId] ?? []),
@@ -137,7 +163,15 @@ describe("deliverWebhookEvent()", () => {
         enabled: true,
         events: { has: "comment.created" },
       },
-      select: { id: true, url: true, secret: true, createdById: true },
+      select: {
+        id: true,
+        url: true,
+        secret: true,
+        createdById: true,
+        allProjects: true,
+        legacyScope: true,
+        projects: { select: { projectId: true } },
+      },
     });
   });
 
@@ -191,44 +225,42 @@ describe("deliverWebhookEvent()", () => {
     });
   });
 
-  // ── BARY-249: only what the creator can read ───────────────────────────────
+  // ── BARY-265: the picked projects ──────────────────────────────────────────
 
-  it("withholds an event from a project the creator can't see", async () => {
-    mockWebhookFindMany.mockResolvedValue([HOOK, MANAGER_HOOK]);
+  it("delivers to a webhook only the events of its projects", async () => {
+    mockWebhookFindMany.mockResolvedValue([HOOK, PICKED_HOOK]);
 
     await deliverWebhookEvent("ws-1", "issue.created", event(PRIVATE));
-
     expect(Object.keys(delivered())).toEqual([HOOK.url]);
-  });
 
-  it("delivers to both when the creator can see the project", async () => {
-    mockWebhookFindMany.mockResolvedValue([HOOK, MANAGER_HOOK]);
-
+    fetchMock.mockClear();
     await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
-
     expect(Object.keys(delivered()).sort()).toEqual(
-      [HOOK.url, MANAGER_HOOK.url].sort(),
+      [HOOK.url, PICKED_HOOK.url].sort(),
     );
   });
 
-  it("delivers nothing once the creator has left the workspace", async () => {
-    mockWebhookFindMany.mockResolvedValue([{ ...HOOK, createdById: "u-gone" }]);
+  it("keeps delivering after the person who set it up has left", async () => {
+    mockWebhookFindMany.mockResolvedValue([
+      { ...PICKED_HOOK, createdById: "u-gone" },
+    ]);
+
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+
+    expect(Object.keys(delivered())).toEqual([PICKED_HOOK.url]);
+    expect(mockCanEnter).not.toHaveBeenCalled();
+  });
+
+  it("delivers a workspace-wide event to every webhook", async () => {
+    mockWebhookFindMany.mockResolvedValue([{ ...PICKED_HOOK, projects: [] }]);
 
     await deliverWebhookEvent("ws-1", "view.created", event(null));
 
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(Object.keys(delivered())).toEqual([PICKED_HOOK.url]);
   });
 
-  it("delivers a workspace-wide event to anyone still in the workspace", async () => {
-    mockWebhookFindMany.mockResolvedValue([MANAGER_HOOK]);
-
-    await deliverWebhookEvent("ws-1", "view.created", event(null));
-
-    expect(Object.keys(delivered())).toEqual([MANAGER_HOOK.url]);
-  });
-
-  it("builds the payload per webhook, with its creator's eyes", async () => {
-    mockWebhookFindMany.mockResolvedValue([HOOK, MANAGER_HOOK]);
+  it("builds the payload per webhook, for its own projects", async () => {
+    mockWebhookFindMany.mockResolvedValue([HOOK, PICKED_HOOK]);
     const build = mock(async (canView: (id: string) => Promise<boolean>) => ({
       parentVisible: await canView(PRIVATE),
     }));
@@ -241,7 +273,7 @@ describe("deliverWebhookEvent()", () => {
     expect(build).toHaveBeenCalledTimes(2);
     expect(delivered()).toEqual({
       [HOOK.url]: { parentVisible: true },
-      [MANAGER_HOOK.url]: { parentVisible: false },
+      [PICKED_HOOK.url]: { parentVisible: false },
     });
   });
 
@@ -253,22 +285,26 @@ describe("deliverWebhookEvent()", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("notes a withheld webhook in the audit log once", async () => {
-    mockWebhookFindMany.mockResolvedValue([MANAGER_HOOK]);
+  // ── Not yet moved: the creator's rights (BARY-249) ─────────────────────────
+
+  it("goes by its creator's rights while it's a legacy webhook", async () => {
+    mockWebhookFindMany.mockResolvedValue([LEGACY_HOOK]);
 
     await deliverWebhookEvent("ws-1", "issue.created", event(PRIVATE));
+    expect(fetchMock).not.toHaveBeenCalled();
 
-    expect(mockRecordAudit).toHaveBeenCalledTimes(1);
-    expect(mockRecordAudit.mock.calls[0][0]).toMatchObject({
-      action: "webhook.restricted",
-      target: { type: "webhook", id: MANAGER_HOOK.id },
-      workspaceId: "ws-1",
-      meta: { reach: "some", hiddenProjects: 1, createdById: MANAGER },
-    });
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+    expect(Object.keys(delivered())).toEqual([LEGACY_HOOK.url]);
+  });
 
-    mockAuditFindFirst.mockResolvedValue({ id: "a-1" });
-    await deliverWebhookEvent("ws-1", "issue.created", event(PRIVATE));
-    expect(mockRecordAudit).toHaveBeenCalledTimes(1);
+  it("delivers nothing from a legacy webhook whose creator has left", async () => {
+    mockWebhookFindMany.mockResolvedValue([
+      { ...LEGACY_HOOK, createdById: "u-gone" },
+    ]);
+
+    await deliverWebhookEvent("ws-1", "view.created", event(null));
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -293,46 +329,122 @@ describe("errorText()", () => {
   });
 });
 
-describe("reachOf()", () => {
-  beforeEach(reset);
-
-  it("is all, some or none by what the creator can see", async () => {
-    expect(await reachOf({ workspaceId: "ws-1", createdById: OWNER })).toEqual({
-      kind: "all",
-    });
-    expect(
-      await reachOf({ workspaceId: "ws-1", createdById: MANAGER }),
-    ).toEqual({ kind: "some", hidden: 1 });
-    expect(
-      await reachOf({ workspaceId: "ws-1", createdById: "u-gone" }),
-    ).toEqual({ kind: "none" });
+describe("inScope()", () => {
+  it("lets workspace-wide events through, and every project for all", () => {
+    const picked = { all: false as const, projects: new Set([PUBLIC]) };
+    expect(inScope(picked, null)).toBe(true);
+    expect(inScope(picked, PUBLIC)).toBe(true);
+    expect(inScope(picked, PRIVATE)).toBe(false);
+    expect(inScope({ all: true }, PRIVATE)).toBe(true);
   });
 });
 
-describe("auditWebhookReach()", () => {
-  beforeEach(reset);
+describe("resolvePick()", () => {
+  const owner = { visible: new Set([PUBLIC, PRIVATE]), mayPickAll: true };
+  const manager = { visible: new Set([PUBLIC]), mayPickAll: false };
 
-  const rows = [
-    { ...HOOK, workspaceId: "ws-1", enabled: true },
-    { ...MANAGER_HOOK, workspaceId: "ws-1", enabled: true },
-  ];
-
-  it("lists only the webhooks that deliver less", async () => {
-    mockWebhookFindMany.mockResolvedValue(rows);
-
-    const report = await auditWebhookReach({ record: false });
-
-    expect(report.map((r) => r.hook.id)).toEqual([MANAGER_HOOK.id]);
-    expect(report[0].reach).toEqual({ kind: "some", hidden: 1 });
-    expect(mockRecordAudit).not.toHaveBeenCalled();
+  it("gives all projects only to someone who sees every one", () => {
+    expect(resolvePick("all", owner)).toEqual({
+      allProjects: true,
+      projectIds: [],
+    });
+    expect(resolvePick("all", manager)).toHaveProperty("error");
   });
 
-  it("notes them in the audit log with record", async () => {
-    mockWebhookFindMany.mockResolvedValue(rows);
+  it("refuses a project its author can't see", () => {
+    expect(resolvePick([PRIVATE], manager)).toHaveProperty("error");
+    expect(resolvePick([PUBLIC, PUBLIC], manager)).toEqual({
+      allProjects: false,
+      projectIds: [PUBLIC],
+    });
+  });
 
-    await auditWebhookReach({ record: true });
+  it("needs at least one project", () => {
+    expect(resolvePick([], manager)).toHaveProperty("error");
+  });
 
-    expect(mockRecordAudit).toHaveBeenCalledTimes(1);
+  it("keeps picked projects the author can't see", () => {
+    expect(resolvePick([PUBLIC], manager, [PRIVATE, PUBLIC])).toEqual({
+      allProjects: false,
+      projectIds: [PUBLIC, PRIVATE],
+    });
+    // Only the hidden one stays: the author took theirs off.
+    expect(resolvePick([], manager, [PRIVATE])).toEqual({
+      allProjects: false,
+      projectIds: [PRIVATE],
+    });
+  });
+});
+
+describe("migrateLegacyScopes()", () => {
+  beforeEach(reset);
+
+  const legacy = (id: string, createdById: string) => ({
+    id,
+    url: `https://example.com/${id}`,
+    workspaceId: "ws-1",
+    createdById,
+  });
+
+  it("moves each legacy webhook to what its creator sees today", async () => {
+    mockWebhookFindMany.mockResolvedValue([
+      legacy("wh-owner", OWNER),
+      legacy("wh-manager", MANAGER),
+      legacy("wh-gone", "u-gone"),
+    ]);
+
+    const report = await migrateLegacyScopes();
+
+    expect(report.map((r) => [r.hook.id, r.outcome, r.hidden])).toEqual([
+      ["wh-owner", "all", 0],
+      ["wh-manager", "some", 1],
+      ["wh-gone", "off", 0],
+    ]);
+    const updates = Object.fromEntries(
+      mockWebhookUpdate.mock.calls.map(([arg]) => [arg.where.id, arg.data]),
+    );
+    expect(updates["wh-owner"]).toEqual({
+      legacyScope: false,
+      allProjects: true,
+    });
+    expect(updates["wh-manager"]).toEqual({
+      legacyScope: false,
+      allProjects: false,
+    });
+    expect(updates["wh-gone"]).toEqual({
+      legacyScope: false,
+      allProjects: false,
+      enabled: false,
+    });
+    expect(mockLinkCreate).toHaveBeenCalledTimes(1);
+    expect(mockLinkCreate.mock.calls[0][0].data).toEqual([
+      { webhookId: "wh-manager", projectId: PUBLIC },
+    ]);
+  });
+
+  it("notes the ones that lost something in the audit log", async () => {
+    mockWebhookFindMany.mockResolvedValue([
+      legacy("wh-owner", OWNER),
+      legacy("wh-manager", MANAGER),
+      legacy("wh-gone", "u-gone"),
+    ]);
+
+    await migrateLegacyScopes();
+
+    expect(
+      mockRecordAudit.mock.calls.map(([arg]) => [arg.action, arg.target.id]),
+    ).toEqual([
+      ["webhook.restricted", "wh-manager"],
+      ["webhook.disabled", "wh-gone"],
+    ]);
+  });
+
+  it("looks only at legacy webhooks", async () => {
+    mockWebhookFindMany.mockResolvedValue([]);
+    expect(await migrateLegacyScopes()).toEqual([]);
+    expect(mockWebhookFindMany.mock.calls[0][0].where).toEqual({
+      legacyScope: true,
+    });
   });
 });
 

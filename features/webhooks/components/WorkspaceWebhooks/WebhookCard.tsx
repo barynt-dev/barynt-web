@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
+import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import {
@@ -24,12 +25,14 @@ interface Props {
   pending: boolean;
   onToggle: (enabled: boolean) => void;
   onDelete: () => void;
+  onEditProjects: () => void;
 }
 
 /**
  * One webhook as a card, in the dashboard widgets' look. Everything has a
  * fixed place: the address and its controls on top, the events, then a
- * footer with who it delivers for on the left and the last delivery (status
+ * footer with the projects it hears about on the left (a click changes
+ * them, BARY-265) and the last delivery (status
  * and time) in the bottom-right corner. Hovering or focusing the status
  * explains the code; when a delivery failed, the status also unfolds what
  * went wrong under the card.
@@ -40,6 +43,7 @@ export function WebhookCard({
   pending,
   onToggle,
   onDelete,
+  onEditProjects,
 }: Props) {
   const t = useTranslations();
   const health = deliveryHealth(hook);
@@ -89,22 +93,7 @@ export function WebhookCard({
       </ul>
 
       <div className={styles.foot}>
-        <span
-          className={styles.reach}
-          title={t("webhooks.scopeTitle", { name: hook.creatorName })}
-        >
-          <span>{t("webhooks.createdBy", { name: hook.creatorName })}</span>
-          <span className={styles.scope} data-reach={hook.reach.kind}>
-            {hook.reach.kind !== "all" && (
-              <Icon icon="lucide:eye-off" width={13} aria-hidden />
-            )}
-            {hook.reach.kind === "none"
-              ? t("webhooks.scopeNone")
-              : hook.reach.kind === "some"
-                ? t("webhooks.scopeSome", { count: hook.reach.hidden })
-                : t("webhooks.scopeAll")}
-          </span>
-        </span>
+        <ProjectsLine hook={hook} pending={pending} onEdit={onEditProjects} />
         <DeliveryStatus
           hook={hook}
           health={health}
@@ -237,4 +226,85 @@ function breakable(url: string) {
       {i < parts.length - 1 && <wbr />}
     </Fragment>
   ));
+}
+
+/** How many project names the footer shows before it sums up the rest. */
+const SHOWN_PROJECTS = 3;
+
+/** The projects a webhook hears about — a button that opens "Change
+ *  projects". Who created it is in the tooltip, for reference. */
+function ProjectsLine({
+  hook,
+  pending,
+  onEdit,
+}: {
+  hook: WebhookRow;
+  pending: boolean;
+  onEdit: () => void;
+}) {
+  const t = useTranslations();
+  const { scope } = hook;
+  const tone =
+    scope.kind === "legacy"
+      ? "legacy"
+      : scope.kind === "some" &&
+          scope.projects.length === 0 &&
+          scope.hidden === 0
+        ? "none"
+        : undefined;
+
+  let content: React.ReactNode;
+  if (scope.kind === "all") content = t("webhooks.projectsAll");
+  else if (scope.kind === "legacy") content = t("webhooks.projectsLegacy");
+  else if (tone === "none") content = t("webhooks.projectsNone");
+  else {
+    const shown = scope.projects.slice(0, SHOWN_PROJECTS);
+    const more = scope.projects.length - shown.length;
+    content = (
+      <>
+        {shown.map((project) => (
+          <span key={project.id} className={styles.project}>
+            <Avatar
+              avatar={{ name: project.name, color: project.color }}
+              size={14}
+              shape="square"
+            />
+            {project.name}
+          </span>
+        ))}
+        {more > 0 && <span className={styles.more}>+{more}</span>}
+        {scope.hidden > 0 && (
+          <span className={styles.more}>
+            {t("webhooks.projectsHidden", { count: scope.hidden })}
+          </span>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={styles.projects}
+      data-tone={tone}
+      disabled={pending}
+      onClick={onEdit}
+      aria-label={t("webhooks.projectsEdit", { url: hook.url })}
+      title={t("webhooks.createdBy", { name: hook.creatorName })}
+    >
+      <Icon
+        icon={tone === "legacy" ? "lucide:clock" : "lucide:folder"}
+        width={13}
+        className={styles.projectsIcon}
+        aria-hidden
+      />
+      {content}
+      <Icon
+        icon="lucide:pencil"
+        width={12}
+        className={styles.editIcon}
+        aria-hidden
+      />
+    </button>
+  );
 }

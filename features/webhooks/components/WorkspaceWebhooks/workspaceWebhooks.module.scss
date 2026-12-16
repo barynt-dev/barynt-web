@@ -13,6 +13,14 @@
   }
 }
 
+/* The webhook a window is about, above its settings. */
+.modalUrl {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
 .fieldLabel {
   font-size: var(--text-sm);
   font-weight: 550;
@@ -30,12 +38,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-}
-
-/* Under the events: whose rights the webhook delivers with (BARY-249). */
-.scopeHint {
-  font-size: var(--text-xs);
-  color: var(--on-surface-variant);
 }
 
 .eventCards {

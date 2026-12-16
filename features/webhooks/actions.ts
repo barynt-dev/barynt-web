@@ -5,6 +5,11 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/permissions";
 import { isWebhookEvent, type WebhookEvent } from "@/lib/webhooks/events";
+import {
+  type ProjectPick,
+  projectChoice,
+  resolvePick,
+} from "@/lib/webhooks/scope";
 
 // `createWebhook` is wired to a form and returns `{error}` for validation
 // (bad URL, no events) — same convention as `inviteWorkspaceMember`.
@@ -15,7 +20,7 @@ import { isWebhookEvent, type WebhookEvent } from "@/lib/webhooks/events";
 
 export async function createWebhook(
   workspaceId: string,
-  input: { url: string; events: WebhookEvent[] },
+  input: { url: string; events: WebhookEvent[]; projects: ProjectPick },
 ): Promise<{ ok: true; secret: string; id: string } | { error: string }> {
   const userId = await requirePermission("webhook.manage", { workspaceId });
 
@@ -33,6 +38,14 @@ export async function createWebhook(
   const events = [...new Set(input.events)].filter(isWebhookEvent);
   if (events.length === 0) return { error: "Select at least one event." };
 
+  // Only projects the author sees themselves (BARY-265): a webhook mustn't
+  // become a way to read a private project from outside.
+  const scope = resolvePick(
+    input.projects,
+    await projectChoice(userId, workspaceId),
+  );
+  if ("error" in scope) return scope;
+
   // 32 bytes from the OS's random number generator, same as API keys
   // (`lib/api-auth.ts`) and invitation tokens (`lib/invitations.ts`) — but
   // this one stays in the clear (`prisma/schema.prisma`'s comment on
@@ -41,7 +54,17 @@ export async function createWebhook(
   const secret = randomBytes(32).toString("base64url");
 
   const webhook = await db.webhook.create({
-    data: { workspaceId, url, secret, events, createdById: userId },
+    data: {
+      workspaceId,
+      url,
+      secret,
+      events,
+      createdById: userId,
+      allProjects: scope.allProjects,
+      projects: {
+        create: scope.projectIds.map((projectId) => ({ projectId })),
+      },
+    },
     select: { id: true },
   });
 
@@ -78,4 +101,49 @@ export async function deleteWebhook(id: string): Promise<void> {
 
   await db.webhook.delete({ where: { id } });
   revalidatePath("/", "layout");
+}
+
+/**
+ * Changes which projects a webhook gets events from (BARY-265). Same rules
+ * as at creation; projects already picked that the author can't see stay —
+ * they can't see them to take them off. Wired to a dialog, so it returns
+ * `{error}` like `createWebhook`.
+ */
+export async function setWebhookProjects(
+  id: string,
+  projects: ProjectPick,
+): Promise<{ ok: true } | { error: string }> {
+  const webhook = await db.webhook.findUnique({
+    where: { id },
+    select: {
+      workspaceId: true,
+      projects: { select: { projectId: true } },
+    },
+  });
+  if (!webhook) return { error: "Webhook not found." };
+  const userId = await requirePermission("webhook.manage", {
+    workspaceId: webhook.workspaceId,
+  });
+
+  const scope = resolvePick(
+    projects,
+    await projectChoice(userId, webhook.workspaceId),
+    webhook.projects.map((p) => p.projectId),
+  );
+  if ("error" in scope) return scope;
+
+  await db.$transaction([
+    db.webhookProject.deleteMany({ where: { webhookId: id } }),
+    db.webhookProject.createMany({
+      data: scope.projectIds.map((projectId) => ({ webhookId: id, projectId })),
+    }),
+    db.webhook.update({
+      where: { id },
+      // Picked by hand now: whatever it was before BARY-265 doesn't apply.
+      data: { allProjects: scope.allProjects, legacyScope: false },
+    }),
+  ]);
+
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
