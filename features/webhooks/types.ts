@@ -66,6 +66,9 @@ export interface PersonalWebhookSummary {
   owner: { name: string; color: string };
   /** The owner can no longer enter the workspace: it delivers nothing. */
   ownerGone: boolean;
+  /** The owner's role no longer allows personal webhooks: it delivers
+   *  nothing either. */
+  notAllowed: boolean;
   eventCount: number;
   onlyMine: boolean;
   enabled: boolean;

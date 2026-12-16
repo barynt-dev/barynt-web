@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { can } from "@/lib/permissions";
 import { mentionedUserIds } from "@/lib/richtext/text";
 
 // ─── Personal webhooks (BARY-266) ────────────────────────────────────────────
@@ -60,4 +61,13 @@ export async function involvedPeople(
   for (const doc of [issue.description, ...comments.map((c) => c.body)])
     for (const id of mentionedUserIds(doc)) people.add(id);
   return people;
+}
+
+/** Whether a personal webhook's owner may still have one here: a role that
+ *  lost `webhook.personal` stops its webhooks, not just new ones. */
+export function ownerMayDeliver(
+  ownerId: string,
+  workspaceId: string,
+): Promise<boolean> {
+  return can(ownerId, "webhook.personal", { workspaceId });
 }

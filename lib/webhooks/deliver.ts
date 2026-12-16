@@ -2,7 +2,11 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { db } from "@/lib/db";
 import type { WebhookEvent } from "@/lib/webhooks/events";
-import { involvedPeople, type WebhookIssueRef } from "@/lib/webhooks/personal";
+import {
+  involvedPeople,
+  ownerMayDeliver,
+  type WebhookIssueRef,
+} from "@/lib/webhooks/personal";
 import {
   type CreatorView,
   creatorView,
@@ -99,6 +103,17 @@ export async function deliverWebhookEvent(
     return view;
   };
 
+  // Whether an owner's role still allows personal webhooks — once per owner.
+  const allowed = new Map<string, Promise<boolean>>();
+  const allowedOf = (userId: string) => {
+    let may = allowed.get(userId);
+    if (!may) {
+      may = ownerMayDeliver(userId, workspaceId);
+      allowed.set(userId, may);
+    }
+    return may;
+  };
+
   // Who the event's issue concerns — looked up once, and only when a
   // personal webhook with "only mine" asks.
   let involved: Promise<Set<string>> | undefined;
@@ -115,9 +130,11 @@ export async function deliverWebhookEvent(
       if (hook.ownerId) {
         const view = await viewOf(hook.ownerId);
         if (!mayReceive(view, projectId)) return;
+        if (!(await allowedOf(hook.ownerId))) return;
         if (hook.onlyMine && !(await concerns(hook.ownerId))) return;
         canView = async (id) => view.projects.has(id);
       } else if (hook.legacyScope) {
+        if (!hook.createdById) return;
         const view = await viewOf(hook.createdById);
         if (!mayReceive(view, projectId)) return;
         canView = async (id) => view.projects.has(id);

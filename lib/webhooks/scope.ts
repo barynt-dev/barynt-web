@@ -150,7 +150,9 @@ export async function migrateLegacyScopes(): Promise<ScopeMigration[]> {
 
   for (const hook of hooks) {
     const [view, total] = await Promise.all([
-      creatorView(hook.createdById, hook.workspaceId),
+      hook.createdById
+        ? creatorView(hook.createdById, hook.workspaceId)
+        : { enters: false, projects: new Set<string>() },
       db.project.count({ where: { workspaceId: hook.workspaceId } }),
     ]);
     const outcome: ScopeMigration["outcome"] = !view.enters

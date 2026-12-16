@@ -303,7 +303,11 @@ export function ProjectsLine({
       disabled={pending}
       onClick={onEdit}
       aria-label={t("webhooks.projectsEdit", { url: hook.url })}
-      title={t("webhooks.createdBy", { name: hook.creatorName })}
+      title={
+        hook.creatorName
+          ? t("webhooks.createdBy", { name: hook.creatorName })
+          : undefined
+      }
     >
       <Icon
         icon={tone === "legacy" ? "lucide:clock" : "lucide:folder"}

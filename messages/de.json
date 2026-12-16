@@ -2241,7 +2241,7 @@
     "filterEdit": "Filter von {url} ändern",
     "filterEditTitle": "Filter ändern",
     "personalDesc": "Deine eigenen Webhooks in {workspace}: Sie schicken eine signierte HTTP-POST-Anfrage an deinen Endpunkt, wenn etwas passiert, das du sehen kannst.",
-    "personalNotAllowed": "Deine Rolle in diesem Workspace erlaubt keine persönlichen Webhooks. Bestehende kannst du ausschalten oder löschen.",
+    "personalNotAllowed": "Deine Rolle in diesem Workspace erlaubt keine persönlichen Webhooks. Deine bestehenden liefern deshalb nichts; löschen kannst du sie.",
     "personalEmpty": "Du hast hier noch keine persönlichen Webhooks.",
     "personalEmptyLocked": "Keine persönlichen Webhooks.",
     "personalTitle": "Persönliche Webhooks",
@@ -2253,7 +2253,8 @@
     "unsuspendLabel": "Persönlichen Webhook von {name} freigeben",
     "suspended": "Gesperrt",
     "ownerGone": "Nicht mehr im Workspace",
-    "suspendedHint": "Ein Workspace-Admin hat diesen Webhook gesperrt: Er liefert nichts. Löschen kannst du ihn, einschalten nicht."
+    "suspendedHint": "Ein Workspace-Admin hat diesen Webhook gesperrt: Er liefert nichts. Löschen kannst du ihn, einschalten nicht.",
+    "notAllowed": "Rolle erlaubt es nicht"
   },
   "audit": {
     "desc": "Wer war da, wer hat wem Rechte gegeben, wer hat etwas gelöscht — und jeder Notfall-Zugriff.",

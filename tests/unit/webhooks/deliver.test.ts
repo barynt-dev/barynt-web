@@ -31,9 +31,11 @@ mock.module("@/lib/db", () => ({
 
 const mockCanEnter = mock();
 const mockAccessible = mock();
+const mockCan = mock();
 mock.module("@/lib/permissions", () => ({
   canEnterWorkspace: mockCanEnter,
   accessibleProjectIds: mockAccessible,
+  can: mockCan,
 }));
 
 const mockRecordAudit = mock();
@@ -107,8 +109,10 @@ function reset() {
     mockIssueFind,
     mockWatchFindMany,
     mockCommentFindMany,
+    mockCan,
   ])
     m.mockReset();
+  mockCan.mockResolvedValue(true);
   mockIssueFind.mockResolvedValue(null);
   mockWatchFindMany.mockResolvedValue([]);
   mockCommentFindMany.mockResolvedValue([]);
@@ -377,6 +381,18 @@ describe("deliverWebhookEvent() — personal webhooks", () => {
     await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
     await deliverWebhookEvent("ws-1", "view.created", event(null));
 
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("stops when its owner's role loses webhook.personal", async () => {
+    mockWebhookFindMany.mockResolvedValue([PERSONAL_HOOK]);
+    mockCan.mockResolvedValue(false);
+
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+
+    expect(mockCan).toHaveBeenCalledWith(MANAGER, "webhook.personal", {
+      workspaceId: "ws-1",
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

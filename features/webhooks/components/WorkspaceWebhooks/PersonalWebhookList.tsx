@@ -37,7 +37,11 @@ export function PersonalWebhookList({ hooks, pending, onSuspend }: Props) {
             key={hook.id}
             className={styles.row}
             data-off={
-              hook.suspended || !hook.enabled || hook.ownerGone || undefined
+              hook.suspended ||
+              !hook.enabled ||
+              hook.ownerGone ||
+              hook.notAllowed ||
+              undefined
             }
           >
             <Avatar avatar={hook.owner} size={24} />
@@ -90,6 +94,12 @@ function State({ hook }: { hook: PersonalWebhookSummary }) {
     return (
       <span className={styles.state} data-tone="warn">
         {t("ownerGone")}
+      </span>
+    );
+  if (hook.notAllowed)
+    return (
+      <span className={styles.state} data-tone="warn">
+        {t("notAllowed")}
       </span>
     );
   if (!hook.enabled) return <span className={styles.state}>{t("off")}</span>;

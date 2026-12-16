@@ -2241,7 +2241,7 @@
     "filterEdit": "Change the filter of {url}",
     "filterEditTitle": "Change filter",
     "personalDesc": "Your own webhooks in {workspace}: they send a signed HTTP POST request to your endpoint when something happens that you can see.",
-    "personalNotAllowed": "Your role in this workspace doesn't allow personal webhooks. You can still turn off or delete the ones you have.",
+    "personalNotAllowed": "Your role in this workspace doesn't allow personal webhooks, so the ones you have deliver nothing. You can still delete them.",
     "personalEmpty": "You have no personal webhooks here yet.",
     "personalEmptyLocked": "No personal webhooks.",
     "personalTitle": "Personal webhooks",
@@ -2253,7 +2253,8 @@
     "unsuspendLabel": "Unblock {name}'s personal webhook",
     "suspended": "Blocked",
     "ownerGone": "No longer in the workspace",
-    "suspendedHint": "A workspace admin blocked this webhook: it delivers nothing. You can delete it, but not turn it on."
+    "suspendedHint": "A workspace admin blocked this webhook: it delivers nothing. You can delete it, but not turn it on.",
+    "notAllowed": "Not allowed by their role"
   },
   "audit": {
     "desc": "Who signed in, who granted whom rights, who deleted something — and every emergency access.",

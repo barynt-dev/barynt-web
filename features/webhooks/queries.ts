@@ -8,7 +8,12 @@ import type {
   WebhooksView,
 } from "@/features/webhooks/types";
 import { db } from "@/lib/db";
-import { accessFor, canEnterWorkspace, currentUserId } from "@/lib/permissions";
+import {
+  accessFor,
+  can,
+  canEnterWorkspace,
+  currentUserId,
+} from "@/lib/permissions";
 import { fullName } from "@/lib/utils/string";
 import type { WebhookEvent } from "@/lib/webhooks/events";
 import { projectChoice } from "@/lib/webhooks/scope";
@@ -81,7 +86,7 @@ export const getWorkspaceWebhooks = cache(
         lastDeliveryAt: row.lastDeliveryAt,
         lastDeliveryStatus: row.lastDeliveryStatus,
         lastDeliveryError: row.lastDeliveryError,
-        creatorName: fullName(row.createdBy),
+        creatorName: row.createdBy ? fullName(row.createdBy) : "",
         scope: scopeView(row),
       })),
       projects: visible,
@@ -112,10 +117,17 @@ async function personalSummaries(
     },
   });
   const owners = [...new Set(rows.map((r) => r.ownerId as string))];
-  const entering = new Map(
+  const state = new Map(
     await Promise.all(
       owners.map(
-        async (id) => [id, await canEnterWorkspace(id, workspaceId)] as const,
+        async (id) =>
+          [
+            id,
+            {
+              enters: await canEnterWorkspace(id, workspaceId),
+              allowed: await can(id, "webhook.personal", { workspaceId }),
+            },
+          ] as const,
       ),
     ),
   );
@@ -125,7 +137,8 @@ async function personalSummaries(
       name: row.owner ? fullName(row.owner) : "",
       color: row.owner?.color ?? "",
     },
-    ownerGone: !entering.get(row.ownerId as string),
+    ownerGone: !state.get(row.ownerId as string)?.enters,
+    notAllowed: !state.get(row.ownerId as string)?.allowed,
     eventCount: row.events.length,
     onlyMine: row.onlyMine,
     enabled: row.enabled,

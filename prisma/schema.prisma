@@ -357,7 +357,10 @@ model Webhook {
   events  String[]
   enabled Boolean  @default(true)
 
-  createdById String
+  /// Wer ihn angelegt hat — nur zur Info. Optional, damit das Löschen eines
+  /// Kontos nicht an einem Webhook hängen bleibt: Ein Workspace-Webhook läuft
+  /// dann ohne Ersteller weiter, ein persönlicher geht über `owner` mit.
+  createdById String?
   createdAt   DateTime @default(now())
 
   /// Aus welchen Projekten der Webhook Ereignisse bekommt (BARY-265): alle —
@@ -397,7 +400,7 @@ model Webhook {
   lastDeliveryError  String?
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy User      @relation("WebhookCreatedBy", fields: [createdById], references: [id])
+  createdBy User?     @relation("WebhookCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   owner     User?     @relation("WebhookOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId])
