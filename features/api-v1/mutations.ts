@@ -196,6 +196,18 @@ async function chainContains(
   return false;
 }
 
+/** Whether a project belongs to this workspace. */
+async function sameWorkspace(
+  workspaceId: string,
+  projectId: string,
+): Promise<boolean> {
+  const project = await db.project.findUnique({
+    where: { id: projectId },
+    select: { workspaceId: true },
+  });
+  return project?.workspaceId === workspaceId;
+}
+
 /**
  * Validates a `parentId` patch: the parent must exist, be visible to the
  * caller, not be the issue itself, and not turn the issue into its own
@@ -207,13 +219,17 @@ async function validateParentId(
   userId: string,
   issueId: string | null,
   parentId: string,
+  projectId: string,
 ): Promise<422 | 404 | null> {
   if (parentId === issueId) return 422;
   const parent = await db.issue.findUnique({
     where: { id: parentId },
-    select: { projectId: true },
+    select: { projectId: true, project: { select: { workspaceId: true } } },
   });
   if (!parent) return 404;
+  // Never across workspaces: a webhook or a member of one workspace would
+  // see the other one's issue in the relationship.
+  if (!(await sameWorkspace(parent.project.workspaceId, projectId))) return 404;
   if (!(await can(userId, "project.view", { projectId: parent.projectId })))
     return 404;
   // A brand-new issue (`issueId === null`, `createIssueForUser`) can't
@@ -274,7 +290,12 @@ export async function createIssueForUser(
   // Checked before `project.update` below claims a key — a rejected
   // `parentId` shouldn't burn one of the project's issue numbers.
   if (input.parentId) {
-    const invalid = await validateParentId(userId, null, input.parentId);
+    const invalid = await validateParentId(
+      userId,
+      null,
+      input.parentId,
+      projectId,
+    );
     if (invalid) return fail(invalid);
   }
 
@@ -479,7 +500,12 @@ export async function updateIssueForUser(
   }
 
   if (patch.parentId) {
-    const invalid = await validateParentId(userId, issueId, patch.parentId);
+    const invalid = await validateParentId(
+      userId,
+      issueId,
+      patch.parentId,
+      issue.projectId,
+    );
     if (invalid) return fail(invalid);
   }
 
@@ -851,10 +877,11 @@ export async function addIssueRelationForUser(
 
   const related = await db.issue.findUnique({
     where: { id: relatedId },
-    select: { projectId: true },
+    select: { projectId: true, project: { select: { workspaceId: true } } },
   });
   if (
     !related ||
+    !(await sameWorkspace(related.project.workspaceId, issue.projectId)) ||
     !(await can(userId, "project.view", { projectId: related.projectId }))
   ) {
     return fail(404);

@@ -15,7 +15,15 @@ export function issueWebhook(
 ): WebhookEventInput {
   return {
     projectId,
-    payload: { build: (canView) => getIssueUnchecked(issueId, canView) },
+    payload: {
+      // The issue itself is checked too, against the project it's in now:
+      // it may have moved between the event and this fetch.
+      build: async (canView) => {
+        const issue = await getIssueUnchecked(issueId, canView);
+        if (!issue || !(await canView(issue.project.id))) return null;
+        return issue;
+      },
+    },
     issue: { issueId },
   };
 }

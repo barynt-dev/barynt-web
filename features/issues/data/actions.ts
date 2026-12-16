@@ -1977,10 +1977,13 @@ export async function setIssueParent(
     if (parentId === id) return { error: "An issue cannot be its own parent." };
     const parent = await db.issue.findUnique({
       where: { id: parentId },
-      select: { projectId: true },
+      select: { projectId: true, project: { select: { workspaceId: true } } },
     });
+    // Never across workspaces (a webhook or a member of one would see the
+    // other's issue in the relationship).
     if (
       !parent ||
+      parent.project.workspaceId !== issue.project.workspaceId ||
       !(await hasPermission("project.view", { projectId: parent.projectId }))
     ) {
       return { error: "That issue could not be found." };
@@ -2075,10 +2078,11 @@ export async function addIssueRelation(
 
   const related = await db.issue.findUnique({
     where: { id: relatedId },
-    select: { projectId: true },
+    select: { projectId: true, project: { select: { workspaceId: true } } },
   });
   if (
     !related ||
+    related.project.workspaceId !== issue.project.workspaceId ||
     !(await hasPermission("project.view", { projectId: related.projectId }))
   ) {
     return { error: "That issue could not be found." };

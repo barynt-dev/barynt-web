@@ -6,31 +6,34 @@ const mockWebhookCreate = mock();
 const mockWebhookFindUnique = mock();
 const mockWebhookUpdate = mock();
 const mockWebhookDelete = mock();
-const mockProjectCount = mock();
+const mockProjectFindMany = mock();
 const mockLinkDelete = mock();
 const mockLinkCreate = mock();
 const mockAuditCreate = mock();
 
-mock.module("@/lib/db", () => ({
-  db: {
-    webhook: {
-      create: mockWebhookCreate,
-      findUnique: mockWebhookFindUnique,
-      // The workspace actions look a webhook up with `ownerId: null`, so a
-      // personal one is out of their reach (BARY-266).
-      findFirst: mockWebhookFindUnique,
-      update: mockWebhookUpdate,
-      delete: mockWebhookDelete,
-    },
-    webhookProject: { deleteMany: mockLinkDelete, createMany: mockLinkCreate },
-    project: { count: mockProjectCount },
-    // The real `recordAudit` runs — `@/lib/audit` isn't mocked, so the
-    // other files in this process keep the real one too.
-    auditLog: { create: mockAuditCreate },
-    user: { findUnique: async () => null },
-    $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
+const mockDb: Record<string, unknown> = {
+  webhook: {
+    create: mockWebhookCreate,
+    findUnique: mockWebhookFindUnique,
+    // The workspace actions look a webhook up with `ownerId: null`, so a
+    // personal one is out of their reach (BARY-266).
+    findFirst: mockWebhookFindUnique,
+    update: mockWebhookUpdate,
+    delete: mockWebhookDelete,
   },
-}));
+  webhookProject: { deleteMany: mockLinkDelete, createMany: mockLinkCreate },
+  project: { findMany: mockProjectFindMany },
+  // The real `recordAudit` runs — `@/lib/audit` isn't mocked, so the
+  // other files in this process keep the real one too.
+  auditLog: { create: mockAuditCreate },
+  user: { findUnique: async () => null },
+  $executeRaw: async () => 1,
+  $transaction: (arg: unknown) =>
+    typeof arg === "function"
+      ? (arg as (tx: unknown) => Promise<unknown>)(mockDb)
+      : Promise.all(arg as Promise<unknown>[]),
+};
+mock.module("@/lib/db", () => ({ db: mockDb }));
 
 const mockRequirePermission = mock();
 const mockAccessible = mock();
@@ -70,7 +73,7 @@ function reset() {
     mockWebhookDelete,
     mockRequirePermission,
     mockAccessible,
-    mockProjectCount,
+    mockProjectFindMany,
     mockLinkDelete,
     mockLinkCreate,
     mockCurrentUserId,
@@ -88,7 +91,7 @@ function reset() {
   });
   // I see both projects of the workspace, so "all" is mine to give.
   mockAccessible.mockResolvedValue(new Set(["p-1", "p-2"]));
-  mockProjectCount.mockResolvedValue(2);
+  mockProjectFindMany.mockResolvedValue([{ id: "p-1" }, { id: "p-2" }]);
   for (const m of [mockLinkDelete, mockLinkCreate, mockWebhookUpdate])
     m.mockResolvedValue({});
 }
@@ -207,6 +210,13 @@ describe("createWebhook() — projects (BARY-265)", () => {
     mockAccessible.mockResolvedValue(new Set(["p-1"]));
     expect(await create("all")).toHaveProperty("error");
     expect(mockWebhookCreate).not.toHaveBeenCalled();
+  });
+
+  it("compares projects by id, not by count", async () => {
+    // As many visible projects as the workspace has — but one of them is
+    // gone and another one is hidden.
+    mockAccessible.mockResolvedValue(new Set(["p-1", "p-deleted"]));
+    expect(await create("all")).toHaveProperty("error");
   });
 
   it("refuses a project its author can't see", async () => {

@@ -128,17 +128,20 @@ export async function setWebhookProjects(
   );
   if ("error" in scope) return scope;
 
-  await db.$transaction([
-    db.webhookProject.deleteMany({ where: { webhookId: id } }),
-    db.webhookProject.createMany({
+  await db.$transaction(async (tx) => {
+    // One edit at a time per webhook: two at once could otherwise both
+    // delete before either inserts and leave the union of both picks.
+    await tx.$executeRaw`SELECT 1 FROM "Webhook" WHERE id = ${id} FOR UPDATE`;
+    await tx.webhookProject.deleteMany({ where: { webhookId: id } });
+    await tx.webhookProject.createMany({
       data: scope.projectIds.map((projectId) => ({ webhookId: id, projectId })),
-    }),
-    db.webhook.update({
+    });
+    await tx.webhook.update({
       where: { id },
       // Picked by hand now: whatever it was before BARY-265 doesn't apply.
       data: { allProjects: scope.allProjects, legacyScope: false },
-    }),
-  ]);
+    });
+  });
 
   revalidatePath("/", "layout");
   return { ok: true };

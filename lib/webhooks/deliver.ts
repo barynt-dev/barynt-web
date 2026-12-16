@@ -123,6 +123,16 @@ export async function deliverWebhookEvent(
     return (await involved).has(userId);
   };
 
+  // The workspace's projects: "all projects" means all of *this* workspace,
+  // never an issue in another one that something here points to.
+  let ownProjects: Promise<Set<string>> | undefined;
+  const inWorkspace = async (projectId: string) => {
+    ownProjects ??= db.project
+      .findMany({ where: { workspaceId }, select: { id: true } })
+      .then((rows) => new Set(rows.map((r) => r.id)));
+    return (await ownProjects).has(projectId);
+  };
+
   const timestamp = Date.now();
   await Promise.all(
     hooks.map(async (hook) => {
@@ -141,7 +151,7 @@ export async function deliverWebhookEvent(
       } else {
         const scope = scopeOf(hook);
         if (!inScope(scope, projectId)) return;
-        canView = async (id) => inScope(scope, id);
+        canView = async (id) => inScope(scope, id) && (await inWorkspace(id));
       }
       const data =
         "data" in payload ? payload.data : await payload.build(canView);
