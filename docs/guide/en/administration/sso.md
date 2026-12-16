@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-People should sign in the way they already do everywhere else. Barynt supports several ways side by side, and **none of them is a paid extra**. This page is for whoever administers the server: it explains the options and how to switch them on.
+People should sign in the way they already do everywhere else. Barynt supports several ways side by side, and **all of them are included**. This page is for whoever administers the server: it explains the options and how to switch them on.
 
 ![The sign-in screen with a company login](../../assets/en/login-sso.webp)
 
@@ -119,3 +119,6 @@ If you move from one provider to another (say authentik to Keycloak), everyone a
 ## Connected accounts
 
 People who sign in through a company login can see their connected accounts under _Personal settings → Connected accounts_. If they also have a passkey, they can disconnect them. The last remaining way in cannot be removed.
+
+> [!NOTE]
+> Names and logos of identity providers on this page and on the sign-in screen are trademarks and property of their respective owners. Naming them implies no affiliation with or endorsement by them.
