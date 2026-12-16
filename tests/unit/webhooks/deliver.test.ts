@@ -1,27 +1,102 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { createHmac } from "node:crypto";
+
+// Own process (`scripts/run-tests.ts`): mocks `@/lib/permissions` and
+// `@/lib/audit` differently from `actions.test.ts` next door.
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
 const mockWebhookFindMany = mock();
 const mockWebhookUpdate = mock();
+const mockProjectCount = mock();
+const mockAuditFindFirst = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
     webhook: { findMany: mockWebhookFindMany, update: mockWebhookUpdate },
+    project: { count: mockProjectCount },
+    auditLog: { findFirst: mockAuditFindFirst },
   },
 }));
 
-import { deliverWebhookEvent, signPayload } from "@/lib/webhooks/deliver";
+const mockCanEnter = mock();
+const mockAccessible = mock();
+mock.module("@/lib/permissions", () => ({
+  canEnterWorkspace: mockCanEnter,
+  accessibleProjectIds: mockAccessible,
+}));
 
-const HOOK = { id: "wh-1", url: "https://example.com/hook", secret: "shh" };
+const mockRecordAudit = mock();
+mock.module("@/lib/audit", () => ({ recordAudit: mockRecordAudit }));
+
+import { deliverWebhookEvent, signPayload } from "@/lib/webhooks/deliver";
+import { auditWebhookReach, reachOf } from "@/lib/webhooks/reach";
+
+const OWNER = "u-owner";
+const MANAGER = "u-manager";
+const PUBLIC = "p-public";
+const PRIVATE = "p-private";
+
+const HOOK = {
+  id: "wh-1",
+  url: "https://example.com/hook",
+  secret: "shh",
+  createdById: OWNER,
+};
+const MANAGER_HOOK = {
+  id: "wh-2",
+  url: "https://example.com/manager",
+  secret: "psst",
+  createdById: MANAGER,
+};
+
+/** Who sees what: the owner every project, the manager the public one. */
+const SEES: Record<string, string[]> = {
+  [OWNER]: [PUBLIC, PRIVATE],
+  [MANAGER]: [PUBLIC],
+};
+
+let fetchMock: ReturnType<typeof mock>;
+const originalFetch = global.fetch;
 
 function reset() {
-  mockWebhookFindMany.mockReset();
-  mockWebhookUpdate.mockReset();
+  for (const m of [
+    mockWebhookFindMany,
+    mockWebhookUpdate,
+    mockProjectCount,
+    mockAuditFindFirst,
+    mockCanEnter,
+    mockAccessible,
+    mockRecordAudit,
+  ])
+    m.mockReset();
   mockWebhookFindMany.mockResolvedValue([HOOK]);
   mockWebhookUpdate.mockResolvedValue({});
+  mockProjectCount.mockResolvedValue(2);
+  mockAuditFindFirst.mockResolvedValue(null);
+  mockCanEnter.mockImplementation(async (userId: string) => userId in SEES);
+  mockAccessible.mockImplementation(
+    async (userId: string) => new Set(SEES[userId] ?? []),
+  );
+  mockRecordAudit.mockResolvedValue(undefined);
+  fetchMock = mock(async () => new Response(null, { status: 200 }));
+  global.fetch = fetchMock as unknown as typeof fetch;
 }
+
+/** The URLs that got a POST, and what each carried. */
+function delivered(): Record<string, unknown> {
+  return Object.fromEntries(
+    fetchMock.mock.calls.map(([url, init]) => [
+      url,
+      JSON.parse((init as RequestInit).body as string).data,
+    ]),
+  );
+}
+
+const event = (projectId: string | null, data: unknown = { id: "i-1" }) => ({
+  projectId,
+  payload: { data },
+});
 
 describe("signPayload()", () => {
   it("matches a manually computed HMAC-SHA256 over timestamp.payload", () => {
@@ -44,33 +119,26 @@ describe("deliverWebhookEvent()", () => {
 
   it("does nothing when no webhook is subscribed to the event", async () => {
     mockWebhookFindMany.mockResolvedValue([]);
-    const originalFetch = global.fetch;
-    global.fetch = mock(() => {
-      throw new Error("should not be called");
-    }) as unknown as typeof fetch;
-
-    await deliverWebhookEvent("ws-1", "issue.created", { id: "i-1" });
-
-    global.fetch = originalFetch;
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(mockWebhookUpdate).not.toHaveBeenCalled();
   });
 
   it("looks up only enabled webhooks subscribed to this event", async () => {
     mockWebhookFindMany.mockResolvedValue([]);
-    await deliverWebhookEvent("ws-1", "comment.created", { id: "c-1" });
+    await deliverWebhookEvent("ws-1", "comment.created", event(PUBLIC));
     expect(mockWebhookFindMany).toHaveBeenCalledWith({
       where: {
         workspaceId: "ws-1",
         enabled: true,
         events: { has: "comment.created" },
       },
-      select: { id: true, url: true, secret: true },
+      select: { id: true, url: true, secret: true, createdById: true },
     });
   });
 
   it("POSTs a signed payload and records the status on success", async () => {
-    const originalFetch = global.fetch;
-    const fetchMock = mock(async (url: string, init: RequestInit) => {
+    fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
       expect(url).toBe(HOOK.url);
       const body = init.body as string;
       const headers = init.headers as Record<string, string>;
@@ -84,11 +152,10 @@ describe("deliverWebhookEvent()", () => {
       expect(parsed.data).toEqual({ id: "i-1" });
       return new Response(null, { status: 200 });
     });
-    global.fetch = fetchMock as unknown as typeof fetch;
 
-    await deliverWebhookEvent("ws-1", "issue.created", { id: "i-1" });
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
 
-    global.fetch = originalFetch;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(mockWebhookUpdate).toHaveBeenCalledWith({
       where: { id: "wh-1" },
       data: {
@@ -100,16 +167,14 @@ describe("deliverWebhookEvent()", () => {
   });
 
   it("records the error and never throws when the request fails", async () => {
-    const originalFetch = global.fetch;
-    global.fetch = mock(() => {
+    fetchMock.mockImplementation(() => {
       throw new Error("ECONNREFUSED");
-    }) as unknown as typeof fetch;
+    });
 
     await expect(
-      deliverWebhookEvent("ws-1", "issue.created", { id: "i-1" }),
+      deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC)),
     ).resolves.toBeUndefined();
 
-    global.fetch = originalFetch;
     expect(mockWebhookUpdate).toHaveBeenCalledWith({
       where: { id: "wh-1" },
       data: {
@@ -119,4 +184,131 @@ describe("deliverWebhookEvent()", () => {
       },
     });
   });
+
+  // ── BARY-249: only what the creator can read ───────────────────────────────
+
+  it("withholds an event from a project the creator can't see", async () => {
+    mockWebhookFindMany.mockResolvedValue([HOOK, MANAGER_HOOK]);
+
+    await deliverWebhookEvent("ws-1", "issue.created", event(PRIVATE));
+
+    expect(Object.keys(delivered())).toEqual([HOOK.url]);
+  });
+
+  it("delivers to both when the creator can see the project", async () => {
+    mockWebhookFindMany.mockResolvedValue([HOOK, MANAGER_HOOK]);
+
+    await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
+
+    expect(Object.keys(delivered()).sort()).toEqual(
+      [HOOK.url, MANAGER_HOOK.url].sort(),
+    );
+  });
+
+  it("delivers nothing once the creator has left the workspace", async () => {
+    mockWebhookFindMany.mockResolvedValue([{ ...HOOK, createdById: "u-gone" }]);
+
+    await deliverWebhookEvent("ws-1", "view.created", event(null));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("delivers a workspace-wide event to anyone still in the workspace", async () => {
+    mockWebhookFindMany.mockResolvedValue([MANAGER_HOOK]);
+
+    await deliverWebhookEvent("ws-1", "view.created", event(null));
+
+    expect(Object.keys(delivered())).toEqual([MANAGER_HOOK.url]);
+  });
+
+  it("builds the payload per webhook, with its creator's eyes", async () => {
+    mockWebhookFindMany.mockResolvedValue([HOOK, MANAGER_HOOK]);
+    const build = mock(async (canView: (id: string) => Promise<boolean>) => ({
+      parentVisible: await canView(PRIVATE),
+    }));
+
+    await deliverWebhookEvent("ws-1", "issue.updated", {
+      projectId: PUBLIC,
+      payload: { build },
+    });
+
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(delivered()).toEqual({
+      [HOOK.url]: { parentVisible: true },
+      [MANAGER_HOOK.url]: { parentVisible: false },
+    });
+  });
+
+  it("sends nothing when the built payload is gone", async () => {
+    await deliverWebhookEvent("ws-1", "issue.updated", {
+      projectId: PUBLIC,
+      payload: { build: async () => null },
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("notes a withheld webhook in the audit log once", async () => {
+    mockWebhookFindMany.mockResolvedValue([MANAGER_HOOK]);
+
+    await deliverWebhookEvent("ws-1", "issue.created", event(PRIVATE));
+
+    expect(mockRecordAudit).toHaveBeenCalledTimes(1);
+    expect(mockRecordAudit.mock.calls[0][0]).toMatchObject({
+      action: "webhook.restricted",
+      target: { type: "webhook", id: MANAGER_HOOK.id },
+      workspaceId: "ws-1",
+      meta: { reach: "some", hiddenProjects: 1, createdById: MANAGER },
+    });
+
+    mockAuditFindFirst.mockResolvedValue({ id: "a-1" });
+    await deliverWebhookEvent("ws-1", "issue.created", event(PRIVATE));
+    expect(mockRecordAudit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("reachOf()", () => {
+  beforeEach(reset);
+
+  it("is all, some or none by what the creator can see", async () => {
+    expect(await reachOf({ workspaceId: "ws-1", createdById: OWNER })).toEqual({
+      kind: "all",
+    });
+    expect(
+      await reachOf({ workspaceId: "ws-1", createdById: MANAGER }),
+    ).toEqual({ kind: "some", hidden: 1 });
+    expect(
+      await reachOf({ workspaceId: "ws-1", createdById: "u-gone" }),
+    ).toEqual({ kind: "none" });
+  });
+});
+
+describe("auditWebhookReach()", () => {
+  beforeEach(reset);
+
+  const rows = [
+    { ...HOOK, workspaceId: "ws-1", enabled: true },
+    { ...MANAGER_HOOK, workspaceId: "ws-1", enabled: true },
+  ];
+
+  it("lists only the webhooks that deliver less", async () => {
+    mockWebhookFindMany.mockResolvedValue(rows);
+
+    const report = await auditWebhookReach({ record: false });
+
+    expect(report.map((r) => r.hook.id)).toEqual([MANAGER_HOOK.id]);
+    expect(report[0].reach).toEqual({ kind: "some", hidden: 1 });
+    expect(mockRecordAudit).not.toHaveBeenCalled();
+  });
+
+  it("notes them in the audit log with record", async () => {
+    mockWebhookFindMany.mockResolvedValue(rows);
+
+    await auditWebhookReach({ record: true });
+
+    expect(mockRecordAudit).toHaveBeenCalledTimes(1);
+  });
+});
+
+afterAll(() => {
+  global.fetch = originalFetch;
 });

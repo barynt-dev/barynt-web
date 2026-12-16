@@ -34,6 +34,14 @@ Adresse und Ereignisse eines Webhooks lassen sich nachträglich nicht ändern. L
 
 Webhooks gehören zu **einem Workspace** und melden nur Ereignisse dieses Workspace. Issues, Kommentare und geteilte Views der Projekte zählen alle, egal wer sie wo ändert: in der App, über die [REST-API](api.md) oder durch einen KI-Assistenten über [MCP](mcp.md).
 
+### Was ein Webhook sehen darf
+
+Ein Webhook trägt nur, was die Person lesen darf, die ihn **angelegt** hat. Er meldet Ereignisse aus den Projekten, die sie sehen kann, und lässt den Rest weg: Ein Manager, der in einem privaten Projekt nicht Mitglied ist, bekommt daraus nichts. Eltern-Issue, Sub-Issues und Relationen eines Issues aus einem Projekt, das sie nicht sehen kann, fehlen ebenfalls in der Nachricht (`null` bzw. nicht in der Liste). Das wird bei jeder Zustellung geprüft und folgt so auch Rollenwechseln. Verlässt die Person den Workspace oder wird ihr Konto deaktiviert, liefert der Webhook nichts mehr.
+
+Die Liste zeigt unter jedem Webhook, wer ihn angelegt hat und ob er **alle Projekte** erreicht. Ein gelber Hinweis nennt, für wie viele Projekte er nichts meldet; ein roter sagt, dass die Person nicht mehr da ist. Soll ein Webhook alles erfassen, legt ihn ein Owner oder Admin an.
+
+Hält ein Webhook zum ersten Mal ein Ereignis zurück, vermerkt das [Audit-Log](../administration/audit.md) das einmal („Webhook auf die Projekte des Erstellers beschränkt“). Nach einem Update listet zudem das Log des Servers beim Start die betroffenen Webhooks auf (`barynt logs`); bei einer Installation aus dem Quellcode zeigt `bun run webhooks:audit` sie an.
+
 ## Ereignisse
 
 | Ereignis | Wann |
@@ -152,6 +160,7 @@ app.listen(3000);
 | Was du siehst | Wahrscheinliche Ursache |
 | --- | --- |
 | „Noch nie zugestellt“ | Es ist noch nichts passiert, worauf der Webhook hört, er ist ausgeschaltet, oder er gehört zu einem anderen Workspace. |
+| Ereignisse aus einem Projekt kommen nie an | Die Person, die den Webhook angelegt hat, sieht dieses Projekt nicht, siehe [Was ein Webhook sehen darf](#was-ein-webhook-sehen-darf). |
 | Ein Fehler wie `fetch failed` oder `The operation was aborted` | Der Empfänger war nicht erreichbar oder brauchte länger als zehn Sekunden. Prüfe Adresse, Firewall und TLS-Zertifikate. |
 | Ein Status `4xx`/`5xx` | Der Empfänger wurde erreicht, hat die Nachricht aber abgelehnt. Schau in sein Protokoll: Meist ist es die Signaturprüfung, weil der Body vor dem Prüfen verändert wurde. |
 | Signaturen passen nie | Der Body wurde geparst und neu serialisiert, bevor geprüft wurde, das falsche Secret wurde benutzt, oder der Timestamp fehlt im signierten Text. |

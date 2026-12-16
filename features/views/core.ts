@@ -174,7 +174,10 @@ export async function createViewFor(
   });
 
   if (row.visibility !== "PRIVATE") {
-    fireWebhookEvent(workspaceId, "view.created", viewPayload(row));
+    fireWebhookEvent(workspaceId, "view.created", {
+      projectId: row.projectId,
+      payload: { data: viewPayload(row) },
+    });
   }
   return { ok: true, data: mapView(row, facts) };
 }
@@ -223,7 +226,10 @@ export async function updateViewFor(
   // Shared before or after: a view that just went private is news too —
   // the payload's `visibility` says so.
   if (row.visibility !== "PRIVATE" || updated.visibility !== "PRIVATE") {
-    fireWebhookEvent(row.workspaceId, "view.updated", viewPayload(updated));
+    fireWebhookEvent(row.workspaceId, "view.updated", {
+      projectId: updated.projectId,
+      payload: { data: viewPayload(updated) },
+    });
   }
   return { ok: true, data: mapView(updated, facts) };
 }
@@ -245,10 +251,15 @@ export async function deleteViewFor(
   await db.savedView.delete({ where: { id } });
   if (row.visibility !== "PRIVATE") {
     fireWebhookEvent(row.workspaceId, "view.deleted", {
-      id: row.id,
-      name: row.name,
-      workspaceId: row.workspaceId,
       projectId: row.projectId,
+      payload: {
+        data: {
+          id: row.id,
+          name: row.name,
+          workspaceId: row.workspaceId,
+          projectId: row.projectId,
+        },
+      },
     });
   }
 

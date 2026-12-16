@@ -5,6 +5,7 @@ import {
   getCommentUnchecked,
   getIssueUnchecked,
 } from "@/features/api-v1/queries";
+import { issueWebhook } from "@/features/api-v1/webhooks";
 import {
   resolveFieldValues,
   writeIssueFieldValues,
@@ -618,9 +619,11 @@ export async function updateIssue(id: string, patch: IssuePatch) {
     );
   }
 
-  const updated = await getIssueUnchecked(id);
-  if (updated)
-    fireWebhookEvent(issue.project.workspaceId, "issue.updated", updated);
+  fireWebhookEvent(
+    issue.project.workspaceId,
+    "issue.updated",
+    issueWebhook(id, issue.projectId),
+  );
 
   await revalidate({
     workspaceId: issue.project.workspaceId,
@@ -915,8 +918,11 @@ export async function createIssue(data: {
     data.title,
   );
 
-  const created = await getIssueUnchecked(id);
-  if (created) fireWebhookEvent(workspaceId, "issue.created", created);
+  fireWebhookEvent(
+    workspaceId,
+    "issue.created",
+    issueWebhook(id, data.projectId),
+  );
 
   await revalidate({ workspaceId, projectId: data.projectId, issueId: id });
   return { id };
@@ -1175,10 +1181,15 @@ export async function deleteIssue(id: string) {
   // the issue no longer exists to re-fetch, this is a snapshot from just
   // before the delete.
   fireWebhookEvent(issue.project.workspaceId, "issue.deleted", {
-    id,
-    ref: `${issue.project.prefix}-${issue.key}`,
     projectId: issue.projectId,
-    title: issue.title,
+    payload: {
+      data: {
+        id,
+        ref: `${issue.project.prefix}-${issue.key}`,
+        projectId: issue.projectId,
+        title: issue.title,
+      },
+    },
   });
 
   // No `issueId` here — the issue is gone, so a subscriber's card just needs
@@ -1300,8 +1311,11 @@ async function createCopy(
     actorId,
     options.title,
   );
-  const api = await getIssueUnchecked(id);
-  if (api) fireWebhookEvent(workspaceId, "issue.created", api);
+  fireWebhookEvent(
+    workspaceId,
+    "issue.created",
+    issueWebhook(id, source.projectId),
+  );
   return { id, ref: issueRef({ key: lastIssueKey, project }) };
 }
 
@@ -1444,8 +1458,11 @@ export async function moveIssueToProject(
   const ref = issueRef(moved);
   await recordIssueAudit("issue.moved", id, moved, actorId, `${from} → ${ref}`);
 
-  const api = await getIssueUnchecked(id);
-  if (api) fireWebhookEvent(target.workspaceId, "issue.updated", api);
+  fireWebhookEvent(
+    target.workspaceId,
+    "issue.updated",
+    issueWebhook(id, projectId),
+  );
 
   await revalidate({ workspaceId: target.workspaceId, projectId, issueId: id });
   return { ref };
@@ -1499,8 +1516,11 @@ export async function setIssueArchived(
     issue,
     actorId,
   );
-  const api = await getIssueUnchecked(id);
-  if (api) fireWebhookEvent(issue.project.workspaceId, "issue.updated", api);
+  fireWebhookEvent(
+    issue.project.workspaceId,
+    "issue.updated",
+    issueWebhook(id, issue.projectId),
+  );
   await revalidate({
     workspaceId: issue.project.workspaceId,
     projectId: issue.projectId,
@@ -1691,11 +1711,10 @@ export async function addComment(
 
   const commentForWebhook = await getCommentUnchecked(comment.id);
   if (commentForWebhook) {
-    fireWebhookEvent(
-      issue.project.workspaceId,
-      "comment.created",
-      commentForWebhook,
-    );
+    fireWebhookEvent(issue.project.workspaceId, "comment.created", {
+      projectId: issue.projectId,
+      payload: { data: commentForWebhook },
+    });
   }
 
   const text = toPreview(body);

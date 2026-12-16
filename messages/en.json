@@ -2092,7 +2092,7 @@
     "guideAuthRate": "Rate limit",
     "guidePagingHow": "Paging through",
     "guidePagingFields": "Only some fields",
-    "docsWebhookDesc": "Not a request you make — an outbound push. Registered under Settings → Webhooks, sent as a signed HTTP POST whenever a subscribed event happens.",
+    "docsWebhookDesc": "Not a request you make — an outbound push. Registered under Settings → Webhooks, sent as a signed HTTP POST whenever a subscribed event happens in a project the webhook's creator can see.",
     "docsSignature": "Signature",
     "docsPayloadExample": "Example payload",
     "docsScopeLabel": "Requires scope",
@@ -2149,7 +2149,7 @@
   },
   "webhooks": {
     "title": "Webhooks",
-    "desc": "Sends a signed HTTP POST request to your endpoint whenever something happens in this workspace.",
+    "desc": "Sends a signed HTTP POST request to your endpoint whenever something happens in this workspace — in the projects the webhook's creator can see.",
     "newWebhook": "New webhook",
     "urlLabel": "Endpoint URL",
     "urlPlaceholder": "https://example.com/webhooks/barynt",
@@ -2172,7 +2172,11 @@
     "deleteDesc": "This endpoint stops receiving events immediately. This cannot be undone.",
     "deleteFailed": "Could not delete this webhook.",
     "toggleFailed": "Could not update this webhook.",
-    "empty": "No webhooks yet."
+    "empty": "No webhooks yet.",
+    "reachAll": "Created by {name} · all projects",
+    "reachSome": "Created by {name} · not for {count, plural, one {# project} other {# projects}} {name} can't see",
+    "reachNone": "Created by {name}, who is no longer in this workspace · delivers nothing",
+    "scopeHint": "It only delivers events from projects you can see."
   },
   "audit": {
     "desc": "Who signed in, who granted whom rights, who deleted something — and every emergency access.",
@@ -2203,6 +2207,7 @@
       "mailTemplateUpdated": "Mail template edited",
       "mailTemplateReset": "Mail template reset",
       "systemSettingsUpdated": "System settings changed",
+      "webhookRestricted": "Webhook limited to its creator's projects",
       "projectCreated": "Project created",
       "projectVisibilityChanged": "Visibility changed",
       "memberAdded": "Member added",

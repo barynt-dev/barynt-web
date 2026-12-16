@@ -620,7 +620,14 @@ export async function getIssueForUser(
  * check visibility against): this is the trusted internal envelope of the
  * issue (webhook payloads), not a response shaped for one specific viewer.
  */
-export async function getIssueUnchecked(id: string): Promise<ApiIssue | null> {
+export async function getIssueUnchecked(
+  id: string,
+  /** Whose eyes the issue's parent, sub-issues and relations are resolved
+   *  with — a webhook passes its creator's (BARY-249). By default all of
+   *  them, for a caller that already checked more strictly. */
+  canView: (projectId: string) => Promise<boolean> = () =>
+    Promise.resolve(true),
+): Promise<ApiIssue | null> {
   const row = await db.issue.findUnique({ where: { id }, select: issueSelect });
   if (!row) return null;
   const [labelMap, categories, handles] = await Promise.all([
@@ -628,13 +635,7 @@ export async function getIssueUnchecked(id: string): Promise<ApiIssue | null> {
     statusCategories([row]),
     resolveMentionHandles([row.description]),
   ]);
-  return mapApiIssue(
-    row,
-    labelMap,
-    () => Promise.resolve(true),
-    categories,
-    handles,
-  );
+  return mapApiIssue(row, labelMap, canView, categories, handles);
 }
 
 export interface ApiComment {

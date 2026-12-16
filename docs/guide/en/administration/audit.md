@@ -34,6 +34,8 @@ The log is deliberately selective. It does **not** record every page view, becau
 - Emergency access to a project (with the reason)
 - Project deleted, archived or reassigned; workspace deleted or suspended
 - Mail templates and system settings changed
+- Mail templates and system settings changed
+- A webhook limited to the projects its creator can see (once per webhook, see [Webhooks](../integrations/webhooks.md#what-a-webhook-may-see))
 
 **Everyday events** in workspaces and projects:
 

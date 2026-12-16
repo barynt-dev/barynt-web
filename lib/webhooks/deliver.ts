@@ -2,12 +2,41 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { db } from "@/lib/db";
 import type { WebhookEvent } from "@/lib/webhooks/events";
+import {
+  type CreatorView,
+  creatorView,
+  mayReceive,
+  noteRestricted,
+  reachOf,
+} from "@/lib/webhooks/reach";
+
+/** Whether the webhook's creator may see a project — for the parts of a
+ *  payload that point into other projects (an issue's parent, sub-issues,
+ *  relations). */
+export type ProjectVisibility = (projectId: string) => Promise<boolean>;
+
+/**
+ * An event's payload: the data itself, or a function that builds it with
+ * the creator's eyes, when it can reach into projects beyond its own
+ * (`getIssueUnchecked(id, canView)`).
+ */
+export type WebhookPayload =
+  | { data: unknown }
+  | { build: (canView: ProjectVisibility) => Promise<unknown> };
+
+export interface WebhookEventInput {
+  /** The project the event happened in; `null` for a workspace-wide one
+   *  (a shared view of the whole workspace). */
+  projectId: string | null;
+  payload: WebhookPayload;
+}
 
 /**
  * Fires a webhook event at every enabled webhook of a workspace that's
- * subscribed to it. Fire-and-forget from the caller's point of view — call
- * this without `await`, same as the `lastUsedAt` touch in
- * `lib/api-auth.ts`. Never throws.
+ * subscribed to it — and whose creator may read the project it happened in
+ * (BARY-249). Fire-and-forget from the caller's point of view — call this
+ * without `await`, same as the `lastUsedAt` touch in `lib/api-auth.ts`.
+ * Never throws.
  *
  * Single delivery attempt, no retry: that would need a durable queue,
  * which this app doesn't have. The outcome (status or error) lands on the
@@ -17,9 +46,9 @@ import type { WebhookEvent } from "@/lib/webhooks/events";
 export function fireWebhookEvent(
   workspaceId: string,
   event: WebhookEvent,
-  data: unknown,
+  input: WebhookEventInput,
 ): void {
-  deliverWebhookEvent(workspaceId, event, data).catch(() => {});
+  deliverWebhookEvent(workspaceId, event, input).catch(() => {});
 }
 
 /** The awaited version of `fireWebhookEvent` — same thing, but returns the
@@ -28,17 +57,59 @@ export function fireWebhookEvent(
 export async function deliverWebhookEvent(
   workspaceId: string,
   event: WebhookEvent,
-  data: unknown,
+  { projectId, payload }: WebhookEventInput,
 ): Promise<void> {
   const hooks = await db.webhook.findMany({
     where: { workspaceId, enabled: true, events: { has: event } },
-    select: { id: true, url: true, secret: true },
+    select: { id: true, url: true, secret: true, createdById: true },
   });
   if (hooks.length === 0) return;
 
-  const payload = JSON.stringify({ event, timestamp: Date.now(), data });
+  // One look per creator: several webhooks are often set up by the same
+  // person.
+  const views = new Map<string, Promise<CreatorView>>();
+  const viewOf = (userId: string) => {
+    let view = views.get(userId);
+    if (!view) {
+      view = creatorView(userId, workspaceId);
+      views.set(userId, view);
+    }
+    return view;
+  };
 
-  await Promise.all(hooks.map((hook) => deliverOne(hook, payload)));
+  const timestamp = Date.now();
+  await Promise.all(
+    hooks.map(async (hook) => {
+      const view = await viewOf(hook.createdById);
+      if (!mayReceive(view, projectId)) {
+        await withheld({ ...hook, workspaceId });
+        return;
+      }
+      const data =
+        "data" in payload
+          ? payload.data
+          : await payload.build(async (id) => view.projects.has(id));
+      if (data == null) return;
+      const body = JSON.stringify({ event, timestamp, data });
+      await deliverOne(hook, body);
+    }),
+  );
+}
+
+/** An event the webhook doesn't get: noted once in the audit log, so an
+ *  admin sees that it delivers less than before. Never throws. */
+async function withheld(hook: {
+  id: string;
+  url: string;
+  workspaceId: string;
+  createdById: string;
+}): Promise<void> {
+  try {
+    const reach = await reachOf(hook);
+    if (reach.kind !== "all") await noteRestricted(hook, reach);
+  } catch {
+    /* the delivery is withheld either way */
+  }
 }
 
 /** Hex, no `sha256=` prefix — same convention as Linear's `Linear-Signature`

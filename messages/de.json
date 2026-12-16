@@ -2092,7 +2092,7 @@
     "guideAuthRate": "Rate-Limit",
     "guidePagingHow": "So blätterst du",
     "guidePagingFields": "Nur bestimmte Felder",
-    "docsWebhookDesc": "Keine Anfrage, die du stellst — ein ausgehender Push. Registriert unter Einstellungen → Webhooks, gesendet als signiertes HTTP-POST, sobald ein abonniertes Ereignis eintritt.",
+    "docsWebhookDesc": "Keine Anfrage, die du stellst — ein ausgehender Push. Registriert unter Einstellungen → Webhooks, gesendet als signiertes HTTP-POST, sobald ein abonniertes Ereignis in einem Projekt eintritt, das der Ersteller des Webhooks sehen kann.",
     "docsSignature": "Signatur",
     "docsPayloadExample": "Beispiel-Payload",
     "docsScopeLabel": "Benötigt Scope",
@@ -2149,7 +2149,7 @@
   },
   "webhooks": {
     "title": "Webhooks",
-    "desc": "Schickt eine signierte HTTP-POST-Anfrage an deinen Endpunkt, sobald in diesem Workspace etwas passiert.",
+    "desc": "Schickt eine signierte HTTP-POST-Anfrage an deinen Endpunkt, sobald in diesem Workspace etwas passiert — in den Projekten, die der Ersteller des Webhooks sehen kann.",
     "newWebhook": "Neuer Webhook",
     "urlLabel": "Endpunkt-URL",
     "urlPlaceholder": "https://example.com/webhooks/barynt",
@@ -2172,7 +2172,11 @@
     "deleteDesc": "Dieser Endpunkt erhält sofort keine Ereignisse mehr. Das lässt sich nicht rückgängig machen.",
     "deleteFailed": "Dieser Webhook konnte nicht gelöscht werden.",
     "toggleFailed": "Dieser Webhook konnte nicht aktualisiert werden.",
-    "empty": "Noch keine Webhooks."
+    "empty": "Noch keine Webhooks.",
+    "reachAll": "Erstellt von {name} · alle Projekte",
+    "reachSome": "Erstellt von {name} · nicht für {count, plural, one {# Projekt} other {# Projekte}}, die {name} nicht sehen kann",
+    "reachNone": "Erstellt von {name}, nicht mehr in diesem Workspace · liefert nichts",
+    "scopeHint": "Er liefert nur Ereignisse aus Projekten, die du sehen kannst."
   },
   "audit": {
     "desc": "Wer war da, wer hat wem Rechte gegeben, wer hat etwas gelöscht — und jeder Notfall-Zugriff.",
@@ -2203,6 +2207,7 @@
       "mailTemplateUpdated": "Mail-Vorlage bearbeitet",
       "mailTemplateReset": "Mail-Vorlage zurückgesetzt",
       "systemSettingsUpdated": "Systemeinstellungen geändert",
+      "webhookRestricted": "Webhook auf die Projekte des Erstellers beschränkt",
       "projectCreated": "Projekt angelegt",
       "projectVisibilityChanged": "Sichtbarkeit geändert",
       "memberAdded": "Mitglied hinzugefügt",

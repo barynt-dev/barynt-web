@@ -129,12 +129,27 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
     id: hook.id,
     label: hook.url,
     desc: (
-      <span className={styles.eventBadges}>
-        {hook.events.map((event) => (
-          <Badge key={event} size="sm" mono={false}>
-            {eventLabel[event]}
-          </Badge>
-        ))}
+      <span className={styles.rowDesc}>
+        <span className={styles.eventBadges}>
+          {hook.events.map((event) => (
+            <Badge key={event} size="sm" mono={false}>
+              {eventLabel[event]}
+            </Badge>
+          ))}
+        </span>
+        <span className={styles.reach} data-reach={hook.reach.kind}>
+          {hook.reach.kind !== "all" && (
+            <Icon icon="lucide:eye-off" width={13} />
+          )}
+          {hook.reach.kind === "none"
+            ? t("webhooks.reachNone", { name: hook.creatorName })
+            : hook.reach.kind === "some"
+              ? t("webhooks.reachSome", {
+                  name: hook.creatorName,
+                  count: hook.reach.hidden,
+                })
+              : t("webhooks.reachAll", { name: hook.creatorName })}
+        </span>
       </span>
     ),
     cells: {

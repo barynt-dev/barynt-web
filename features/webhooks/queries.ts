@@ -3,7 +3,9 @@ import { cache } from "react";
 import type { WebhooksView } from "@/features/webhooks/types";
 import { db } from "@/lib/db";
 import { accessFor, currentUserId } from "@/lib/permissions";
+import { fullName } from "@/lib/utils/string";
 import type { WebhookEvent } from "@/lib/webhooks/events";
+import { reachOf } from "@/lib/webhooks/reach";
 
 /** A workspace's webhooks — `null` means the caller can't manage them
  *  (mirrors `getPendingWorkspaceInvitationsView`'s shape: entry to the
@@ -26,14 +28,20 @@ export const getWorkspaceWebhooks = cache(
         lastDeliveryAt: true,
         lastDeliveryStatus: true,
         lastDeliveryError: true,
+        createdById: true,
+        createdBy: { select: { firstName: true, lastName: true } },
       },
     });
 
     return {
-      webhooks: rows.map((row) => ({
-        ...row,
-        events: row.events as WebhookEvent[],
-      })),
+      webhooks: await Promise.all(
+        rows.map(async ({ createdById, createdBy, ...row }) => ({
+          ...row,
+          events: row.events as WebhookEvent[],
+          creatorName: fullName(createdBy),
+          reach: await reachOf({ workspaceId, createdById }),
+        })),
+      ),
     };
   },
 );

@@ -154,15 +154,27 @@ seed, scripts) the work runs right away, and awaiting `notify()` waits for it.
 
 ## Webhooks
 
-`fireWebhookEvent(workspaceId, event, data)` (`lib/webhooks/deliver.ts`) is called without
-`await` after the change succeeded. It finds the enabled webhooks of the workspace that
-subscribed to the event and sends each a signed `POST`:
+`fireWebhookEvent(workspaceId, event, { projectId, payload })` (`lib/webhooks/deliver.ts`) is
+called without `await` after the change succeeded. It finds the enabled webhooks of the
+workspace that subscribed to the event, keeps those whose **creator** may read the event's
+project (`lib/webhooks/reach.ts`: `canEnterWorkspace` + `accessibleProjectIds`, checked at
+every delivery; `projectId: null` for a workspace-wide event needs entry only) and sends each a
+signed `POST`:
 `{ event, timestamp, data }`, header `X-Barynt-Signature` = hex HMAC-SHA256 over
 `<timestamp>.<body>` with the webhook's secret, and `X-Barynt-Timestamp`.
 
 It is **one attempt with a ten-second timeout, no retries**. A retry needs a durable queue,
 which the app does not have, so the outcome (status or error) is stored on the webhook row
-(`lastDeliveryAt`, `lastDeliveryStatus`, `lastDeliveryError`) for the settings page. Events:
+(`lastDeliveryAt`, `lastDeliveryStatus`, `lastDeliveryError`) for the settings page.
+
+`payload` is `{ data }`, or `{ build(canView) }` when the shape points into other projects: an
+issue (`issueWebhook()` in `features/api-v1/webhooks.ts`) is built per webhook with
+`getIssueUnchecked(id, canView)`, so a parent, sub-issue or relation the creator can't see stays
+out. A webhook that holds back an event gets one `webhook.restricted` audit entry
+(`noteRestricted`). `auditWebhookReach()` lists the webhooks that reach less than the whole
+workspace: `instrumentation.ts` runs it at every start (audit entries plus a warning in the
+server log), `bun run webhooks:audit` prints it from source (`--record` writes the entries).
+The settings list shows each webhook's creator and reach (`reachOf`). Events:
 `lib/webhooks/events.ts`. Payload shapes and how to add an event: [API and MCP
 internals](api-and-mcp.md#adding-a-webhook-event). For receivers, see the user guide's
 [Webhooks](../guide/en/integrations/webhooks.md).
