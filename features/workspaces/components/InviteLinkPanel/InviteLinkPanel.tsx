@@ -20,6 +20,8 @@ type ExpiryChoice = "never" | "7" | "30";
 interface Props {
   activeLink: ActiveInviteLink | null;
   assignableRoles: Role[];
+  /** The role a new link starts with (`InviteLinkView.defaultRole`). */
+  defaultRole: string;
   canManage: boolean;
   /** `createWorkspaceInviteLink`/`createProjectInviteLink`, bound to the
    * respective id — the only difference between the two scopes. */
@@ -29,6 +31,10 @@ interface Props {
   ) => Promise<
     { ok: true; url: string; expiresAt: Date | null } | { error: string }
   >;
+  /** After the link was generated or revoked. Default: refresh the route,
+   *  which is where the settings page gets `activeLink` from; a dialog
+   *  reloads its own data instead (`InviteLinkStep`). */
+  onChanged?: () => void;
 }
 
 /**
@@ -40,18 +46,24 @@ interface Props {
 export function InviteLinkPanel({
   activeLink,
   assignableRoles,
+  defaultRole,
   canManage,
   create,
+  onChanged,
 }: Props) {
   const t = useTranslations();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  // A new link starts with the plain member role — whoever gets a link
+  // that many people see should land with ordinary rights, and anything
+  // higher is a deliberate choice. Only if that role isn't assignable here,
+  // the lowest one that is.
   const [role, setRole] = useState(
-    activeLink?.roleId ??
-      assignableRoles.find((r) => r.id === "member")?.id ??
+    assignableRoles.find((r) => r.id === defaultRole)?.id ??
       assignableRoles.at(-1)?.id ??
       "",
   );
+  const changed = () => (onChanged ? onChanged() : router.refresh());
   const [expiry, setExpiry] = useState<ExpiryChoice>("never");
   const [error, setError] = useState("");
 
@@ -71,7 +83,7 @@ export function InviteLinkPanel({
         setError(result.error);
         return;
       }
-      router.refresh();
+      changed();
     });
   };
 
@@ -84,7 +96,7 @@ export function InviteLinkPanel({
         return;
       }
       setError("");
-      router.refresh();
+      changed();
     });
   };
 

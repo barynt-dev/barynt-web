@@ -24,7 +24,7 @@ Click **Invite member**, enter one or more addresses (separated by commas or lin
 What happens next depends on the address:
 
 - If the person **already has an account** on this server, they are added straight away. They get a notification, and nothing more is needed.
-  - **Exception:** the account entered this address itself in its settings and never confirmed it. Then Barynt refuses the invitation, because anyone can type someone else's address there. The person confirms the address by signing in once with a magic link, or you send them an **invite link** (below).
+  - **Exception:** the account entered this address itself in its settings and never confirmed it. Then Barynt refuses the invitation, because anyone can type someone else's address there. The person confirms the address by signing in once with a magic link, or you send them an **invite link** (below): the result row has a **Send invite link** button that opens it right there in the dialog.
 - If the address is **new**, Barynt creates an invitation. The person gets an email with a link. One click on it sets up their access and they are in. The invitation is valid for **14 days**.
 
 After sending, Barynt tells you for every address what happened: _Now added_, _Invitation sent by email_, or, when no mail server is set up, _Copy this link_ with a button to copy it yourself.
@@ -40,7 +40,7 @@ Under _Workspace settings → Invitations_, create an **invite link**: choose th
 
 ![Invitations and the invite link](../../assets/en/invitations.webp)
 
-Only one link per workspace is active at a time: generating a new one replaces the old. Use a limited role (_Member_ or _Viewer_) for a link that many people see.
+Only one link per workspace is active at a time: generating a new one replaces the old. The role starts at _Member_; keep a limited role (_Member_ or _Viewer_) for a link that many people see.
 
 ### 3. Automatically, by company domain
 
@@ -69,7 +69,7 @@ Sometimes you want a client or a freelancer to see **one** project and nothing e
 
 A **Guest** is added to the project only. They are **not** members of the workspace and see nothing else. Any other project role also adds the person to the workspace as a regular member, and to its public projects.
 
-The same dialog's other tab, **From workspace**, adds people who are already members of the workspace to this project. It is the way to fill a **private** project. The project's _Invitations_ page also has an invite link, which gives a chosen project role.
+The same dialog's other tab, **From workspace**, adds people who are already members of the workspace to this project. It is the way to fill a **private** project. The project's _Invitations_ page also has an invite link, which gives a chosen project role (_Contributor_ to start with).
 
 See [Project settings](project-settings.md) for more on project membership.
 

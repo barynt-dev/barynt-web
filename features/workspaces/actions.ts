@@ -4,12 +4,16 @@ import { revalidatePath } from "next/cache";
 import { getProjects, getUserWorkspaces } from "@/features/issues/data/queries";
 import {
   getPendingWorkspaceInvitationsView,
+  getWorkspaceInviteLinkView,
   getWorkspaceLabelsView,
   getWorkspaceMembersView,
   getWorkspaceProjectsView,
   getWorkspaceTeamsView,
 } from "@/features/workspaces/queries";
 import type {
+  InviteLinkView,
+  InviteResult,
+  InviteRow,
   PendingInvitationRow,
   WorkspaceLabelRow,
   WorkspaceMemberRow,
@@ -83,9 +87,7 @@ type WorkspaceResult = { redirectTo: string } | { error: string };
  * without that, the link is the only way in, and the message needs to say
  * so accordingly.
  */
-type MemberResult =
-  | { ok: true; inviteUrl?: string; mailSent?: boolean }
-  | { error: string };
+type MemberResult = InviteResult;
 
 /**
  * Projects for several workspaces at once, filtered down to the logged-in
@@ -1035,7 +1037,7 @@ export async function removeMember(workspaceId: string, userId: string) {
  *  has no rate limiting (neither here nor anywhere else). */
 const MAX_BULK_INVITES = 50;
 
-type BulkInviteRow = { email: string; result: MemberResult };
+type BulkInviteRow = InviteRow;
 type BulkInviteResult = { rows: BulkInviteRow[] } | { error: string };
 
 /**
@@ -1171,7 +1173,7 @@ async function inviteOneWorkspaceMember(params: {
     // role (BARY-248). The person confirms it with a magic link, or joins
     // through an invite link.
     if (hasUnprovenEmail(existing))
-      return { error: UNPROVEN_EMAIL_INVITE_ERROR };
+      return { error: UNPROVEN_EMAIL_INVITE_ERROR, code: "unproven_email" };
 
     const member = await db.workspaceMember.findUnique({
       where: { workspaceId_userId: { workspaceId, userId: existing.id } },
@@ -1537,6 +1539,17 @@ export async function joinViaInviteLink(
 
   revalidatePath("/", "layout");
   return { ok: true, workspaceId: link.workspaceId };
+}
+
+/**
+ * The invite link panel's data for the invite dialog (BARY-248: an address
+ * that can't be invited directly gets the link instead). The same view as
+ * the settings page, so the same permission check (`member.invite`).
+ */
+export async function loadWorkspaceInviteLinkView(
+  workspaceId: string,
+): Promise<InviteLinkView | null> {
+  return getWorkspaceInviteLinkView(workspaceId);
 }
 
 /**

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import { CopyField } from "@/components/ui/atoms/CopyField/CopyField";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
@@ -16,7 +15,13 @@ import {
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
-import { inviteWorkspaceMembers } from "@/features/workspaces/actions";
+import {
+  createWorkspaceInviteLink,
+  inviteWorkspaceMembers,
+  loadWorkspaceInviteLinkView,
+} from "@/features/workspaces/actions";
+import { InviteLinkStep } from "@/features/workspaces/components/InviteLinkStep/InviteLinkStep";
+import { InviteResults } from "@/features/workspaces/components/InviteResults/InviteResults";
 import { roleColor } from "@/lib/rbac";
 import { parseEmailList } from "@/lib/utils/parse-emails";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
@@ -36,6 +41,10 @@ interface Props {
 type BulkResult = Awaited<ReturnType<typeof inviteWorkspaceMembers>>;
 type BulkRow = Extract<BulkResult, { rows: unknown }>["rows"][number];
 
+/** The dialog's three steps: the form, one result row per address, and the
+ *  invite link (reached from a row that can't be invited directly). */
+type Step = "form" | "results" | "link";
+
 /**
  * Invite one or more addresses into the workspace.
  *
@@ -44,7 +53,9 @@ type BulkRow = Extract<BulkResult, { rows: unknown }>["rows"][number];
  * link goes out by mail when SMTP is configured (`mailSent`) — it stays
  * displayed regardless, until it's been copied, rather than vanishing with
  * the dialog, in case mail isn't sent or delivery falters. An invalid or
- * already-taken address doesn't block the remaining rows.
+ * already-taken address doesn't block the remaining rows. An address whose
+ * account never confirmed it can't be invited directly (BARY-248); its row
+ * opens the invite link step instead.
  */
 export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
   const t = useTranslations();
@@ -59,8 +70,16 @@ export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
   const [error, setError] = useState("");
   const [rows, setRows] = useState<BulkRow[] | null>(null);
 
+  const [linkStep, setLinkStep] = useState(false);
+
   const selected = roles.find((r) => r.id === role);
   const done = rows !== null;
+  const step: Step = linkStep ? "link" : done ? "results" : "form";
+  const title = {
+    form: t("members.inviteTitle"),
+    results: t("members.inviteResultsTitle"),
+    link: t("inviteLink.title"),
+  }[step];
   const emails = parseEmailList(emailsText);
 
   const submit = () => {
@@ -104,9 +123,7 @@ export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
     >
       {sheet ? (
         <SheetHeader
-          title={
-            done ? t("members.inviteResultsTitle") : t("members.inviteTitle")
-          }
+          title={title}
           onClose={finish}
           closeLabel={t("actions.close")}
         />
@@ -114,67 +131,34 @@ export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
         <ModalHeader
           leading={
             <Icon
-              icon={done ? "lucide:mail-check" : "lucide:user-plus"}
+              icon={
+                step === "link"
+                  ? "lucide:link"
+                  : done
+                    ? "lucide:mail-check"
+                    : "lucide:user-plus"
+              }
               width={16}
               className={styles.headerIcon}
             />
           }
-          title={
-            done ? t("members.inviteResultsTitle") : t("members.inviteTitle")
-          }
+          title={title}
           onClose={finish}
           closeLabel={t("actions.close")}
         />
       )}
 
       <ModalBody className={styles.body} ref={bodyRef}>
-        {done ? (
-          <ul className={styles.resultList}>
-            {rows.map((row) => (
-              <li key={row.email} className={styles.resultRow}>
-                <div className={styles.resultHead}>
-                  <Icon
-                    icon={
-                      "error" in row.result
-                        ? "lucide:circle-alert"
-                        : row.result.inviteUrl
-                          ? "lucide:mail"
-                          : "lucide:check"
-                    }
-                    width={14}
-                    className={
-                      "error" in row.result
-                        ? styles.resultIconError
-                        : styles.resultIconOk
-                    }
-                  />
-                  <span className={styles.resultEmail}>{row.email}</span>
-                </div>
-                {"error" in row.result ? (
-                  <p className={styles.resultError}>{row.result.error}</p>
-                ) : row.result.inviteUrl ? (
-                  <>
-                    <p className={styles.resultNote}>
-                      {t(
-                        row.result.mailSent
-                          ? "members.inviteMailedShort"
-                          : "members.inviteLinkOnlyShort",
-                      )}
-                    </p>
-                    <CopyField
-                      value={row.result.inviteUrl}
-                      copyLabel={t("members.inviteLinkCopy")}
-                      copiedLabel={t("members.inviteLinkCopied")}
-                    />
-                  </>
-                ) : (
-                  <p className={styles.resultNote}>
-                    {t("members.inviteAddedShort")}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+        {step === "link" ? (
+          <InviteLinkStep
+            load={loadWorkspaceInviteLinkView.bind(null, workspaceId)}
+            create={createWorkspaceInviteLink.bind(null, workspaceId)}
+          />
+        ) : rows ? (
+          <InviteResults
+            rows={rows}
+            onSendInviteLink={() => setLinkStep(true)}
+          />
         ) : (
           <>
             <p className={styles.desc}>{t("members.inviteDesc")}</p>
@@ -248,9 +232,16 @@ export function InviteMemberModal({ workspaceId, roles, close, sheet }: Props) {
         }
       >
         {done ? (
-          <Button variant="primary" onClick={finish}>
-            {t("actions.close")}
-          </Button>
+          <>
+            {step === "link" && (
+              <Button variant="ghost" onClick={() => setLinkStep(false)}>
+                {t("members.backToResults")}
+              </Button>
+            )}
+            <Button variant="primary" onClick={finish}>
+              {t("actions.close")}
+            </Button>
+          </>
         ) : (
           <>
             {!sheet && (

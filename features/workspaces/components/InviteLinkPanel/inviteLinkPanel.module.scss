@@ -79,6 +79,13 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
+
+  /* The copy field is as wide as its link, but never wider than the panel
+     (in the invite dialog it would run past the border): the link scrolls
+     inside its box instead. */
+  & > :first-child {
+    max-width: 100%;
+  }
 }
 
 .activeMeta {

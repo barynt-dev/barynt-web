@@ -297,7 +297,11 @@
     "inviteResultsTitle": "Einladungen",
     "inviteAddedShort": "Ist jetzt dabei.",
     "inviteMailedShort": "Einladung per Mail verschickt.",
-    "inviteLinkOnlyShort": "Kein Mailversand eingerichtet — Link kopieren."
+    "inviteLinkOnlyShort": "Kein Mailversand eingerichtet — Link kopieren.",
+    "sendInviteLink": "Einladungslink senden",
+    "backToResults": "Zurück",
+    "inviteLinkLoading": "Lädt …",
+    "inviteLinkUnavailable": "Einladungslinks kannst du hier nicht verwalten."
   },
   "projectMembers": {
     "subtitle": "{count, plural, one {# Person hat} other {# Personen haben}} Zugriff auf „{project}“. Rollen und Zugriff verwaltest du hier.",

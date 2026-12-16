@@ -297,7 +297,11 @@
     "inviteResultsTitle": "Invitations",
     "inviteAddedShort": "Now added.",
     "inviteMailedShort": "Invitation sent by email.",
-    "inviteLinkOnlyShort": "No email delivery configured — copy this link."
+    "inviteLinkOnlyShort": "No email delivery configured — copy this link.",
+    "sendInviteLink": "Send invite link",
+    "backToResults": "Back",
+    "inviteLinkLoading": "Loading …",
+    "inviteLinkUnavailable": "You can't manage invite links here."
   },
   "projectMembers": {
     "subtitle": "{count, plural, one {# person has} other {# people have}} access to “{project}”. You can manage roles and access here.",

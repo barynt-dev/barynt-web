@@ -8,6 +8,7 @@ import {
 } from "@/features/projects/detail-fields";
 import {
   getPendingProjectInvitationsView,
+  getProjectInviteLinkView,
   getProjectLabelsView,
   getProjectMembersView,
   getProjectsOverview,
@@ -18,7 +19,11 @@ import type {
   ProjectMemberRow,
   ProjectVisibility,
 } from "@/features/projects/types";
-import type { PendingInvitationRow } from "@/features/workspaces/types";
+import type {
+  InviteLinkView,
+  InviteResult,
+  PendingInvitationRow,
+} from "@/features/workspaces/types";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import {
@@ -69,9 +74,7 @@ import { uid } from "@/lib/utils/id";
  * configured) — without that, the link is the only way in, and the message
  * needs to say so accordingly.
  */
-type ProjectResult =
-  | { ok: true; inviteUrl?: string; mailSent?: boolean }
-  | { error: string };
+type ProjectResult = InviteResult;
 
 function basePrefix(name: string): string {
   return (
@@ -939,7 +942,7 @@ async function inviteOneProjectMember(params: {
     // As in `inviteOneWorkspaceMember`: only an address proven to be this
     // account's lets it join directly (BARY-248).
     if (hasUnprovenEmail(existing))
-      return { error: UNPROVEN_EMAIL_INVITE_ERROR };
+      return { error: UNPROVEN_EMAIL_INVITE_ERROR, code: "unproven_email" };
 
     const member = await db.projectMember.findUnique({
       where: {
@@ -1150,6 +1153,17 @@ export async function loadMoreProjectMembers(
   return view
     ? { items: view.rows, nextCursor: view.nextCursor }
     : { items: [], nextCursor: null };
+}
+
+/**
+ * The project's invite link panel for the invite dialog (BARY-248: an
+ * address that can't be invited directly gets the link instead). The same
+ * view, and permission check, as the project settings page.
+ */
+export async function loadProjectInviteLinkView(
+  projectId: string,
+): Promise<InviteLinkView | null> {
+  return getProjectInviteLinkView(projectId);
 }
 
 /** One more page of pending invitations for infinite scroll in the

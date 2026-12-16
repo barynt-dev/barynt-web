@@ -594,6 +594,7 @@ export const getProjectInviteLinkView = cache(
       assignableRoles: roles
         .filter((r) => r.rank <= actorRank)
         .map((r) => ({ id: r.key, name: r.name, desc: r.desc, rank: r.rank })),
+      defaultRole: DEFAULT_PROJECT_ROLE_KEY,
       canManage: true,
     };
   },
