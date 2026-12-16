@@ -103,6 +103,35 @@
   font-size: var(--text-xs);
 }
 
+/* The last delivery in the usual HTTP colours: success green, redirect
+   blue, the receiver refused amber, the receiver failed or no answer red. */
+.status.status {
+  --status: var(--on-surface-variant);
+
+  border-color: color-mix(in srgb, var(--status) 45%, transparent);
+  background: color-mix(in srgb, var(--status) 16%, transparent);
+  color: var(--status);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  &[data-status="2xx"] {
+    --status: var(--green);
+  }
+
+  &[data-status="3xx"] {
+    --status: var(--chart-1);
+  }
+
+  &[data-status="4xx"] {
+    --status: var(--amber);
+  }
+
+  &[data-status="5xx"],
+  &[data-status="error"] {
+    --status: var(--red);
+  }
+}
+
 .delivery {
   display: flex;
   flex-direction: column;

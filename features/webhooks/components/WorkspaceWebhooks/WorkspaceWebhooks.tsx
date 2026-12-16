@@ -28,6 +28,16 @@ import type { WebhookEvent } from "@/lib/webhooks/events";
 import { type NewWebhookInput, NewWebhookModal } from "./NewWebhookModal";
 import styles from "./workspaceWebhooks.module.scss";
 
+/** The HTTP status's class for its colour — `error` when no answer came
+ *  at all (timeout, DNS, refused). */
+function statusClass(status: number | null): string {
+  if (status === null) return "error";
+  if (status < 300) return "2xx";
+  if (status < 400) return "3xx";
+  if (status < 500) return "4xx";
+  return "5xx";
+}
+
 interface Props extends WebhooksView {
   workspaceId: string;
 }
@@ -163,10 +173,8 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
           <Badge
             size="sm"
             mono={false}
-            className={styles.badge}
-            active={
-              hook.lastDeliveryStatus !== null && hook.lastDeliveryStatus < 300
-            }
+            className={`${styles.badge} ${styles.status}`}
+            data-status={statusClass(hook.lastDeliveryStatus)}
           >
             {hook.lastDeliveryError
               ? t("webhooks.deliveryError")
