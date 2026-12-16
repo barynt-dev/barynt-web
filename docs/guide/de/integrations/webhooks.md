@@ -26,23 +26,24 @@ Für manches braucht es einen Entwickler oder ein Werkzeug wie Zapier, Make oder
 
 1. **Endpunkt-URL:** die Adresse, die die Nachrichten bekommen soll, zum Beispiel `https://example.com/webhooks/barynt`. Sie muss mit `https://` oder `http://` beginnen. Nimm HTTPS, denn die Nachrichten enthalten den Inhalt deiner Issues.
 2. **Ereignisse:** Wähle, worüber du Bescheid wissen willst. Mindestens eines.
-3. Klicke auf **Webhook erstellen**. Barynt zeigt das **Secret** einmal an: Kopiere es jetzt. Der Empfänger braucht es, um zu prüfen, dass eine Nachricht wirklich von deinem Barynt kommt.
+3. **Projekte:** **Alle Projekte**, auch später angelegte, oder **Ausgewählte Projekte**. Du kannst nur Projekte wählen, die du selbst siehst, und alle Projekte kann nur wählen, wer alle sieht, etwa ein Owner oder Admin.
+4. Klicke auf **Webhook erstellen**. Barynt zeigt das **Secret** einmal an: Kopiere es jetzt. Der Empfänger braucht es, um zu prüfen, dass eine Nachricht wirklich von deinem Barynt kommt.
 
-Die Liste zeigt jeden Webhook als Karte mit den Ereignissen, auf die er hört, seiner **letzten Zustellung** und einem Schalter, um ihn **ein- oder auszuschalten**. Ein Webhook, an den noch nie etwas zugestellt wurde, sagt das („Noch kein Zustellversuch“). **Löschen** stoppt ihn sofort.
+Die Liste zeigt jeden Webhook als Karte mit den Ereignissen, auf die er hört, den **Projekten**, aus denen er meldet (ein Klick darauf ändert die Auswahl), seiner **letzten Zustellung** und einem Schalter, um ihn **ein- oder auszuschalten**. Ein Webhook, an den noch nie etwas zugestellt wurde, sagt das („Noch kein Zustellversuch“). **Löschen** stoppt ihn sofort.
 
 Die letzte Zustellung ist der HTTP-Status des Empfängers in den üblichen Farben: grün für Erfolg (`2xx`), blau für eine Weiterleitung (`3xx`; Barynt folgt ihr nicht, nimm die endgültige Adresse), gelb, wenn der Empfänger die Nachricht abgelehnt hat (`4xx`), rot, wenn er gescheitert ist (`5xx`) oder gar keine Antwort kam („Fehlgeschlagen“). Fahr mit der Maus über den Status oder tippe ihn an, um zu lesen, was der Code bedeutet. Wurde eine Zustellung abgelehnt oder ist sie gescheitert, klappt ein Klick auf den Status darunter auf, **was schiefging** und was zu prüfen ist; bei einem Verbindungsfehler zeigt sie auch den Fehler selbst, etwa `fetch failed (ECONNREFUSED)`.
 
-Adresse und Ereignisse eines Webhooks lassen sich nachträglich nicht ändern. Lege dafür einen neuen an und lösche den alten. Dasselbe gilt für ein **neues Secret**, etwa nachdem es durchgesickert ist: Webhook löschen und neu anlegen.
+Adresse und Ereignisse eines Webhooks lassen sich nachträglich nicht ändern, seine Projekte schon. Lege dafür einen neuen an und lösche den alten. Dasselbe gilt für ein **neues Secret**, etwa nachdem es durchgesickert ist: Webhook löschen und neu anlegen.
 
 Webhooks gehören zu **einem Workspace** und melden nur Ereignisse dieses Workspace. Issues, Kommentare und geteilte Views der Projekte zählen alle, egal wer sie wo ändert: in der App, über die [REST-API](api.md) oder durch einen KI-Assistenten über [MCP](mcp.md).
 
 ### Was ein Webhook sehen darf
 
-Ein Webhook trägt nur, was die Person lesen darf, die ihn **angelegt** hat. Er meldet Ereignisse aus den Projekten, die sie sehen kann, und lässt den Rest weg: Ein Manager, der in einem privaten Projekt nicht Mitglied ist, bekommt daraus nichts. Eltern-Issue, Sub-Issues und Relationen eines Issues aus einem Projekt, das sie nicht sehen kann, fehlen ebenfalls in der Nachricht (`null` bzw. nicht in der Liste). Das wird bei jeder Zustellung geprüft und folgt so auch Rollenwechseln. Verlässt die Person den Workspace oder wird ihr Konto deaktiviert, liefert der Webhook nichts mehr.
+Ein Webhook meldet Ereignisse aus den **für ihn gewählten Projekten** und sonst nichts; eine geteilte View des ganzen Workspace zählt für jeden Webhook. Wählen darf man nur Projekte, die man selbst sieht: Ein Manager, der in einem privaten Projekt nicht Mitglied ist, kann dessen Ereignisse also nirgendwohin schicken. Eltern-Issue, Sub-Issues und Relationen eines Issues aus einem Projekt außerhalb der Auswahl fehlen in der Nachricht (`null` bzw. nicht in der Liste).
 
-Die Liste zeigt unter jedem Webhook, wer ihn angelegt hat und ob er **alle Projekte** erreicht. Ein gelber Hinweis nennt, für wie viele Projekte er nichts meldet; ein roter sagt, dass die Person nicht mehr da ist. Soll ein Webhook alles erfassen, legt ihn ein Owner oder Admin an.
+Ein Webhook gehört dem Workspace, nicht der Person, die ihn eingerichtet hat: Er läuft weiter, wenn sie geht. Gewählte Projekte, die du nicht siehst, erscheinen nur als Zahl („+1 Projekt, das du nicht siehst“); änderst du die Auswahl, bleiben sie gewählt.
 
-Hält ein Webhook zum ersten Mal ein Ereignis zurück, vermerkt das [Audit-Log](../administration/audit.md) das einmal („Webhook auf die Projekte des Erstellers beschränkt“). Nach einem Update listet zudem das Log des Servers beim Start die betroffenen Webhooks auf (`barynt logs`); bei einer Installation aus dem Quellcode zeigt `bun run webhooks:audit` sie an.
+Nach einem Update bekommt jeder bestehende Webhook die Projekte, die sein Ersteller in diesem Moment sieht, oder **Alle Projekte**, wenn das alle sind. Ein Webhook, dessen Ersteller schon weg ist, bekommt keine und wird ausgeschaltet. Jeder, der dabei etwas verliert, steht einmal im [Audit-Log](../administration/audit.md) („Webhook auf die Projekte des Erstellers beschränkt“ oder „Webhook ausgeschaltet: der Ersteller ist nicht mehr da“), und das Log des Servers listet sie beim Start auf (`barynt logs`); bei einer Installation aus dem Quellcode macht `bun run webhooks:audit` dasselbe. Bis der Server einmal gestartet ist, zeigt so ein Webhook „Wird beim nächsten Serverstart auf eine Projektauswahl umgestellt“.
 
 ## Ereignisse
 
@@ -162,7 +163,7 @@ app.listen(3000);
 | Was du siehst | Wahrscheinliche Ursache |
 | --- | --- |
 | „Noch kein Zustellversuch“ | Es ist noch nichts passiert, worauf der Webhook hört, er ist ausgeschaltet, oder er gehört zu einem anderen Workspace. |
-| Ereignisse aus einem Projekt kommen nie an | Die Person, die den Webhook angelegt hat, sieht dieses Projekt nicht, siehe [Was ein Webhook sehen darf](#was-ein-webhook-sehen-darf). |
+| Ereignisse aus einem Projekt kommen nie an | Das Projekt ist nicht in der Auswahl des Webhooks: Klicke auf die Projekte in seiner Karte und füge es hinzu, siehe [Was ein Webhook sehen darf](#was-ein-webhook-sehen-darf). |
 | Ein Fehler wie `fetch failed` oder `The operation was aborted` | Der Empfänger war nicht erreichbar oder brauchte länger als zehn Sekunden. Prüfe Adresse, Firewall und TLS-Zertifikate. |
 | Ein Status `4xx`/`5xx` | Der Empfänger wurde erreicht, hat die Nachricht aber abgelehnt. Schau in sein Protokoll: Meist ist es die Signaturprüfung, weil der Body vor dem Prüfen verändert wurde. |
 | Signaturen passen nie | Der Body wurde geparst und neu serialisiert, bevor geprüft wurde, das falsche Secret wurde benutzt, oder der Timestamp fehlt im signierten Text. |

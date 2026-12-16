@@ -139,6 +139,11 @@ export const AUDIT_ACTION_META = {
     message: "webhookRestricted",
     loud: true,
   },
+  "webhook.disabled": {
+    icon: "lucide:webhook",
+    message: "webhookDisabled",
+    loud: true,
+  },
   "project.created": { icon: "lucide:folder-plus", message: "projectCreated" },
   "project.visibility.changed": {
     icon: "lucide:eye",

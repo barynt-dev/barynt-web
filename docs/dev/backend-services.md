@@ -156,9 +156,9 @@ seed, scripts) the work runs right away, and awaiting `notify()` waits for it.
 
 `fireWebhookEvent(workspaceId, event, { projectId, payload })` (`lib/webhooks/deliver.ts`) is
 called without `await` after the change succeeded. It finds the enabled webhooks of the
-workspace that subscribed to the event, keeps those whose **creator** may read the event's
-project (`lib/webhooks/reach.ts`: `canEnterWorkspace` + `accessibleProjectIds`, checked at
-every delivery; `projectId: null` for a workspace-wide event needs entry only) and sends each a
+workspace that subscribed to the event, keeps those whose **project selection** has the event's
+project (`lib/webhooks/scope.ts`: `allProjects` or the `WebhookProject` rows; `projectId: null`
+for a workspace-wide event always passes) and sends each a
 signed `POST`:
 `{ event, timestamp, data }`, header `X-Barynt-Signature` = hex HMAC-SHA256 over
 `<timestamp>.<body>` with the webhook's secret, and `X-Barynt-Timestamp`.
@@ -169,12 +169,19 @@ which the app does not have, so the outcome (status or error) is stored on the w
 
 `payload` is `{ data }`, or `{ build(canView) }` when the shape points into other projects: an
 issue (`issueWebhook()` in `features/api-v1/webhooks.ts`) is built per webhook with
-`getIssueUnchecked(id, canView)`, so a parent, sub-issue or relation the creator can't see stays
-out. A webhook that holds back an event gets one `webhook.restricted` audit entry
-(`noteRestricted`). `auditWebhookReach()` lists the webhooks that reach less than the whole
-workspace: `instrumentation.ts` runs it at every start (audit entries plus a warning in the
-server log), `bun run webhooks:audit` prints it from source (`--record` writes the entries).
-The settings list shows each webhook's creator and reach (`reachOf`). Events:
+`getIssueUnchecked(id, canView)`, so a parent, sub-issue or relation outside the selection stays
+out.
+
+The selection belongs to the workspace, not to a person (BARY-265): `createWebhook` and
+`setWebhookProjects` accept only projects the author can see (`projectChoice` + `resolvePick`),
+and "all projects" only from someone who sees every one; picked projects the author can't see
+are kept on an edit. Rows from before have `legacyScope` and still deliver with their creator's
+rights (`creatorView`, BARY-249) until `migrateLegacyScopes()` moves them: the creator's
+projects today, `allProjects` if that's every one, none and turned off if the creator is gone,
+with a `webhook.restricted` / `webhook.disabled` audit entry for each that lost something.
+`instrumentation.ts` runs it at every start (plus a warning in the server log), and
+`bun run webhooks:audit` runs it from source and lists the webhooks without "all projects".
+Events:
 `lib/webhooks/events.ts`. Payload shapes and how to add an event: [API and MCP
 internals](api-and-mcp.md#adding-a-webhook-event). For receivers, see the user guide's
 [Webhooks](../guide/en/integrations/webhooks.md).

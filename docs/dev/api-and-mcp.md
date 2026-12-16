@@ -131,9 +131,9 @@ migration. Then use it in the routes and tools, and describe it in the user guid
 3. Use the public shape for `data` (`ApiIssue`, the comment shape, a view's stored shape) so
    receivers see what the REST API shows. A deleted object cannot be re-read, so send a small
    snapshot instead (id, reference, title). Always pass the event's `projectId` (`null` only for
-   something workspace-wide): a webhook only gets events from projects its creator can read. A
+   something workspace-wide): a webhook only gets events from its picked projects. A
    shape that names objects in other projects is built per webhook (`payload: { build }`, see
-   `issueWebhook()`), so the creator's visibility applies to those too.
+   `issueWebhook()`), so the selection applies to those too.
 4. Add the event to the new-webhook dialog (labels in `messages/*`, list in
    `features/webhooks/components`) and an example payload to `API_DOC_WEBHOOK_EVENTS` in
    `apiDocsData.ts`; run `bun run docs:api`.

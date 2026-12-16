@@ -47,8 +47,12 @@ export const AUDIT_ACTIONS = {
   "mail.template.reset": "Mail template reset to default",
   "system.settings.updated": "System settings changed",
   // A webhook delivers less than before (BARY-249): its creator can't see
-  // every project, or no longer the workspace. Once per webhook.
+  // every project, so it keeps only theirs when it moves to a project
+  // selection (BARY-265). Once per webhook.
   "webhook.restricted": "Webhook limited to its creator's projects",
+  // A webhook from before BARY-265 whose creator had left: no projects to
+  // carry over, so it was turned off.
+  "webhook.disabled": "Webhook turned off: its creator is gone",
 
   // ── Everyday events in project and workspace ───────────────────────────────
   //
