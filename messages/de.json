@@ -301,7 +301,10 @@
     "sendInviteLink": "Einladungslink senden",
     "backToResults": "Zurück",
     "inviteLinkLoading": "Lädt …",
-    "inviteLinkUnavailable": "Einladungslinks kannst du hier nicht verwalten."
+    "inviteLinkUnavailable": "Einladungslinks kannst du hier nicht verwalten.",
+    "resultAdded": "Hinzugefügt",
+    "resultInvited": "Eingeladen",
+    "resultFailed": "Nicht eingeladen"
   },
   "projectMembers": {
     "subtitle": "{count, plural, one {# Person hat} other {# Personen haben}} Zugriff auf „{project}“. Rollen und Zugriff verwaltest du hier.",
@@ -347,12 +350,14 @@
   "inviteLink": {
     "title": "Einladungslink",
     "desc": "Jeder mit diesem Link tritt mit der gewählten Rolle bei — ohne einzelne E-Mail.",
-    "activeMeta": "Rolle: {role} · läuft ab: {expiry}",
     "never": "Nie",
     "expires": "Gültig bis",
     "expiresInDays": "{count, plural, one {# Tag} other {# Tage}}",
     "generate": "Link erzeugen",
-    "revoke": "Widerrufen"
+    "revoke": "Widerrufen",
+    "activeTitle": "Aktiver Link",
+    "expiresOn": "Gültig bis {date}",
+    "neverExpires": "Läuft nie ab"
   },
   "projectSettings": {
     "saved": "Gespeichert",

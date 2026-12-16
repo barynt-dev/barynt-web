@@ -274,6 +274,7 @@ export interface PendingInvitationsView {
 export interface ActiveInviteLink {
   token: string;
   url: string;
+  /** The role's key — the same value as `Role.id` in the role pickers. */
   roleId: string;
   roleName: string;
   expiresAt: Date | null;

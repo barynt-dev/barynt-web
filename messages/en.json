@@ -301,7 +301,10 @@
     "sendInviteLink": "Send invite link",
     "backToResults": "Back",
     "inviteLinkLoading": "Loading …",
-    "inviteLinkUnavailable": "You can't manage invite links here."
+    "inviteLinkUnavailable": "You can't manage invite links here.",
+    "resultAdded": "Added",
+    "resultInvited": "Invited",
+    "resultFailed": "Not invited"
   },
   "projectMembers": {
     "subtitle": "{count, plural, one {# person has} other {# people have}} access to “{project}”. You can manage roles and access here.",
@@ -347,12 +350,14 @@
   "inviteLink": {
     "title": "Invite link",
     "desc": "Anyone with this link joins with the chosen role — no individual email needed.",
-    "activeMeta": "Role: {role} · expires: {expiry}",
     "never": "Never",
     "expires": "Valid until",
     "expiresInDays": "{count, plural, one {# day} other {# days}}",
     "generate": "Generate link",
-    "revoke": "Revoke"
+    "revoke": "Revoke",
+    "activeTitle": "Active link",
+    "expiresOn": "Valid until {date}",
+    "neverExpires": "Never expires"
   },
   "projectSettings": {
     "saved": "Saved",

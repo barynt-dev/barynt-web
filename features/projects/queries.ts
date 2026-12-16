@@ -571,9 +571,8 @@ export const getProjectInviteLinkView = cache(
         orderBy: { createdAt: "desc" },
         select: {
           token: true,
-          roleId: true,
           expiresAt: true,
-          role: { select: { name: true } },
+          role: { select: { name: true, key: true } },
         },
       }),
     ]);
@@ -583,7 +582,7 @@ export const getProjectInviteLinkView = cache(
         ? {
             token: link.token,
             url: inviteLinkUrl(link.token),
-            roleId: link.roleId,
+            roleId: link.role.key,
             roleName: link.role.name,
             expiresAt: link.expiresAt,
           }

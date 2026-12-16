@@ -35,6 +35,9 @@ interface Props {
    *  which is where the settings page gets `activeLink` from; a dialog
    *  reloads its own data instead (`InviteLinkStep`). */
   onChanged?: () => void;
+  /** Inside a dialog that already says "Invite link" in its header: no
+   *  frame and no heading of its own (`InviteLinkStep`). */
+  embedded?: boolean;
 }
 
 /**
@@ -50,6 +53,7 @@ export function InviteLinkPanel({
   canManage,
   create,
   onChanged,
+  embedded = false,
 }: Props) {
   const t = useTranslations();
   const router = useRouter();
@@ -102,12 +106,20 @@ export function InviteLinkPanel({
 
   if (!canManage || assignableRoles.length === 0) return null;
 
+  const activeRole = activeLink
+    ? assignableRoles.find((r) => r.id === activeLink.roleId)
+    : undefined;
+
   return (
-    <section className={styles.panel}>
-      <div className={styles.head}>
-        <h2 className={styles.title}>{t("inviteLink.title")}</h2>
+    <section className={embedded ? styles.embedded : styles.panel}>
+      {embedded ? (
         <p className={styles.desc}>{t("inviteLink.desc")}</p>
-      </div>
+      ) : (
+        <div className={styles.head}>
+          <h2 className={styles.title}>{t("inviteLink.title")}</h2>
+          <p className={styles.desc}>{t("inviteLink.desc")}</p>
+        </div>
+      )}
 
       {error && (
         <p className={styles.error} role="alert">
@@ -118,27 +130,37 @@ export function InviteLinkPanel({
 
       {activeLink ? (
         <div className={styles.active}>
+          <div className={styles.activeHead}>
+            <Icon icon="lucide:link" width={14} />
+            {t("inviteLink.activeTitle")}
+          </div>
           <CopyField
             value={activeLink.url}
             copyLabel={t("members.inviteLinkCopy")}
             copiedLabel={t("members.inviteLinkCopied")}
           />
-          <p className={styles.activeMeta}>
-            {t("inviteLink.activeMeta", {
-              role: activeLink.roleName,
-              expiry: activeLink.expiresAt
-                ? activeLink.expiresAt.toLocaleDateString()
-                : t("inviteLink.never"),
-            })}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={isPending}
-            onClick={revoke}
-          >
-            {t("inviteLink.revoke")}
-          </Button>
+          <div className={styles.activeFoot}>
+            <Label size="sm" filled color={roleColor(activeRole?.rank ?? 0)}>
+              {activeLink.roleName}
+            </Label>
+            <span className={styles.expiry}>
+              <Icon icon="lucide:calendar-clock" width={13} />
+              {activeLink.expiresAt
+                ? t("inviteLink.expiresOn", {
+                    date: activeLink.expiresAt.toLocaleDateString(),
+                  })
+                : t("inviteLink.neverExpires")}
+            </span>
+            <Button
+              variant="text"
+              size="sm"
+              className={styles.revoke}
+              disabled={isPending}
+              onClick={revoke}
+            >
+              {t("inviteLink.revoke")}
+            </Button>
+          </div>
         </div>
       ) : (
         <div className={styles.create}>
@@ -217,7 +239,8 @@ export function InviteLinkPanel({
           </div>
 
           <Button
-            variant="elevated"
+            variant={embedded ? "primary" : "elevated"}
+            className={styles.generate}
             icon={<Icon icon="lucide:link" width={14} />}
             disabled={!role || isPending}
             onClick={generate}

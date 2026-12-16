@@ -40,5 +40,7 @@ export function InviteLinkStep({ load, create }: Props) {
   if (view === null)
     return <p className={styles.note}>{t("members.inviteLinkUnavailable")}</p>;
 
-  return <InviteLinkPanel {...view} create={create} onChanged={reload} />;
+  return (
+    <InviteLinkPanel {...view} create={create} onChanged={reload} embedded />
+  );
 }
