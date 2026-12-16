@@ -5,24 +5,27 @@ mock.module("@/lib/db", () => ({
   db: { label: { findMany: mockLabelFindMany } },
 }));
 
-import { labelsOfWorkspace } from "@/lib/labels";
+import { labelsForProject } from "@/lib/labels";
 
-describe("labelsOfWorkspace()", () => {
+const WHERE = { workspaceId: "ws-1", projectId: "p-1" };
+
+describe("labelsForProject()", () => {
   beforeEach(() => mockLabelFindMany.mockReset());
 
-  it("drops labels of another workspace and duplicates", async () => {
+  it("keeps workspace-wide and own-project labels only, without duplicates", async () => {
     mockLabelFindMany.mockResolvedValue([{ id: "l-1" }]);
-    expect(
-      await labelsOfWorkspace(["l-1", "l-foreign", "l-1"], "ws-1"),
-    ).toEqual(["l-1"]);
+    expect(await labelsForProject(["l-1", "l-private", "l-1"], WHERE)).toEqual([
+      "l-1",
+    ]);
     expect(mockLabelFindMany.mock.calls[0][0].where).toEqual({
-      id: { in: ["l-1", "l-foreign"] },
+      id: { in: ["l-1", "l-private"] },
       workspaceId: "ws-1",
+      OR: [{ projectId: null }, { projectId: "p-1" }],
     });
   });
 
   it("asks nothing for an empty list", async () => {
-    expect(await labelsOfWorkspace([], "ws-1")).toEqual([]);
+    expect(await labelsForProject([], WHERE)).toEqual([]);
     expect(mockLabelFindMany).not.toHaveBeenCalled();
   });
 });

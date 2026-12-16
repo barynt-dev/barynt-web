@@ -134,6 +134,11 @@ beforeEach(() => {
     m.mockReset();
   issueFindMany.mockImplementation(sameWorkspaceOnly(() => []));
   fieldValueFindMany.mockResolvedValue([]);
+  // Every label fits the project unless a test says otherwise.
+  labelFindMany.mockImplementation(
+    async (args: { where: { id: { in: string[] } } }) =>
+      args.where.id.in.map((id) => ({ id })),
+  );
   transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
   relationFindMany.mockResolvedValue([]);
   // The context first; the webhook's fresh read finds nothing to send.

@@ -56,7 +56,7 @@ const SEGMENTS: string[][] = [
   ],
   // `lib/labels` with its own `@/lib/db` mock: in segment 0 the issue
   // actions load it first, bound to another file's mock.
-  ["tests/unit/labels/labelsOfWorkspace.test.ts"],
+  ["tests/unit/labels/labelsForProject.test.ts"],
   ["tests/unit/permissions/resolver.test.ts"],
   // Saved views (BARY-163): `actions.test.ts` mocks `@/lib/permissions` and
   // `@/lib/audit` entirely — kept out of segment 0, where files test or rely

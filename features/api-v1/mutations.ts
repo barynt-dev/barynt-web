@@ -40,7 +40,7 @@ import type { RelationChangeMeta } from "@/lib/audit/actions";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { recordStatusEvent } from "@/lib/issue-status-events";
-import { labelsOfWorkspace } from "@/lib/labels";
+import { labelsForProject } from "@/lib/labels";
 import { notify } from "@/lib/notify";
 import { can } from "@/lib/permissions";
 import { enrollMember, enrollWorkspaceMembers } from "@/lib/project-membership";
@@ -354,7 +354,10 @@ export async function createIssueForUser(
       ...((await isClosedStatus(status)) ? { closedAt: new Date() } : {}),
       priority: input.priority ?? 0,
       assigneeId: input.assignee ?? null,
-      labels: await labelsOfWorkspace(input.labels ?? [], workspaceId),
+      labels: await labelsForProject(input.labels ?? [], {
+        workspaceId,
+        projectId,
+      }),
       type: input.type ?? "feature",
       reporterId: userId,
       source,
@@ -544,10 +547,13 @@ export async function updateIssueForUser(
     fieldValues = translated.values;
   }
 
-  // Only labels of this workspace (`labelsOfWorkspace`).
+  // Only labels this issue may carry (`labelsForProject`).
   const labels =
     patch.labels !== undefined
-      ? await labelsOfWorkspace(patch.labels, issue.project.workspaceId)
+      ? await labelsForProject(patch.labels, {
+          workspaceId: issue.project.workspaceId,
+          projectId: issue.projectId,
+        })
       : undefined;
 
   await db.issue.update({

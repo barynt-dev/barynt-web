@@ -40,7 +40,7 @@ import {
   newIssueShareToken,
 } from "@/lib/issue-share";
 import { recordStatusEvent } from "@/lib/issue-status-events";
-import { labelsOfWorkspace } from "@/lib/labels";
+import { labelsForProject } from "@/lib/labels";
 import { sendIssueShareLinkEmail } from "@/lib/mail";
 import { notify } from "@/lib/notify";
 import {
@@ -368,7 +368,10 @@ export async function updateIssue(id: string, patch: IssuePatch) {
   if (patch.labels !== undefined)
     patch = {
       ...patch,
-      labels: await labelsOfWorkspace(patch.labels, issue.project.workspaceId),
+      labels: await labelsForProject(patch.labels, {
+        workspaceId: issue.project.workspaceId,
+        projectId: issue.projectId,
+      }),
     };
 
   // Custom field values go first: a value that doesn't fit throws before
@@ -864,7 +867,10 @@ export async function createIssue(data: {
       ...((await isClosedStatus(data.status)) ? { closedAt: new Date() } : {}),
       priority: data.priority,
       assigneeId: data.assignee,
-      labels: await labelsOfWorkspace(data.labels, workspaceId),
+      labels: await labelsForProject(data.labels, {
+        workspaceId,
+        projectId: data.projectId,
+      }),
       type: data.type,
       projectId: data.projectId,
       reporterId: userId,
@@ -1281,7 +1287,10 @@ async function createCopy(
       closedAt: source.closedAt ? new Date() : null,
       priority: source.priority,
       type: source.type,
-      labels: source.labels,
+      labels: await labelsForProject(source.labels, {
+        workspaceId,
+        projectId: source.projectId,
+      }),
       assigneeId,
       reporterId: actorId,
       projectId: source.projectId,
