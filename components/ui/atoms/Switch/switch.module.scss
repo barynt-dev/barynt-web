@@ -74,10 +74,13 @@
   border-radius: 50%;
   background: var(--outline);
   translate: 0 -50%;
+  /* The knob springs across — a slight overshoot at the end — while the
+     colour and halo follow a touch slower, so the "on" settles in. */
   transition:
-    translate 0.18s cubic-bezier(0.3, 0.7, 0.4, 1),
-    background 0.18s ease,
-    box-shadow 0.18s ease;
+    translate 0.34s cubic-bezier(0.34, 1.45, 0.64, 1),
+    width 0.16s ease,
+    background 0.22s ease,
+    box-shadow 0.3s ease;
 }
 
 .input:checked + .track {
@@ -89,6 +92,23 @@
   background: var(--switch-accent);
   box-shadow: 0 0 0 0.1875rem
     color-mix(in srgb, var(--switch-accent) 14%, transparent);
+}
+
+/* Pressed, the knob stretches towards where it's going (like a finger
+   pushing it) and keeps its outer edge, then springs over on release. */
+.root:active .input:not(:disabled) + .track .knob {
+  width: 1.125rem;
+}
+
+.root:active .input:checked:not(:disabled) + .track .knob {
+  translate: 0.625rem -50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .knob {
+    transition-duration: 0.01s;
+  }
 }
 
 /* The focus ring sits on the visible part, not on the invisible field on
