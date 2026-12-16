@@ -240,6 +240,21 @@ describe("setWebhookProjects()", () => {
     });
   });
 
+  it('keeps hidden projects when narrowing "all projects"', async () => {
+    mockAccessible.mockResolvedValue(new Set(["p-1"]));
+    mockWebhookFindUnique.mockResolvedValue({
+      workspaceId: WORKSPACE_ID,
+      allProjects: true,
+    });
+
+    await setWebhookProjects("wh-1", ["p-1"]);
+
+    expect(mockLinkCreate.mock.calls[0][0].data).toEqual([
+      { webhookId: "wh-1", projectId: "p-1" },
+      { webhookId: "wh-1", projectId: "p-2" },
+    ]);
+  });
+
   it("keeps picked projects the author can't see", async () => {
     mockAccessible.mockResolvedValue(new Set(["p-1"]));
     // Read inside the locked transaction, not before it.
