@@ -96,6 +96,8 @@ export async function involvedBeforeDelete(
     if (wanted === 0) return undefined;
     return [...(await involvedPeople({ issueId }))];
   } catch {
-    return undefined;
+    // Fail closed: nobody counts as involved, rather than falling back to
+    // people who may have muted the issue.
+    return [];
   }
 }

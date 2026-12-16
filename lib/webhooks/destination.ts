@@ -71,6 +71,9 @@ export function postToPublicAddress(
         method: "POST",
         headers: { ...headers, "content-length": Buffer.byteLength(body) },
         lookup: publicLookup as never,
+        // No shared agent: with NODE_USE_ENV_PROXY a global proxy agent
+        // would resolve the host itself and skip `publicLookup`.
+        agent: false,
         signal: AbortSignal.timeout(timeoutMs),
       },
       (res) => {

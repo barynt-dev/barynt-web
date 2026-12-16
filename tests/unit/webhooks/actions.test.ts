@@ -452,6 +452,36 @@ describe("createPersonalWebhook()", () => {
     expect(mockWebhookCreate).not.toHaveBeenCalled();
   });
 
+  it("takes a lock before counting, so the limit holds under races", async () => {
+    const calls: string[] = [];
+    mockDb.$executeRaw = async () => {
+      calls.push("lock");
+      return 1;
+    };
+    mockWebhookCount.mockImplementation(async () => {
+      calls.push("count");
+      return 0;
+    });
+    await createPersonalWebhook(WORKSPACE_ID, {
+      url: "https://example.com",
+      events: ["issue.updated"],
+      onlyMine: false,
+    });
+    mockDb.$executeRaw = async () => 1;
+    expect(calls).toEqual(["lock", "count"]);
+  });
+
+  it('refuses an "only mine" that isn\'t a boolean', async () => {
+    expect(
+      await createPersonalWebhook(WORKSPACE_ID, {
+        url: "https://example.com",
+        events: ["issue.updated"],
+        onlyMine: "no" as unknown as boolean,
+      }),
+    ).toHaveProperty("error");
+    expect(mockWebhookCreate).not.toHaveBeenCalled();
+  });
+
   it("refuses without webhook.personal", async () => {
     mockRequirePermission.mockRejectedValue(new Error("denied"));
     await expect(
@@ -496,6 +526,14 @@ describe("the owner's row actions", () => {
     mockRequirePermission.mockRejectedValue(new Error("denied"));
     await expect(setPersonalWebhookOnlyMine("wh-p", false)).rejects.toThrow();
     expect(mockWebhookUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuse a filter that isn't a boolean before anything else", async () => {
+    await expect(
+      setPersonalWebhookOnlyMine("wh-p", "false" as unknown as boolean),
+    ).rejects.toThrow();
+    expect(mockWebhookFindUnique).not.toHaveBeenCalled();
+    expect(mockWebhookUpdate).not.toHaveBeenCalled();
   });
 
   it("refuse someone else's webhook", async () => {

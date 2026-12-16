@@ -40,6 +40,7 @@ export async function createPersonalWebhook(
 
   const parsed = parseWebhookInput(input);
   if ("error" in parsed) return parsed;
+  if (typeof input.onlyMine !== "boolean") return { error: "Invalid filter." };
 
   // What's clearly private is refused right away; a host name that resolves
   // to a private address is caught at delivery (`lib/webhooks/destination`).
@@ -48,28 +49,33 @@ export async function createPersonalWebhook(
       error: "Personal webhooks can only send to public addresses.",
     };
 
-  const count = await db.webhook.count({
-    where: { workspaceId, ownerId: userId },
+  // Same kind of secret as a workspace webhook (`createWebhook`).
+  const secret = randomBytes(32).toString("base64url");
+  const webhook = await db.$transaction(async (tx) => {
+    // One creation at a time per person and workspace, so two at once
+    // can't both pass the count and go past the limit.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`personal-webhook:${workspaceId}:${userId}`}))`;
+    const count = await tx.webhook.count({
+      where: { workspaceId, ownerId: userId },
+    });
+    if (count >= MAX_PER_OWNER) return null;
+    return tx.webhook.create({
+      data: {
+        workspaceId,
+        url: parsed.url,
+        secret,
+        events: parsed.events,
+        createdById: userId,
+        ownerId: userId,
+        onlyMine: input.onlyMine,
+      },
+      select: { id: true, owner: { select: ownerName } },
+    });
   });
-  if (count >= MAX_PER_OWNER)
+  if (!webhook)
     return {
       error: `You can have at most ${MAX_PER_OWNER} personal webhooks here.`,
     };
-
-  // Same kind of secret as a workspace webhook (`createWebhook`).
-  const secret = randomBytes(32).toString("base64url");
-  const webhook = await db.webhook.create({
-    data: {
-      workspaceId,
-      url: parsed.url,
-      secret,
-      events: parsed.events,
-      createdById: userId,
-      ownerId: userId,
-      onlyMine: input.onlyMine,
-    },
-    select: { id: true, owner: { select: ownerName } },
-  });
 
   await recordAudit({
     action: "webhook.personal.created",
@@ -108,6 +114,8 @@ export async function setPersonalWebhookOnlyMine(
   id: string,
   onlyMine: boolean,
 ): Promise<void> {
+  // A Server Function's arguments come straight off the wire.
+  if (typeof onlyMine !== "boolean") throw new Error("Invalid filter.");
   const hook = await ownHook(id);
   if (!onlyMine)
     await requirePermission("webhook.personal", {

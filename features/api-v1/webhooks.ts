@@ -1,5 +1,6 @@
 import "server-only";
 import { getIssueUnchecked } from "@/features/api-v1/queries";
+import { db } from "@/lib/db";
 import type { WebhookEventInput } from "@/lib/webhooks/deliver";
 
 /**
@@ -22,6 +23,33 @@ export function issueWebhook(
         const issue = await getIssueUnchecked(issueId, canView);
         if (!issue || !(await canView(issue.project.id))) return null;
         return issue;
+      },
+    },
+    issue: { issueId },
+  };
+}
+
+/**
+ * A `comment.created` event: the comment as fetched, but only for a webhook
+ * that can see the project its issue is in *now* — the issue may have moved
+ * since the comment was written.
+ */
+export function commentWebhook(
+  issueId: string,
+  projectId: string,
+  comment: unknown,
+): WebhookEventInput {
+  let current: Promise<string | null> | undefined;
+  return {
+    projectId,
+    payload: {
+      build: async (canView) => {
+        current ??= db.issue
+          .findUnique({ where: { id: issueId }, select: { projectId: true } })
+          .then((row) => row?.projectId ?? null);
+        const now = await current;
+        if (!now || !(await canView(now))) return null;
+        return comment;
       },
     },
     issue: { issueId },
