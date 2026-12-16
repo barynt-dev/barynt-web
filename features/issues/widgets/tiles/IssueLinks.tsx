@@ -24,7 +24,8 @@ function sampleIssueLinks(
 
 /**
  * The layout's links: tiles, rows or chips, each with its site's icon (the
- * site's own `/favicon.ico`, with a globe where it has none) and, if asked,
+ * site's `/favicon.ico`, fetched by this server via `/api/favicon`, with a
+ * globe where it has none) and, if asked,
  * its address under the name. Only plain web addresses get here — the
  * schema drops anything else — and every one opens in a tab of its own.
  */

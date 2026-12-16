@@ -107,6 +107,22 @@ describe("only public addresses are fetched (SSRF)", () => {
   });
 });
 
+describe("LINK_PREVIEW=false (BARY-245)", () => {
+  it("makes no request at all and lets the widget try", async () => {
+    const request = spyOn(https, "request");
+    process.env.LINK_PREVIEW = "false";
+    try {
+      expect(await framePolicy("https://example.com/off", ORIGIN)).toBe(
+        "unknown",
+      );
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.LINK_PREVIEW;
+      request.mockRestore();
+    }
+  });
+});
+
 describe("an embed's address", () => {
   it("is https only", () => {
     expect(normalizeEmbedUrl("grafana.example.com/d/x")).toBe(

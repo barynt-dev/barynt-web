@@ -1,7 +1,12 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+import https from "node:https";
+import { fetchFavicon } from "@/lib/favicon";
+import { fetchLinkTitle } from "@/lib/link-title";
 import {
+  fetchPublic,
   isPlainHost,
   isPrivateAddress,
+  linkPreviewEnabled,
   publicLookup,
 } from "@/lib/public-fetch";
 
@@ -93,5 +98,38 @@ describe("titleOfHtml", () => {
     expect(titleOfHtml("<title>Docs – Guide – Intro</title>")).toBe("Docs");
     // A hyphen inside a word is no separator.
     expect(titleOfHtml("<title>E-Mail Setup</title>")).toBe("E-Mail Setup");
+  });
+});
+
+describe("LINK_PREVIEW=false (BARY-245)", () => {
+  it("is on unless set to the literal false", () => {
+    delete process.env.LINK_PREVIEW;
+    expect(linkPreviewEnabled()).toBe(true);
+    process.env.LINK_PREVIEW = "0";
+    expect(linkPreviewEnabled()).toBe(true);
+    process.env.LINK_PREVIEW = "false";
+    expect(linkPreviewEnabled()).toBe(false);
+    delete process.env.LINK_PREVIEW;
+  });
+
+  it("fetches neither icon nor title nor anything else", async () => {
+    const request = spyOn(https, "request");
+    process.env.LINK_PREVIEW = "false";
+    try {
+      expect(await fetchFavicon("example.com")).toBeNull();
+      expect(await fetchLinkTitle("https://example.com/")).toBeNull();
+      expect(
+        await fetchPublic(new URL("https://example.com/"), {
+          accept: "text/html",
+          maxBytes: 1024,
+          types: /^text\/html$/,
+          protocols: ["https:"],
+        }),
+      ).toBeNull();
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.LINK_PREVIEW;
+      request.mockRestore();
+    }
   });
 });
