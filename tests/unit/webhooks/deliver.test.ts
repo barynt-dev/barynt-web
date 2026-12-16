@@ -144,6 +144,8 @@ describe("deliverWebhookEvent()", () => {
   it("POSTs a signed payload and records the status on success", async () => {
     fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
       expect(url).toBe(HOOK.url);
+      // A redirect is reported, never followed to another address.
+      expect(init.redirect).toBe("manual");
       const body = init.body as string;
       const headers = init.headers as Record<string, string>;
       const timestamp = headers["x-barynt-timestamp"];

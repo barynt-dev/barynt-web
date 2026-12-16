@@ -2,17 +2,23 @@
 
 /* One webhook — the dashboard widget's look: no border, a large radius, a
    soft highlight. `--health` is the last delivery's HTTP colour; it tints
-   the icon, the status chip and, when something went wrong, the problem
-   strip under the card's body. */
+   the status chip and the unfolded problem. Every piece has a fixed place:
+   address and controls on top, events, then a footer with the creator on
+   the left and the last delivery in the bottom-right corner. */
 .card {
   --health: var(--on-surface-variant);
+  /* The chip's text: the health colour lifted towards white so small text
+     keeps 4.5:1 on its own tint. */
+  --health-fg: color-mix(in srgb, var(--health) 70%, white);
 
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
   border-radius: var(--radius-lg);
   background: var(--surface-container-low);
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 4%, transparent);
-  overflow: visible;
 
   &[data-health="2xx"] {
     --health: var(--green);
@@ -30,48 +36,11 @@
   &[data-health="error"] {
     --health: var(--red);
   }
-
-  /* Turned off: the card steps back, the switch stays clear. */
-  &[data-off] :is(.icon, .info) {
-    opacity: 0.55;
-  }
 }
 
-.main {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.875rem;
-  padding: 0.875rem 1rem;
+/* ---------- Address and controls ---------- */
 
-  @include bp.phone {
-    flex-wrap: wrap;
-  }
-}
-
-.icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--health) 16%, transparent);
-  color: var(--health);
-}
-
-.info {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 0;
-
-  @include bp.phone {
-    flex-basis: calc(100% - 3.125rem);
-  }
-}
-
-.urlLine {
+.head {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -83,9 +52,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 600;
   color: var(--on-surface);
+
+  /* Turned off: the address steps back; the switch and "Off" say why. */
+  .card[data-off] & {
+    color: var(--on-surface-variant);
+  }
+
+  /* A narrow card shows the whole address on up to two lines, so the
+     identifying end of a long path isn't cut off. */
+  @container (max-width: 26rem) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
 }
 
 .offTag {
@@ -97,7 +82,22 @@
   color: var(--on-surface-variant);
 }
 
-/* The events as tinted chips, like an issue's labels. */
+.controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  margin-right: -0.375rem;
+
+  @include bp.coarse {
+    gap: 0.5rem;
+  }
+}
+
+/* ---------- Events ---------- */
+
+/* Passive labels: a quiet tint, so they don't outweigh the address. */
 .events {
   display: flex;
   flex-wrap: wrap;
@@ -113,21 +113,57 @@
   height: 1.5rem;
   padding: 0 0.625rem;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--primary) 13%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--primary) 8%,
+    var(--surface-container-high)
+  );
   font-size: var(--text-xs);
   font-weight: 500;
-  color: color-mix(in srgb, var(--primary) 80%, var(--on-surface));
+  color: var(--on-surface);
   white-space: nowrap;
 }
 
-/* Quiet while it reaches everything; amber when its creator can't see some
-   projects, red when they're gone from the workspace (BARY-249). */
+/* ---------- Footer: creator left, last delivery bottom-right ---------- */
+
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+
+  /* Narrow: the creator on its own line, the delivery always right-aligned
+     under it — the same on every card. */
+  @container (max-width: 26rem) {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > :last-child {
+      justify-self: end;
+    }
+  }
+}
+
+/* The creator stays neutral; only a limited scope is tinted — amber when
+   they can't see some projects, red when they're gone (BARY-249). */
 .reach {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.375rem;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+
+  & > span + span::before {
+    content: "·";
+    color: var(--on-surface-variant);
+  }
+}
+
+.scope {
   display: inline-flex;
   align-items: center;
   gap: 0.3125rem;
-  font-size: var(--text-xs);
-  color: var(--on-surface-variant);
 
   &[data-reach="some"] {
     color: var(--amber);
@@ -142,44 +178,13 @@
   }
 }
 
-.side {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-  gap: 1.25rem;
-
-  @include bp.phone {
-    flex-basis: 100%;
-    justify-content: space-between;
-    padding-left: 3.125rem;
-  }
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  height: 1.75rem;
-}
-
-/* ---------- The last delivery ---------- */
-
 .delivery {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.25rem;
-  min-width: 6.5rem;
-
-  @include bp.phone {
-    align-items: flex-start;
-  }
+  align-items: center;
+  gap: 0.625rem;
 }
 
 .never {
-  display: inline-flex;
-  align-items: center;
-  height: 1.75rem;
   font-size: var(--text-xs);
   color: var(--on-surface-variant);
 }
@@ -192,35 +197,70 @@
 .status {
   display: inline-flex;
   align-items: center;
-  height: 1.75rem;
-  padding: 0 0.75rem;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 1.5rem;
+  padding: 0 0.625rem;
   border: none;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--health) 16%, transparent);
-  color: var(--health);
+  color: var(--health-fg);
   font: inherit;
   font-size: var(--text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: help;
 
+  /* A failed delivery's chip opens the details: a button, not just help. */
+  &[aria-expanded] {
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, var(--health) 24%, transparent);
+    }
+  }
+
   &:focus-visible {
     outline: 2px solid var(--tertiary);
     outline-offset: 2px;
   }
+
+  /* The pill stays compact; the tap area grows around it. */
+  @include bp.coarse {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: max(100%, var(--touch-min));
+      height: var(--touch-min);
+      translate: -50% -50%;
+    }
+  }
+}
+
+.chevron {
+  flex: none;
+  transition: rotate 0.15s;
+
+  .status[aria-expanded="true"] & {
+    rotate: 180deg;
+  }
 }
 
 /* What the status means — on hover and on focus (a tap on a phone), so it
-   needs no JavaScript. Opens below, right-aligned with the chip. */
+   needs no JavaScript. Opens to the chip's left, where it covers nothing
+   but the creator line; on a narrow card, above it. */
 .explain {
   position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
+  top: 50%;
+  right: calc(100% + 0.5rem);
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  width: 18rem;
+  width: min(18rem, calc(100vw - 2rem));
   padding: 0.625rem 0.75rem;
   border-radius: var(--radius);
   background: var(--inverse-surface);
@@ -230,7 +270,7 @@
   box-shadow: var(--shadow-pop);
   opacity: 0;
   visibility: hidden;
-  translate: 0 -0.25rem;
+  translate: 0.25rem -50%;
   transition:
     opacity 0.12s,
     translate 0.12s,
@@ -242,50 +282,53 @@
     font-weight: 600;
   }
 
-  .statusWrap:is(:hover, :focus-within) & {
+  /* Unfolded, the panel below says it all already. */
+  .statusWrap:is(:hover, :focus-within)
+    .status:not([aria-expanded="true"])
+    + & {
     opacity: 1;
     visibility: visible;
-    translate: 0 0;
+    translate: 0 -50%;
     transition:
       opacity 0.12s 0.15s,
       translate 0.12s 0.15s,
       visibility 0s 0.15s;
   }
 
-  @include bp.phone {
-    right: auto;
-    left: 0;
+  @container (max-width: 26rem) {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 0.5rem);
+    translate: 0 0.25rem;
+
+    .statusWrap:is(:hover, :focus-within) & {
+      translate: 0 0;
+    }
   }
+}
+
+.explainHint {
+  font-style: normal;
+  opacity: 0.75;
 }
 
 .when {
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--on-surface-variant);
 }
 
-/* ---------- When it went wrong ---------- */
+/* ---------- Unfolded: what went wrong ---------- */
 
 .problem {
   display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  margin: 0 0.5rem 0.5rem;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0 -0.5rem -0.375rem;
   padding: 0.625rem 0.75rem;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--health) 10%, transparent);
-}
-
-.problemIcon {
-  flex: none;
-  margin-top: 0.0625rem;
-  color: var(--health);
-}
-
-.problemBody {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-width: 0;
+  background: color-mix(in srgb, var(--health) 9%, transparent);
 }
 
 .problemTitle {
@@ -302,7 +345,7 @@
 .problemCode {
   font-size: var(--text-xs);
   font-weight: 600;
-  color: var(--health);
+  color: var(--health-fg);
 }
 
 .problemText {

@@ -163,7 +163,7 @@ signed `POST`:
 `{ event, timestamp, data }`, header `X-Barynt-Signature` = hex HMAC-SHA256 over
 `<timestamp>.<body>` with the webhook's secret, and `X-Barynt-Timestamp`.
 
-It is **one attempt with a ten-second timeout, no retries**. A retry needs a durable queue,
+It is **one attempt with a ten-second timeout, no retries**, and a redirect is recorded (`3xx`), never followed (`redirect: "manual"`). A retry needs a durable queue,
 which the app does not have, so the outcome (status or error) is stored on the webhook row
 (`lastDeliveryAt`, `lastDeliveryStatus`, `lastDeliveryError`) for the settings page.
 

@@ -142,6 +142,9 @@ async function deliverOne(
         "x-barynt-timestamp": timestamp,
       },
       body: payload,
+      // A redirect is reported (3xx), not followed: the webhook only ever
+      // talks to the address it was set up with.
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     });
     await db.webhook.update({
