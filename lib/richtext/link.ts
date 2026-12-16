@@ -34,23 +34,28 @@ export function hostOf(href: string): string {
 /**
  * The URL of the website's icon — or `null`.
  *
- * Deliberately the site's own `/favicon.ico` and not a service like
- * Google's: such a service would otherwise get to see every linked URL.
- * The price is a lower hit rate — whoever declares their icon only via a
- * `<link rel>` in the page head has none at this path. That's why there's a
- * fallback glyph underneath, see `richText.module.scss`.
+ * Always this app's own `/api/favicon` (BARY-245): the server fetches the
+ * site's `/favicon.ico` (`lib/favicon.ts`), so the browser never contacts
+ * the linked site — otherwise every site linked in an issue would learn the
+ * address of everyone who opens it. Not a service like Google's either: it
+ * would get to see every linked URL. The price is a lower hit rate — whoever
+ * declares their icon only via a `<link rel>` in the page head has none at
+ * this path, an address with its own port has none at all (the server only
+ * fetches default ports), and without a session (a shared page) or with
+ * `LINK_PREVIEW=false` there is none either. That's why there's a fallback
+ * glyph underneath, see `richText.module.scss`.
  */
 export function faviconOf(href: string): string | null {
   const url = parse(href);
-  if (!url || !WEB.has(url.protocol)) return null;
-  return `${url.origin}/favicon.ico`;
+  if (!url || !WEB.has(url.protocol) || url.port !== "") return null;
+  return `/api/favicon?host=${encodeURIComponent(url.hostname)}`;
 }
 
 /**
  * The `style` attribute for the icon — or `undefined` if there is none.
  *
- * The URL comes from `URL.origin` and is therefore normalized; quotes and
- * parentheses can't occur in it. It's still encoded as a precaution: the
+ * The host comes from `URL.hostname` and is therefore normalized and
+ * percent-encoded; quotes and parentheses can't occur in it. It's still encoded as a precaution: the
  * document lives in the database, and whatever comes from there is never
  * written unchecked into an attribute.
  */

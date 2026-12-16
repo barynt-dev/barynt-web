@@ -24,7 +24,7 @@ Das ist Absicht. Wer den Server am Laufen hält, soll nicht automatisch die vert
 
 Die erste Seite zeigt den Zustand der Plattform: die Summen von **Aufgaben, Kommentaren, Workspaces, Projekten und Benutzern** und, für einen wählbaren Zeitraum, Diagramme zur **Arbeit über die Zeit** (gezählt, nie gelesen), zum **Wachstum der Plattform**, zu **Anmeldungen** mit hervorgehobenen Fehlversuchen und zu den **größten Workspaces**. Ein Block **Braucht Aufmerksamkeit** weist auf deaktivierte Konten, verwaiste Projekte (ohne Owner oder ohne Mitglieder) und die Zahl der Notfallzugriffe der letzten 30 Tage hin.
 
-Gibt es eine neuere Barynt-Version, sagt es eine Karte über deinem Namen und verlinkt auf die Release Notes. Das ist das Einzige, was Barynt von sich aus nachschlägt, und `UPDATE_CHECK=false` schaltet es ab, siehe [Konfiguration](../getting-started/config.md).
+Gibt es eine neuere Barynt-Version, sagt es eine Karte über deinem Namen und verlinkt auf die Release Notes. Das ist das Einzige, was Barynt von sich aus nachschlägt, und `UPDATE_CHECK=false` schaltet es ab, siehe [Konfiguration](../getting-started/config.md) und [Ausgehende Verbindungen](connections.md).
 
 ## Benutzer
 

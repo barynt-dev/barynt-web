@@ -171,7 +171,9 @@ README is in German.** The chart is versioned with the app by the release workfl
 - **Single instance for now.** Besides the realtime store ([Backend services](backend-services.md#realtime-updates)),
   nothing else assumes one process. Run one replica of `app` unless you have moved that store.
 - **Outgoing calls.** The app calls out only to the SMTP server, S3, OAuth/OIDC providers, the webhooks you configured,
-  and GitHub for the update check (`UPDATE_CHECK=false` disables the last; `BARYNT_CHANNEL=beta` includes betas).
+  the sites behind links people add (icon, title, frame check; `LINK_PREVIEW=false` disables them) and GitHub for the
+  update check (`UPDATE_CHECK=false` disables it; `BARYNT_CHANNEL=beta` includes betas). The full list, for
+  administrators: [Outgoing connections](../guide/en/administration/connections.md).
 - **Secrets** are environment variables (`AUTH_SECRET`, `AUTH_*_SECRET`, `S3_SECRET_ACCESS_KEY`, `SMTP_PASS`, database
   URLs). API keys and OAuth tokens are stored as hashes; webhook secrets in clear, by design.
 - **Backups** are the database and the S3 buckets. The installer and the chart offer ways to do both.

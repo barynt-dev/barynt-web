@@ -165,6 +165,17 @@ function get(
   });
 }
 
+/**
+ * Whether this server may fetch pages on a person's behalf at all: a link's
+ * icon and title, an embed's frame headers (BARY-245). `LINK_PREVIEW=false`
+ * turns every such request off — links then show their site's name and the
+ * link symbol, an embed is tried without the check. Read per call, so tests
+ * and a changed environment need no restart of the module.
+ */
+export function linkPreviewEnabled(): boolean {
+  return process.env.LINK_PREVIEW !== "false";
+}
+
 export interface PublicResponse {
   body: Uint8Array;
   contentType: string;
@@ -174,7 +185,8 @@ export interface PublicResponse {
  * GET `start` and return the body, or `null` for anything that is not an
  * acceptable answer. Redirects are followed by hand (up to 3), so every hop
  * is checked like the first request. At most `maxBytes` are read; a longer
- * body is cut when `truncate` is set and refused otherwise.
+ * body is cut when `truncate` is set and refused otherwise. Always `null`
+ * when `LINK_PREVIEW=false` (`linkPreviewEnabled`).
  */
 export async function fetchPublic(
   start: URL,
@@ -187,6 +199,7 @@ export async function fetchPublic(
     truncate?: boolean;
   },
 ): Promise<PublicResponse | null> {
+  if (!linkPreviewEnabled()) return null;
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   try {
     let url = start;

@@ -1,7 +1,11 @@
 import "server-only";
 import https from "node:https";
 import { isIP } from "node:net";
-import { isPrivateAddress, publicLookup } from "@/lib/public-fetch";
+import {
+  isPrivateAddress,
+  linkPreviewEnabled,
+  publicLookup,
+} from "@/lib/public-fetch";
 
 /**
  * Whether a page lets itself be shown in an iframe on this app (BARY-183).
@@ -118,6 +122,8 @@ export async function framePolicy(
   url: string,
   origin: string,
 ): Promise<FramePolicy> {
+  // `LINK_PREVIEW=false`: no request leaves the server, the widget tries.
+  if (!linkPreviewEnabled()) return "unknown";
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < TTL) return hit.policy;
 

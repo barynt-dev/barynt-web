@@ -32,6 +32,7 @@ barynt config SMTP_HOST=smtp.example.com UPDATE_CHECK=false
 | `DOMAIN` | The domain the bundled web server (Caddy) gets a certificate for. |
 | `POSTGRES_PASSWORD` | The password of the bundled database. Set once at the first start, it cannot be changed afterwards. |
 | `UPDATE_CHECK` | `false` stops Barynt from asking GitHub whether a newer version exists. It is the only call Barynt makes on its own. |
+| `LINK_PREVIEW` | `false` stops Barynt's server from fetching the icon and title of sites people link to. Every outgoing connection is listed in [Outgoing connections](../administration/connections.md). |
 
 ## Sign-in
 

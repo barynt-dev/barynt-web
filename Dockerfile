@@ -83,7 +83,10 @@ COPY . .
 # modules that read these at import time (Auth.js, the Prisma datasource
 # url), but no page in this app is statically generated against the
 # database — actual values are injected at container start.
+# NEXT_TELEMETRY_DISABLED: Next.js' own usage statistics stay off, in the
+# build and in the image (BARY-245, "no telemetry").
 ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
     DATABASE_URL="postgresql://build:build@localhost:5432/build" \
     AUTH_SECRET="build-time-placeholder-unused-at-runtime"
 
@@ -151,6 +154,7 @@ WORKDIR /app
 # depending on it (e.g. Caddy's `depends_on: condition: service_healthy`)
 # until caught here. Must be set explicitly.
 ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000
 
