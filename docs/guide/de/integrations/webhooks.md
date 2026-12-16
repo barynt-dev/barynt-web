@@ -28,7 +28,9 @@ Für manches braucht es einen Entwickler oder ein Werkzeug wie Zapier, Make oder
 2. **Ereignisse:** Wähle, worüber du Bescheid wissen willst. Mindestens eines.
 3. Klicke auf **Webhook erstellen**. Barynt zeigt das **Secret** einmal an: Kopiere es jetzt. Der Empfänger braucht es, um zu prüfen, dass eine Nachricht wirklich von deinem Barynt kommt.
 
-Die Liste zeigt jeden Webhook mit den Ereignissen, auf die er hört, seiner **letzten Zustellung** (der HTTP-Status oder der Fehler) und einem Schalter, um ihn **ein- oder auszuschalten**. Ein Webhook, an den noch nie etwas zugestellt wurde, sagt das („Noch nie zugestellt“). **Löschen** stoppt ihn sofort.
+Die Liste zeigt jeden Webhook als Karte mit den Ereignissen, auf die er hört, seiner **letzten Zustellung** und einem Schalter, um ihn **ein- oder auszuschalten**. Ein Webhook, an den noch nie etwas zugestellt wurde, sagt das („Noch nie zugestellt“). **Löschen** stoppt ihn sofort.
+
+Die letzte Zustellung ist der HTTP-Status des Empfängers in den üblichen Farben: grün für Erfolg (`2xx`), blau für eine Weiterleitung (`3xx`), gelb, wenn der Empfänger die Nachricht abgelehnt hat (`4xx`), rot, wenn er gescheitert ist (`5xx`) oder gar keine Antwort kam („Fehlgeschlagen“). Fahr mit der Maus über den Status oder tippe ihn an, um zu lesen, was der Code bedeutet. Wurde eine Zustellung abgelehnt oder ist sie gescheitert, sagt die Karte direkt darunter, **was schiefging** und was zu prüfen ist; bei einem Verbindungsfehler zeigt sie auch den Fehler selbst, etwa `fetch failed (ECONNREFUSED)`.
 
 Adresse und Ereignisse eines Webhooks lassen sich nachträglich nicht ändern. Lege dafür einen neuen an und lösche den alten. Dasselbe gilt für ein **neues Secret**, etwa nachdem es durchgesickert ist: Webhook löschen und neu anlegen.
 

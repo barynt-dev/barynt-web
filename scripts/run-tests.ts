@@ -45,6 +45,7 @@ const SEGMENTS: string[][] = [
     "tests/unit/api-keys/cursor.test.ts",
     "tests/unit/api-keys/rateLimit.test.ts",
     "tests/unit/webhooks/actions.test.ts",
+    "tests/unit/webhooks/delivery.test.ts",
   ],
   // Webhook delivery (BARY-249): mocks `@/lib/permissions` and `@/lib/audit`
   // with its own shapes, unlike `webhooks/actions.test.ts` in segment 0.

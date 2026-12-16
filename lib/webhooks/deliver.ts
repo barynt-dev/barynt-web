@@ -159,10 +159,31 @@ async function deliverOne(
         data: {
           lastDeliveryAt: new Date(),
           lastDeliveryStatus: null,
-          lastDeliveryError:
-            err instanceof Error ? err.message : "Unknown error",
+          lastDeliveryError: errorText(err),
         },
       })
       .catch(() => {});
   }
+}
+
+/**
+ * The error as the settings list shows it. Node's `fetch` only says "fetch
+ * failed" and keeps the reason in `cause` (`ECONNREFUSED`, a certificate
+ * error, …) — without it, the list couldn't say what went wrong.
+ */
+export function errorText(err: unknown): string {
+  if (!(err instanceof Error)) return "Unknown error";
+  const cause = err.cause;
+  if (cause && typeof cause === "object") {
+    const code = "code" in cause ? cause.code : undefined;
+    const detail =
+      typeof code === "string"
+        ? code
+        : cause instanceof Error
+          ? cause.message
+          : undefined;
+    if (detail && !err.message.includes(detail))
+      return `${err.message} (${detail})`;
+  }
+  return err.message;
 }

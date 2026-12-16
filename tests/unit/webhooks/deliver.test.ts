@@ -29,7 +29,11 @@ mock.module("@/lib/permissions", () => ({
 const mockRecordAudit = mock();
 mock.module("@/lib/audit", () => ({ recordAudit: mockRecordAudit }));
 
-import { deliverWebhookEvent, signPayload } from "@/lib/webhooks/deliver";
+import {
+  deliverWebhookEvent,
+  errorText,
+  signPayload,
+} from "@/lib/webhooks/deliver";
 import { auditWebhookReach, reachOf } from "@/lib/webhooks/reach";
 
 const OWNER = "u-owner";
@@ -263,6 +267,27 @@ describe("deliverWebhookEvent()", () => {
     mockAuditFindFirst.mockResolvedValue({ id: "a-1" });
     await deliverWebhookEvent("ws-1", "issue.created", event(PRIVATE));
     expect(mockRecordAudit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("errorText()", () => {
+  it("adds the cause's code that fetch keeps to itself", () => {
+    const err = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("connect ECONNREFUSED"), {
+        code: "ECONNREFUSED",
+      }),
+    });
+    expect(errorText(err)).toBe("fetch failed (ECONNREFUSED)");
+  });
+
+  it("falls back to the cause's message, then the error's own", () => {
+    expect(
+      errorText(new Error("fetch failed", { cause: new Error("bad cert") })),
+    ).toBe("fetch failed (bad cert)");
+    expect(errorText(new Error("The operation was aborted"))).toBe(
+      "The operation was aborted",
+    );
+    expect(errorText("nope")).toBe("Unknown error");
   });
 });
 

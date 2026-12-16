@@ -28,7 +28,9 @@ Open **Workspace settings → Webhooks** (you need the permission to manage webh
 2. **Events:** choose what you want to hear about. At least one.
 3. Click **Create webhook**. Barynt shows the **secret** once: copy it now. The receiver needs it to check that a message really came from your Barynt.
 
-The list shows each webhook with the events it listens to, its **last delivery** (the HTTP status, or the error) and a switch to turn it **on or off**. A webhook that has never delivered anything says so ("Never delivered"). **Deleting** one stops it immediately.
+The list shows each webhook as a card with the events it listens to, its **last delivery** and a switch to turn it **on or off**. A webhook that has never delivered anything says so ("Never delivered"). **Deleting** one stops it immediately.
+
+The last delivery is the receiver's HTTP status in the usual colours: green for success (`2xx`), blue for a redirect (`3xx`), amber when the receiver refused the message (`4xx`), red when it failed (`5xx`) or no answer came at all ("Failed"). Point at the status, or tap it, to read what the code means. When a delivery was refused or failed, the card says right below **what went wrong** and what to check; for a connection error it also shows the raw error, such as `fetch failed (ECONNREFUSED)`.
 
 A webhook's address and events cannot be edited afterwards. To change them, create a new webhook and delete the old one. The same goes for a **new secret**, for example after it leaked: delete the webhook and create it again.
 
