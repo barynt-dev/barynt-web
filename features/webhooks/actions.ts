@@ -115,27 +115,30 @@ export async function setWebhookProjects(
 ): Promise<{ ok: true } | { error: string }> {
   const webhook = await db.webhook.findUnique({
     where: { id },
-    select: {
-      workspaceId: true,
-      projects: { select: { projectId: true } },
-    },
+    select: { workspaceId: true },
   });
   if (!webhook) return { error: "Webhook not found." };
   const userId = await requirePermission("webhook.manage", {
     workspaceId: webhook.workspaceId,
   });
+  const choice = await projectChoice(userId, webhook.workspaceId);
 
-  const scope = resolvePick(
-    projects,
-    await projectChoice(userId, webhook.workspaceId),
-    webhook.projects.map((p) => p.projectId),
-  );
-  if ("error" in scope) return scope;
-
-  await db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     // One edit at a time per webhook: two at once could otherwise both
-    // delete before either inserts and leave the union of both picks.
+    // delete before either inserts and leave the union of both picks. The
+    // current selection is read only after the lock, so projects kept
+    // because this person can't see them are the ones stored right now.
     await tx.$executeRaw`SELECT 1 FROM "Webhook" WHERE id = ${id} FOR UPDATE`;
+    const current = await tx.webhookProject.findMany({
+      where: { webhookId: id },
+      select: { projectId: true },
+    });
+    const scope = resolvePick(
+      projects,
+      choice,
+      current.map((p) => p.projectId),
+    );
+    if ("error" in scope) return scope;
     await tx.webhookProject.deleteMany({ where: { webhookId: id } });
     await tx.webhookProject.createMany({
       data: scope.projectIds.map((projectId) => ({ webhookId: id, projectId })),
@@ -145,7 +148,9 @@ export async function setWebhookProjects(
       // Picked by hand now: whatever it was before BARY-265 doesn't apply.
       data: { allProjects: scope.allProjects, legacyScope: false },
     });
+    return null;
   });
+  if (result) return result;
 
   revalidatePath("/", "layout");
   return { ok: true };
