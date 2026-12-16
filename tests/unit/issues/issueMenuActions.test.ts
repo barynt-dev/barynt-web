@@ -10,7 +10,7 @@ const issueUpdate = mock();
 const projectUpdate = mock();
 const projectFindUnique = mock();
 const labelFindMany = mock();
-const issueFindMany = mock(async (): Promise<unknown[]> => []);
+const issueFindMany = mock(async (_args?: unknown): Promise<unknown[]> => []);
 const relationFindMany = mock(async (): Promise<unknown[]> => []);
 const relationCreateMany = mock();
 const watchDeleteMany = mock();
@@ -96,6 +96,22 @@ function issueRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** `issue.findMany`: the "same workspace?" check (`where.project`) finds
+ *  every id but those in `foreign`; anything else answers `rest()`. */
+function sameWorkspaceOnly(
+  rest: () => { id: string }[],
+  foreign: string[] = [],
+) {
+  return async (raw?: unknown) => {
+    const args = raw as { where: { id?: { in: string[] }; project?: unknown } };
+    return args.where.project
+      ? (args.where.id?.in ?? [])
+          .filter((id) => !foreign.includes(id))
+          .map((id) => ({ id }))
+      : rest();
+  };
+}
+
 beforeEach(() => {
   for (const m of [
     issueFindUnique,
@@ -116,7 +132,7 @@ beforeEach(() => {
     transaction,
   ])
     m.mockReset();
-  issueFindMany.mockResolvedValue([]);
+  issueFindMany.mockImplementation(sameWorkspaceOnly(() => []));
   fieldValueFindMany.mockResolvedValue([]);
   transaction.mockImplementation(async (ops: unknown[]) => Promise.all(ops));
   relationFindMany.mockResolvedValue([]);
@@ -254,13 +270,61 @@ describe("cloneIssue() options", () => {
     });
   });
 
+  it("links no parent or related issue of another workspace", async () => {
+    issueFindMany.mockImplementation(
+      sameWorkspaceOnly(() => [], ["i-parent", "i-foreign"]),
+    );
+    relationFindMany.mockResolvedValue([
+      { type: "BLOCKS", issueId: "i1", relatedId: "i-foreign" },
+      { type: "RELATES_TO", issueId: "i-y", relatedId: "i1" },
+    ]);
+    projectUpdate.mockResolvedValue({
+      lastIssueKey: 40,
+      workspaceId: "ws1",
+      prefix: "WEB",
+    });
+
+    await cloneIssue("i1", { title: "Kopie", relations: true });
+
+    const copy = issueCreate.mock.calls[0][0].data;
+    expect(copy.parentId).toBeNull();
+    expect(relationCreateMany.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({ issueId: "i-y", relatedId: copy.id }),
+    ]);
+  });
+
+  it("needs issue.create in a sub-issue's own project", async () => {
+    issueFindUnique.mockReset();
+    issueFindUnique
+      .mockResolvedValueOnce(issueRow())
+      .mockResolvedValueOnce(issueRow({ projectId: "p2", parentId: "i1" }))
+      .mockResolvedValue(null);
+    issueFindMany.mockImplementation(
+      sameWorkspaceOnly(() => [{ id: "i-child" }]),
+    );
+    // The child's project is the second check, after the source's own.
+    requirePermission
+      .mockResolvedValueOnce(ACTOR)
+      .mockRejectedValueOnce(new Error("denied"));
+
+    await expect(
+      cloneIssue("i1", { title: "Kopie", subIssues: true }),
+    ).rejects.toThrow();
+    expect(requirePermission).toHaveBeenLastCalledWith("issue.create", {
+      projectId: "p2",
+    });
+    expect(issueCreate).not.toHaveBeenCalled();
+  });
+
   it("copies sub-issues under the copy and its relations", async () => {
     issueFindUnique.mockReset();
     issueFindUnique
       .mockResolvedValueOnce(issueRow())
       .mockResolvedValueOnce(issueRow({ title: "Kind", parentId: "i1" }))
       .mockResolvedValue(null);
-    issueFindMany.mockResolvedValue([{ id: "i-child" }]);
+    issueFindMany.mockImplementation(
+      sameWorkspaceOnly(() => [{ id: "i-child" }]),
+    );
     relationFindMany.mockResolvedValue([
       { type: "BLOCKS", issueId: "i1", relatedId: "i-x" },
       { type: "RELATES_TO", issueId: "i-y", relatedId: "i1" },
