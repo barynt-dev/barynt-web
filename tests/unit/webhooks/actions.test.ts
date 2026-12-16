@@ -11,6 +11,7 @@ const mockLinkDelete = mock();
 const mockLinkCreate = mock();
 const mockAuditCreate = mock();
 const mockWebhookCount = mock();
+const mockLinkFindMany = mock();
 
 const mockDb: Record<string, unknown> = {
   webhook: {
@@ -23,7 +24,11 @@ const mockDb: Record<string, unknown> = {
     update: mockWebhookUpdate,
     delete: mockWebhookDelete,
   },
-  webhookProject: { deleteMany: mockLinkDelete, createMany: mockLinkCreate },
+  webhookProject: {
+    deleteMany: mockLinkDelete,
+    createMany: mockLinkCreate,
+    findMany: mockLinkFindMany,
+  },
   project: { findMany: mockProjectFindMany },
   // The real `recordAudit` runs — `@/lib/audit` isn't mocked, so the
   // other files in this process keep the real one too.
@@ -81,9 +86,11 @@ function reset() {
     mockCurrentUserId,
     mockAuditCreate,
     mockWebhookCount,
+    mockLinkFindMany,
   ]) {
     m.mockReset();
   }
+  mockLinkFindMany.mockResolvedValue([]);
   mockRequirePermission.mockResolvedValue(ME);
   mockCurrentUserId.mockResolvedValue(ME);
   mockAuditCreate.mockResolvedValue({});
@@ -260,10 +267,11 @@ describe("setWebhookProjects()", () => {
 
   it("keeps picked projects the author can't see", async () => {
     mockAccessible.mockResolvedValue(new Set(["p-1"]));
-    mockWebhookFindUnique.mockResolvedValue({
-      workspaceId: WORKSPACE_ID,
-      projects: [{ projectId: "p-1" }, { projectId: "p-secret" }],
-    });
+    // Read inside the locked transaction, not before it.
+    mockLinkFindMany.mockResolvedValue([
+      { projectId: "p-1" },
+      { projectId: "p-secret" },
+    ]);
 
     await setWebhookProjects("wh-1", []);
 
