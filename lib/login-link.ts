@@ -4,6 +4,9 @@ import {
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
+import { lstat, readFile, rm, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { db } from "@/lib/db";
 
 // ─── Sign-in links (BARY-270) ──────────────────────────────────────────────────
@@ -68,12 +71,65 @@ export function isValidCliKey(
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
+// ─── Proof that the request comes from inside the container (BARY-275) ─────
+//
+// Before its request the CLI (`bun -e` in the app container, see
+// `LOGIN_LINK_JS` in install.sh) writes a random secret into a file of its
+// own in `cliProofDir()` and sends `x-barynt-cli-proof: <name>.<secret>`. The
+// server reads that file, deletes it and compares: only someone who can
+// create files in this container — the CLI, or whoever already has a shell
+// in it — gets past. A header, an address or a leaked `AUTH_SECRET` alone
+// don't, unlike the loopback check below. One proof, one request: the delete
+// is the claim, and a proof older than a minute is void.
+
+export const CLI_PROOF_HEADER = "x-barynt-cli-proof";
+const CLI_PROOF = /^([0-9a-f]{32})\.([0-9a-f]{64})$/;
+const CLI_PROOF_MAX_AGE_MS = 60_000;
+
+/** Where the CLI puts its proof files. The same default as in install.sh. */
+export function cliProofDir(): string {
+  return process.env.BARYNT_CLI_PROOF_DIR || join(tmpdir(), "barynt-cli");
+}
+
+/**
+ * Checks and uses up a proof. The directory and the file have to belong to
+ * the server's own user, and the directory must not be writable for anyone
+ * else — otherwise another account in the container could plant one.
+ */
+export async function consumeCliProof(header: string | null): Promise<boolean> {
+  const match = CLI_PROOF.exec(header ?? "");
+  if (!match) return false;
+  const [, name, secret] = match;
+  const dir = cliProofDir();
+  const file = join(dir, name);
+  const uid = typeof process.getuid === "function" ? process.getuid() : null;
+  try {
+    const dirStat = await lstat(dir);
+    if (!dirStat.isDirectory() || (dirStat.mode & 0o022) !== 0) return false;
+    const fileStat = await lstat(file);
+    if (!fileStat.isFile()) return false;
+    if (uid !== null && (dirStat.uid !== uid || fileStat.uid !== uid)) {
+      return false;
+    }
+    if (Date.now() - fileStat.mtimeMs > CLI_PROOF_MAX_AGE_MS) {
+      await rm(file, { force: true });
+      return false;
+    }
+    const stored = Buffer.from((await readFile(file, "utf8")).trim());
+    // Of two requests with the same proof only one deletes the file.
+    await unlink(file);
+    const given = Buffer.from(secret);
+    return stored.length === given.length && timingSafeEqual(stored, given);
+  } catch {
+    return false;
+  }
+}
+
 // Next's own server puts the peer address into `x-forwarded-for` — but only
 // when the request has none: a header the client sent itself is kept. So
-// this is a second fence, not the lock: through Caddy (which replaces the
-// header) it stops every request, on a published app port a client can fake
-// it. The lock is the key (`isValidCliKey`), which only the server's `.env`
-// and the container hold.
+// this is only a fence: through Caddy (which replaces the header) it stops
+// every request, on a published app port a client can fake it. The locks
+// are the key (`isValidCliKey`) and the proof file (`consumeCliProof`).
 const LOOPBACK = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
 
 /** No header at all (a direct call) or only loopback addresses in it. */
@@ -103,23 +159,26 @@ export async function issueLoginLink(
 ): Promise<{ token: string; expires: Date }> {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + minutes * 60_000);
-  await db.verificationToken.deleteMany({
-    where: {
-      OR: [
-        { identifier: `${LOGIN_LINK_PREFIX}${userId}` },
-        {
-          identifier: { startsWith: LOGIN_LINK_PREFIX },
-          expires: { lt: new Date() },
-        },
-      ],
-    },
-  });
-  await db.verificationToken.create({
-    data: {
-      identifier: `${LOGIN_LINK_PREFIX}${userId}`,
-      token: hashLoginToken(token),
-      expires,
-    },
+  const identifier = `${LOGIN_LINK_PREFIX}${userId}`;
+  // Delete and insert under a lock per account: two requests at the same
+  // time would otherwise both delete first and then both insert, leaving
+  // two valid links (BARY-275).
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${identifier}))`;
+    await tx.verificationToken.deleteMany({
+      where: {
+        OR: [
+          { identifier },
+          {
+            identifier: { startsWith: LOGIN_LINK_PREFIX },
+            expires: { lt: new Date() },
+          },
+        ],
+      },
+    });
+    await tx.verificationToken.create({
+      data: { identifier, token: hashLoginToken(token), expires },
+    });
   });
   return { token, expires };
 }

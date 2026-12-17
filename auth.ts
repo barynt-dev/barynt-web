@@ -91,20 +91,26 @@ export function createAdapter(): Adapter {
       // Every new account starts without platform permissions — except the
       // very first one on a fresh instance, which would otherwise have no
       // way to ever reach the admin panel at all (see isFirstAccount()).
-      const platformRoleKey = (await isFirstAccount(db))
-        ? "platform_admin"
-        : DEFAULT_PLATFORM_ROLE_KEY;
-      const user = await db.user.create({
-        data: {
-          firstName,
-          lastName,
-          email,
-          emailVerified: data.emailVerified,
-          image: data.image,
-          handle,
-          color: pickUserColor(),
-          platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
-        },
+      // Counting and creating under one lock: two sign-ups at the same time
+      // on an empty instance would otherwise both see zero accounts and
+      // both become administrator (BARY-275).
+      const user = await db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('barynt:create-user'))`;
+        const platformRoleKey = (await isFirstAccount(tx))
+          ? "platform_admin"
+          : DEFAULT_PLATFORM_ROLE_KEY;
+        return tx.user.create({
+          data: {
+            firstName,
+            lastName,
+            email,
+            emailVerified: data.emailVerified,
+            image: data.image,
+            handle,
+            color: pickUserColor(),
+            platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
+          },
+        });
       });
       if (email) {
         await provisionNewUser(db, { userId: user.id, email });

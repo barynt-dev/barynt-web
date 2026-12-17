@@ -1954,17 +1954,38 @@ $1"
 # proxy. Reads the address and lifetime from the environment, not the
 # command line, so nothing typed ends up quoted into the script.
 LOGIN_LINK_JS='
-const { createHmac } = require("node:crypto");
+const { createHmac, randomBytes } = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const key = createHmac("sha256", process.env.AUTH_SECRET || "")
   .update("barynt-cli:login-link").digest("hex");
-const res = await fetch("http://127.0.0.1:3000/api/internal/login-link", {
-  method: "POST",
-  headers: { "content-type": "application/json", "x-barynt-cli-key": key },
-  body: JSON.stringify({
-    email: process.env.BARYNT_LINK_EMAIL,
-    minutes: Number(process.env.BARYNT_LINK_MINUTES) || undefined,
-  }),
-});
+// The proof that this runs inside the container (lib/login-link.ts,
+// consumeCliProof): a file only we can write, read and deleted by the app.
+const dir = process.env.BARYNT_CLI_PROOF_DIR || path.join(os.tmpdir(), "barynt-cli");
+fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+fs.chmodSync(dir, 0o700);
+const name = randomBytes(16).toString("hex");
+const secret = randomBytes(32).toString("hex");
+const file = path.join(dir, name);
+fs.writeFileSync(file, secret, { mode: 0o600, flag: "wx" });
+let res;
+try {
+  res = await fetch("http://127.0.0.1:3000/api/internal/login-link", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-barynt-cli-key": key,
+      "x-barynt-cli-proof": name + "." + secret,
+    },
+    body: JSON.stringify({
+      email: process.env.BARYNT_LINK_EMAIL,
+      minutes: Number(process.env.BARYNT_LINK_MINUTES) || undefined,
+    }),
+  });
+} finally {
+  fs.rmSync(file, { force: true });
+}
 const text = await res.text();
 if (res.status === 404) { console.log("UNSUPPORTED"); process.exit(3); }
 console.log(text);
