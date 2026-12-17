@@ -1577,8 +1577,8 @@ write_env() {
       env_line AUTH_URL "$auth_url"
       env_line COMPOSE_S3_PUBLIC_ENDPOINT "$s3_public"
       printf '\n# Generated — keep them secret. POSTGRES_PASSWORD can'"'"'t be changed here\n# after the first start: the database was created with it.\n'
-      env_line AUTH_SECRET "$(random_hex)"
-      env_line POSTGRES_PASSWORD "$(random_hex)"
+      printf 'AUTH_SECRET="%s"\n' "$(random_hex)"
+      printf 'POSTGRES_PASSWORD="%s"\n' "$(random_hex)"
       env_line S3_ACCESS_KEY_ID barynt
       env_line S3_SECRET_ACCESS_KEY "$(random_hex)"
       [ -z "$IMAGE" ] || env_line BARYNT_IMAGE "$IMAGE"
