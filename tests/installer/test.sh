@@ -660,6 +660,14 @@ else
 fi
 chmod 755 "$WORK/opt-readonly"
 
+# ─── dry run changes nothing ─────────────────────────────────────────────────
+
+reset dry
+DRY_RUN=1 DOMAIN=example.org
+rmdir "$DIR"
+write_env >/dev/null
+if [ -e "$DIR/.env" ]; then fail "dry run wrote .env"; else pass; fi
+
 # ─── backup and restore (BARY-273) ───────────────────────────────────────────
 
 # make_backup NAME [FILES…] — a backup archive with these files in it.
@@ -723,14 +731,6 @@ out=$( (backup_stubs; detect_platform() { :; }
 eq "upgrade with an incomplete backup exits 21" "21" "$status"
 if grep -q '^fetch' "$WORK/calls.log"; then fail "upgrade must not fetch after an incomplete backup"; else pass; fi
 eq "upgrade with an incomplete backup leaves the version" "1.0.0" "$(env_get BARYNT_VERSION)"
-
-# ─── dry run changes nothing ─────────────────────────────────────────────────
-
-reset dry
-DRY_RUN=1 DOMAIN=example.org
-rmdir "$DIR"
-write_env >/dev/null
-if [ -e "$DIR/.env" ]; then fail "dry run wrote .env"; else pass; fi
 
 # ─── no terminal: asking just says no ────────────────────────────────────────
 
