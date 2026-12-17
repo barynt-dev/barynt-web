@@ -79,7 +79,7 @@ export function WorkspaceWebhooks({
 
   const createHook = async (input: NewWebhookInput) => {
     const result = await createWebhook(workspaceId, input);
-    if ("error" in result) return result.error;
+    if ("error" in result) return result;
     setError("");
     setCreatedSecret(result.secret);
     router.refresh();

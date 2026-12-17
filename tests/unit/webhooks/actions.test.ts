@@ -127,7 +127,7 @@ describe("createWebhook()", () => {
       events: ["issue.created"],
       projects: "all",
     });
-    expect(result).toEqual({ error: "URL is required." });
+    expect(result).toEqual({ error: "URL is required.", urlProblem: "empty" });
     expect(mockWebhookCreate).not.toHaveBeenCalled();
   });
 
@@ -412,7 +412,10 @@ describe("createPersonalWebhook()", () => {
         events: ["issue.updated"],
         onlyMine: false,
       }),
-    ).toEqual({ error: "The URL must start with http:// or https://." });
+    ).toEqual({
+      error: "The URL must start with http:// or https://.",
+      urlProblem: "protocol",
+    });
     expect(
       await createPersonalWebhook(WORKSPACE_ID, {
         url: "https://example.com",
@@ -437,6 +440,7 @@ describe("createPersonalWebhook()", () => {
         }),
       ).toEqual({
         error: "Personal webhooks can only send to public addresses.",
+        urlProblem: "private",
       });
     expect(mockWebhookCreate).not.toHaveBeenCalled();
   });

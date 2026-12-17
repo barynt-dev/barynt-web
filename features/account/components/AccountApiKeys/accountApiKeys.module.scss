@@ -79,69 +79,11 @@
   }
 }
 
-/* The scope picker — one card per "resource:action" scope (`API_SCOPES`),
-   the id itself in code font as the primary label (matches what a client
-   actually sends/reads, not a paraphrase of it), the sentence below it as
-   the only translated part. */
+/* The scope picker: `CheckGroups`, one group per resource. */
 .scopeSection {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-}
-
-.scopeCards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-
-  @include bp.phone {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.scopeCard {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius);
-  background: var(--surface);
-  cursor: pointer;
-  transition:
-    border-color 0.12s,
-    background 0.12s;
-
-  &:hover {
-    border-color: var(--outline);
-  }
-
-  &[data-checked] {
-    border-color: var(--primary);
-    background: var(--primary-container);
-  }
-
-  input[type="checkbox"] {
-    margin-top: 0.125rem;
-    accent-color: var(--primary);
-  }
-}
-
-.scopeCardText {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1875rem;
-  font-size: var(--text-sm);
-
-  code {
-    font-family: var(--font-mono);
-    font-weight: 600;
-    color: var(--on-surface);
-  }
-
-  span {
-    color: var(--on-surface-variant);
-  }
 }
 
 /* The key list — name/scopes on the left (via `SettingsList`'s built-in

@@ -74,7 +74,7 @@ export function AccountWebhooks({
       events: input.events,
       onlyMine: input.onlyMine,
     });
-    if ("error" in result) return result.error;
+    if ("error" in result) return result;
     setError("");
     setCreatedSecret(result.secret);
     router.refresh();
@@ -108,12 +108,15 @@ export function AccountWebhooks({
           sheet={isPhone}
           url={hook.url}
           onlyMine={hook.onlyMine}
-          onSave={async (onlyMine) =>
-            run(
-              () => setPersonalWebhookOnlyMine(hook.id, onlyMine),
-              t("webhooks.toggleFailed"),
-            )
-          }
+          onSave={async (onlyMine) => {
+            try {
+              await setPersonalWebhookOnlyMine(hook.id, onlyMine);
+            } catch {
+              return t("webhooks.filterFailed");
+            }
+            router.refresh();
+            return null;
+          }}
         />
       ),
       sheetOptions(t("webhooks.filterEditTitle")),

@@ -24,10 +24,12 @@ Für manches braucht es einen Entwickler oder ein Werkzeug wie Zapier, Make oder
 
 ![Einen Webhook anlegen](../../assets/de/webhook-dialog.webp)
 
-1. **Endpunkt-URL:** die Adresse, die die Nachrichten bekommen soll, zum Beispiel `https://example.com/webhooks/barynt`. Sie muss mit `https://` oder `http://` beginnen. Nimm HTTPS, denn die Nachrichten enthalten den Inhalt deiner Issues.
-2. **Ereignisse:** Wähle, worüber du Bescheid wissen willst. Mindestens eines.
-3. **Projekte:** **Alle Projekte**, auch später angelegte, oder **Ausgewählte Projekte**. Du kannst nur Projekte wählen, die du selbst siehst, und alle Projekte kann nur wählen, wer alle sieht, etwa ein Owner oder Admin.
-4. Klicke auf **Webhook erstellen**. Barynt zeigt das **Secret** einmal an: Kopiere es jetzt. Der Empfänger braucht es, um zu prüfen, dass eine Nachricht wirklich von deinem Barynt kommt.
+Der Dialog hat zwei Schritte.
+
+1. **Ziel und Geltungsbereich:** Die **Endpunkt-URL** ist die Adresse, die die Nachrichten bekommen soll, zum Beispiel `https://example.com/webhooks/barynt`. Sie muss mit `https://` oder `http://` beginnen und einen echten Host nennen (eine Domain wie `hooks.example.com`, `localhost` oder eine IP-Adresse); Benutzername oder Passwort in der Adresse sind nicht erlaubt. Der Dialog prüft das, sobald du das Feld verlässt. Nimm HTTPS, denn die Nachrichten enthalten den Inhalt deiner Issues.
+   Darunter wählst du die **Projekte**: **Alle Projekte**, auch später angelegte, oder **Ausgewählte Projekte**. Du kannst nur Projekte wählen, die du selbst siehst, und alle Projekte kann nur wählen, wer alle sieht, etwa ein Owner oder Admin. Mit **Weiter** geht es zum zweiten Schritt.
+2. **Ereignisse auswählen:** Wähle die **Ereignisse**, nach Issues, Kommentaren und Views gruppiert. Die Checkbox einer Gruppe wählt alle ihre Ereignisse, ein Klick auf ihren Namen klappt sie auf und zu. Mit der Suche findest du ein Ereignis schnell, **Nur Neues** wählt alle „erstellt“-Ereignisse und **Alles** alle. Mindestens eines. Unten steht, was noch fehlt, und sobald alles passt, wie viele Ereignisse und welche Projekte du gewählt hast. Ein Klick auf die Adresse oben (**Ändern**) oder **Zurück** führt zum ersten Schritt.
+3. Klicke auf **Webhook erstellen**. Der Dialog schließt sich, und auf der Seite erscheint **„Webhook erstellt – Signaturschlüssel sichern“** mit dem **Secret**. Es wird nur dieses eine Mal angezeigt: Kopiere es jetzt. Klappt das Kopieren nicht, ist der Schlüssel markiert, und du kopierst ihn von Hand. Der Empfänger braucht es, um zu prüfen, dass eine Nachricht wirklich von deinem Barynt kommt.
 
 Die Liste zeigt jeden Webhook als Karte mit den Ereignissen, auf die er hört, den **Projekten**, aus denen er meldet (ein Klick darauf ändert die Auswahl), seiner **letzten Zustellung** und einem Schalter, um ihn **ein- oder auszuschalten**. Ein Webhook, an den noch nie etwas zugestellt wurde, sagt das („Noch kein Zustellversuch“). **Löschen** stoppt ihn sofort.
 
@@ -52,7 +54,7 @@ Ein Workspace-Webhook ist geteilte Einrichtung für das ganze Team. Für deine *
 Er funktioniert wie ein Workspace-Webhook, mit Adresse, Ereignissen, Secret, Status und Schalter, meldet aber anders:
 
 - Er liefert **genau das, was du sehen darfst**, bei jeder Nachricht neu geprüft. Trittst du einem Projekt bei, kommen seine Ereignisse an; verlierst du den Zugriff, hören sie auf. Projekte wählst du keine.
-- **Nur, was mich betrifft** schränkt ihn auf Issues ein, die dir zugewiesen sind, die du erstellt hast oder beobachtest, oder in denen du erwähnt wirst. Ereignisse geteilter Views zählen nie dazu. Das wählst du beim Anlegen und änderst es mit einem Klick auf den Filter in seiner Karte.
+- Unter **Geltungsbereich** wählst du **Alle Ereignisse** oder **Meine Issues**. **Meine Issues** schränkt ihn auf Issues ein, die dir zugewiesen sind, die du erstellt hast oder beobachtest, oder in denen du erwähnt wirst. Ereignisse geteilter Views zählen nie dazu. Das wählst du beim Anlegen und änderst es mit einem Klick auf den Filter in seiner Karte.
 - Verlässt du den Workspace oder wird dein Konto deaktiviert, liefert er nichts mehr, ebenso wenn deine Rolle keine persönlichen Webhooks mehr erlaubt. Wird dein Konto gelöscht, wird er mitgelöscht.
 - Er schickt nur an **öffentliche Adressen**: nicht an `localhost` oder ein privates Netz wie `10.x` oder `192.168.x`, damit niemand den Server an interne Dienste schicken kann. Laufen deine Automatisierungen im eigenen Netz, kann das erlauben, wer Barynt betreibt: `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` (siehe [Konfiguration](../getting-started/config.md)).
 - Du kannst bis zu zehn pro Workspace haben.

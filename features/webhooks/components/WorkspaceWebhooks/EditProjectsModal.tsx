@@ -44,20 +44,28 @@ export function EditProjectsModal({
   sheet,
 }: Props) {
   const t = useTranslations();
-  const [pick, setPick] = useState<ProjectPick>(() =>
+  const [initial] = useState<ProjectPick>(() =>
     scope.kind === "all"
       ? "all"
       : scope.kind === "some"
         ? scope.projects.map((p) => p.id)
         : [],
   );
+  const [pick, setPick] = useState<ProjectPick>(initial);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const bodyRef = useRef<HTMLDivElement>(null);
   const swipe = useSwipeToClose(close, bodyRef);
   const kept = scope.kind === "some" ? scope.hidden : 0;
 
-  const canSave = (pick === "all" || pick.length > 0 || kept > 0) && !isPending;
+  // Same as before (in any order) means nothing to save — like the filter.
+  const changed =
+    pick === "all" || initial === "all"
+      ? pick !== initial
+      : pick.length !== initial.length ||
+        pick.some((id) => !initial.includes(id));
+  const canSave =
+    changed && (pick === "all" || pick.length > 0 || kept > 0) && !isPending;
 
   const save = () => {
     if (!canSave) return;
@@ -102,12 +110,22 @@ export function EditProjectsModal({
 
       <ModalFooter>
         {!sheet && (
-          <Button variant="ghost" disabled={isPending} onClick={close}>
+          <Button
+            size={sheet ? "lg" : "md"}
+            variant="ghost"
+            disabled={isPending}
+            onClick={close}
+          >
             {t("actions.cancel")}
           </Button>
         )}
-        <Button variant="primary" disabled={!canSave} onClick={save}>
-          {t("actions.save")}
+        <Button
+          size={sheet ? "lg" : "md"}
+          variant="primary"
+          disabled={!canSave}
+          onClick={save}
+        >
+          {isPending ? t("webhooks.saving") : t("actions.save")}
         </Button>
       </ModalFooter>
     </Modal>

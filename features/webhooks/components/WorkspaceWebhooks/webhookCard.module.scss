@@ -1,7 +1,8 @@
 @use "breakpoints" as bp;
+@use "part-colors" as parts;
 
-/* One webhook — the dashboard widget's look: no border, a large radius, a
-   soft highlight. `--health` is the last delivery's HTTP colour; it tints
+/* One webhook — the widget's look: a large radius and the thin edge a
+   widget with a gradient background has (`parts.edge`). `--health` is the last delivery's HTTP colour; it tints
    the status chip and the unfolded problem. Every piece has a fixed place:
    address and controls on top, events, then a footer with the creator on
    the left and the last delivery in the bottom-right corner. */
@@ -18,7 +19,7 @@
   padding: 0.875rem 1rem;
   border-radius: var(--radius-lg);
   background: var(--surface-container-low);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, white 4%, transparent);
+  box-shadow: parts.edge(var(--outline));
 
   &[data-health="2xx"] {
     --health: var(--green);

@@ -25,7 +25,7 @@ For AI assistants, use [MCP](mcp.md) instead: it needs no key. To be told when s
 An **API key** is a personal access token. It acts as **you**, so it can never do more than you can, and you can narrow it further with **scopes**.
 
 1. Open your personal settings → **API keys** and click **New key**.
-2. Give it a **name** that says what it is for ("Support form"), choose an **expiry** (never, or a number of days) and tick the **scopes** it needs.
+2. Give it a **name** that says what it is for ("Support form"), choose an **expiry** (never, or a number of days) and tick the **scopes** it needs. They are grouped by area (issues, comments, …); an area's checkbox picks read and write together. The search finds a scope, **Read only** picks every read scope and **Everything** picks all.
 3. Click **Create key**. Barynt shows the key **once**. Copy it now, because it cannot be shown again.
 4. Give it to whoever needs it, through a safe channel, never in a chat or an email.
 

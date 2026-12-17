@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { parseWebhookInput } from "@/features/webhooks/input";
+import type { WebhookCreateError } from "@/features/webhooks/url";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/permissions";
 import type { WebhookEvent } from "@/lib/webhooks/events";
@@ -27,7 +28,7 @@ import {
 export async function createWebhook(
   workspaceId: string,
   input: { url: string; events: WebhookEvent[]; projects: ProjectPick },
-): Promise<{ ok: true; secret: string; id: string } | { error: string }> {
+): Promise<{ ok: true; secret: string; id: string } | WebhookCreateError> {
   const userId = await requirePermission("webhook.manage", { workspaceId });
 
   const parsed = parseWebhookInput(input);

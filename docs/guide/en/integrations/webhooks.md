@@ -24,10 +24,12 @@ Open **Workspace settings → Webhooks** (you need the permission to manage webh
 
 ![Creating a webhook](../../assets/en/webhook-dialog.webp)
 
-1. **Endpoint URL:** the address that should receive the messages, for example `https://example.com/webhooks/barynt`. It must start with `https://` or `http://`. Use HTTPS, because the messages carry the content of your issues.
-2. **Events:** choose what you want to hear about. At least one.
-3. **Projects:** **All projects**, including ones created later, or **Picked projects**. You can only pick projects you can see yourself, and only someone who sees every project, such as an owner or admin, can pick all of them.
-4. Click **Create webhook**. Barynt shows the **secret** once: copy it now. The receiver needs it to check that a message really came from your Barynt.
+The dialog has two steps.
+
+1. **Destination and scope:** The **endpoint URL** is the address that should receive the messages, for example `https://example.com/webhooks/barynt`. It must start with `https://` or `http://` and name a real host (a domain such as `hooks.example.com`, `localhost` or an IP address); a user name or password in the address isn't allowed. The dialog checks this as you leave the field. Use HTTPS, because the messages carry the content of your issues.
+   Below it you choose the **projects**: **All projects**, including ones created later, or **Picked projects**. You can only pick projects you can see yourself, and only someone who sees every project, such as an owner or admin, can pick all of them. **Next** takes you to the second step.
+2. **Select events:** Choose the **events**, grouped into issues, comments and views. A group's checkbox picks all of its events, a click on its name opens or closes it. The search finds an event quickly, **Only new** picks every "created" event and **Everything** picks all. At least one. The bottom line says what is still missing, and once everything fits, how many events and which projects you picked. A click on the address at the top (**Edit**), or **Back**, returns to the first step.
+3. Click **Create webhook**. The dialog closes and the page shows **“Webhook created – save your signing secret”** with the **secret**. It is shown only this once: copy it now. If copying doesn't work, the secret is selected so you can copy it by hand. The receiver needs it to check that a message really came from your Barynt.
 
 The list shows each webhook as a card with the events it listens to, the **projects** it reports on (click them to change the selection), its **last delivery** and a switch to turn it **on or off**. A webhook that has never delivered anything says so ("No delivery attempts yet"). **Deleting** one stops it immediately.
 
@@ -52,7 +54,7 @@ A workspace webhook is shared configuration for the whole team. For your **own**
 It works like a workspace webhook, with the same address, events, secret, status and switch, but it differs in what it reports:
 
 - It delivers **exactly what you can see**, checked again for every message. Join a project and its events start arriving; lose access to it and they stop. There are no projects to pick.
-- **Only what concerns me** narrows it to issues that are assigned to you, that you created or watch, or that mention you. Events of shared views never count as yours. You choose this when you create it and can change it by clicking the filter on its card.
+- Under **Scope** you choose **All events** or **My issues**. **My issues** narrows it to issues that are assigned to you, that you created or watch, or that mention you. Events of shared views never count as yours. You choose this when you create it and can change it by clicking the filter on its card.
 - If you leave the workspace or your account is deactivated, it delivers nothing more, and the same goes when your role no longer allows personal webhooks. If your account is deleted, it is deleted too.
 - It only sends to **public addresses**: not to `localhost` or a private network such as `10.x` or `192.168.x`, so nobody can make the server reach internal services. If your automations run inside your own network, whoever runs Barynt can allow it with `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` (see [Configuration](../getting-started/config.md)).
 - You can have up to ten per workspace.

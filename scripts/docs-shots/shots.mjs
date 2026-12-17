@@ -433,10 +433,21 @@ export const SHOTS = [
         .first()
         .click();
       await page.waitForTimeout(600);
-      await page
+      // Step one: the address; step two (the picture): the events.
+      await dialog(page)
         .getByRole("textbox")
         .first()
         .fill("https://hooks.nimbus.io/barynt/chat");
+      await page.getByRole("button", { name: t("Next", "Weiter") }).click();
+      await page.waitForTimeout(300);
+      for (const name of [
+        t("Issue created", "Issue erstellt"),
+        t("Issue updated", "Issue geändert"),
+        t("Comment created", "Kommentar erstellt"),
+      ])
+        await dialog(page)
+          .getByRole("checkbox", { name: new RegExp(name) })
+          .check();
       return clipOf(page, dialog(page), 30);
     },
   },
@@ -456,13 +467,8 @@ export const SHOTS = [
         .first()
         .fill(t("Deploy bot", "Deploy-Bot"));
       await dialog(page)
-        .locator('input[type="checkbox"]')
-        .nth(0)
-        .check({ force: true });
-      await dialog(page)
-        .locator('input[type="checkbox"]')
-        .nth(2)
-        .check({ force: true });
+        .getByRole("button", { name: t("Read only", "Nur lesen") })
+        .click();
       await page
         .getByRole("button", { name: t("Create key", "Schlüssel erstellen") })
         .last()

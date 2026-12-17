@@ -25,7 +25,7 @@ Für KI-Assistenten nimmst du stattdessen [MCP](mcp.md): Dort brauchst du keinen
 Ein **API-Schlüssel** ist ein persönliches Zugriffstoken. Er handelt als **du**, kann also nie mehr, als du kannst, und du kannst ihn mit **Scopes** weiter einschränken.
 
 1. Öffne deine persönlichen Einstellungen → **API-Schlüssel** und klicke auf **Neuer Schlüssel**.
-2. Gib ihm einen **Namen**, der sagt, wofür er da ist („Support-Formular“), wähle ein **Ablaufdatum** (nie oder eine Anzahl Tage) und hake die nötigen **Scopes** an.
+2. Gib ihm einen **Namen**, der sagt, wofür er da ist („Support-Formular“), wähle ein **Ablaufdatum** (nie oder eine Anzahl Tage) und hake die nötigen **Scopes** an. Sie sind nach Bereich gruppiert (Issues, Kommentare, …); die Checkbox eines Bereichs wählt Lesen und Schreiben zusammen. Mit der Suche findest du einen Scope, **Nur lesen** wählt alle Lese-Scopes und **Alles** alle.
 3. Klicke auf **Schlüssel erstellen**. Barynt zeigt den Schlüssel **ein einziges Mal**. Kopiere ihn jetzt, denn er lässt sich nicht erneut anzeigen.
 4. Gib ihn über einen sicheren Weg an die weiter, die ihn brauchen, nie in einem Chat oder einer E-Mail.
 

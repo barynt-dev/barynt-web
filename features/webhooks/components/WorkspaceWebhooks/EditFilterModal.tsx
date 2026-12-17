@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
@@ -14,7 +15,8 @@ import styles from "./workspaceWebhooks.module.scss";
 interface Props {
   url: string;
   onlyMine: boolean;
-  onSave: (onlyMine: boolean) => Promise<void>;
+  /** Saves the filter. `null` = done, otherwise the error text to show. */
+  onSave: (onlyMine: boolean) => Promise<string | null>;
   close: () => void;
   /** A bottom sheet (phone) instead of a dialog. */
   sheet?: boolean;
@@ -31,14 +33,17 @@ export function EditFilterModal({
 }: Props) {
   const t = useTranslations();
   const [onlyMine, setOnlyMine] = useState(initial);
+  const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
   const bodyRef = useRef<HTMLDivElement>(null);
   const swipe = useSwipeToClose(close, bodyRef);
 
+  // Open until it's saved: a failure shows here, with the choice kept.
   const save = () =>
     startTransition(async () => {
-      await onSave(onlyMine);
-      close();
+      const failure = await onSave(onlyMine);
+      if (failure) setError(failure);
+      else close();
     });
 
   const Header = sheet ? SheetHeader : ModalHeader;
@@ -61,19 +66,31 @@ export function EditFilterModal({
           onChange={setOnlyMine}
           disabled={isPending}
         />
+        {error && (
+          <p className={styles.error} role="alert">
+            <Icon icon="lucide:circle-alert" width={14} />
+            {error}
+          </p>
+        )}
       </ModalBody>
       <ModalFooter>
         {!sheet && (
-          <Button variant="ghost" disabled={isPending} onClick={close}>
+          <Button
+            size={sheet ? "lg" : "md"}
+            variant="ghost"
+            disabled={isPending}
+            onClick={close}
+          >
             {t("actions.cancel")}
           </Button>
         )}
         <Button
+          size={sheet ? "lg" : "md"}
           variant="primary"
           disabled={isPending || onlyMine === initial}
           onClick={save}
         >
-          {t("actions.save")}
+          {isPending ? t("webhooks.saving") : t("actions.save")}
         </Button>
       </ModalFooter>
     </Modal>

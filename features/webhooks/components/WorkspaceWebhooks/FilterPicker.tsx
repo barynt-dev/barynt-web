@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import styles from "./projectPicker.module.scss";
 
@@ -19,9 +20,10 @@ export function FilterPicker({
   disabled?: boolean;
 }) {
   const t = useTranslations("webhooks");
+  const id = useId();
   return (
-    <div className={styles.section}>
-      <span className={styles.label}>{t("filterLabel")}</span>
+    <fieldset className={styles.section} aria-describedby={`${id}-desc`}>
+      <legend className={styles.label}>{t("filterLabel")}</legend>
       <SegmentedControl
         fill
         value={onlyMine ? "mine" : "all"}
@@ -39,10 +41,9 @@ export function FilterPicker({
           },
         ]}
       />
-      <span className={styles.hint}>
+      <span id={`${id}-desc`} className={styles.hint} aria-live="polite">
         {onlyMine ? t("filterMineDesc") : t("filterAllDesc")}
       </span>
-      <span className={styles.hint}>{t("personalHint")}</span>
-    </div>
+    </fieldset>
   );
 }
