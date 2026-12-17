@@ -660,6 +660,20 @@ else
 fi
 chmod 755 "$WORK/opt-readonly"
 
+# ─── dry run changes nothing ─────────────────────────────────────────────────
+
+reset dry
+DRY_RUN=1 DOMAIN=example.org
+rmdir "$DIR"
+write_env >/dev/null
+if [ -e "$DIR/.env" ]; then fail "dry run wrote .env"; else pass; fi
+
+# ─── no terminal: asking just says no ────────────────────────────────────────
+
+# Without a usable /dev/tty (CI, cloud-init) can_ask must answer "no", not
+# take the whole script down (dash exits on a failed redirection of `:`).
+eq "can_ask survives a missing terminal" "alive" "$(ASSUME_YES=0; can_ask </dev/null >/dev/null 2>&1 || :; echo alive)"
+
 # ─── barynt config: switching the access mode (BARY-272) ─────────────────────
 
 # config_stubs — our own stack publishes 3000/9000 (and Caddy on 83/446);
@@ -732,20 +746,6 @@ out=$( (config_stubs; ACCESS=local; cmd_config) 2>&1) && status=0 || status=$?
 eq "config --access local exits 0" "0" "$status"
 eq "config --access local: localhost again" "http://localhost:3000" "$(env_get AUTH_URL)"
 eq "config --access local: Barynt on this machine only" "" "$(env_get APP_BIND)"
-
-# ─── dry run changes nothing ─────────────────────────────────────────────────
-
-reset dry
-DRY_RUN=1 DOMAIN=example.org
-rmdir "$DIR"
-write_env >/dev/null
-if [ -e "$DIR/.env" ]; then fail "dry run wrote .env"; else pass; fi
-
-# ─── no terminal: asking just says no ────────────────────────────────────────
-
-# Without a usable /dev/tty (CI, cloud-init) can_ask must answer "no", not
-# take the whole script down (dash exits on a failed redirection of `:`).
-eq "can_ask survives a missing terminal" "alive" "$(ASSUME_YES=0; can_ask </dev/null >/dev/null 2>&1 || :; echo alive)"
 
 # ─── login-link (BARY-270) ───────────────────────────────────────────────────
 
