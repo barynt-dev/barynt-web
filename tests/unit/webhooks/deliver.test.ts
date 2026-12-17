@@ -51,11 +51,7 @@ mock.module("@/lib/permissions", () => ({
 const mockRecordAudit = mock();
 mock.module("@/lib/audit", () => ({ recordAudit: mockRecordAudit }));
 
-import {
-  deliverWebhookEvent,
-  errorText,
-  signPayload,
-} from "@/lib/webhooks/deliver";
+import { deliverWebhookEvent, signPayload } from "@/lib/webhooks/deliver";
 import { involvedPeople } from "@/lib/webhooks/personal";
 import {
   inScope,
@@ -125,9 +121,9 @@ function reset() {
   ])
     m.mockReset();
   mockCan.mockResolvedValue(true);
-  // Personal webhooks go through `fetch` like the rest here; the public-
+  // Allow the fixture origin to use the mocked `fetch` here; the public-
   // address path has its own test below and in `destination.test.ts`.
-  process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS = "true";
+  process.env.WEBHOOK_ALLOWED_ORIGINS = "https://example.com";
   mockIssueFind.mockResolvedValue(null);
   mockWatchFindMany.mockResolvedValue([]);
   mockCommentFindMany.mockResolvedValue([]);
@@ -257,7 +253,7 @@ describe("deliverWebhookEvent()", () => {
       data: {
         lastDeliveryAt: expect.any(Date),
         lastDeliveryStatus: null,
-        lastDeliveryError: "ECONNREFUSED",
+        lastDeliveryError: "Delivery failed",
       },
     });
   });
@@ -402,9 +398,9 @@ describe("deliverWebhookEvent() — personal webhooks", () => {
   });
 
   it("only reaches public addresses unless the install allows more", async () => {
-    delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
+    delete process.env.WEBHOOK_ALLOWED_ORIGINS;
     mockWebhookFindMany.mockResolvedValue([
-      { ...PERSONAL_HOOK, url: "http://127.0.0.1:5432/" },
+      { ...PERSONAL_HOOK, url: "https://127.0.0.1:5432/" },
     ]);
 
     await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
@@ -412,17 +408,22 @@ describe("deliverWebhookEvent() — personal webhooks", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(mockWebhookUpdate.mock.calls[0][0].data).toMatchObject({
       lastDeliveryStatus: null,
-      lastDeliveryError: expect.stringContaining("EPRIVATE"),
+      lastDeliveryError: "Delivery failed",
     });
   });
 
-  it("leaves workspace webhooks to the admins' choice", async () => {
-    delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
-    mockWebhookFindMany.mockResolvedValue([
-      { ...HOOK, url: "http://127.0.0.1:5432/" },
-    ]);
+  it.each([
+    "https://127.0.0.1:5432/",
+    "http://example.com/",
+    "https://user@example.com/",
+  ])("blocks unsafe stored workspace URL %s", async (url) => {
+    mockWebhookFindMany.mockResolvedValue([{ ...HOOK, url }]);
     await deliverWebhookEvent("ws-1", "issue.created", event(PUBLIC));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockWebhookUpdate.mock.calls[0][0].data).toMatchObject({
+      lastDeliveryStatus: null,
+      lastDeliveryError: "Delivery failed",
+    });
   });
 
   it("stops when its owner's role loses webhook.personal", async () => {
@@ -573,27 +574,6 @@ describe("deliverWebhookEvent() — other workspaces", () => {
   });
 });
 
-describe("errorText()", () => {
-  it("adds the cause's code that fetch keeps to itself", () => {
-    const err = new TypeError("fetch failed", {
-      cause: Object.assign(new Error("connect ECONNREFUSED"), {
-        code: "ECONNREFUSED",
-      }),
-    });
-    expect(errorText(err)).toBe("fetch failed (ECONNREFUSED)");
-  });
-
-  it("falls back to the cause's message, then the error's own", () => {
-    expect(
-      errorText(new Error("fetch failed", { cause: new Error("bad cert") })),
-    ).toBe("fetch failed (bad cert)");
-    expect(errorText(new Error("The operation was aborted"))).toBe(
-      "The operation was aborted",
-    );
-    expect(errorText("nope")).toBe("Unknown error");
-  });
-});
-
 describe("inScope()", () => {
   it("lets workspace-wide events through, and every project for all", () => {
     const picked = { all: false as const, projects: new Set([PUBLIC]) };
@@ -729,5 +709,5 @@ describe("migrateLegacyScopes()", () => {
 
 afterAll(() => {
   global.fetch = originalFetch;
-  delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
+  delete process.env.WEBHOOK_ALLOWED_ORIGINS;
 });

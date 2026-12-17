@@ -1,9 +1,10 @@
 import "server-only";
 import { createHmac } from "node:crypto";
+import { checkWebhookUrl } from "@/features/webhooks/url";
 import { db } from "@/lib/db";
 import {
+  allowedInternalOrigin,
   postToPublicAddress,
-  privateNetworksAllowed,
 } from "@/lib/webhooks/destination";
 import type { WebhookEvent } from "@/lib/webhooks/events";
 import {
@@ -161,9 +162,7 @@ export async function deliverWebhookEvent(
         "data" in payload ? payload.data : await payload.build(canView);
       if (data == null) return;
       const body = JSON.stringify({ event, timestamp, data });
-      // A personal webhook only reaches public addresses (SSRF), unless
-      // this install allows its own network.
-      await deliverOne(hook, body, !!hook.ownerId && !privateNetworksAllowed());
+      await deliverOne(hook, body);
     }),
   );
 }
@@ -185,7 +184,6 @@ export function signPayload(
 async function deliverOne(
   hook: { id: string; url: string; secret: string },
   payload: string,
-  publicOnly: boolean,
 ): Promise<void> {
   const timestamp = Date.now().toString();
   const signature = signPayload(hook.secret, timestamp, payload);
@@ -196,7 +194,9 @@ async function deliverOne(
   };
 
   try {
-    const status = publicOnly
+    // Also enforce the current policy on previously stored URLs.
+    if (!checkWebhookUrl(hook.url).ok) throw new Error("Invalid webhook URL");
+    const status = !allowedInternalOrigin(new URL(hook.url))
       ? await postToPublicAddress(hook.url, payload, headers, 10_000)
       : (
           await fetch(hook.url, {
@@ -217,38 +217,16 @@ async function deliverOne(
         lastDeliveryError: null,
       },
     });
-  } catch (err) {
+  } catch {
     await db.webhook
       .update({
         where: { id: hook.id },
         data: {
           lastDeliveryAt: new Date(),
           lastDeliveryStatus: null,
-          lastDeliveryError: errorText(err),
+          lastDeliveryError: "Delivery failed",
         },
       })
       .catch(() => {});
   }
-}
-
-/**
- * The error as the settings list shows it. Node's `fetch` only says "fetch
- * failed" and keeps the reason in `cause` (`ECONNREFUSED`, a certificate
- * error, …) — without it, the list couldn't say what went wrong.
- */
-export function errorText(err: unknown): string {
-  if (!(err instanceof Error)) return "Unknown error";
-  const cause = err.cause;
-  if (cause && typeof cause === "object") {
-    const code = "code" in cause ? cause.code : undefined;
-    const detail =
-      typeof code === "string"
-        ? code
-        : cause instanceof Error
-          ? cause.message
-          : undefined;
-    if (detail && !err.message.includes(detail))
-      return `${err.message} (${detail})`;
-  }
-  return err.message;
 }

@@ -111,8 +111,7 @@ export function isPlainHost(host: string): boolean {
   );
 }
 
-/** A name or address that is not on the public internet. `EPRIVATE` is
- *  what a webhook card recognises in the stored error (BARY-266). */
+/** A name or address outside the public internet. */
 export class PrivateAddressError extends Error {
   code = "EPRIVATE";
   constructor(host: string) {

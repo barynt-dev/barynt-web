@@ -39,7 +39,6 @@ export const getWorkspaceWebhooks = cache(
           createdAt: true,
           lastDeliveryAt: true,
           lastDeliveryStatus: true,
-          lastDeliveryError: true,
           allProjects: true,
           legacyScope: true,
           projects: { select: { projectId: true } },
@@ -85,7 +84,6 @@ export const getWorkspaceWebhooks = cache(
         createdAt: row.createdAt,
         lastDeliveryAt: row.lastDeliveryAt,
         lastDeliveryStatus: row.lastDeliveryStatus,
-        lastDeliveryError: row.lastDeliveryError,
         creatorName: row.createdBy ? fullName(row.createdBy) : "",
         scope: scopeView(row),
       })),
@@ -173,7 +171,6 @@ export const getMyPersonalWebhooks = cache(
           suspended: true,
           lastDeliveryAt: true,
           lastDeliveryStatus: true,
-          lastDeliveryError: true,
         },
       }),
     ]);

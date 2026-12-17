@@ -75,26 +75,3 @@ export function statusExplanation(status: number): StatusExplanation {
   if (status < 500) return "c4xx";
   return "c5xx";
 }
-
-/** What kind of failure a connection error was (`webhooks.net.<kind>`),
- *  read from the message `deliverOne` stored — Node's codes where it has
- *  them (`fetch failed (ECONNREFUSED)`). */
-export type NetworkFailure =
-  | "blocked"
-  | "timeout"
-  | "dns"
-  | "refused"
-  | "reset"
-  | "tls"
-  | "other";
-
-export function networkFailure(message: string | null): NetworkFailure {
-  const m = message ?? "";
-  if (/EPRIVATE/.test(m)) return "blocked";
-  if (/timeout|timed out|abort/i.test(m)) return "timeout";
-  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(m)) return "dns";
-  if (/ECONNREFUSED/i.test(m)) return "refused";
-  if (/ECONNRESET|EPIPE|socket|UND_ERR_CLOSED/i.test(m)) return "reset";
-  if (/CERT|SSL|TLS|self[- ]signed|UNABLE_TO_VERIFY/i.test(m)) return "tls";
-  return "other";
-}

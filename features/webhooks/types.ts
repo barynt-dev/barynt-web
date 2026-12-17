@@ -29,7 +29,6 @@ export interface WebhookCardData {
   enabled: boolean;
   lastDeliveryAt: Date | null;
   lastDeliveryStatus: number | null;
-  lastDeliveryError: string | null;
 }
 
 /** A workspace's webhook endpoint. */

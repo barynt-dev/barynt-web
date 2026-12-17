@@ -398,15 +398,3 @@
   line-height: 1.45;
   color: var(--on-surface-variant);
 }
-
-.raw {
-  align-self: flex-start;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, black 22%, transparent);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--on-surface);
-}

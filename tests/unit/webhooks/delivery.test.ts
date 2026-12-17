@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   deliveryFailed,
   deliveryHealth,
-  networkFailure,
   statusExplanation,
 } from "@/features/webhooks/delivery";
 
@@ -41,21 +40,5 @@ describe("statusExplanation()", () => {
     expect(statusExplanation(418)).toBe("c4xx");
     expect(statusExplanation(299)).toBe("c2xx");
     expect(statusExplanation(599)).toBe("c5xx");
-  });
-});
-
-describe("networkFailure()", () => {
-  it("reads the kind from the stored message", () => {
-    expect(networkFailure("fetch failed (ECONNREFUSED)")).toBe("refused");
-    expect(networkFailure("fetch failed (ENOTFOUND)")).toBe("dns");
-    expect(networkFailure("The operation was aborted due to timeout")).toBe(
-      "timeout",
-    );
-    expect(networkFailure("fetch failed (ECONNRESET)")).toBe("reset");
-    expect(
-      networkFailure("fetch failed (UNABLE_TO_VERIFY_LEAF_SIGNATURE)"),
-    ).toBe("tls");
-    expect(networkFailure("fetch failed")).toBe("other");
-    expect(networkFailure(null)).toBe("other");
   });
 });

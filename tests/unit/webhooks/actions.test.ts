@@ -40,6 +40,16 @@ const mockDb: Record<string, unknown> = {
       ? (arg as (tx: unknown) => Promise<unknown>)(mockDb)
       : Promise.all(arg as Promise<unknown>[]),
 };
+mock.module("node:dns/promises", () => ({
+  lookup: async (host: string) => {
+    if (host === "missing.example.com") throw new Error("ENOTFOUND");
+    const addresses = [{ address: "1.1.1.1", family: 4 }];
+    if (host === "mixed.example.com")
+      addresses.push({ address: "10.0.0.2", family: 4 });
+    return addresses;
+  },
+}));
+
 mock.module("@/lib/db", () => ({ db: mockDb }));
 
 const mockRequirePermission = mock();
@@ -120,6 +130,43 @@ describe("createWebhook()", () => {
       workspaceId: WORKSPACE_ID,
     });
   });
+
+  it.each(["https://127.0.0.1/", "https://[::1]/", "http://1.1.1.1/"])(
+    "rejects unsafe workspace destination %s",
+    async (url) => {
+      const result = await createWebhook(WORKSPACE_ID, {
+        url,
+        events: ["issue.created"],
+        projects: "all",
+      });
+      expect("error" in result).toBe(true);
+      expect(mockWebhookCreate).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["mixed.example.com", "missing.example.com"])(
+    "rejects %s without revealing DNS details for either kind",
+    async (host) => {
+      const input = {
+        url: `https://${host}/`,
+        events: ["issue.created" as const],
+      };
+      const problem = {
+        error: "The webhook destination is unavailable or not permitted.",
+        urlProblem: "private" as const,
+      };
+      expect(
+        await createWebhook(WORKSPACE_ID, { ...input, projects: "all" }),
+      ).toEqual(problem);
+      expect(
+        await createPersonalWebhook(WORKSPACE_ID, {
+          ...input,
+          onlyMine: false,
+        }),
+      ).toEqual(problem);
+      expect(mockWebhookCreate).not.toHaveBeenCalled();
+    },
+  );
 
   it("rejects an empty url", async () => {
     const result = await createWebhook(WORKSPACE_ID, {
@@ -413,7 +460,7 @@ describe("createPersonalWebhook()", () => {
         onlyMine: false,
       }),
     ).toEqual({
-      error: "The URL must start with http:// or https://.",
+      error: "The URL must start with https://.",
       urlProblem: "protocol",
     });
     expect(
@@ -428,9 +475,9 @@ describe("createPersonalWebhook()", () => {
 
   it("refuses an address in a private network", async () => {
     for (const url of [
-      "http://localhost:5432",
-      "http://127.0.0.1/x",
-      "http://169.254.169.254/latest/meta-data",
+      "https://localhost:5432",
+      "https://127.0.0.1/x",
+      "https://169.254.169.254/latest/meta-data",
     ])
       expect(
         await createPersonalWebhook(WORKSPACE_ID, {
@@ -439,23 +486,23 @@ describe("createPersonalWebhook()", () => {
           onlyMine: false,
         }),
       ).toEqual({
-        error: "Personal webhooks can only send to public addresses.",
+        error: "The webhook destination is unavailable or not permitted.",
         urlProblem: "private",
       });
     expect(mockWebhookCreate).not.toHaveBeenCalled();
   });
 
   it("allows it when the install says so", async () => {
-    process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS = "true";
+    process.env.WEBHOOK_ALLOWED_ORIGINS = "https://localhost:5678";
     try {
       const result = await createPersonalWebhook(WORKSPACE_ID, {
-        url: "http://localhost:5678/hook",
+        url: "https://localhost:5678/hook",
         events: ["issue.updated"],
         onlyMine: false,
       });
       expect(result).toMatchObject({ ok: true });
     } finally {
-      delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
+      delete process.env.WEBHOOK_ALLOWED_ORIGINS;
     }
   });
 
