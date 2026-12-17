@@ -26,12 +26,15 @@ Ein **API-Schlüssel** ist ein persönliches Zugriffstoken. Er handelt als **du*
 
 1. Öffne deine persönlichen Einstellungen → **API-Schlüssel** und klicke auf **Neuer Schlüssel**.
 2. Gib ihm einen **Namen**, der sagt, wofür er da ist („Support-Formular“), wähle ein **Ablaufdatum** (nie oder eine Anzahl Tage) und hake die nötigen **Scopes** an. Sie sind nach Bereich gruppiert (Issues, Kommentare, …); die Checkbox eines Bereichs wählt Lesen und Schreiben zusammen. Mit der Suche findest du einen Scope, **Nur lesen** wählt alle Lese-Scopes und **Alles** alle.
+
+   ![Scopes eines neuen Schlüssels wählen: „Nur lesen“ ist ausgewählt](../../assets/de/api-key-dialog.webp)
+
 3. Klicke auf **Schlüssel erstellen**. Barynt zeigt den Schlüssel **ein einziges Mal**. Kopiere ihn jetzt, denn er lässt sich nicht erneut anzeigen.
 4. Gib ihn über einen sicheren Weg an die weiter, die ihn brauchen, nie in einem Chat oder einer E-Mail.
 
 ![Der neue Schlüssel wird nur einmal gezeigt](../../assets/de/api-key-created.webp)
 
-Ein Schlüssel beginnt mit `bry_`. Barynt speichert nur einen Fingerabdruck davon, sodass ihn auch ein Administrator nicht wieder auslesen kann. Die Liste zeigt für jeden Schlüssel sein Präfix, wann er erstellt und wann er **zuletzt benutzt** wurde (höchstens alle fünf Minuten aktualisiert) und ob er aktiv ist. **Widerrufe** einen Schlüssel jederzeit: Jedes Werkzeug, das ihn nutzt, verliert sofort den Zugriff, und das lässt sich nicht rückgängig machen. Ein Schlüssel hört auch auf zu funktionieren, wenn er abläuft oder das Konto seines Besitzers deaktiviert wird.
+Ein Schlüssel beginnt mit `bry_`. Barynt speichert nur einen Fingerabdruck davon, sodass ihn auch ein Administrator nicht wieder auslesen kann. Die Liste zeigt jeden Schlüssel als Karte: Name und Scopes, darunter sein Präfix (mit Knopf zum Kopieren), wann er erstellt wurde, wann er abläuft und rechts unten, wann er **zuletzt benutzt** wurde (höchstens alle fünf Minuten aktualisiert). Ein widerrufener oder abgelaufener Schlüssel ist neben seinem Namen markiert. **Widerrufe** einen Schlüssel jederzeit über das Papierkorb-Symbol: Jedes Werkzeug, das ihn nutzt, verliert sofort den Zugriff, und das lässt sich nicht rückgängig machen. Ein Schlüssel hört auch auf zu funktionieren, wenn er abläuft oder das Konto seines Besitzers deaktiviert wird.
 
 > [!WARNING]
 > Behandle einen Schlüssel wie ein Passwort. Lege **einen Schlüssel pro Werkzeug** an, gib ihm die **wenigsten Scopes**, mit denen es funktioniert, und setze ein **Ablaufdatum**, wo du kannst. Ist ein Schlüssel durchgesickert, widerrufe ihn.

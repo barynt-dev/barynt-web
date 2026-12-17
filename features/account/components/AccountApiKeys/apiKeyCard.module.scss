@@ -1,0 +1,195 @@
+@use "breakpoints" as bp;
+@use "part-colors" as parts;
+
+/* One API key, in the webhook cards' look (`webhookCard.module.scss`): a
+   large radius, the thin widget edge, name and control on top, scopes, then
+   a footer with the key's facts left and its last use bottom-right. */
+.card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-lg);
+  background: var(--surface-container-low);
+  box-shadow: parts.edge(var(--outline));
+}
+
+/* ---------- Name and control ---------- */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  /* The same height with or without the delete button. */
+  min-height: 1.75rem;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--on-surface);
+
+  /* Focused from code after a revoke (the button is gone then); a ring
+     only for keyboard users, as everywhere. */
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    border-radius: var(--radius-sm);
+    outline: 2px solid var(--tertiary);
+    outline-offset: 2px;
+  }
+
+  /* Revoked or expired: the name steps back, the tag says why. */
+  .card[data-off] & {
+    color: var(--on-surface-variant);
+  }
+
+  /* A narrow card shows a long name on up to two lines, so the part that
+     tells two keys apart isn't cut off (the webhook card's address does
+     the same). */
+  @container (max-width: 26rem) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+
+.srOnly {
+  @include bp.sr-only;
+}
+
+.offTag {
+  flex: none;
+  padding: 0.125rem 0.4375rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-container-high);
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+
+  /* `--secondary`, not `--amber`: amber text is too light on the light
+     theme's surface; this reaches 4.5:1 in both. */
+  .card[data-off="expired"] & {
+    background: color-mix(in srgb, var(--secondary) 16%, transparent);
+    color: var(--secondary);
+  }
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+  margin-right: -0.375rem;
+}
+
+/* ---------- Scopes ---------- */
+
+/* Passive labels like the webhook events, in mono: a scope is a name you
+   type (`issues:read`). */
+.scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scope {
+  display: inline-flex;
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(
+    in srgb,
+    var(--primary) 8%,
+    var(--surface-container-high)
+  );
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--on-surface);
+  white-space: nowrap;
+
+  .card[data-off] & {
+    background: var(--surface-container-high);
+    color: var(--on-surface-variant);
+  }
+}
+
+/* ---------- Footer: facts left, last use bottom-right ---------- */
+
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+
+  /* Narrow: the facts on their own lines, the last use right-aligned under
+     them — the same on every card. */
+  @container (max-width: 26rem) {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > :last-child {
+      justify-self: end;
+    }
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+
+  [data-tone="expired"] {
+    color: var(--secondary);
+  }
+}
+
+.prefix {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin-block: -0.25rem;
+
+  code {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--on-surface);
+  }
+}
+
+/* Says what the code is — the full key is shown only once, at creation. */
+.prefixLabel {
+  margin-right: 0.25rem;
+}
+
+.used {
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+}
+
+/* A touch screen gets room for a fingertip around the small buttons. */
+@include bp.coarse {
+  .controls,
+  .prefix {
+    gap: 0.5rem;
+  }
+}

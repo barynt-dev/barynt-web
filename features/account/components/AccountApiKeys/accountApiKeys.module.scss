@@ -86,56 +86,20 @@
   gap: 0.5rem;
 }
 
-/* The key list — name/scopes on the left (via `SettingsList`'s built-in
-   column), prefix/last-used/status/delete as explicit columns. */
-.keyMeta {
+/* The key list: one `ApiKeyCard` each, spaced like the webhook list. */
+.list {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  font-size: var(--text-sm);
-  color: var(--on-surface-variant);
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.keyScopes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-/* Roomier than `Badge`'s own `sm` (built for a tight numeric counter, see
-   `UserMenuClient`'s notification dot) — a scope name like "workspaces:write"
-   needs more breathing room than a single digit. The doubled class beats
-   `Badge`'s own rules regardless of which stylesheet Next.js happens to
-   inject last, without reaching for `!important`. */
-.scopeChip.scopeChip {
-  height: 1.5rem;
-  padding: 0 0.625rem;
-  font-size: var(--text-xs);
-}
-
-/* "Active" here means the key is live, not `Badge`'s own `active` (selected/
-   toggled — used elsewhere for role chips). Same reasoning as the method
-   badges in `apiDocs.module.scss`: mix the semantic color directly rather
-   than repurpose the Material tertiary tokens, which mean something else. */
-.statusActiveChip.statusActiveChip {
-  height: 1.5rem;
-  padding: 0 0.625rem;
-  font-size: var(--text-xs);
-  background: color-mix(in srgb, var(--green) 18%, transparent);
-  border-color: color-mix(in srgb, var(--green) 45%, transparent);
-  color: var(--green);
-}
-
-.prefixCell {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-
-  code {
-    font-family: var(--font-mono);
-    font-size: var(--text-sm);
-    color: var(--on-surface-variant);
-  }
+/* The live region that reads out a revoke. Mounted from the start, so the
+   first message is announced too. */
+.srOnly {
+  @include bp.sr-only;
 }
 
 .empty {

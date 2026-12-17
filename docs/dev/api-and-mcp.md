@@ -116,9 +116,10 @@ its entry by hand.
 
 ### Adding a scope
 
-Add it to `API_SCOPES` in `lib/api/scopes.ts` (order matters: the settings grid renders in that
-order, read and write of one resource side by side). It is a free string in the database, so no
-migration. Then use it in the routes and tools, and describe it in the user guide's scope table.
+Add it to `API_SCOPES` in `lib/api/scopes.ts` as `<resource>:read` / `<resource>:write`. The key
+dialog groups the scopes by resource in that order (`CheckGroups`), so a new resource also needs
+its group name `apiKeys.res_<resource>` in `messages/*`; **Read only** picks every `:read` scope
+on its own. It is a free string in the database, so no migration. Then use it in the routes and tools, and describe it in the user guide's scope table.
 
 ### Adding a webhook event
 
@@ -136,8 +137,10 @@ migration. Then use it in the routes and tools, and describe it in the user guid
    `issueWebhook()`), so the selection applies to those too. An event about an issue also
    passes `issue: { issueId }` (`issueWebhook()` does), which a personal webhook's "only mine"
    filter goes by; without it the event never counts as the owner's.
-4. Add the event to the new-webhook dialog (labels in `messages/*`, list in
-   `features/webhooks/components`) and an example payload to `API_DOC_WEBHOOK_EVENTS` in
+4. Add the event to the new-webhook dialog: its group in `EVENT_GROUPS`
+   (`features/webhooks/components/WorkspaceWebhooks/NewWebhookModal.tsx`; a new group needs
+   `webhooks.group_<key>`) and its label in `messages/*`. A `*.created` event is picked by
+   **Only new** automatically and an example payload to `API_DOC_WEBHOOK_EVENTS` in
    `apiDocsData.ts`; run `bun run docs:api`.
 5. Test delivery in `tests/unit/webhooks/`.
 

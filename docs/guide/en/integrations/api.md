@@ -26,12 +26,15 @@ An **API key** is a personal access token. It acts as **you**, so it can never d
 
 1. Open your personal settings → **API keys** and click **New key**.
 2. Give it a **name** that says what it is for ("Support form"), choose an **expiry** (never, or a number of days) and tick the **scopes** it needs. They are grouped by area (issues, comments, …); an area's checkbox picks read and write together. The search finds a scope, **Read only** picks every read scope and **Everything** picks all.
+
+   ![Picking the scopes of a new key: "Read only" is selected](../../assets/en/api-key-dialog.webp)
+
 3. Click **Create key**. Barynt shows the key **once**. Copy it now, because it cannot be shown again.
 4. Give it to whoever needs it, through a safe channel, never in a chat or an email.
 
 ![The new key is shown once](../../assets/en/api-key-created.webp)
 
-A key starts with `bry_`. Barynt stores only a fingerprint of it, so even an administrator cannot read it back. The list shows each key's prefix, when it was created, when it was **last used** (updated at most every five minutes) and whether it is active. **Revoke** a key at any moment: every tool that uses it loses access immediately, and this cannot be undone. A key also stops working when it expires or when its owner's account is deactivated.
+A key starts with `bry_`. Barynt stores only a fingerprint of it, so even an administrator cannot read it back. The list shows each key as a card: its name and scopes, then its prefix (with a button to copy it), when it was created, when it expires and, in the bottom-right corner, when it was **last used** (updated at most every five minutes). A revoked or expired key is marked next to its name. **Revoke** a key at any moment with the bin icon: every tool that uses it loses access immediately, and this cannot be undone. A key also stops working when it expires or when its owner's account is deactivated.
 
 > [!WARNING]
 > Treat a key like a password. Create **one key per tool**, give it the **fewest scopes** that work, and set an **expiry** where you can. If a key leaks, revoke it.

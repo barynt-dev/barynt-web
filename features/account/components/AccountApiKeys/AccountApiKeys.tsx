@@ -2,9 +2,8 @@
 
 import { Icon } from "@iconify/react";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
-import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { CopyField } from "@/components/ui/atoms/CopyField/CopyField";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
@@ -12,17 +11,16 @@ import { CopyButton } from "@/components/ui/layout/CopyButton/CopyButton";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import {
   SettingsBody,
-  type SettingsColumn,
   SettingsList,
   type SettingsRow,
 } from "@/components/ui/layout/SettingsList/SettingsList";
 import { createApiKey, revokeApiKey } from "@/features/account/actions";
-import type { ApiKeysView } from "@/features/account/types";
+import type { ApiKeyInfo, ApiKeysView } from "@/features/account/types";
 import type { ApiScope } from "@/lib/api/scopes";
 import { useModal } from "@/lib/context";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
-import { useTimeAgo } from "@/lib/utils/useTimeAgo";
 import { ApiDocs } from "./ApiDocs";
+import { ApiKeyCard, apiKeyNameId } from "./ApiKeyCard";
 import styles from "./accountApiKeys.module.scss";
 import { type NewApiKeyInput, NewApiKeyModal } from "./NewApiKeyModal";
 
@@ -50,12 +48,12 @@ export function AccountApiKeys({
   baseUrl: string;
 }) {
   const t = useTranslations();
-  const format = useFormatter();
-  const timeAgo = useTimeAgo();
   const router = useRouter();
   const confirm = useConfirm();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState("");
+  /** Read out after a revoke — the card only changes quietly. */
+  const [notice, setNotice] = useState("");
 
   const { openModal } = useModal();
   const isPhone = useMediaQuery(PHONE_QUERY);
@@ -79,9 +77,6 @@ export function AccountApiKeys({
     "views:read": t("apiKeys.descViewsRead"),
     "views:write": t("apiKeys.descViewsWrite"),
   };
-
-  const activeCount = keys.filter((key) => !key.revokedAt).length;
-  const revokedCount = keys.length - activeCount;
 
   const createKey = async ({ name, scopes, expiresAt }: NewApiKeyInput) => {
     const result = await createApiKey({ name, scopes, expiresAt });
@@ -109,89 +104,34 @@ export function AccountApiKeys({
       },
     );
 
-  const revoke = async (id: string, keyName: string) => {
+  const revoke = async (key: ApiKeyInfo) => {
     const ok = await confirm({
-      title: t("apiKeys.revokeTitle", { name: keyName }),
-      description: t("apiKeys.revokeDesc"),
+      title: t("apiKeys.revokeTitle", { name: key.name }),
+      // The prefix tells two keys with the same name apart.
+      description: t("apiKeys.revokeDesc", { prefix: key.prefix }),
       confirmLabel: t("apiKeys.revoke"),
       cancelLabel: t("actions.cancel"),
       danger: true,
+      // Can't be undone and cuts off a running integration: asked even when
+      // the person turned off confirmations for deleting.
+      always: true,
     });
     if (!ok) return;
 
     startTransition(async () => {
-      const result = await revokeApiKey(id);
+      const result = await revokeApiKey(key.id);
       if ("error" in result) {
         setError(result.error);
         return;
       }
       setError("");
+      setNotice(t("apiKeys.revokedNotice", { name: key.name }));
+      // The trash button that had the focus disappears with the refresh;
+      // the card's name stays, so the focus goes there instead of the page.
+      document.getElementById(apiKeyNameId(key.id))?.focus();
       router.refresh();
     });
   };
-
-  const columns: SettingsColumn[] = [
-    { id: "prefix", header: t("apiKeys.colPrefix"), width: "170px" },
-    { id: "lastUsed", header: t("apiKeys.colLastUsed"), width: "130px" },
-    { id: "status", header: t("apiKeys.colStatus"), width: "100px" },
-    { id: "actions", header: "", width: "40px" },
-  ];
-
-  const rows: SettingsRow[] = keys.map((key) => ({
-    id: key.id,
-    label: key.name,
-    desc: (
-      <span className={styles.keyMeta}>
-        <span>
-          {t("apiKeys.createdOn", {
-            date: format.dateTime(key.createdAt, { dateStyle: "medium" }),
-          })}
-        </span>
-        <span className={styles.keyScopes}>
-          {key.scopes.map((scope) => (
-            <Badge key={scope} className={styles.scopeChip}>
-              {scope}
-            </Badge>
-          ))}
-        </span>
-      </span>
-    ),
-    cells: {
-      prefix: (
-        <span className={styles.prefixCell}>
-          <code>{key.prefix}…</code>
-          <CopyButton
-            value={key.prefix}
-            label={t("apiKeys.copyLabel")}
-            copiedLabel={t("apiKeys.copiedLabel")}
-          />
-        </span>
-      ),
-      lastUsed: key.lastUsedAt
-        ? timeAgo(key.lastUsedAt.getTime())
-        : t("apiKeys.neverUsed"),
-      status: (
-        <Badge
-          mono={false}
-          className={key.revokedAt ? styles.scopeChip : styles.statusActiveChip}
-        >
-          {key.revokedAt
-            ? t("apiKeys.statusRevoked")
-            : t("apiKeys.statusActive")}
-        </Badge>
-      ),
-      actions: (
-        <Button
-          variant="text"
-          size="sm"
-          icon={<Icon icon="lucide:trash-2" width={14} />}
-          aria-label={t("apiKeys.revoke")}
-          disabled={isPending || !!key.revokedAt}
-          onClick={() => revoke(key.id, key.name)}
-        />
-      ),
-    },
-  }));
 
   const accessRows: SettingsRow[] = [
     {
@@ -226,10 +166,6 @@ export function AccountApiKeys({
       <PageHeader
         divider={false}
         title={t("apiKeys.title")}
-        description={t("apiKeys.headerSummary", {
-          active: activeCount,
-          revoked: revokedCount,
-        })}
         actions={
           !createdToken && (
             <Button
@@ -244,6 +180,10 @@ export function AccountApiKeys({
       />
 
       <SettingsBody>
+        <p className={styles.srOnly} role="status">
+          {notice}
+        </p>
+
         {error && (
           <p className={styles.error} role="alert">
             <Icon icon="lucide:circle-alert" width={14} />
@@ -268,12 +208,17 @@ export function AccountApiKeys({
           </div>
         )}
 
-        {rows.length > 0 ? (
-          <SettingsList
-            rows={rows}
-            columns={columns}
-            label={t("apiKeys.title")}
-          />
+        {keys.length > 0 ? (
+          <ul className={styles.list} aria-label={t("apiKeys.title")}>
+            {keys.map((key) => (
+              <ApiKeyCard
+                key={key.id}
+                apiKey={key}
+                pending={isPending}
+                onRevoke={() => revoke(key)}
+              />
+            ))}
+          </ul>
         ) : (
           <p className={styles.empty}>{t("apiKeys.empty")}</p>
         )}

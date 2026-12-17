@@ -94,12 +94,18 @@ function ConfirmDialog({
 }) {
   // Enter answers "yes" directly — the confirm button is already the
   // dialog's primary/default action (`variant="primary"`), same as Enter
-  // activating the default button in a native dialog. No `hasOpenModal`
-  // guard: that flag would already be true just from this dialog being on
-  // the stack, so it can't tell "am I the topmost" apart — not worth the
-  // extra plumbing since nothing in this app opens a modal on top of an
-  // open confirmation.
-  useShortcut("enter", () => onAnswer(true));
+  // activating the default button in a native dialog. Never while a button
+  // has the focus: Enter on "Cancel" cancels (`skipOnControls`). And never
+  // for a destructive question: something that can't be undone takes the
+  // confirm button itself (Tab to it, then Enter), not a stray Enter. No
+  // `hasOpenModal` guard: that flag would already be true just from this
+  // dialog being on the stack, so it can't tell "am I the topmost" apart —
+  // not worth the extra plumbing since nothing in this app opens a modal on
+  // top of an open confirmation.
+  useShortcut("enter", () => onAnswer(true), {
+    enabled: !options.danger,
+    skipOnControls: true,
+  });
 
   return (
     // Narrower than a form modal: this only holds two sentences and two buttons.

@@ -453,6 +453,28 @@ export const SHOTS = [
   },
   { name: "api-keys", path: `${W}/account/api-keys`, size: [1280, 780] },
   {
+    name: "api-key-dialog",
+    path: `${W}/account/api-keys`,
+    size: [1100, 900],
+    async run({ page, t }) {
+      await page
+        .getByRole("button", { name: t("New key", "Neuer Schlüssel") })
+        .first()
+        .click();
+      await page.waitForTimeout(600);
+      await page
+        .getByRole("textbox")
+        .first()
+        .fill(t("Deploy bot", "Deploy-Bot"));
+      // The scopes come grouped by resource; "Read only" picks every read scope.
+      await dialog(page)
+        .getByRole("button", { name: t("Read only", "Nur lesen") })
+        .click();
+      await page.waitForTimeout(300);
+      return clipOf(page, dialog(page), 30);
+    },
+  },
+  {
     name: "api-key-created",
     path: `${W}/account/api-keys`,
     size: [1100, 800],
@@ -467,14 +489,16 @@ export const SHOTS = [
         .first()
         .fill(t("Deploy bot", "Deploy-Bot"));
       await dialog(page)
-        .getByRole("button", { name: t("Read only", "Nur lesen") })
-        .click();
+        .getByRole("checkbox", {
+          name: t("Issues: select all", "Issues: alle auswählen"),
+        })
+        .check();
       await page
         .getByRole("button", { name: t("Create key", "Schlüssel erstellen") })
         .last()
         .click();
       await page.waitForTimeout(1200);
-      return { x: 440, y: 100, width: 660, height: 440 };
+      return { x: 440, y: 100, width: 660, height: 370 };
     },
   },
   { name: "mcp-settings", path: `${W}/account/mcp`, size: [1280, 900] },

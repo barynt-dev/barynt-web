@@ -182,6 +182,11 @@ with a `webhook.restricted` / `webhook.disabled` audit entry for each that lost 
 `instrumentation.ts` runs it at every start (plus a warning in the server log), and
 `bun run webhooks:audit` runs it from source and lists the webhooks without "all projects".
 
+The address is checked by `checkWebhookUrl()` (`features/webhooks/url.ts`, Zod) in both the
+dialog and the create actions: `http(s)` only, a real host (a domain with a TLD, `localhost`, an
+IPv4 address or a bracketed IPv6 one), no user name or password, at most 2048 characters. It
+answers with a reason key (`webhooks.url_<reason>` in the dialog, English on the server).
+
 **Personal webhooks** (BARY-266) are rows with an `ownerId`: created under Account →
 Developer (`features/webhooks/personal-actions.ts`, permission `webhook.personal`), they
 deliver with their owner's rights, looked up per event like a legacy row (`creatorView`), so
