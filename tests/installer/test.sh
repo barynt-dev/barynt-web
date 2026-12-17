@@ -711,6 +711,22 @@ matches "restore --dry-run shows what's in it" 'database yes, uploaded files yes
 matches "restore --dry-run plans the database restore" 'pg_restore' "$out"
 if grep -Eq 'compose (stop|up|exec|down)' "$WORK/calls.log"; then fail "restore --dry-run must not change anything"; else pass; fi
 
+reset restorepartial
+: >"$WORK/calls.log"
+bad=$(make_backup barynt-partial files.tar.gz manifest)
+printf 'complete=no\n' >"$WORK/mb/barynt-partial/manifest"
+tar czf "$bad" -C "$WORK/mb" barynt-partial
+status=0
+(backup_stubs; cmd_restore "$bad") >/dev/null 2>&1 || status=$?
+eq "incomplete manifest blocks restore" 21 "$status"
+printf 'complete=yes\n' >"$WORK/mb/barynt-partial/manifest"
+printf 'truncated' >"$WORK/mb/barynt-partial/files.tar.gz"
+tar czf "$bad" -C "$WORK/mb" barynt-partial
+status=0
+(backup_stubs; cmd_restore "$bad") >/dev/null 2>&1 || status=$?
+eq "truncated storage blocks restore" 10 "$status"
+eq "invalid payloads never stop services" "" "$(cat "$WORK/calls.log")"
+
 reset restorebad
 : >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
 out=$( (backup_stubs; cmd_restore "$other") 2>&1) && status=0 || status=$?

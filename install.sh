@@ -1884,7 +1884,7 @@ cmd_restore() {
   if [ "$BK_HAS_FILES" = yes ]; then
     info "Restoring uploaded files …"
     run compose stop rustfs
-    # shellcheck disable=SC2016 -- expanded inside the helper container
+    # shellcheck disable=SC2016
     run dk run --rm -v "$volume:/data" -v "$work:/backup:ro" alpine:3.20 sh -ec '
       stage=$(mktemp -d /data/.restore.XXXXXX)
       tar xzf /backup/files.tar.gz -C "$stage"
