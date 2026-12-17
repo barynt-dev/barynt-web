@@ -679,11 +679,12 @@ eq "uninstall keeps the first installation's link" "$WORK/first/barynt/barynt" "
 
 reset danglinglink
 rm -f "$BIN_DIR/barynt" && ln -s "$WORK/gone/barynt" "$BIN_DIR/barynt"
-eq "a link to something that's gone is free" "free" "$(cli_link)"
+eq "unknown target remains reserved" "other" "$(cli_link)"
 : >"$DIR/install.sh"
 install_cli >/dev/null 2>&1
-eq "install takes over a dangling link" "$DIR/barynt" "$(readlink "$BIN_DIR/barynt")"
-eq "and it's ours now" "ours" "$(cli_link)"
+eq "keep inaccessible links" "$WORK/gone/barynt" "$(readlink "$BIN_DIR/barynt")"
+ln -sfn "$DIR/./barynt" "$BIN_DIR/barynt"
+eq "canonical parent" ours "$(cli_link)"
 rm -f "$BIN_DIR/barynt"
 
 # The link is optional: no terminal and no sudo means $DIR/barynt, not a stop.

@@ -478,15 +478,18 @@ fetch_release() {
 }
 
 # cli_link — whose $BIN_DIR/barynt it is: "ours" (points at $DIR/barynt),
-# "free" (missing, or a link to something that's gone) or "other" (another
+# "free" (missing) or "other" (another
 # installation's command, or a file someone put there). Two installations
 # on one machine (--env COMPOSE_PROJECT_NAME=…) must not take each other's.
 cli_link() {
   cl_path="$BIN_DIR/barynt"
   if [ -L "$cl_path" ]; then
-    if [ "$(readlink "$cl_path")" = "$DIR/barynt" ]; then printf ours
-    elif [ -e "$cl_path" ]; then printf other
-    else printf free
+    cl_target=$(readlink "$cl_path") || { printf other; return; }
+    case "$cl_target" in /*) ;; *) cl_target="$BIN_DIR/$cl_target" ;; esac
+    if [ "${cl_target##*/}" = barynt ] &&
+       cl_parent=$(CDPATH= cd -P "${cl_target%/*}" 2>/dev/null && pwd -P) &&
+       [ "$cl_parent" = "$(CDPATH= cd -P "$DIR" && pwd -P)" ]; then printf ours
+    else printf other
     fi
   elif [ -e "$cl_path" ]; then
     printf other
@@ -505,6 +508,7 @@ can_link() {
 install_cli() {
   run mv "$DIR/install.sh" "$DIR/barynt"
   run chmod 755 "$DIR/barynt"
+  if [ "$(cli_link)" = ours ]; then CLI=barynt; return 0; fi
   if [ "$(cli_link)" = other ]; then
     CLI="$DIR/barynt"
     warn "$BIN_DIR/barynt belongs to another installation ($(readlink "$BIN_DIR/barynt" 2>/dev/null || printf 'a file')) — left alone."
@@ -512,10 +516,10 @@ install_cli() {
     return 0
   fi
   if [ -w "$BIN_DIR" ] || [ "$(id -u)" = 0 ]; then
-    run ln -sf "$DIR/barynt" "$BIN_DIR/barynt" && CLI=barynt
-  elif has sudo && can_ask && as_root ln -sf "$DIR/barynt" "$BIN_DIR/barynt"; then
+    if run ln -s "$DIR/barynt" "$BIN_DIR/barynt"; then CLI=barynt; else CLI="$DIR/barynt"; fi
+  elif has sudo && can_ask && as_root ln -s "$DIR/barynt" "$BIN_DIR/barynt"; then
     CLI=barynt
-  elif has sudo && sudo -n true 2>/dev/null && run sudo -n ln -sf "$DIR/barynt" "$BIN_DIR/barynt"; then
+  elif has sudo && sudo -n true 2>/dev/null && run sudo -n ln -s "$DIR/barynt" "$BIN_DIR/barynt"; then
     # No terminal to ask for a password on (cloud-init, CI): only with
     # passwordless sudo, never a prompt that would hang.
     CLI=barynt
@@ -1927,16 +1931,16 @@ cmd_uninstall() {
     warn "This deletes Barynt AND all its data: database, uploaded files, configuration."
     confirm "Delete everything in $DIR for good?" || die "Cancelled." 0
     run compose down --volumes --remove-orphans
-    remove_dir "$DIR"
   else
     confirm "Stop and remove the Barynt containers? Data and configuration stay in $DIR." || die "Cancelled." 0
     run compose down --remove-orphans
   fi
   # Only our own link: on a machine with two installations the other one's
   # `barynt` stays.
-  if [ -L "$BIN_DIR/barynt" ] && [ "$(readlink "$BIN_DIR/barynt")" = "$DIR/barynt" ]; then
+  if [ "$(cli_link)" = ours ]; then
     if [ -w "$BIN_DIR" ]; then run rm -f "$BIN_DIR/barynt"; else as_root rm -f "$BIN_DIR/barynt"; fi
   fi
+  if [ "$PURGE" = 1 ]; then remove_dir "$DIR"; fi
   ok "Barynt removed$([ "$PURGE" = 1 ] || printf ' (data kept — reinstall with the installer to use it again)')"
 }
 
