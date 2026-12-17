@@ -487,8 +487,8 @@ cli_link() {
     cl_target=$(readlink "$cl_path") || { printf other; return; }
     case "$cl_target" in /*) ;; *) cl_target="$BIN_DIR/$cl_target" ;; esac
     if [ "${cl_target##*/}" = barynt ] &&
-       cl_parent=$(CDPATH= cd -P "${cl_target%/*}" 2>/dev/null && pwd -P) &&
-       [ "$cl_parent" = "$(CDPATH= cd -P "$DIR" && pwd -P)" ]; then printf ours
+       cl_parent=$(CDPATH='' cd -P "${cl_target%/*}" 2>/dev/null && pwd -P) &&
+       [ "$cl_parent" = "$(CDPATH='' cd -P "$DIR" && pwd -P)" ]; then printf ours
     else printf other
     fi
   elif [ -e "$cl_path" ]; then
