@@ -503,6 +503,8 @@ claim_stubs() {
   }
 }
 reset claim
+out=$(public_url() { echo http://localhost; }; install_access() { echo local; }; ADMIN_EMAIL=a@example.com ADMIN_LINK="http://localhost/login/link?token=retry" print_done)
+matches "resumed setup prints the issued admin link" "token=retry" "$out"
 : >"$WORK/calls.log"
 (claim_stubs; ADMIN_EMAIL=a@example.com CLAIM_ADMIN=true claim_admin; printf 'status=%s link=%s\n' "$ADMIN_LINK_STATUS" "$ADMIN_LINK" >>"$WORK/calls.log")
 eq "claim_admin: app alone on 127.0.0.1, then the link, then everything" "compose[127.0.0.1] up -d --remove-orphans app

@@ -1571,6 +1571,8 @@ print_done() {
   url=$(public_url)
   access=$(install_access)
   pd_link=${ADMIN_LINK-} pd_link_status=${ADMIN_LINK_STATUS:-0}
+  # A resumed first start also issued a new administrator link.
+  if [ -n "$pd_link" ]; then pd_fresh=write_env; fi
 
   say ""
   say "${C_GREEN}${C_BOLD}Barynt is running.${C_RESET}"
