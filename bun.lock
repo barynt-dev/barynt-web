@@ -47,7 +47,7 @@
       "devDependencies": {
         "@biomejs/biome": "2.6.10",
         "@iconify-json/logos": "^1.2.21",
-        "@iconify-json/lucide": "^1.2.166",
+        "@iconify-json/lucide": "^1.2.167",
         "@iconify-json/material-symbols": "^1.2.103",
         "@iconify-json/mdi": "^1.2.3",
         "@types/bcryptjs": "^3.0.0",
@@ -152,7 +152,7 @@
 
     "@iconify-json/logos": ["@iconify-json/logos@1.2.21", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-iGTg0qaVfEvrmz7Cml9zDlv8S5wSOjn9Jg4MoTml9o/GKpMDbeF/tgtbPfR7/0UhzMnBfmmiKeyG6hlR3KpaaA=="],
 
-    "@iconify-json/lucide": ["@iconify-json/lucide@1.2.166", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-PTGV6/FqmU+9aNHZJpsSnoNqFgOa65B3q2M4zdjWMyoVKi0FhxPev268OeK2jpWDLYM2cfdxIEsAVBYRDIt6Qg=="],
+    "@iconify-json/lucide": ["@iconify-json/lucide@1.2.167", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-fuH9gYJXaLN8TcoyhrOg4jhkHaXE0IpneKZ5mNeuXgNPkmGNY1x9qopmC1h04cNS9WfXYdWFVZsnypVg3cM/2A=="],
 
     "@iconify-json/material-symbols": ["@iconify-json/material-symbols@1.2.103", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-nRhouSM+NY1KxV6ry2tvn1Tyoo+4V/N077rxOpsS0V09Ml4h1XorbccfWx5B9SQElQLvq6QHYkE1mb039j3gwQ=="],
 
