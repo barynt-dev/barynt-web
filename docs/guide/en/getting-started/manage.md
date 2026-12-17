@@ -16,7 +16,7 @@ sidebar:
 | `barynt backup` | Database, uploaded files and `.env` in one archive |
 | `barynt restore <archive>` | Replace the data with a backup |
 | `barynt logs [service]` | Follow the logs of app, postgres, caddy … |
-| `barynt config [K=V …]` | Change the domain or SMTP; interactive without arguments |
+| `barynt config [K=V …]` | Change the domain or SMTP (with a test mail); interactive without arguments |
 | `barynt doctor` | Checks Docker, memory, disk, DNS and health |
 | `barynt start \| stop \| restart` | What it says |
 | `barynt uninstall` | Removes the containers; `--purge` also deletes all data |

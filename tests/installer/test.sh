@@ -45,6 +45,9 @@ reset() {
   COMMAND='' DIR="$WORK/$1" VERSION=1.0.0 DOMAIN='' FILES_DOMAIN='' SOURCE='' IMAGE='' OUTPUT='' CHANNEL=''
   ASSUME_YES=1 DRY_RUN=0 NO_START=0 NO_BACKUP=0 PURGE=0 FORCE=0 INSTALL_DOCKER=0
   DOCKER='' CLI=barynt OS='' ARCH='' TMP="$WORK/tmp-$1"
+  ACCESS='' OPT_HOST='' OPT_PORT='' OPT_S3_PORT='' EXTRA_ENV='' BUSY_PORTS='' PORT_KEY=''
+  smtp_host='' smtp_port='' smtp_user='' smtp_pass='' smtp_from='' SMTP_TEST_TO=''
+  for k in $PORT_KEYS; do unset "PORT_$k"; done
   mkdir -p "$DIR" "$TMP"
 }
 
@@ -105,6 +108,188 @@ eq "a new install keeps barynt" "barynt" "$(env_get COMPOSE_PROJECT_NAME)"
 if grep -q '^[[:space:]]*container_name:' "$ROOT/docker-compose.yml"; then
   fail "docker-compose.yml must not set container_name (collides with a checkout)"
 else pass; fi
+
+# ─── wizard: input checks (BARY-269) ─────────────────────────────────────────
+
+for p in 1 80 3000 65535; do
+  if valid_port "$p"; then pass; else fail "$p is a port"; fi
+done
+for p in 0 65536 abc "" 3000x -1 0080000; do
+  if valid_port "$p"; then fail "[$p] isn't a port"; else pass; fi
+done
+for d in issues.example.com a.b xn--bcher-kva.example; do
+  if valid_domain "$d"; then pass; else fail "$d is a domain"; fi
+done
+for d in localhost devserver 192.168.1.2 "-bad.example.com" "a..b" "has space.com" "x_y.com"; do
+  if valid_domain "$d"; then fail "[$d] isn't a public domain"; else pass; fi
+done
+for h in devserver nas.local 192.168.1.20 10.0.0.1; do
+  if valid_lan_host "$h"; then pass; else fail "$h is a LAN host"; fi
+done
+for h in localhost 256.1.1.1 "bad host" "" "http//x"; do
+  if valid_lan_host "$h"; then fail "[$h] isn't a LAN host"; else pass; fi
+done
+if valid_email "a@b.example"; then pass; else fail "a@b.example is an address"; fi
+if valid_email "Barynt <a@b>"; then fail "a display name isn't a bare address"; else pass; fi
+eq "address out of a sender" "barynt@example.com" "$(mail_address "Barynt <barynt@example.com>")"
+eq "bare sender stays" "a@b.example" "$(mail_address "a@b.example")"
+
+# Without a terminal a bad value given by flag stops the install …
+if (ASSUME_YES=1; x=nope; ask_valid x "Port" "nope" valid_port "Not a port" >/dev/null 2>&1); then
+  fail "ask_valid without a terminal must stop on a bad value"
+else pass; fi
+# … and choose takes the default.
+reset choose
+picked=''
+choose picked "Q" lan "public|A" "lan|B" "local|C"
+eq "choose without a terminal takes the default" "lan" "$picked"
+
+# ─── wizard: access modes ────────────────────────────────────────────────────
+
+reset accessflags
+DOMAIN="https://issues.example.com/x" && resolve_access
+eq "a domain means public" "public" "$ACCESS"
+eq "the domain is cleaned" "issues.example.com" "$DOMAIN"
+reset accesshost
+OPT_HOST="http://devserver:3000/" && resolve_access
+eq "a host means lan" "lan" "$ACCESS"
+eq "the host is cleaned" "devserver" "$OPT_HOST"
+reset accessnone
+resolve_access
+eq "nothing means local" "local" "$ACCESS"
+if (ACCESS=cloud; resolve_access >/dev/null 2>&1); then fail "unknown access must fail"; else pass; fi
+
+reset lan
+OPT_HOST=devserver OPT_PORT=3100
+write_env >/dev/null
+eq "lan AUTH_URL" "http://devserver:3100" "$(env_get AUTH_URL)"
+eq "lan S3 endpoint" "http://devserver:9000" "$(env_get COMPOSE_S3_PUBLIC_ENDPOINT)"
+eq "lan app binds everywhere" "0.0.0.0" "$(env_get APP_BIND)"
+eq "lan S3 binds everywhere" "0.0.0.0" "$(env_get S3_BIND)"
+eq "moved app port recorded" "3100" "$(env_get APP_PORT)"
+eq "default ports aren't written" "" "$(env_get S3_PORT)"
+eq "lan has no domain" "" "$(env_get DOMAIN)"
+
+reset lannohost
+if (ACCESS=lan; write_env >/dev/null 2>&1); then fail "lan without a host must fail"; else pass; fi
+if (ACCESS=public; write_env >/dev/null 2>&1); then fail "public without a domain must fail"; else pass; fi
+
+reset localport
+OPT_PORT=3001 OPT_S3_PORT=9100
+write_env >/dev/null
+eq "local AUTH_URL follows the port" "http://localhost:3001" "$(env_get AUTH_URL)"
+eq "local S3 follows the port" "http://localhost:9100" "$(env_get COMPOSE_S3_PUBLIC_ENDPOINT)"
+eq "local stays on loopback" "" "$(env_get APP_BIND)"
+
+reset portstays
+OPT_PORT=3000 && resolve_access && port_set APP_PORT 3001
+write_env >/dev/null
+eq "a port moved after the flag stays moved" "http://localhost:3001" "$(env_get AUTH_URL)"
+
+reset extraenv
+add_env DB_PORT=5433
+add_env 'SMTP_FROM=Barynt <x@y.example>'
+write_env >/dev/null
+eq "--env port recorded once" "1" "$(grep -c '^DB_PORT=' "$DIR/.env")"
+eq "--env port" "5433" "$(env_get DB_PORT)"
+eq "--env value with spaces" "Barynt <x@y.example>" "$(env_get SMTP_FROM)"
+if (add_env "lower=1" 2>/dev/null); then fail "--env needs an upper-case key"; else pass; fi
+if (add_env "NOEQUALS" 2>/dev/null); then fail "--env needs KEY=VALUE"; else pass; fi
+
+reset smtp
+smtp_host=smtp.example.com smtp_port=465 smtp_user=me smtp_pass='p"w' smtp_from="Barynt <me@example.com>"
+write_env >/dev/null
+eq "smtp host" "smtp.example.com" "$(env_get SMTP_HOST)"
+eq "465 is TLS" "true" "$(env_get SMTP_SECURE)"
+eq "smtp from" "Barynt <me@example.com>" "$(env_get SMTP_FROM)"
+eq "smtp password" 'p"w' "$(env_get SMTP_PASS)"
+reset nosmtp
+write_env >/dev/null
+eq "no smtp unless asked for" "" "$(env_get SMTP_HOST)"
+
+# ─── wizard: ports ───────────────────────────────────────────────────────────
+
+reset ports
+BUSY_PORTS=$(printf '3000\n3001\n')
+port_set S3_PORT 3002
+eq "next free skips busy and our own" "3003" "$(next_free_port 2999 APP_PORT)"
+PORT_KEY=APP_PORT
+if free_port 3000; then fail "a busy port isn't free"; else pass; fi
+if free_port 3002; then fail "a port another service has isn't free"; else pass; fi
+if free_port 3004; then pass; else fail "3004 is free"; fi
+
+# check_ports without a terminal: names every busy port and how to move it.
+# shellcheck disable=SC2329
+busy_ports() { printf '5432\n3000\n'; }
+out=$( (check_ports) 2>&1) && status=0 || status=$?
+eq "busy ports stop the install" "18" "$status"
+matches "names the database port" '5432 \(database\) — --env DB_PORT=N' "$out"
+matches "names the app port" '3000 \(Barynt\) — --port N' "$out"
+port_set APP_PORT 3100 && port_set DB_PORT 5433
+if (check_ports >/dev/null 2>&1); then pass; else fail "moved ports pass"; fi
+# shellcheck disable=SC2329
+busy_ports() { :; }
+
+# ─── wizard: a dry run end to end, without a terminal ────────────────────────
+
+# The stubs stand in for Docker; everything else is the real install path.
+install_stubs() {
+  detect_docker() { DOCKER=docker; }
+  dk() { printf 'Docker version 99.0.0, build x\n'; }
+  busy_ports() { :; }
+}
+
+reset dryinstall
+rmdir "$DIR"
+out=$( (install_stubs; SOURCE=$ROOT DRY_RUN=1 OPT_HOST=nas.local; cmd_install) 2>&1) && status=0 || status=$?
+eq "dry-run install exits 0" "0" "$status"
+matches "summary shows the LAN address" 'Address +http://nas\.local:3000' "$out"
+matches "summary shows the files address" 'Files +http://nas\.local:9000' "$out"
+matches "summary says email is off" 'Email +off' "$out"
+if [ -e "$DIR" ]; then fail "dry-run install created $DIR"; else pass; fi
+
+# ─── wizard: in a terminal ───────────────────────────────────────────────────
+
+# `script` runs the wizard on a pseudo-terminal, so /dev/tty is real and the
+# answers below are typed into it. Docker and the port scan are stubbed;
+# --dry-run keeps the system untouched either way.
+if has script && script -qec true /dev/null >/dev/null 2>&1; then
+  cat >"$WORK/wizard.sh" <<'DRIVER'
+BARYNT_SOURCED=1
+. "$1"
+detect_docker() { DOCKER=docker; }
+dk() { printf 'Docker version 99.0.0, build x\n'; }
+busy_ports() { printf '3000\n'; }
+BARYNT_SOURCE=$2 main install --dry-run --version 1.0.0
+DRIVER
+  # wizard ANSWERS… — runs it, prints what the terminal showed.
+  wizard() {
+    printf '%s\n' "$@" | BARYNT_BIN_DIR="$WORK/bin" script -qec "sh '$WORK/wizard.sh' '$ROOT/install.sh' '$ROOT'" /dev/null 2>&1 | tr -d '\r'
+  }
+
+  # Directory, channel (Enter: stable), access 2 (LAN), a bad host name and
+  # then a good one, port 3000 — which is busy, so Enter takes the offered
+  # 3001 —, no email, and "n" in the summary.
+  out=$(wizard "$WORK/wiz" "" 2 "bad host" devbox "" "" n n)
+  matches "wizard asks for the access" 'Where will Barynt be opened from' "$out"
+  matches "wizard rejects a bad host" 'Not a host name or IPv4 address: bad host' "$out"
+  matches "wizard notices the busy port" 'Port 3000 \(Barynt\) is already in use' "$out"
+  matches "wizard summary has the LAN address" 'Address +http://devbox:3001' "$out"
+  matches "n in the summary cancels" 'Cancelled — nothing was changed' "$out"
+  if [ -e "$WORK/wiz" ]; then fail "a cancelled wizard created its directory"; else pass; fi
+
+  # Same answers, "Y" this time: the (dry) install goes ahead.
+  out=$(wizard "$WORK/wiz" "" 2 devbox "" "" n y)
+  matches "confirmed wizard installs" 'Dry run finished' "$out"
+  matches "confirmed wizard writes the LAN address" 'write .*/wiz/\.env \(http://devbox:3001' "$out"
+
+  # Email: a bad port is asked again; the test mail is skipped.
+  out=$(wizard "$WORK/wiz" "" 3 "" y smtp.example.com 99999 587 "" "Barynt <b@example.com>" "" y)
+  matches "wizard rejects a bad SMTP port" 'Not a port \(1–65535\): 99999' "$out"
+  matches "summary shows email" 'Email +smtp\.example\.com:587, from Barynt <b@example\.com>' "$out"
+else
+  printf 'skip: no script command, the terminal tests of the wizard did not run\n' >&2
+fi
 
 # ─── env_set / env_get ───────────────────────────────────────────────────────
 

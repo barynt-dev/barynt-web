@@ -148,6 +148,19 @@ also installed as the `barynt` command: `status`, `upgrade`, `channel`, `backup`
 that breaks off halfway through `curl | sh` does nothing at all. It installs the release's compose file, Caddyfile and
 `.env`, then waits for `/api/health`. Tests: `tests/installer/test.sh`.
 
+**The wizard.** In a terminal, `install` first collects every answer (directory, channel, access mode, ports,
+SMTP with a test mail via `curl smtp://`), shows a summary and changes nothing before it's confirmed. Questions
+go to `/dev/tty` (`ask`, `ask_valid` with a check function, `choose`, `ask_secret`); without a terminal or with
+`--yes` every one of them silently takes its flag or default, and `ask_valid` stops on a bad value instead of
+asking again. The access mode decides `AUTH_URL`, `COMPOSE_S3_PUBLIC_ENDPOINT` and, for `lan`, `APP_BIND`/`S3_BIND`
+(`write_env`). `check_ports` compares every published port (`PORT_KEYS`) with what listens (`ss`, `netstat` or
+`lsof`, plus Docker's published ports) before anything starts. The terminal tests drive the wizard through
+`script` on a pseudo-terminal.
+
+**Compose project.** A new installation's `.env` sets `COMPOSE_PROJECT_NAME="barynt"`, so it never shares
+containers or volumes with a checkout's dev stack (`name: orbit`). Installations from before keep `orbit`:
+`install` and `upgrade` write it down when the `.env` has no project name (`ensure_project_name`).
+
 **Channels.** `BARYNT_CHANNEL` in `.env` (`stable` by default, `barynt channel beta|stable`, or `--channel`/`--beta`
 on `install`/`upgrade`) decides what `upgrade` looks for. `stable` follows the `/releases/latest` redirect (no API
 call). `beta` lists the recent releases through the GitHub API and takes the highest version, pre-releases
