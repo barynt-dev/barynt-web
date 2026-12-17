@@ -4,6 +4,8 @@ import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import {
+  CLI_PROOF_HEADER,
+  consumeCliProof,
   fromLoopback,
   issueLoginLink,
   isValidCliKey,
@@ -14,19 +16,25 @@ import { systemRoleId } from "@/lib/rbac";
 // `barynt login-link <email>` (BARY-270) — called by the CLI from *inside*
 // the app container (`docker compose exec app bun -e …`), never by a browser.
 //
-// Two locks:
-// - `x-barynt-cli-key` must be the HMAC of `AUTH_SECRET` (`cliKey()`), which
-//   only the server's `.env` and the container hold.
-// - It must come from inside the container: every address in
-//   `x-forwarded-for` (which Next's own server fills with the peer address)
-//   has to be loopback. Through Caddy the browser's address is in there, from
-//   the host through the published port the Docker gateway's — refused, even
-//   with the key.
+// - The lock: `x-barynt-cli-key` must be the HMAC of `AUTH_SECRET`
+//   (`cliKey()`), which only the server's `.env` and the container hold. A
+//   short `AUTH_SECRET` or the public one from `example.env` turns the
+//   endpoint off (`isUsableCliSecret`).
+// - The second lock: `x-barynt-cli-proof` names a file the CLI wrote into
+//   the container just before (`consumeCliProof`). Nobody outside the
+//   container can create one, header or secret or not.
+// - A fence: every address in `x-forwarded-for` has to be loopback.
+//   Next fills it with the peer address only when the request has none, so
+//   a client talking to a published app port can fake it; through Caddy,
+//   which replaces the header, nothing gets in.
 // Anything wrong answers 404, the same as a route that doesn't exist.
 
 export const dynamic = "force-dynamic";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// What auth.ts stores for an account without an email (NO_EMAIL_SENTINEL_DOMAIN):
+// never an address one could sign in as — it would make a new account each time.
+const RESERVED_DOMAIN = "@no-email.invalid";
 
 function notFound() {
   return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -42,6 +50,9 @@ export async function POST(request: Request) {
   ) {
     return notFound();
   }
+  if (!(await consumeCliProof(request.headers.get(CLI_PROOF_HEADER)))) {
+    return notFound();
+  }
 
   let body: { email?: unknown; minutes?: unknown };
   try {
@@ -51,7 +62,11 @@ export async function POST(request: Request) {
   }
   const email =
     typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!EMAIL.test(email) || email.length > 254) {
+  if (
+    !EMAIL.test(email) ||
+    email.length > 254 ||
+    email.endsWith(RESERVED_DOMAIN)
+  ) {
     return NextResponse.json(
       { error: "Not an email address" },
       { status: 400 },
