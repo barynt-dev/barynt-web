@@ -291,8 +291,10 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      # Ports 80/443 for a public domain (Let's Encrypt needs them); the
+      # installer moves them only for a local/LAN setup when they're taken.
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
     environment:
       DOMAIN: "${DOMAIN:-localhost}"
       # The second site in the Caddyfile: bundled file storage on a host of
