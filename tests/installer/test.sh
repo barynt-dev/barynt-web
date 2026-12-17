@@ -675,6 +675,7 @@ make_backup() {
   mb_name=$1 && shift
   mkdir -p "$WORK/mb/$mb_name"
   for mb_f in "$@"; do printf 'x' >"$WORK/mb/$mb_name/$mb_f"; done
+  if [ -f "$WORK/mb/$mb_name/files.tar.gz" ]; then tar czf "$WORK/mb/$mb_name/files.tar.gz" -T /dev/null; fi
   tar czf "$WORK/$mb_name.tar.gz" -C "$WORK/mb" "$mb_name"
   printf '%s' "$WORK/$mb_name.tar.gz"
 }
@@ -686,6 +687,10 @@ backup_stubs() {
 }
 
 reset listing
+fake=$(make_backup barynt-other filesXtarXgz)
+status=0
+(backup_listing "$fake") 2>/dev/null || status=$?
+eq "literal archive members only" 10 "$status"
 bk=$(make_backup barynt-1.0.0-20260101-000000 database.dump files.tar.gz env manifest)
 backup_listing "$bk"
 eq "listing finds the backup's directory" "barynt-1.0.0-20260101-000000" "$BK_TOP"

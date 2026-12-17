@@ -1786,6 +1786,7 @@ cmd_backup() {
       warn "No file storage volume found — uploaded files are NOT in this backup."
       BACKUP_COMPLETE=no BACKUP_MISSING="$BACKUP_MISSING uploaded files"
     elif ! run dk run --rm -v "$volume:/data:ro" -v "$work:/backup" alpine:3.20 tar czf /backup/files.tar.gz -C /data .; then
+      rm -f "$work/files.tar.gz"
       warn "Archiving the uploaded files failed — they are NOT in this backup."
       BACKUP_COMPLETE=no BACKUP_MISSING="$BACKUP_MISSING uploaded files"
     fi
@@ -1801,8 +1802,14 @@ cmd_backup() {
       printf 'skipped=%s\n' "${bk_skipped# }"
     } >"$work/manifest"
   fi
-  run tar czf "$out_dir/$name.tar.gz" -C "$TMP" "$name"
-  run chmod 600 "$out_dir/$name.tar.gz"
+  if [ "$DRY_RUN" = 0 ]; then
+    (
+      umask 077
+      partial=$(mktemp "$out_dir/.backup.XXXXXX")
+      trap 'rm -f "$partial"' EXIT
+      tar czf "$partial" -C "$TMP" "$name" && mv "$partial" "$out_dir/$name.tar.gz"
+    ) || die "Could not write backup" 21
+  fi
   if [ "$BACKUP_COMPLETE" = yes ]; then
     ok "Backup: $out_dir/$name.tar.gz"
   else
@@ -1825,7 +1832,7 @@ backup_listing() {
   bl_list=$(tar -tzf "$1" 2>/dev/null) || die "Can't read $1 — not a .tar.gz, or damaged." 10
   BK_TOP=$(printf '%s\n' "$bl_list" | sed -n 's|^\./||; s|/.*||; /^barynt-/p' | head -n 1)
   [ -n "$BK_TOP" ] || die "Not a Barynt backup: $1" 10
-  bl_has() { if printf '%s\n' "$bl_list" | sed 's|^\./||' | grep -qx "$BK_TOP/$1"; then printf yes; else printf no; fi; }
+  bl_has() { if printf '%s\n' "$bl_list" | sed 's|^\./||' | grep -Fqx "$BK_TOP/$1"; then printf yes; else printf no; fi; }
   BK_HAS_DB=$(bl_has database.dump) BK_HAS_FILES=$(bl_has files.tar.gz)
   BK_HAS_ENV=$(bl_has env) BK_HAS_MANIFEST=$(bl_has manifest)
   [ "$BK_HAS_DB$BK_HAS_FILES$BK_HAS_ENV" != nonono ] || die "Not a Barynt backup (no database, files or .env in it): $1" 10
@@ -1840,33 +1847,54 @@ cmd_restore() {
   # Checked before anything stops: a wrong file never takes Barynt down.
   backup_listing "$archive"
   say "  Backup $BK_TOP: database $BK_HAS_DB, uploaded files $BK_HAS_FILES, .env $BK_HAS_ENV"
-  if [ "$BK_HAS_MANIFEST" = yes ]; then
-    rs_manifest=$(tar -xzOf "$archive" "$BK_TOP/manifest" 2>/dev/null || tar -xzOf "$archive" "./$BK_TOP/manifest" 2>/dev/null || true)
-    if printf '%s\n' "$rs_manifest" | grep -qx 'complete=no'; then
-      warn "This backup is incomplete — missing: $(printf '%s\n' "$rs_manifest" | sed -n 's/^missing=//p'). What's missing stays as it is now."
-    fi
+  case "$BK_TOP" in *[!A-Za-z0-9._+-]*) die "Invalid backup directory" 10 ;; esac
+  work=$(mktemp -d "$TMP/restore.XXXXXX")
+  # Read only expected regular members. Never unpack arbitrary paths or links.
+  for member in manifest database.dump files.tar.gz env; do
+    [ "$(bl_has "$member")" = yes ] || continue
+    path="$BK_TOP/$member"
+    if ! printf '%s\n' "$bl_list" | grep -Fxq "$path"; then path="./$path"; fi
+    kind=$(tar -tvzf "$archive" "$path" | cut -c1)
+    [ "$kind" = "-" ] || die "Expected one regular $member" 10
+    tar -xzOf "$archive" "$path" >"$work/$member" || die "Invalid $member" 10
+  done
+  if [ "$BK_HAS_MANIFEST" = yes ] && grep -qx 'complete=no' "$work/manifest"; then
+    die "Incomplete backup. Restore a complete archive instead." 21
+  fi
+  if [ "$BK_HAS_FILES" = yes ]; then
+    if ! gzip -t "$work/files.tar.gz" || ! tar tzf "$work/files.tar.gz" >/dev/null; then die "Invalid file archive" 10; fi
+    volume=$(storage_volume)
+    [ -n "$volume" ] || [ "$DRY_RUN" = 1 ] || die "No storage volume. Run $CLI start first." 17
+  fi
+  if [ "$BK_HAS_DB" = yes ] && [ "$DRY_RUN" = 0 ]; then
+    compose exec -T postgres pg_restore -f /dev/null <"$work/database.dump" || die "Cannot read database dump" 10
   fi
   warn "This replaces the current database and uploaded files with the backup."
   [ "$DRY_RUN" = 1 ] || confirm "Restore $archive now?" || die "Cancelled." 0
-  run tar xzf "$archive" -C "$TMP"
-  work="$TMP/$BK_TOP"
-
   run compose stop app
   if [ "$BK_HAS_DB" = yes ]; then
     info "Restoring the database …"
     pg_user=$(env_get POSTGRES_USER) pg_db=$(env_get POSTGRES_DB)
     if [ "$DRY_RUN" = 1 ]; then
-      run compose exec -T postgres pg_restore -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" --clean --if-exists --no-owner "< $work/database.dump"
+      run compose exec -T postgres pg_restore -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" --single-transaction --clean --if-exists --no-owner "< $work/database.dump"
     else
-      compose exec -T postgres pg_restore -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" --clean --if-exists --no-owner <"$work/database.dump"
+      compose exec -T postgres pg_restore -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" --single-transaction --clean --if-exists --no-owner <"$work/database.dump"
     fi
   fi
   if [ "$BK_HAS_FILES" = yes ]; then
     info "Restoring uploaded files …"
-    volume=$(storage_volume)
-    [ -n "$volume" ] || [ "$DRY_RUN" = 1 ] || die "No file storage volume to restore into — start Barynt once first: $CLI start" 17
     run compose stop rustfs
-    run dk run --rm -v "$volume:/data" -v "$work:/backup:ro" alpine:3.20 sh -c 'rm -rf /data/* /data/.[!.]* 2>/dev/null; tar xzf /backup/files.tar.gz -C /data'
+    # shellcheck disable=SC2016 -- expanded inside the helper container
+    run dk run --rm -v "$volume:/data" -v "$work:/backup:ro" alpine:3.20 sh -ec '
+      stage=$(mktemp -d /data/.restore.XXXXXX)
+      tar xzf /backup/files.tar.gz -C "$stage"
+      for item in /data/* /data/.[!.]* /data/..?*; do
+        [ "$item" = "$stage" ] || rm -rf "$item"
+      done
+      for item in "$stage"/* "$stage"/.[!.]* "$stage"/..?*; do
+        if [ -e "$item" ] || [ -L "$item" ]; then mv "$item" /data/; fi
+      done
+      rmdir "$stage"'
   fi
   if [ "$BK_HAS_ENV" = yes ] && { [ "$DRY_RUN" = 1 ] || ! cmp -s "$work/env" "$DIR/.env"; }; then
     run cp "$work/env" "$DIR/.env.from-backup"

@@ -75,9 +75,11 @@ Ein Backup enthält die Datenbank, die hochgeladenen Dateien (direkt aus ihrem V
 - **Externe Datenbank oder S3** (`COMPOSE_DATABASE_URL`, `COMPOSE_S3_ENDPOINT`): Die sind nicht im Archiv. Sichere sie dort, wo sie laufen.
 - **Nicht nur auf diesem Rechner:** Ein Backup auf derselben Platte überlebt diese Platte nicht. Kopiere die Archive woandershin, z. B. mit einem nächtlichen `barynt backup --output /mnt/nas/barynt`.
 
-`barynt restore` prüft das Archiv zuerst und zeigt, was drin ist; bei einer falschen Datei hält nichts an. `--dry-run` zeigt die Schritte, ohne etwas zu ändern. Ersetzt werden Datenbank und hochgeladene Dateien. Die aktuelle `.env` bleibt: Weicht die des Backups ab, liegt sie daneben als `.env.from-backup`.
+`barynt restore` prüft das Archiv zuerst und zeigt, was drin ist. Unvollständige Backups werden abgelehnt. `--dry-run` zeigt die Schritte, ohne etwas zu ändern. Ersetzt werden Datenbank und hochgeladene Dateien. Die aktuelle `.env` bleibt: Weicht die des Backups ab, liegt sie daneben als `.env.from-backup`.
 
 ### Neu anfangen auf einem anderen Server
+
+Den Server bis zur erfolgreichen Wiederherstellung privat halten. Zuerst die Version aus dem Backup-Manifest verwenden.
 
 1. Barynt dort mit derselben Adresse installieren, aber noch nicht starten: `sh install.sh --domain … --no-start` (oder `--host …`).
 2. Vor dem ersten Start vier Werte aus der `env` des Backups in die neue `.env` übernehmen: `POSTGRES_PASSWORD`, `AUTH_SECRET`, `S3_ACCESS_KEY_ID` und `S3_SECRET_ACCESS_KEY`. Die Datenbank wird beim ersten Start mit dem Passwort angelegt, danach lässt es sich nicht mehr ändern; Sitzungen und Anmeldelinks hängen am Secret. Den Rest der neuen Datei so lassen (Ports, Projektname).
