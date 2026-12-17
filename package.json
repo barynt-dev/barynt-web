@@ -72,7 +72,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@iconify-json/logos": "^1.2.21",
-    "@iconify-json/lucide": "^1.2.166",
+    "@iconify-json/lucide": "^1.2.167",
     "@iconify-json/material-symbols": "^1.2.103",
     "@iconify-json/mdi": "^1.2.3",
     "@types/bcryptjs": "^3.0.0",
