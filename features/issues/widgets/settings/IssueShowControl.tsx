@@ -29,7 +29,6 @@ export function IssueShowControl({
       <legend className={legendClassName}>{t("show")}</legend>
       <SegmentedControl
         fill
-        variant="surface"
         value={value ?? "always"}
         onChange={(next) =>
           onChange(ISSUE_WIDGET_SHOWS.find((show) => show === next))

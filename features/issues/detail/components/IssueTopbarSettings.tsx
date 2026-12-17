@@ -428,7 +428,6 @@ export function IssueTopbarSettings({
           {t("issueTopbar.labels")}
         </span>
         <SegmentedControl
-          variant="surface"
           fill
           value={layout.labels}
           onChange={(labels) =>

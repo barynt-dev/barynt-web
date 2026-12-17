@@ -18,7 +18,6 @@ import {
   ISSUE_NOTICE_VALUE_RULES,
   type IssueNoticeRule,
   type IssueNoticeRuleKind,
-  type IssueNoticeTone,
   type IssueWidgetConfig,
   isIssueNoticeValueRule,
   NOTICE_TONE_ICONS,
@@ -130,7 +129,7 @@ export function NoticeSettings({ config, set, data, focusText, part }: Props) {
     pick: (option: T) => void,
   ) => (
     <SegmentedControl
-      variant="surface"
+      fill
       value={current}
       onChange={(next) => {
         const option = options.find((o) => o === next);

@@ -275,7 +275,6 @@ export function ProjectLabels({
         {hasInherited && (
           <div className={styles.scopeSwitch}>
             <SegmentedControl
-              variant="surface"
               value={scope}
               onChange={(value) => setScope(value as "project" | "workspace")}
               items={[

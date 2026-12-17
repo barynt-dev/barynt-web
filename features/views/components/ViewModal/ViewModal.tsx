@@ -324,7 +324,7 @@ export function ViewModal({
           <div className={styles.field}>
             <span className={styles.fieldLabel}>{t("views.layout")}</span>
             <SegmentedControl
-              variant="surface"
+              fill
               value={layout}
               onChange={(v) => setLayout(v as ViewLayout)}
               items={[

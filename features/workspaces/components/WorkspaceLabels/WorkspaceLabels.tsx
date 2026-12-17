@@ -262,7 +262,6 @@ export function WorkspaceLabels({
         {hasProjectLabels && (
           <div className={styles.scopeSwitch}>
             <SegmentedControl
-              variant="surface"
               value={scope}
               onChange={(value) => setScope(value as "workspace" | "projects")}
               items={[

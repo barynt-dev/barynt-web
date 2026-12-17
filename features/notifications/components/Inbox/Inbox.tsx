@@ -115,7 +115,6 @@ export function Inbox({ notifications, workspaceId, filter, statuses }: Props) {
           title={t("nav.inbox")}
           actions={
             <SegmentedControl
-              variant="surface"
               value={filter}
               onChange={pickScope}
               items={[
@@ -147,7 +146,6 @@ export function Inbox({ notifications, workspaceId, filter, statuses }: Props) {
               </Button>
             )}
             <SegmentedControl
-              variant="surface"
               value={filter}
               onChange={pickScope}
               items={[

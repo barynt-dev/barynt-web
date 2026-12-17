@@ -183,7 +183,7 @@ export function IssueWidgetContent({
     <fieldset className={styles.group}>
       <legend className={styles.label}>{label}</legend>
       <SegmentedControl
-        variant="surface"
+        fill
         value={current}
         onChange={(next) => {
           const option = options.find((option) => option === next);
