@@ -1735,6 +1735,10 @@ cmd_upgrade() {
   is_prerelease "$target" && warn "$target is a beta. Its database migrations only go forward — keep the backup."
   if [ "$NO_BACKUP" = 0 ]; then
     cmd_backup
+    # Migrations only go forward: an upgrade without a whole backup has
+    # nothing to go back to.
+    [ "$BACKUP_COMPLETE" = yes ] || [ "$DRY_RUN" = 1 ] ||
+      die "The backup is incomplete (missing:${BACKUP_MISSING}) — nothing was upgraded. Fix that, or upgrade with --no-backup if you have your own backup." 21
   fi
   fetch_release "$target" "$DIR"
   run mv "$DIR/install.sh" "$DIR/barynt"
@@ -1785,16 +1789,35 @@ cmd_channel() {
 
 # Backups need the bundled services; an external database or S3 is backed
 # up where it lives.
+# storage_volume — the Docker volume of the bundled file storage: from the
+# running container, or by its Compose labels while it's stopped. Empty
+# when there's none.
+storage_volume() {
+  sv_volume=$(dk inspect "$(compose ps -aq rustfs 2>/dev/null | head -n 1)" \
+    --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' 2>/dev/null || true)
+  if [ -z "$sv_volume" ]; then
+    sv_project=$(env_get COMPOSE_PROJECT_NAME)
+    sv_volume=$(dk volume ls -q --filter "label=com.docker.compose.project=${sv_project:-orbit}" \
+      --filter label=com.docker.compose.volume=orbit-storage 2>/dev/null | head -n 1)
+  fi
+  printf '%s' "$sv_volume"
+}
+
+# cmd_backup — database, uploaded files and .env in one archive. Sets
+# BACKUP_COMPLETE (yes/no) and BACKUP_MISSING; `barynt backup` then exits 21
+# for an incomplete one, and `upgrade` refuses to go on with it (BARY-273).
 cmd_backup() {
   resolve_dir && require_installation && detect_docker_or_die
   stamp=$(date -u +%Y%m%d-%H%M%S)
   name="barynt-$(env_get BARYNT_VERSION)-$stamp"
   out_dir=${OUTPUT:-$DIR/backups}
   work="$TMP/$name"
+  BACKUP_COMPLETE=yes BACKUP_MISSING='' bk_skipped=''
   run mkdir -p "$out_dir" "$work"
 
   if [ -n "$(env_get COMPOSE_DATABASE_URL)" ]; then
     warn "External database (COMPOSE_DATABASE_URL) — back it up where it runs. Skipped."
+    bk_skipped="$bk_skipped database(external)"
   else
     info "Dumping the database …"
     pg_user=$(env_get POSTGRES_USER) pg_db=$(env_get POSTGRES_DB)
@@ -1808,21 +1831,66 @@ cmd_backup() {
 
   if [ -n "$(env_get COMPOSE_S3_ENDPOINT)" ]; then
     warn "External S3 storage (COMPOSE_S3_ENDPOINT) — back it up where it runs. Skipped."
+    bk_skipped="$bk_skipped files(external)"
   else
     info "Archiving uploaded files …"
-    volume=$(dk inspect "$(compose ps -q rustfs)" --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}' 2>/dev/null || true)
-    if [ -n "$volume" ]; then
-      run dk run --rm -v "$volume:/data:ro" -v "$work:/backup" alpine:3.20 tar czf /backup/files.tar.gz -C /data .
-    else
-      warn "File storage isn't running — files skipped."
+    # From the volume itself, read-only: works whether the storage
+    # container runs or not.
+    volume=$(storage_volume)
+    if [ -z "$volume" ]; then
+      warn "No file storage volume found — uploaded files are NOT in this backup."
+      BACKUP_COMPLETE=no BACKUP_MISSING="$BACKUP_MISSING uploaded files"
+    elif ! run dk run --rm -v "$volume:/data:ro" -v "$work:/backup" alpine:3.20 tar czf /backup/files.tar.gz -C /data .; then
+      rm -f "$work/files.tar.gz"
+      warn "Archiving the uploaded files failed — they are NOT in this backup."
+      BACKUP_COMPLETE=no BACKUP_MISSING="$BACKUP_MISSING uploaded files"
     fi
   fi
 
   run cp "$DIR/.env" "$work/env"
-  run tar czf "$out_dir/$name.tar.gz" -C "$TMP" "$name"
-  run chmod 600 "$out_dir/$name.tar.gz"
-  ok "Backup: $out_dir/$name.tar.gz"
-  say "  ${C_DIM}It contains your secrets (.env) — store it somewhere safe.${C_RESET}"
+  if [ "$DRY_RUN" = 0 ]; then
+    {
+      printf 'version=%s\n' "$(env_get BARYNT_VERSION)"
+      printf 'created=%s\n' "$stamp"
+      printf 'complete=%s\n' "$BACKUP_COMPLETE"
+      printf 'missing=%s\n' "${BACKUP_MISSING# }"
+      printf 'skipped=%s\n' "${bk_skipped# }"
+    } >"$work/manifest"
+  fi
+  if [ "$DRY_RUN" = 0 ]; then
+    (
+      umask 077
+      partial=$(mktemp "$out_dir/.backup.XXXXXX")
+      trap 'rm -f "$partial"' EXIT
+      tar czf "$partial" -C "$TMP" "$name" && mv "$partial" "$out_dir/$name.tar.gz"
+    ) || die "Could not write backup" 21
+  fi
+  if [ "$BACKUP_COMPLETE" = yes ]; then
+    ok "Backup: $out_dir/$name.tar.gz"
+  else
+    warn "INCOMPLETE backup: $out_dir/$name.tar.gz — missing:${BACKUP_MISSING}"
+  fi
+  say "  ${C_DIM}It contains your secrets (.env) — store it somewhere safe, and keep a copy off this machine.${C_RESET}"
+}
+
+# `barynt backup` on its own: an incomplete backup is a failure (exit 21),
+# so a cron job or script notices.
+cmd_backup_only() {
+  cmd_backup
+  [ "$BACKUP_COMPLETE" = yes ] || exit 21
+}
+
+# backup_listing ARCHIVE — the archive's file list (tar -tzf), checked to
+# be a Barynt backup. Sets BK_TOP (its directory) and BK_HAS_DB, BK_HAS_FILES,
+# BK_HAS_ENV, BK_HAS_MANIFEST (yes/no). Nothing is extracted.
+backup_listing() {
+  bl_list=$(tar -tzf "$1" 2>/dev/null) || die "Can't read $1 — not a .tar.gz, or damaged." 10
+  BK_TOP=$(printf '%s\n' "$bl_list" | sed -n 's|^\./||; s|/.*||; /^barynt-/p' | head -n 1)
+  [ -n "$BK_TOP" ] || die "Not a Barynt backup: $1" 10
+  bl_has() { if printf '%s\n' "$bl_list" | sed 's|^\./||' | grep -Fqx "$BK_TOP/$1"; then printf yes; else printf no; fi; }
+  BK_HAS_DB=$(bl_has database.dump) BK_HAS_FILES=$(bl_has files.tar.gz)
+  BK_HAS_ENV=$(bl_has env) BK_HAS_MANIFEST=$(bl_has manifest)
+  [ "$BK_HAS_DB$BK_HAS_FILES$BK_HAS_ENV" != nonono ] || die "Not a Barynt backup (no database, files or .env in it): $1" 10
 }
 
 cmd_restore() {
@@ -1831,31 +1899,65 @@ cmd_restore() {
   if [ -z "$archive" ] || [ ! -f "$archive" ]; then
     die "Usage: $CLI restore <backup.tar.gz>" 10
   fi
+  # Checked before anything stops: a wrong file never takes Barynt down.
+  backup_listing "$archive"
+  say "  Backup $BK_TOP: database $BK_HAS_DB, uploaded files $BK_HAS_FILES, .env $BK_HAS_ENV"
+  case "$BK_TOP" in *[!A-Za-z0-9._+-]*) die "Invalid backup directory" 10 ;; esac
+  work=$(mktemp -d "$TMP/restore.XXXXXX")
+  # Read only expected regular members. Never unpack arbitrary paths or links.
+  for member in manifest database.dump files.tar.gz env; do
+    [ "$(bl_has "$member")" = yes ] || continue
+    path="$BK_TOP/$member"
+    if ! printf '%s\n' "$bl_list" | grep -Fxq "$path"; then path="./$path"; fi
+    kind=$(tar -tvzf "$archive" "$path" | cut -c1)
+    [ "$kind" = "-" ] || die "Expected one regular $member" 10
+    tar -xzOf "$archive" "$path" >"$work/$member" || die "Invalid $member" 10
+  done
+  if [ "$BK_HAS_MANIFEST" = yes ] && grep -qx 'complete=no' "$work/manifest"; then
+    die "Incomplete backup. Restore a complete archive instead." 21
+  fi
+  if [ "$BK_HAS_FILES" = yes ]; then
+    if ! gzip -t "$work/files.tar.gz" || ! tar tzf "$work/files.tar.gz" >/dev/null; then die "Invalid file archive" 10; fi
+    volume=$(storage_volume)
+    [ -n "$volume" ] || [ "$DRY_RUN" = 1 ] || die "No storage volume. Run $CLI start first." 17
+  fi
+  if [ "$BK_HAS_DB" = yes ] && [ "$DRY_RUN" = 0 ]; then
+    compose exec -T postgres pg_restore -f /dev/null <"$work/database.dump" || die "Cannot read database dump" 10
+  fi
   warn "This replaces the current database and uploaded files with the backup."
-  confirm "Restore $archive now?" || die "Cancelled." 0
-  run tar xzf "$archive" -C "$TMP"
-  work=$(find "$TMP" -mindepth 1 -maxdepth 1 -type d -name 'barynt-*' | head -n1)
-  [ -n "$work" ] || die "Not a Barynt backup: $archive" 10
-
+  [ "$DRY_RUN" = 1 ] || confirm "Restore $archive now?" || die "Cancelled." 0
   run compose stop app
-  if [ -f "$work/database.dump" ]; then
+  if [ "$BK_HAS_DB" = yes ]; then
     info "Restoring the database …"
     pg_user=$(env_get POSTGRES_USER) pg_db=$(env_get POSTGRES_DB)
-    run compose exec -T postgres pg_restore -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" --clean --if-exists --no-owner <"$work/database.dump"
+    if [ "$DRY_RUN" = 1 ]; then
+      run compose exec -T postgres pg_restore -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" --single-transaction --clean --if-exists --no-owner "< $work/database.dump"
+    else
+      compose exec -T postgres pg_restore -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" --single-transaction --clean --if-exists --no-owner <"$work/database.dump"
+    fi
   fi
-  if [ -f "$work/files.tar.gz" ]; then
+  if [ "$BK_HAS_FILES" = yes ]; then
     info "Restoring uploaded files …"
-    volume=$(dk inspect "$(compose ps -q rustfs)" --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Name}}{{end}}{{end}}')
     run compose stop rustfs
-    run dk run --rm -v "$volume:/data" -v "$work:/backup:ro" alpine:3.20 sh -c 'rm -rf /data/* /data/.[!.]* 2>/dev/null; tar xzf /backup/files.tar.gz -C /data'
+    # shellcheck disable=SC2016
+    run dk run --rm -v "$volume:/data" -v "$work:/backup:ro" alpine:3.20 sh -ec '
+      stage=$(mktemp -d /data/.restore.XXXXXX)
+      tar xzf /backup/files.tar.gz -C "$stage"
+      for item in /data/* /data/.[!.]* /data/..?*; do
+        [ "$item" = "$stage" ] || rm -rf "$item"
+      done
+      for item in "$stage"/* "$stage"/.[!.]* "$stage"/..?*; do
+        if [ -e "$item" ] || [ -L "$item" ]; then mv "$item" /data/; fi
+      done
+      rmdir "$stage"'
   fi
-  if [ -f "$work/env" ] && ! cmp -s "$work/env" "$DIR/.env"; then
+  if [ "$BK_HAS_ENV" = yes ] && { [ "$DRY_RUN" = 1 ] || ! cmp -s "$work/env" "$DIR/.env"; }; then
     run cp "$work/env" "$DIR/.env.from-backup"
-    warn "The backup's .env differs from the current one — kept the current one, saved the backup's as .env.from-backup."
+    [ "$DRY_RUN" = 1 ] || warn "The backup's .env differs from the current one — kept the current one, saved the backup's as .env.from-backup."
   fi
   run compose up -d
   wait_healthy
-  ok "Restored from $archive"
+  if [ "$DRY_RUN" = 1 ]; then ok "Dry run finished — nothing was changed."; else ok "Restored from $archive"; fi
 }
 
 cmd_config() {
@@ -2250,7 +2352,7 @@ main() {
     logs) cmd_logs "$@" ;;
     upgrade | update) cmd_upgrade ;;
     channel) cmd_channel "$@" ;;
-    backup) cmd_backup ;;
+    backup) cmd_backup_only ;;
     restore) cmd_restore "$@" ;;
     config) cmd_config "$@" ;;
     doctor) cmd_doctor ;;

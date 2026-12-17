@@ -69,4 +69,22 @@ barynt backup --output /mnt/backups
 barynt restore /mnt/backups/barynt-{{version}}-20261028-0300.tar.gz
 ```
 
+A backup holds the database, the uploaded files (read straight from their volume, so even with the file storage stopped) and your `.env` with every secret. A `manifest` inside says whether it's complete.
+
+- **Incomplete:** if the uploaded files couldn't be archived, `barynt backup` still writes the archive, says **INCOMPLETE** and exits with code 21, so a cron job notices. `barynt upgrade` doesn't go on with such a backup; fix the cause, or pass `--no-backup` if you have a backup of your own.
+- **External database or S3** (`COMPOSE_DATABASE_URL`, `COMPOSE_S3_ENDPOINT`): those aren't in the archive. Back them up where they run.
+- **Off this machine:** a backup on the same disk doesn't survive that disk. Copy the archives somewhere else, e.g. with a nightly `barynt backup --output /mnt/nas/barynt`.
+
+`barynt restore` checks the archive first and shows what's in it. Incomplete archives are rejected. `--dry-run` shows the steps without changing anything. It replaces the database and the uploaded files. The current `.env` stays: if the backup's differs, it's saved next to it as `.env.from-backup`.
+
+### Starting over on a new server
+
+Keep the server private until restore succeeds. Start with the version recorded in the backup manifest.
+
+1. Install Barynt there with the same address, but don't start it yet: `sh install.sh --domain … --no-start` (or `--host …`).
+2. Before the first start, take four values from the backup's `env` into the new `.env`: `POSTGRES_PASSWORD`, `AUTH_SECRET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. The database is created with the password on the first start, so it can't be changed afterwards; sessions and sign-in links depend on the secret. Leave the rest of the new file as it is (ports, project name).
+3. `barynt start`, then `barynt restore <archive>`.
+
+`barynt uninstall` only removes the containers: data and settings stay in the installation directory and in Docker's volumes, and the installer picks them up again. `barynt uninstall --purge` deletes everything for good, so make a backup first.
+
 <!-- TODO Screenshot: barynt status and barynt doctor (terminal output · 1280 × 720) -->
