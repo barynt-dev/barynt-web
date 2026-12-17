@@ -29,7 +29,7 @@ Im Terminal gestartet, ist der Installer ein kurzer Assistent mit drei Fragen. A
 
 Danach eine **Zusammenfassung**: Adresse, Dateien, Administrator, E-Mail, Ports, Version und was sudo braucht. *Install? [Y/n]*.
 
-Am Ende zeigt der Installer die Adresse, unter der Barynt wirklich erreichbar ist, und einen **Anmeldelink** für den Administrator, einmal innerhalb von 24 Stunden gültig. Kein Passwort vorab; einen Passkey oder ein Passwort legst du danach in deinem Konto an.
+Am Ende zeigt der Installer die Adresse, unter der Barynt wirklich erreichbar ist, und einen **Anmeldelink** für den Administrator, einmal innerhalb von 24 Stunden gültig — mit oder ohne eingerichtete E-Mail. Kein Passwort vorab; einen Passkey oder ein Passwort legst du danach in deinem Konto an.
 
 Den Rest entscheidet der Assistent selbst: Er installiert nach `/opt/barynt`, auf dem Kanal stable, prüft Arbeitsspeicher, Festplatte und Docker (und bietet an, es nach der Zusammenfassung zu installieren) und verlegt einen schon belegten Port auf den nächsten freien — die Zusammenfassung nennt jeden verlegten Port. Caddy, der HTTPS-Proxy, bekommt die Ports 80 und 443 nur für eine Domain; auf einem Rechner oder im Netzwerk lässt er sie frei. Jede Eingabe wird geprüft, eine falsche einfach noch einmal abgefragt.
 

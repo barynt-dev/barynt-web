@@ -29,7 +29,7 @@ Started in a terminal, the installer is a short wizard with three questions. Not
 
 Then a **summary**: address, files, administrator, email, ports, version and what needs sudo. *Install? [Y/n]*.
 
-At the end the installer shows the address Barynt really answers on and a **sign-in link** for the administrator, valid once within 24 hours. No password to set up first; add a passkey or a password in your account afterwards.
+At the end the installer shows the address Barynt really answers on and a **sign-in link** for the administrator, valid once within 24 hours — with or without email set up. No password to set up first; add a passkey or a password in your account afterwards.
 
 The rest the wizard decides by itself: it installs into `/opt/barynt`, on the stable channel, checks memory, disk space and Docker (offering to install it after the summary), and moves a port that's already taken to the next free one — the summary lists every port it moved. Caddy, the HTTPS proxy, only gets ports 80 and 443 for a domain; on one machine or in your network it stays off them. Every answer is checked, and a bad one is simply asked again.
 

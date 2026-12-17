@@ -1120,7 +1120,9 @@ configure_smtp() {
   if [ -z "$smtp_host" ] && [ "${1-}" != asked ]; then
     can_ask || return 0
     say ""
-    confirm "Set up email now? Barynt then sends invitations, notifications and sign-in links." || return 0
+    say "${C_DIM}Optional. Your own sign-in link is shown at the end either way; email is for invitations,${C_RESET}"
+    say "${C_DIM}notifications and magic links to others.${C_RESET}"
+    confirm "Set up email now?" || return 0
   fi
   while :; do
     if can_ask; then
@@ -1221,7 +1223,7 @@ print_summary() {
   summary_row "Address" "${C_BOLD}$(planned_url)${C_RESET} ${C_DIM}— $(access_reach "$ACCESS")${C_RESET}"
   summary_row "Files" "$(planned_files_url)"
   if [ -n "$ADMIN_EMAIL" ]; then
-    summary_row "Administrator" "$ADMIN_EMAIL ${C_DIM}— sign-in link at the end${C_RESET}"
+    summary_row "Administrator" "$ADMIN_EMAIL ${C_DIM}— sign-in link shown at the end, no email needed${C_RESET}"
   else
     summary_row "Administrator" "the first account that signs up"
   fi
