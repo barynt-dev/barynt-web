@@ -712,6 +712,7 @@ matches "restore --dry-run plans the database restore" 'pg_restore' "$out"
 if grep -Eq 'compose (stop|up|exec|down)' "$WORK/calls.log"; then fail "restore --dry-run must not change anything"; else pass; fi
 
 reset restorepartial
+: >"$DIR/.env" && : >"$DIR/docker-compose.yml"
 : >"$WORK/calls.log"
 bad=$(make_backup barynt-partial files.tar.gz manifest)
 printf 'complete=no\n' >"$WORK/mb/barynt-partial/manifest"
