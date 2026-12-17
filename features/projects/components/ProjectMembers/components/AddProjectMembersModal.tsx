@@ -4,15 +4,11 @@ import { Icon } from "@iconify/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
-import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import { CopyField } from "@/components/ui/atoms/CopyField/CopyField";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
-import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
-import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { UserCell } from "@/components/ui/atoms/UserCell/UserCell";
 import {
   ModalFooter,
@@ -23,8 +19,20 @@ import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import {
   addProjectMembers,
+  createProjectInviteLink,
   inviteProjectMembers,
+  loadProjectInviteLinkView,
 } from "@/features/projects/actions";
+import {
+  InviteEmailsField,
+  InviteError,
+  InviteRoleField,
+} from "@/features/workspaces/components/InviteFields/InviteFields";
+import { InviteLinkStep } from "@/features/workspaces/components/InviteLinkStep/InviteLinkStep";
+import {
+  InviteResults,
+  needsInviteLink,
+} from "@/features/workspaces/components/InviteResults/InviteResults";
 import { parseEmailList } from "@/lib/utils/parse-emails";
 import { fullName } from "@/lib/utils/string";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
@@ -87,8 +95,6 @@ export function AddProjectMembersModal({
   // address doesn't block the remaining rows.
   const [rows, setRows] = useState<BulkRow[] | null>(null);
 
-  const roleName = roles.find((r) => r.id === role)?.name ?? role;
-
   const needle = query.trim().toLowerCase();
   const filtered = needle
     ? candidates.filter((user) =>
@@ -105,6 +111,14 @@ export function AddProjectMembersModal({
 
   const emails = parseEmailList(emailsText);
   const done = rows !== null;
+  // From a result row that can't be invited directly (BARY-248): the
+  // project's invite link, in the same dialog.
+  const [linkStep, setLinkStep] = useState(false);
+  const title = linkStep
+    ? t("inviteLink.title")
+    : done
+      ? t("members.inviteResultsTitle")
+      : t("projectMembers.addTitle", { project: projectName });
 
   const canSubmit =
     !isPending &&
@@ -160,11 +174,7 @@ export function AddProjectMembersModal({
     >
       {sheet ? (
         <SheetHeader
-          title={
-            done
-              ? t("members.inviteResultsTitle")
-              : t("projectMembers.addTitle", { project: projectName })
-          }
+          title={title}
           onClose={finish}
           closeLabel={t("actions.close")}
         />
@@ -172,16 +182,18 @@ export function AddProjectMembersModal({
         <ModalHeader
           leading={
             <Icon
-              icon={done ? "lucide:mail-check" : "lucide:user-plus"}
+              icon={
+                linkStep
+                  ? "lucide:link"
+                  : done
+                    ? "lucide:mail-check"
+                    : "lucide:user-plus"
+              }
               width={16}
               className={styles.headerIcon}
             />
           }
-          title={
-            done
-              ? t("members.inviteResultsTitle")
-              : t("projectMembers.addTitle", { project: projectName })
-          }
+          title={title}
           onClose={finish}
           closeLabel={t("actions.close")}
         />
@@ -189,52 +201,14 @@ export function AddProjectMembersModal({
 
       {done ? (
         <ModalBody className={styles.body} ref={bodyRef}>
-          <ul className={styles.resultList}>
-            {rows.map((row) => (
-              <li key={row.email} className={styles.resultRow}>
-                <div className={styles.resultHead}>
-                  <Icon
-                    icon={
-                      "error" in row.result
-                        ? "lucide:circle-alert"
-                        : row.result.inviteUrl
-                          ? "lucide:mail"
-                          : "lucide:check"
-                    }
-                    width={14}
-                    className={
-                      "error" in row.result
-                        ? styles.resultIconError
-                        : styles.resultIconOk
-                    }
-                  />
-                  <span className={styles.resultEmail}>{row.email}</span>
-                </div>
-                {"error" in row.result ? (
-                  <p className={styles.resultError}>{row.result.error}</p>
-                ) : row.result.inviteUrl ? (
-                  <>
-                    <p className={styles.resultNote}>
-                      {t(
-                        row.result.mailSent
-                          ? "members.inviteMailedShort"
-                          : "members.inviteLinkOnlyShort",
-                      )}
-                    </p>
-                    <CopyField
-                      value={row.result.inviteUrl}
-                      copyLabel={t("members.inviteLinkCopy")}
-                      copiedLabel={t("members.inviteLinkCopied")}
-                    />
-                  </>
-                ) : (
-                  <p className={styles.resultNote}>
-                    {t("members.inviteAddedShort")}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+          {linkStep ? (
+            <InviteLinkStep
+              load={loadProjectInviteLinkView.bind(null, projectId)}
+              create={createProjectInviteLink.bind(null, projectId)}
+            />
+          ) : (
+            <InviteResults rows={rows} />
+          )}
         </ModalBody>
       ) : (
         <ModalBody className={styles.body} ref={bodyRef}>
@@ -318,48 +292,15 @@ export function AddProjectMembersModal({
               </>
             )
           ) : (
-            <div className={styles.field}>
-              <span className={styles.label}>{t("members.emailsLabel")}</span>
-              <textarea
-                className={styles.emailsInput}
-                placeholder={t("members.emailsPlaceholder")}
-                value={emailsText}
-                onChange={(e) => setEmailsText(e.target.value)}
-                rows={3}
-                spellCheck={false}
-              />
-              <span className={styles.hint}>
-                {t("projectMembers.inviteHint")} {t("members.emailsHint")}
-              </span>
-            </div>
+            <InviteEmailsField
+              value={emailsText}
+              onChange={setEmailsText}
+              scopeHint={t("projectMembers.inviteHint")}
+            />
           )}
 
-          <div className={styles.roleRow}>
-            <span className={styles.roleLabel}>{t("fields.role")}</span>
-            <InlinePicker
-              trigger={
-                <Badge as="button" mono={false} active>
-                  {roleName}
-                  <Icon icon="lucide:chevron-down" width={12} />
-                </Badge>
-              }
-              width={220}
-            >
-              {(closePicker) => (
-                <SelectMenu
-                  items={roles.map((r) => ({ value: r.id, label: r.name }))}
-                  value={role}
-                  onPick={(value) => {
-                    setRole(String(value));
-                    closePicker();
-                  }}
-                  onClose={closePicker}
-                />
-              )}
-            </InlinePicker>
-          </div>
-
-          {error && <p className={styles.error}>{error}</p>}
+          <InviteRoleField roles={roles} value={role} onChange={setRole} />
+          <InviteError error={error} />
         </ModalBody>
       )}
 
@@ -375,9 +316,22 @@ export function AddProjectMembersModal({
         }
       >
         {done ? (
-          <Button variant="primary" onClick={finish}>
-            {t("actions.close")}
-          </Button>
+          <>
+            {linkStep ? (
+              <Button variant="ghost" onClick={() => setLinkStep(false)}>
+                {t("members.backToResults")}
+              </Button>
+            ) : (
+              needsInviteLink(rows) && (
+                <Button variant="text" onClick={() => setLinkStep(true)}>
+                  {t("members.sendInviteLink")}
+                </Button>
+              )
+            )}
+            <Button variant="primary" onClick={finish}>
+              {t("actions.close")}
+            </Button>
+          </>
         ) : (
           <>
             {!sheet && (

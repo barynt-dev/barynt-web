@@ -2,30 +2,28 @@
 
 import { Icon } from "@iconify/react";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
-import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
-import { CopyField } from "@/components/ui/atoms/CopyField/CopyField";
-import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
-import {
-  SettingsBody,
-  type SettingsColumn,
-  SettingsList,
-  type SettingsRow,
-} from "@/components/ui/layout/SettingsList/SettingsList";
+import { SettingsBody } from "@/components/ui/layout/SettingsList/SettingsList";
 import {
   createWebhook,
   deleteWebhook,
   setWebhookEnabled,
+  setWebhookProjects,
 } from "@/features/webhooks/actions";
-import type { WebhooksView } from "@/features/webhooks/types";
+import { setPersonalWebhookSuspended } from "@/features/webhooks/personal-actions";
+import type { WebhookRow, WebhooksView } from "@/features/webhooks/types";
 import { useModal } from "@/lib/context";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
-import type { WebhookEvent } from "@/lib/webhooks/events";
+import { EditProjectsModal } from "./EditProjectsModal";
 import { type NewWebhookInput, NewWebhookModal } from "./NewWebhookModal";
+import { PersonalWebhookList } from "./PersonalWebhookList";
+import { SecretReveal } from "./SecretReveal";
+import { useEventLabels } from "./useEventLabels";
+import { ProjectsLine, WebhookCard } from "./WebhookCard";
 import styles from "./workspaceWebhooks.module.scss";
 
 interface Props extends WebhooksView {
@@ -35,18 +33,28 @@ interface Props extends WebhooksView {
 /**
  * A workspace's webhook endpoints — sends a signed HTTP POST request
  * (`lib/webhooks/deliver.ts`) whenever a subscribed event happens in this
- * workspace. Unlike API keys, these belong to the workspace, not a person:
- * an integration like a Slack or CI notification is shared configuration.
+ * workspace's picked projects. Unlike API keys, these belong to the
+ * workspace, not a person: an integration like a Slack or CI notification
+ * is shared configuration, and it keeps working when its author leaves
+ * (BARY-265). Below them, the members' personal webhooks (BARY-266) —
+ * whose they are and how they're doing, with a way to block one, but never
+ * where they send.
  *
  * Structurally mirrors `AccountApiKeys` (create form, reveal-the-secret-
- * once, `SettingsList` table) for the create/reveal/list shape, and
+ * once) for the create/reveal shape; each webhook is a card
+ * (`WebhookCard`) in the dashboard's look, and
  * `WorkspaceMembers`' `run()` wrapper for the row actions (enable/disable,
  * delete) that throw on failure rather than returning `{error}` — same
  * split as `setMemberRole`/`removeMember` there.
  */
-export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
+export function WorkspaceWebhooks({
+  workspaceId,
+  webhooks,
+  projects,
+  mayPickAll,
+  personal,
+}: Props) {
   const t = useTranslations();
-  const format = useFormatter();
   const router = useRouter();
   const confirm = useConfirm();
   const [isPending, startTransition] = useTransition();
@@ -56,15 +64,7 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
 
-  const eventLabel: Record<WebhookEvent, string> = {
-    "issue.created": t("webhooks.eventIssueCreated"),
-    "issue.updated": t("webhooks.eventIssueUpdated"),
-    "issue.deleted": t("webhooks.eventIssueDeleted"),
-    "comment.created": t("webhooks.eventCommentCreated"),
-    "view.created": t("webhooks.eventViewCreated"),
-    "view.updated": t("webhooks.eventViewUpdated"),
-    "view.deleted": t("webhooks.eventViewDeleted"),
-  };
+  const eventLabel = useEventLabels();
 
   const run = (action: () => Promise<unknown>, failure: string) =>
     startTransition(async () => {
@@ -77,9 +77,9 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
       }
     });
 
-  const createHook = async ({ url, events }: NewWebhookInput) => {
-    const result = await createWebhook(workspaceId, { url, events });
-    if ("error" in result) return result.error;
+  const createHook = async (input: NewWebhookInput) => {
+    const result = await createWebhook(workspaceId, input);
+    if ("error" in result) return result;
     setError("");
     setCreatedSecret(result.secret);
     router.refresh();
@@ -94,12 +94,37 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
           close={close}
           sheet={isPhone}
           eventLabel={eventLabel}
+          scope={{ kind: "workspace", projects, mayPickAll }}
           onCreate={createHook}
         />
       ),
       {
         ...(isPhone ? { placement: "bottom" as const } : {}),
         label: t("webhooks.newWebhook"),
+      },
+    );
+
+  const openEditProjects = (hook: WebhookRow) =>
+    openModal(
+      ({ close }) => (
+        <EditProjectsModal
+          close={close}
+          sheet={isPhone}
+          url={hook.url}
+          scope={hook.scope}
+          projects={projects}
+          mayPickAll={mayPickAll}
+          onSave={async (pick) => {
+            const result = await setWebhookProjects(hook.id, pick);
+            if ("error" in result) return result.error;
+            router.refresh();
+            return null;
+          }}
+        />
+      ),
+      {
+        ...(isPhone ? { placement: "bottom" as const } : {}),
+        label: t("webhooks.projectsEditTitle"),
       },
     );
 
@@ -114,77 +139,6 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
     if (!ok) return;
     run(() => deleteWebhook(id), t("webhooks.deleteFailed"));
   };
-
-  const columns: SettingsColumn[] = [
-    {
-      id: "lastDelivery",
-      header: t("webhooks.colLastDelivery"),
-      width: "170px",
-    },
-    { id: "enabled", header: t("webhooks.colEnabled"), width: "70px" },
-    { id: "actions", header: "", width: "40px" },
-  ];
-
-  const rows: SettingsRow[] = webhooks.map((hook) => ({
-    id: hook.id,
-    label: hook.url,
-    desc: (
-      <span className={styles.eventBadges}>
-        {hook.events.map((event) => (
-          <Badge key={event} size="sm" mono={false}>
-            {eventLabel[event]}
-          </Badge>
-        ))}
-      </span>
-    ),
-    cells: {
-      lastDelivery: hook.lastDeliveryAt ? (
-        <span className={styles.delivery}>
-          <Badge
-            size="sm"
-            mono={false}
-            active={
-              hook.lastDeliveryStatus !== null && hook.lastDeliveryStatus < 300
-            }
-          >
-            {hook.lastDeliveryError
-              ? t("webhooks.deliveryError")
-              : hook.lastDeliveryStatus}
-          </Badge>
-          <span>
-            {format.dateTime(hook.lastDeliveryAt, { dateStyle: "medium" })}
-          </span>
-        </span>
-      ) : (
-        t("webhooks.neverDelivered")
-      ),
-      enabled: (
-        <Switch
-          id={`webhook-enabled-${hook.id}`}
-          label={t("webhooks.colEnabled")}
-          labelHidden
-          checked={hook.enabled}
-          disabled={isPending}
-          onChange={(checked) =>
-            run(
-              () => setWebhookEnabled(hook.id, checked),
-              t("webhooks.toggleFailed"),
-            )
-          }
-        />
-      ),
-      actions: (
-        <Button
-          variant="text"
-          size="sm"
-          icon={<Icon icon="lucide:trash-2" width={14} />}
-          aria-label={t("actions.delete")}
-          disabled={isPending}
-          onClick={() => remove(hook.id, hook.url)}
-        />
-      ),
-    },
-  }));
 
   return (
     <>
@@ -214,30 +168,52 @@ export function WorkspaceWebhooks({ workspaceId, webhooks }: Props) {
         )}
 
         {createdSecret && (
-          <div className={styles.reveal}>
-            <p className={styles.revealTitle}>{t("webhooks.createdTitle")}</p>
-            <p className={styles.revealDesc}>{t("webhooks.createdDesc")}</p>
-            <CopyField
-              value={createdSecret}
-              copyLabel={t("apiKeys.copyLabel")}
-              copiedLabel={t("apiKeys.copiedLabel")}
-            />
-            <div className={styles.actions}>
-              <Button variant="text" onClick={() => setCreatedSecret(null)}>
-                {t("actions.close")}
-              </Button>
-            </div>
-          </div>
+          <SecretReveal
+            secret={createdSecret}
+            onClose={() => setCreatedSecret(null)}
+          />
         )}
 
-        {rows.length > 0 ? (
-          <SettingsList
-            rows={rows}
-            columns={columns}
-            label={t("webhooks.title")}
-          />
+        {webhooks.length > 0 ? (
+          <ul className={styles.list} aria-label={t("webhooks.title")}>
+            {webhooks.map((hook) => (
+              <WebhookCard
+                key={hook.id}
+                hook={hook}
+                eventLabel={eventLabel}
+                pending={isPending}
+                onToggle={(checked) =>
+                  run(
+                    () => setWebhookEnabled(hook.id, checked),
+                    t("webhooks.toggleFailed"),
+                  )
+                }
+                onDelete={() => remove(hook.id, hook.url)}
+                footer={
+                  <ProjectsLine
+                    hook={hook}
+                    pending={isPending}
+                    onEdit={() => openEditProjects(hook)}
+                  />
+                }
+              />
+            ))}
+          </ul>
         ) : (
           <p className={styles.empty}>{t("webhooks.empty")}</p>
+        )}
+
+        {personal.length > 0 && (
+          <PersonalWebhookList
+            hooks={personal}
+            pending={isPending}
+            onSuspend={(id, suspended) =>
+              run(
+                () => setPersonalWebhookSuspended(id, suspended),
+                t("webhooks.toggleFailed"),
+              )
+            }
+          />
         )}
       </SettingsBody>
     </>

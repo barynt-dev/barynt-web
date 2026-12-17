@@ -13,6 +13,14 @@
   }
 }
 
+/* The webhook a window is about, above its settings. */
+.modalUrl {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
 .fieldLabel {
   font-size: var(--text-sm);
   font-weight: 550;
@@ -26,74 +34,134 @@
   width: 100%;
 }
 
-.eventSection {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.eventCards {
+/* "New webhook" in two steps: two bars and the step's question. */
+.stepper {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 1rem 1.25rem 0;
+  list-style: none;
 
   @include bp.phone {
-    grid-template-columns: minmax(0, 1fr);
+    padding: 0.75rem 1rem 0;
   }
 }
 
-.eventCard {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius);
-  background: var(--surface);
-  cursor: pointer;
-  transition:
-    border-color 0.12s,
-    background 0.12s;
-
-  &:hover {
-    border-color: var(--outline);
-  }
-
-  &[data-checked] {
-    border-color: var(--primary);
-    background: var(--primary-container);
-  }
-
-  input[type="checkbox"] {
-    accent-color: var(--primary);
-  }
-
-  code {
-    font-family: var(--font-mono);
-    font-weight: 600;
-    font-size: var(--text-sm);
-    color: var(--on-surface);
-  }
-
-  span {
-    font-size: var(--text-sm);
-    color: var(--on-surface-variant);
-  }
-}
-
-.eventBadges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-.delivery {
+.step {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.stepBar {
+  height: 0.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-container-highest);
+  transition: background 0.2s;
+
+  .step[data-on] & {
+    background: var(--primary);
+  }
+}
+
+/* The step's title: bright where you are, quiet otherwise. The current one
+   is focused on a step change (`tabIndex={-1}`), so it needs no ring. */
+.stepName {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  transition: color 0.2s;
+
+  &:focus {
+    outline: none;
+  }
+
+  .step[aria-current] & {
+    font-weight: 600;
+    color: var(--on-surface);
+  }
+}
+
+.srOnly {
+  @include bp.sr-only;
+}
+
+.urlOkIcon {
+  color: var(--green);
+}
+
+/* A valid address keeps the green of its check mark while focused — the
+   usual focus colour next to it read like an error. */
+.urlField[data-valid] input:focus {
+  border-color: color-mix(in srgb, var(--green) 70%, var(--outline-variant));
+}
+
+.urlText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Edit" on step two's address: the whole row goes back, this says so. */
+.urlEdit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
   gap: 0.25rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: var(--radius-pill);
+  color: var(--primary);
+  font-size: var(--text-xs);
+  font-weight: 550;
+}
+
+/* Step two's reminder of the address — a click goes back to change it. */
+.urlSummary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--touch-min);
+  padding: 0 0.5rem 0 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--green) 45%, var(--outline-variant));
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--green);
+
+    .urlEdit {
+      background: var(--primary-container);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+}
+
+.footSummary {
+  margin-inline-end: auto;
   font-size: var(--text-sm);
   color: var(--on-surface-variant);
+
+  /* Why the main button is off. */
+  &[data-need] {
+    color: var(--warning);
+  }
 }
 
 .empty {
@@ -115,10 +183,17 @@
 }
 
 .revealTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
   font-size: var(--text-base);
   font-weight: 600;
   color: var(--on-primary-container);
+
+  &:focus {
+    outline: none;
+  }
 }
 
 .revealDesc {
@@ -136,5 +211,29 @@
   border-radius: var(--radius);
   background: var(--error-container);
   color: var(--on-error-container);
+  font-size: var(--text-sm);
+}
+
+/* The webhooks, one card each (`WebhookCard`). */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Why there's no "New webhook" here: the role doesn't allow personal
+   webhooks (BARY-266). */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.5625rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
   font-size: var(--text-sm);
 }

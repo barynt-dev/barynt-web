@@ -20,19 +20,48 @@ Some of these need a developer, or a tool like Zapier, Make or n8n that can rece
 
 ## Setting one up
 
-Open **Workspace settings → Webhooks** (you need the permission to manage webhooks, which owners, admins and managers have) and click **New webhook**.
+Open **Workspace settings → Webhooks** (you need the permission to manage webhooks, which owners, admins and managers have) and click **New webhook**. For a webhook of your own, see [Personal webhooks](#personal-webhooks).
 
 ![Creating a webhook](../../assets/en/webhook-dialog.webp)
 
-1. **Endpoint URL:** the address that should receive the messages, for example `https://example.com/webhooks/barynt`. It must start with `https://` or `http://`. Use HTTPS, because the messages carry the content of your issues.
-2. **Events:** choose what you want to hear about. At least one.
-3. Click **Create webhook**. Barynt shows the **secret** once: copy it now. The receiver needs it to check that a message really came from your Barynt.
+The dialog has two steps.
 
-The list shows each webhook with the events it listens to, its **last delivery** (the HTTP status, or the error) and a switch to turn it **on or off**. A webhook that has never delivered anything says so ("Never delivered"). **Deleting** one stops it immediately.
+1. **Destination and scope:** The **endpoint URL** is the address that should receive the messages, for example `https://example.com/webhooks/barynt`. It must start with `https://` or `http://` and name a real host (a domain such as `hooks.example.com`, `localhost` or an IP address); a user name or password in the address isn't allowed. The dialog checks this as you leave the field. Use HTTPS, because the messages carry the content of your issues.
+   Below it you choose the **projects**: **All projects**, including ones created later, or **Picked projects**. You can only pick projects you can see yourself, and only someone who sees every project, such as an owner or admin, can pick all of them. **Next** takes you to the second step.
+2. **Select events:** Choose the **events**, grouped into issues, comments and views. A group's checkbox picks all of its events, a click on its name opens or closes it. The search finds an event quickly, **Only new** picks every "created" event and **Everything** picks all. At least one. The bottom line says what is still missing, and once everything fits, how many events and which projects you picked. A click on the address at the top (**Edit**), or **Back**, returns to the first step.
+3. Click **Create webhook**. The dialog closes and the page shows **“Webhook created – save your signing secret”** with the **secret**. It is shown only this once: copy it now. If copying doesn't work, the secret is selected so you can copy it by hand. The receiver needs it to check that a message really came from your Barynt.
 
-A webhook's address and events cannot be edited afterwards. To change them, create a new webhook and delete the old one. The same goes for a **new secret**, for example after it leaked: delete the webhook and create it again.
+The list shows each webhook as a card with the events it listens to, the **projects** it reports on (click them to change the selection), its **last delivery** and a switch to turn it **on or off**. A webhook that has never delivered anything says so ("No delivery attempts yet"). **Deleting** one stops it immediately.
+
+The last delivery is the receiver's HTTP status in the usual colours: green for success (`2xx`), blue for a redirect (`3xx`; Barynt does not follow it, use the final address), amber when the receiver refused the message (`4xx`), red when it failed (`5xx`) or no answer came at all ("Failed"). Point at the status, or tap it, to read what the code means. When a delivery was refused or failed, clicking the status unfolds **what went wrong** and what to check; for a connection error it also shows the raw error, such as `fetch failed (ECONNREFUSED)`.
+
+A webhook's address and events cannot be edited afterwards; its projects can. To change them, create a new webhook and delete the old one. The same goes for a **new secret**, for example after it leaked: delete the webhook and create it again.
 
 Webhooks belong to **one workspace** and only report events of that workspace. A project's issues, comments and shared views all count, whoever changed them and wherever: in the app, through the [REST API](api.md) or by an AI assistant through [MCP](mcp.md).
+
+### What a webhook may see
+
+A webhook reports events from the **projects picked for it** and nothing else; a shared view of the whole workspace counts for every webhook. Whoever picks may only pick projects they can see themselves, so a manager who is not in a private project cannot send its events anywhere. An issue's parent, sub-issues and relations in a project outside the selection are left out of the message (`null` or missing from the list).
+
+A webhook belongs to the workspace, not to the person who set it up: it keeps working when they leave. Picked projects you cannot see show only as a number ("+1 project you can't see"); when you change the selection, they stay picked.
+
+After an update, every existing webhook gets the projects its creator can see at that moment, or **All projects** if that is every one. A webhook whose creator has already left gets none and is turned off. Each one that lost something is noted once in the [audit log](../administration/audit.md) ("Webhook limited to its creator's projects" or "Webhook turned off: its creator is gone"), and the server's log lists them when it starts (`barynt logs`); on an install from source, `bun run webhooks:audit` does the same. Until the server has started once, such a webhook shows "Moves to a project selection at the next server start".
+
+## Personal webhooks
+
+A workspace webhook is shared configuration for the whole team. For your **own** automation, such as a Zapier flow when an issue is assigned to you, set up a **personal webhook** under **Account → Developer → Webhooks**. Every member can, except guests (the permission `webhook.personal`, see [Roles and permissions](../administration/roles.md)).
+
+It works like a workspace webhook, with the same address, events, secret, status and switch, but it differs in what it reports:
+
+- It delivers **exactly what you can see**, checked again for every message. Join a project and its events start arriving; lose access to it and they stop. There are no projects to pick.
+- Under **Scope** you choose **All events** or **My issues**. **My issues** narrows it to issues that are assigned to you, that you created or watch, or that mention you. Events of shared views never count as yours. You choose this when you create it and can change it by clicking the filter on its card.
+- If you leave the workspace or your account is deactivated, it delivers nothing more, and the same goes when your role no longer allows personal webhooks. If your account is deleted, it is deleted too.
+- It only sends to **public addresses**: not to `localhost` or a private network such as `10.x` or `192.168.x`, so nobody can make the server reach internal services. If your automations run inside your own network, whoever runs Barynt can allow it with `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` (see [Configuration](../getting-started/config.md)).
+- You can have up to ten per workspace.
+
+Personal webhooks belong to one workspace, like the account page you open them from: switch the workspace to set one up for another.
+
+Workspace admins (anyone who may manage webhooks) see a list of the members' personal webhooks under **Workspace settings → Webhooks**: whose each one is, how many events it listens to, its filter and its last status. They never see its address or secret. They can **block** one: it then delivers nothing and shows "Blocked" to its owner, who can delete it but not turn it back on until an admin unblocks it. Creating, deleting, blocking and unblocking are noted in the [audit log](../administration/audit.md).
 
 ## Events
 
@@ -151,7 +180,9 @@ app.listen(3000);
 
 | What you see | Likely cause |
 | --- | --- |
-| "Never delivered" | Nothing has happened yet that the webhook listens to, or it is turned off, or it belongs to another workspace. |
+| "No delivery attempts yet" | Nothing has happened yet that the webhook listens to, or it is turned off, or it belongs to another workspace. |
+| Events from one project never arrive | The project is not in the webhook's selection: click the projects on its card to add it, see [What a webhook may see](#what-a-webhook-may-see). |
+| A personal webhook shows "Blocked" | A workspace admin blocked it, see [Personal webhooks](#personal-webhooks). |
 | An error such as `fetch failed` or `The operation was aborted` | The receiver was not reachable or took longer than ten seconds. Check the address, the firewall and TLS certificates. |
 | A status of `4xx`/`5xx` | The receiver was reached but rejected the message. Look at its log: most often the signature check, because the body was changed before checking. |
 | Signatures never match | The body was parsed and re-serialised before checking, the wrong secret was used, or the timestamp was left out of the signed string. |

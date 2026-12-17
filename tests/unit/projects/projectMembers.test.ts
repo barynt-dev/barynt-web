@@ -488,7 +488,14 @@ describe("inviteProjectMember()", () => {
     // Address normalized, no new account.
     expect(mockUserFindUnique).toHaveBeenCalledWith({
       where: { email: "ada@example.com" },
-      select: { id: true, firstName: true, lastName: true, color: true },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        color: true,
+        emailVerified: true,
+        emailSelfAdded: true,
+      },
     });
     expect(mockProjectMemberCreate).toHaveBeenCalledWith({
       data: {
@@ -498,6 +505,47 @@ describe("inviteProjectMember()", () => {
         origin: "manual",
       },
     });
+  });
+
+  it("lehnt eine selbst eingetragene, unbestätigte Adresse ab (BARY-248)", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      id: "u-squat",
+      emailSelfAdded: true,
+      emailVerified: null,
+    });
+
+    const result = await inviteProjectMember({
+      projectId: PROJECT,
+      email: "ada@example.com",
+      role: "contributor",
+    });
+
+    expect(result).toEqual({
+      error:
+        "This address belongs to an account that hasn't confirmed it yet. Ask the person to sign in once with a magic link to confirm it, or send them an invite link.",
+      code: "unproven_email",
+    });
+    expect(mockProjectMemberCreate).not.toHaveBeenCalled();
+  });
+
+  it("nimmt eine selbst eingetragene Adresse auf, sobald sie bestätigt ist", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      id: "u-9",
+      firstName: "Ada",
+      lastName: "Lovelace",
+      emailSelfAdded: true,
+      emailVerified: new Date("2026-12-01"),
+    });
+    mockProjectMemberFindUnique.mockResolvedValue(null);
+
+    const result = await inviteProjectMember({
+      projectId: PROJECT,
+      email: "ada@example.com",
+      role: "contributor",
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(mockProjectMemberCreate).toHaveBeenCalled();
   });
 
   it("meldet, wenn die Person schon im Projekt ist", async () => {

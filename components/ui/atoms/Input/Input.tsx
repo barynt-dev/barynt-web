@@ -92,6 +92,15 @@ export function Input({
   // line, without the gap an absolutely positioned marker would leave.
   const framed = !!prefix && appearance === "boxed";
 
+  // Error or hint below the field, tied to it so a screen reader reads it
+  // with the field rather than leaving it to be found by eye.
+  const feedbackId = `${inputId ?? fallbackId}-feedback`;
+  const hasFeedback = !!error || !!hint;
+  const describedBy =
+    [rest["aria-describedby"], hasFeedback ? feedbackId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
+
   const inputType =
     variant === "password"
       ? showPw
@@ -145,6 +154,8 @@ export function Input({
             .filter(Boolean)
             .join(" ")}
           {...rest}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : rest["aria-invalid"]}
         />
 
         {variant === "password" && (
@@ -169,13 +180,21 @@ export function Input({
       </div>
 
       {error && (
-        <span className={`${styles.feedback} ${styles.errorText}`}>
+        <span
+          id={feedbackId}
+          className={`${styles.feedback} ${styles.errorText}`}
+        >
           <Icon icon="lucide:circle-alert" width={12} />
           {error}
         </span>
       )}
       {!error && hint && (
-        <span className={`${styles.feedback} ${styles.hintText}`}>{hint}</span>
+        <span
+          id={feedbackId}
+          className={`${styles.feedback} ${styles.hintText}`}
+        >
+          {hint}
+        </span>
       )}
     </div>
   );

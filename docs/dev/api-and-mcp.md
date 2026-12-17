@@ -116,22 +116,31 @@ its entry by hand.
 
 ### Adding a scope
 
-Add it to `API_SCOPES` in `lib/api/scopes.ts` (order matters: the settings grid renders in that
-order, read and write of one resource side by side). It is a free string in the database, so no
-migration. Then use it in the routes and tools, and describe it in the user guide's scope table.
+Add it to `API_SCOPES` in `lib/api/scopes.ts` as `<resource>:read` / `<resource>:write`. The key
+dialog groups the scopes by resource in that order (`CheckGroups`), so a new resource also needs
+its group name `apiKeys.res_<resource>` in `messages/*`; **Read only** picks every `:read` scope
+on its own. It is a free string in the database, so no migration. Then use it in the routes and tools, and describe it in the user guide's scope table.
 
 ### Adding a webhook event
 
 1. Add the name to `WEBHOOK_EVENTS` in `lib/webhooks/events.ts`.
-2. Call `fireWebhookEvent(workspaceId, "<event>", data)` where the change happens, **after** it has
+2. Call `fireWebhookEvent(workspaceId, "<event>", { projectId, payload: { data } })` where the
+   change happens, **after** it has
    succeeded, in **every** place that can cause it (a Server Function *and* the matching API/MCP
    mutation; issues fire from both `features/issues/data/actions.ts` and `features/api-v1/mutations.ts`).
    Do not `await` it, and never let it throw into the caller.
 3. Use the public shape for `data` (`ApiIssue`, the comment shape, a view's stored shape) so
    receivers see what the REST API shows. A deleted object cannot be re-read, so send a small
-   snapshot instead (id, reference, title).
-4. Add the event to the new-webhook dialog (labels in `messages/*`, list in
-   `features/webhooks/components`) and an example payload to `API_DOC_WEBHOOK_EVENTS` in
+   snapshot instead (id, reference, title). Always pass the event's `projectId` (`null` only for
+   something workspace-wide): a webhook only gets events from its picked projects. A
+   shape that names objects in other projects is built per webhook (`payload: { build }`, see
+   `issueWebhook()`), so the selection applies to those too. An event about an issue also
+   passes `issue: { issueId }` (`issueWebhook()` does), which a personal webhook's "only mine"
+   filter goes by; without it the event never counts as the owner's.
+4. Add the event to the new-webhook dialog: its group in `EVENT_GROUPS`
+   (`features/webhooks/components/WorkspaceWebhooks/NewWebhookModal.tsx`; a new group needs
+   `webhooks.group_<key>`) and its label in `messages/*`. A `*.created` event is picked by
+   **Only new** automatically and an example payload to `API_DOC_WEBHOOK_EVENTS` in
    `apiDocsData.ts`; run `bun run docs:api`.
 5. Test delivery in `tests/unit/webhooks/`.
 

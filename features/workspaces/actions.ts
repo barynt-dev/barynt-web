@@ -4,12 +4,16 @@ import { revalidatePath } from "next/cache";
 import { getProjects, getUserWorkspaces } from "@/features/issues/data/queries";
 import {
   getPendingWorkspaceInvitationsView,
+  getWorkspaceInviteLinkView,
   getWorkspaceLabelsView,
   getWorkspaceMembersView,
   getWorkspaceProjectsView,
   getWorkspaceTeamsView,
 } from "@/features/workspaces/queries";
 import type {
+  InviteLinkView,
+  InviteResult,
+  InviteRow,
   PendingInvitationRow,
   WorkspaceLabelRow,
   WorkspaceMemberRow,
@@ -20,6 +24,11 @@ import { recordAudit } from "@/lib/audit";
 import { afterResponse } from "@/lib/background";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 import { db } from "@/lib/db";
+import {
+  EMAIL_TRUST_SELECT,
+  hasUnprovenEmail,
+  UNPROVEN_EMAIL_INVITE_ERROR,
+} from "@/lib/email-trust";
 import { createInvitation, invitationUrl } from "@/lib/invitations";
 import {
   createInviteLink,
@@ -78,9 +87,7 @@ type WorkspaceResult = { redirectTo: string } | { error: string };
  * without that, the link is the only way in, and the message needs to say
  * so accordingly.
  */
-type MemberResult =
-  | { ok: true; inviteUrl?: string; mailSent?: boolean }
-  | { error: string };
+type MemberResult = InviteResult;
 
 /**
  * Projects for several workspaces at once, filtered down to the logged-in
@@ -1030,7 +1037,7 @@ export async function removeMember(workspaceId: string, userId: string) {
  *  has no rate limiting (neither here nor anywhere else). */
 const MAX_BULK_INVITES = 50;
 
-type BulkInviteRow = { email: string; result: MemberResult };
+type BulkInviteRow = InviteRow;
 type BulkInviteResult = { rows: BulkInviteRow[] } | { error: string };
 
 /**
@@ -1127,7 +1134,9 @@ export async function inviteWorkspaceMembers(data: {
  * per email. Role and permission are already resolved by this point.
  *
  *   known    → create membership, done. Whoever can already log in doesn't
- *              need an invitation, just an entry.
+ *              need an invitation, just an entry — unless the account typed
+ *              the address in itself and never confirmed it
+ *              (`hasUnprovenEmail`, BARY-248): then the invite is refused.
  *   unknown  → account without a password, `pending` membership,
  *              invitation token. Only accepting it turns this into usable
  *              access (`acceptInvitation`).
@@ -1149,10 +1158,23 @@ async function inviteOneWorkspaceMember(params: {
 
   const existing = await db.user.findUnique({
     where: { email },
-    select: { id: true, firstName: true, lastName: true, color: true },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      color: true,
+      ...EMAIL_TRUST_SELECT,
+    },
   });
 
   if (existing) {
+    // Joining directly needs an address that is proven to be this account's
+    // — otherwise whoever typed it into their own account would get the
+    // role (BARY-248). The person confirms it with a magic link, or joins
+    // through an invite link.
+    if (hasUnprovenEmail(existing))
+      return { error: UNPROVEN_EMAIL_INVITE_ERROR, code: "unproven_email" };
+
     const member = await db.workspaceMember.findUnique({
       where: { workspaceId_userId: { workspaceId, userId: existing.id } },
       select: { userId: true },
@@ -1517,6 +1539,17 @@ export async function joinViaInviteLink(
 
   revalidatePath("/", "layout");
   return { ok: true, workspaceId: link.workspaceId };
+}
+
+/**
+ * The invite link panel's data for the invite dialog (BARY-248: an address
+ * that can't be invited directly gets the link instead). The same view as
+ * the settings page, so the same permission check (`member.invite`).
+ */
+export async function loadWorkspaceInviteLinkView(
+  workspaceId: string,
+): Promise<InviteLinkView | null> {
+  return getWorkspaceInviteLinkView(workspaceId);
 }
 
 /**

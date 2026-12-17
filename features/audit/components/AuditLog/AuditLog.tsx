@@ -134,6 +134,33 @@ export const AUDIT_ACTION_META = {
     icon: "lucide:settings",
     message: "systemSettingsUpdated",
   },
+  "webhook.restricted": {
+    icon: "lucide:webhook",
+    message: "webhookRestricted",
+    loud: true,
+  },
+  "webhook.disabled": {
+    icon: "lucide:webhook",
+    message: "webhookDisabled",
+    loud: true,
+  },
+  "webhook.personal.created": {
+    icon: "lucide:webhook",
+    message: "webhookPersonalCreated",
+  },
+  "webhook.personal.deleted": {
+    icon: "lucide:webhook",
+    message: "webhookPersonalDeleted",
+  },
+  "webhook.suspended": {
+    icon: "lucide:ban",
+    message: "webhookSuspended",
+    loud: true,
+  },
+  "webhook.unsuspended": {
+    icon: "lucide:webhook",
+    message: "webhookUnsuspended",
+  },
   "project.created": { icon: "lucide:folder-plus", message: "projectCreated" },
   "project.visibility.changed": {
     icon: "lucide:eye",

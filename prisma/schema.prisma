@@ -131,6 +131,13 @@ model User {
   color          String
   // Auth.js-Adapter-Felder (OAuth). handle/color werden im createUser-Override gefüllt.
   emailVerified  DateTime?
+  /// Die Adresse hat die Person selbst nachgetragen (`addEmail`), ohne sie zu
+  /// bestätigen. Solange `emailVerified` leer ist, gehört sie damit nicht
+  /// nachweislich diesem Konto: Einladungen an sie werden abgelehnt, und ein
+  /// OIDC-Login mit dieser Adresse wird nicht mit dem Konto verknüpft
+  /// (BARY-248, `lib/email-trust.ts`). Ein Klick auf einen Magic Link setzt
+  /// `emailVerified` und hebt das auf.
+  emailSelfAdded Boolean   @default(false)
   image          String?
   /// Objektschlüssel im `avatars`-Bucket (`lib/storage`) für ein selbst
   /// hochgeladenes Bild — getrennt von `image` (roher OAuth-Avatar-Link,
@@ -194,6 +201,7 @@ model User {
   notificationsCaused Notification[]                 @relation("NotificationActor")
   apiKeys             ApiKey[]
   webhooksCreated     Webhook[]                       @relation("WebhookCreatedBy")
+  webhooksOwned       Webhook[]                       @relation("WebhookOwner")
   oauthAuthorizationCodes OAuthAuthorizationCode[]
   oauthAccessTokens       OAuthAccessToken[]
   oauthRefreshTokens      OAuthRefreshToken[]
@@ -349,8 +357,37 @@ model Webhook {
   events  String[]
   enabled Boolean  @default(true)
 
-  createdById String
+  /// Wer ihn angelegt hat — nur zur Info. Optional, damit das Löschen eines
+  /// Kontos nicht an einem Webhook hängen bleibt: Ein Workspace-Webhook läuft
+  /// dann ohne Ersteller weiter, ein persönlicher geht über `owner` mit.
+  createdById String?
   createdAt   DateTime @default(now())
+
+  /// Aus welchen Projekten der Webhook Ereignisse bekommt (BARY-265): alle —
+  /// auch später angelegte — oder nur die in `projects`. Ereignisse ohne
+  /// Projekt (workspaceweite Views) bekommt er immer. Er hängt damit am
+  /// Workspace, nicht an den Rechten der Person, die ihn angelegt hat.
+  allProjects Boolean          @default(false)
+  projects    WebhookProject[]
+  /// Zeilen von vor BARY-265: Sie liefern weiter mit den Rechten ihres
+  /// Erstellers (BARY-249), bis `lib/webhooks/scope.ts#migrateLegacyScopes`
+  /// sie beim Serverstart auf eine Projektauswahl umstellt.
+  legacyScope Boolean @default(false)
+
+  /// Gesetzt = persönlicher Webhook dieser Person (BARY-266, Konto →
+  /// Entwickler). Er liefert, was sie selbst sieht — bei jeder Zustellung
+  /// neu geprüft, `allProjects`/`projects` spielen keine Rolle. Kann sie den
+  /// Workspace nicht mehr betreten (entfernt, deaktiviert), kommt nichts mehr
+  /// an; wird ihr Konto gelöscht, geht er mit. `null` = Workspace-Webhook.
+  ownerId  String?
+  /// Nur Ereignisse zu Issues, die die Person betreffen: zugewiesen,
+  /// erstellt oder beobachtet (wie die Benachrichtigungen), oder in denen
+  /// sie erwähnt wurde. Nur für persönliche Webhooks.
+  onlyMine Boolean @default(false)
+  /// Von einem Workspace-Admin gesperrt (`webhook.manage`): liefert nichts,
+  /// und nur ein Admin hebt das wieder auf — anders als `enabled`, das die
+  /// Besitzerin selbst schaltet.
+  suspended Boolean @default(false)
 
   /// Ergebnis des letzten Zustellversuchs — ein Feld statt einer eigenen
   /// Log-Tabelle, weil es (noch) keinen Retry gibt: nur der letzte Versuch
@@ -363,9 +400,24 @@ model Webhook {
   lastDeliveryError  String?
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  createdBy User      @relation("WebhookCreatedBy", fields: [createdById], references: [id])
+  createdBy User?     @relation("WebhookCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  owner     User?     @relation("WebhookOwner", fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId])
+  @@index([ownerId])
+}
+
+/// Ein Projekt, aus dem ein Webhook Ereignisse bekommt (BARY-265). Wird das
+/// Projekt gelöscht, fällt es aus der Auswahl.
+model WebhookProject {
+  webhookId String
+  projectId String
+
+  webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([webhookId, projectId])
+  @@index([projectId])
 }
 
 /// Was einer Person gehört und keinem Workspace: wie die Oberfläche aussieht und
@@ -918,6 +970,9 @@ model Project {
   /// alle anderen Keys sind für neue Projekte per Default schon enthalten
   /// (`DEFAULT_HIDDEN_DETAIL_FIELDS`), nicht per Spalten-Default hier.
   hiddenDetailFields String[] @default([])
+
+  /// Webhooks, die Ereignisse aus diesem Projekt bekommen (BARY-265).
+  webhooks WebhookProject[]
 
   /// Wann es angelegt wurde.
   createdAt   DateTime  @default(now())

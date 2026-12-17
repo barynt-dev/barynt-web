@@ -57,6 +57,7 @@ These decide what you may do inside one project.
 | Change name, color and address of the workspace | ✓ | ✓ | ✓ | | |
 | Delete the workspace | ✓ | | | | |
 | Manage webhooks | ✓ | ✓ | ✓ | | |
+| Set up [personal webhooks](../integrations/webhooks.md#personal-webhooks) (Viewers too, not Guests) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View the audit log | ✓ | ✓ | ✓ | | |
 | Define roles | ✓ | ✓ | | | |
 | View, invite, remove members and change their roles | ✓ | ✓ | ✓ | ✓ | |

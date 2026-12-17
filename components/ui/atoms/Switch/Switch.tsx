@@ -2,6 +2,23 @@
 
 import styles from "./switch.module.scss";
 
+/**
+ * The accent a switch shows when on — the app's own colours, never a free
+ * value, so every switch stays in the palette. `primary` is the default and
+ * right almost everywhere; the others are for a switch whose meaning has a
+ * colour of its own (a dangerous setting, a status).
+ */
+export const SWITCH_COLORS = [
+  "primary",
+  "secondary",
+  "tertiary",
+  "success",
+  "warning",
+  "danger",
+  "info",
+] as const;
+export type SwitchColor = (typeof SWITCH_COLORS)[number];
+
 interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -13,6 +30,8 @@ interface SwitchProps {
   labelHidden?: boolean;
   disabled?: boolean;
   id?: string;
+  /** The accent when on (default `primary`). */
+  color?: SwitchColor;
 }
 
 /**
@@ -26,6 +45,9 @@ interface SwitchProps {
  * support all come from it, only the track with the knob on top is visible.
  * `role="switch"` announces "on/off" rather than "selected/not selected" —
  * same element, the more fitting announcement.
+ *
+ * The look is the chips' "tone on tone": a track tinted in the accent and a
+ * solid knob in it, rather than a block of full colour.
  */
 export function Switch({
   checked,
@@ -34,9 +56,14 @@ export function Switch({
   labelHidden = false,
   disabled = false,
   id,
+  color = "primary",
 }: SwitchProps) {
   return (
-    <label className={styles.root} data-disabled={disabled || undefined}>
+    <label
+      className={styles.root}
+      data-color={color === "primary" ? undefined : color}
+      data-disabled={disabled || undefined}
+    >
       <input
         id={id}
         type="checkbox"

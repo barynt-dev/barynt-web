@@ -46,6 +46,20 @@ export const AUDIT_ACTIONS = {
   "mail.template.updated": "Mail template edited",
   "mail.template.reset": "Mail template reset to default",
   "system.settings.updated": "System settings changed",
+  // A webhook delivers less than before (BARY-249): its creator can't see
+  // every project, so it keeps only theirs when it moves to a project
+  // selection (BARY-265). Once per webhook.
+  "webhook.restricted": "Webhook limited to its creator's projects",
+  // A webhook from before BARY-265 whose creator had left: no projects to
+  // carry over, so it was turned off.
+  "webhook.disabled": "Webhook turned off: its creator is gone",
+  // Personal webhooks (BARY-266): admins can't read them (URL, secret), but
+  // they learn one exists — and when one of them blocks or frees it. The
+  // target's label is the owner's name, never the address.
+  "webhook.personal.created": "Personal webhook created",
+  "webhook.personal.deleted": "Personal webhook deleted",
+  "webhook.suspended": "Personal webhook blocked",
+  "webhook.unsuspended": "Personal webhook unblocked",
 
   // ── Everyday events in project and workspace ───────────────────────────────
   //
@@ -135,7 +149,8 @@ export type AuditTargetType =
   | "issue"
   | "label"
   | "customField"
-  | "view";
+  | "view"
+  | "webhook";
 
 export interface AuditTarget {
   type: AuditTargetType;

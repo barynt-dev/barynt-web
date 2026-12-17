@@ -131,12 +131,14 @@ insert into "WorkspaceLink"(id, "workspaceId", label, url, position) values
   ('wl-2', 'nimbus', 'Status page', 'https://status.nimbus.io', 1);
 
 -- Webhooks: one that works, one that does not
-insert into "Webhook"(id, "workspaceId", url, secret, events, enabled, "createdById", "createdAt", "lastDeliveryAt", "lastDeliveryStatus", "lastDeliveryError")
-select 'whdoc-1', 'nimbus', 'https://hooks.nimbus.io/barynt/chat', 'whsec_demo_1', array['issue.created','issue.updated','comment.created'], true,
+insert into "Webhook"(id, "workspaceId", url, secret, events, enabled, "allProjects", "createdById", "createdAt", "lastDeliveryAt", "lastDeliveryStatus", "lastDeliveryError")
+select 'whdoc-1', 'nimbus', 'https://hooks.nimbus.io/barynt/chat', 'whsec_demo_1', array['issue.created','issue.updated','comment.created'], true, true,
        u.id, now() - interval '9 days', now() - interval '35 minutes', 200, null from "User" u where u.email = 'owner@nimbus.io';
-insert into "Webhook"(id, "workspaceId", url, secret, events, enabled, "createdById", "createdAt", "lastDeliveryAt", "lastDeliveryStatus", "lastDeliveryError")
-select 'whdoc-2', 'nimbus', 'https://reports.nimbus.io/hooks/issues', 'whsec_demo_2', array['issue.created','issue.updated','issue.deleted'], true,
+insert into "Webhook"(id, "workspaceId", url, secret, events, enabled, "allProjects", "createdById", "createdAt", "lastDeliveryAt", "lastDeliveryStatus", "lastDeliveryError")
+select 'whdoc-2', 'nimbus', 'https://reports.nimbus.io/hooks/issues', 'whsec_demo_2', array['issue.created','issue.updated','issue.deleted'], true, false,
        u.id, now() - interval '20 days', now() - interval '3 hours', null, 'The operation was aborted due to timeout' from "User" u where u.email = 'owner@nimbus.io';
+insert into "WebhookProject"("webhookId", "projectId")
+select 'whdoc-2', p.id from "Project" p where p."workspaceId" = 'nimbus' and p.slug in ('web-app', 'platform');
 
 -- An older API key
 insert into "ApiKey"(id, "userId", name, prefix, "tokenHash", scopes, "lastUsedAt", "createdAt")

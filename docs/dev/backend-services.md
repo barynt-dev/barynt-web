@@ -154,15 +154,57 @@ seed, scripts) the work runs right away, and awaiting `notify()` waits for it.
 
 ## Webhooks
 
-`fireWebhookEvent(workspaceId, event, data)` (`lib/webhooks/deliver.ts`) is called without
-`await` after the change succeeded. It finds the enabled webhooks of the workspace that
-subscribed to the event and sends each a signed `POST`:
+`fireWebhookEvent(workspaceId, event, { projectId, payload })` (`lib/webhooks/deliver.ts`) is
+called without `await` after the change succeeded. It finds the enabled webhooks of the
+workspace that subscribed to the event, keeps those whose **project selection** has the event's
+project (`lib/webhooks/scope.ts`: `allProjects` or the `WebhookProject` rows; `projectId: null`
+for a workspace-wide event always passes) and sends each a
+signed `POST`:
 `{ event, timestamp, data }`, header `X-Barynt-Signature` = hex HMAC-SHA256 over
 `<timestamp>.<body>` with the webhook's secret, and `X-Barynt-Timestamp`.
 
-It is **one attempt with a ten-second timeout, no retries**. A retry needs a durable queue,
+It is **one attempt with a ten-second timeout, no retries**, and a redirect is recorded (`3xx`), never followed (`redirect: "manual"`). A retry needs a durable queue,
 which the app does not have, so the outcome (status or error) is stored on the webhook row
-(`lastDeliveryAt`, `lastDeliveryStatus`, `lastDeliveryError`) for the settings page. Events:
+(`lastDeliveryAt`, `lastDeliveryStatus`, `lastDeliveryError`) for the settings page.
+
+`payload` is `{ data }`, or `{ build(canView) }` when the shape points into other projects: an
+issue (`issueWebhook()` in `features/api-v1/webhooks.ts`) is built per webhook with
+`getIssueUnchecked(id, canView)`, so a parent, sub-issue or relation outside the selection stays
+out.
+
+The selection belongs to the workspace, not to a person (BARY-265): `createWebhook` and
+`setWebhookProjects` accept only projects the author can see (`projectChoice` + `resolvePick`),
+and "all projects" only from someone who sees every one; picked projects the author can't see
+are kept on an edit. Rows from before have `legacyScope` and still deliver with their creator's
+rights (`creatorView`, BARY-249) until `migrateLegacyScopes()` moves them: the creator's
+projects today, `allProjects` if that's every one, none and turned off if the creator is gone,
+with a `webhook.restricted` / `webhook.disabled` audit entry for each that lost something.
+`instrumentation.ts` runs it at every start (plus a warning in the server log), and
+`bun run webhooks:audit` runs it from source and lists the webhooks without "all projects".
+
+The address is checked by `checkWebhookUrl()` (`features/webhooks/url.ts`, Zod) in both the
+dialog and the create actions: `http(s)` only, a real host (a domain with a TLD, `localhost`, an
+IPv4 address or a bracketed IPv6 one), no user name or password, at most 2048 characters. It
+answers with a reason key (`webhooks.url_<reason>` in the dialog, English on the server).
+
+**Personal webhooks** (BARY-266) are rows with an `ownerId`: created under Account →
+Developer (`features/webhooks/personal-actions.ts`, permission `webhook.personal`), they
+deliver with their owner's rights, looked up per event like a legacy row (`creatorView`), so
+the project selection plays no part and an owner who can't enter the workspace any more gets
+nothing. `onlyMine` narrows them to issues that concern the owner: `involvedPeople()` in
+`lib/webhooks/personal.ts` (assignee, reporter and watchers minus opt-outs as in the
+notifications, plus mentions read from the description and comments), resolved once per event
+from the `issue` ref every issue and comment event passes (`issue.deleted` carries a snapshot
+of assignee and reporter). An admin (`webhook.manage`) sees them summed up without address or
+secret and may set `suspended`; the workspace actions in `features/webhooks/actions.ts` only
+ever look up rows with `ownerId: null`. A personal webhook only reaches public addresses
+(SSRF): `lib/webhooks/destination.ts` posts through `node:http(s)` with a lookup that refuses any
+private answer and connects to the checked address, literal private hosts are refused at
+creation, and `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` lifts it. A role that loses
+`webhook.personal` stops its owner's webhooks at delivery; at most ten per owner and workspace. Create, delete, block and unblock are audited
+(`webhook.personal.*`, `webhook.(un)suspended`) with the owner's name as the label.
+
+Events:
 `lib/webhooks/events.ts`. Payload shapes and how to add an event: [API and MCP
 internals](api-and-mcp.md#adding-a-webhook-event). For receivers, see the user guide's
 [Webhooks](../guide/en/integrations/webhooks.md).
@@ -175,6 +217,7 @@ internals](api-and-mcp.md#adding-a-webhook-event). For receivers, see the user g
 | Platform switches | `lib/system-settings.ts` | `getSystemSettings()`: "may anyone create a workspace", "default workspace". A plain runtime flag with **no permission check**; writing it is gated in `features/system-settings`. |
 | Last seen | `lib/presence.ts` | A coarse "last seen" for the admin's account list, at most one write per hour per person. |
 | Update check | `lib/update-check.ts` | Asks GitHub for the newest release (with `BARYNT_CHANNEL=beta`, betas included), shown to platform admins only. The only outgoing call the app makes on its own; `UPDATE_CHECK=false` turns it off. |
+| Link previews | `lib/public-fetch.ts`, `lib/favicon.ts`, `lib/link-title.ts`, `lib/net/embed-check.ts` | The server fetches a link's icon and title (`/api/favicon`, `/api/link-title`) and an embed's frame headers on a person's behalf, so the browser never contacts the site. Public addresses only (SSRF guards in `public-fetch.ts`). `LINK_PREVIEW=false` (`linkPreviewEnabled()`) turns all three off. |
 | Release notes | `lib/releases` | Reads `releases/<version>.md` / `.de.md` for the in-app window. |
 | Membership | `lib/project-membership.ts` | Keeps `ProjectMember` rows consistent when people or projects come and go. |
 | Dashboard time axes | `lib/buckets.ts` | Generates the full day/week axis so charts show zeros instead of gaps. Pure, no DB. |

@@ -135,7 +135,7 @@ Eine geteilte View (Projekt oder Workspace) wurde gespeichert. Private Views sen
 
 ## `view.updated`
 
-Eine geteilte View hat sich geändert — die vollständige gespeicherte View. Kommt auch, wenn eine geteilte View privat wird; visibility ist dann PRIVATE.
+Eine geteilte View hat sich geändert — die vollständige gespeicherte View. Kommt auch, wenn eine geteilte View privat wird, dann aber nur mit id, ihrem zuletzt geteilten Namen, workspaceId, projectId und visibility PRIVATE.
 
 ```json
 {

@@ -29,8 +29,18 @@ Button/
   `import { Button } from "@/components/ui/atoms/Button/Button"`.
 - **`components/ui/`** is generic and knows nothing about workspaces, issues or
   Prisma. `atoms/` are the smallest units (Button, Badge, Input, Switch, Tooltip, …),
-  `layout/` the structural ones (AppShell, Sidebar, TabBar, Modal, Table, Tabs, …),
+  `layout/` the structural ones (AppShell, Sidebar, TabBar, Modal, Table, Tabs, CheckGroups, …),
   `charts/` the dashboard charts. Check there before writing something new.
+- **Every on/off setting is `atoms/Switch`** — never a hand-made toggle. It
+  takes an optional `color` (`primary` by default, or `secondary`, `tertiary`,
+  `success`, `warning`, `danger`, `info`: the app's tokens, not free values) for
+  a switch whose meaning has a colour of its own.
+- **A pick from many grouped options is `layout/CheckGroups`** — the webhook
+  events and the API key scopes both use it: a checkbox per group (all, none or
+  some), groups that open and close, a search over group and item names, and
+  optional presets (`ids` a click selects; the preset whose ids equal the
+  selection shows as pressed). It takes the groups as plain data and returns a
+  `Set` of item ids.
 - **Domain components** live with their domain: `features/<domain>/components/`.
 - Split **logic and rendering**: a Server Component fetches and decides, a `*View`
   or `*UI` component only renders what it is given. Client Components receive data

@@ -7,11 +7,11 @@
   </a>
 </p>
 
-<h3 align="center">The issue tracker you host yourself.<br>Fast like Linear, flexible like Jira, yours like nothing else.</h3>
+<h3 align="center">The issue tracker you host yourself.<br>Fast to use, flexible to shape, yours to keep.</h3>
 
 <p align="center">
   Boards, lists, dashboards and a keyboard-first workflow for your team, with roles, SSO and an API included.<br>
-  One <code>curl</code> to install. MIT licensed. No seats, no tiers, no tracking.
+  One <code>curl</code> to install. MIT licensed. No per-seat pricing, no telemetry: the only call it makes on its own is an optional update check (<code>UPDATE_CHECK=false</code>).
 </p>
 
 <p align="center">
@@ -43,8 +43,8 @@
 Most issue trackers make you pick: a slick tool that lives in someone else's cloud, or a self-hosted one that feels like 2009. Barynt is neither.
 
 - **It is fast and it feels good.** Everything has a shortcut, `⌘K` finds anything, lists move with `j`/`k`, and it works just as well on a phone as on a desktop.
-- **It is yours.** One Docker image and one Postgres. Your data, your server, your rules. SSO with GitHub, Google, GitLab, Microsoft, Apple or any OIDC provider is **free**, not an enterprise upsell.
-- **It fits how teams really work.** Statuses, priorities, types and labels per workspace, saved views, sub-issues and relations, custom roles, private projects, public share links.
+- **It is yours.** One Docker image and one Postgres. Your data, your server, your rules. SSO with GitHub, Google, GitLab, Microsoft, Apple or any OIDC provider is **included**.
+- **It fits how teams really work.** Labels and custom fields per workspace, saved views, sub-issues and relations, custom roles, private projects, public share links.
 - **It talks to your tools, and to your AI.** A documented REST API, signed webhooks, and a built-in **MCP server**, so Claude, ChatGPT or Cursor can read and update your issues, signing in as you, with your permissions.
 
 ## ✨ What you get
@@ -233,3 +233,5 @@ Found a bug? [Open an issue](https://github.com/barynt-dev/barynt-web/issues) wi
 ## 📄 License
 
 [MIT](LICENSE). Use it, change it, host it, sell it. If Barynt is useful to you, a ⭐ on GitHub makes our day.
+
+<sub>All product names, logos and brands mentioned here (such as GitHub, Google, Microsoft, Apple, GitLab, Claude, ChatGPT or Cursor) are property of their respective owners. Their use does not imply any affiliation with or endorsement by them.</sub>

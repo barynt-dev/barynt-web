@@ -44,8 +44,20 @@ const SEGMENTS: string[][] = [
     "tests/unit/api-keys/revokeApiKey.test.ts",
     "tests/unit/api-keys/cursor.test.ts",
     "tests/unit/api-keys/rateLimit.test.ts",
-    "tests/unit/webhooks",
+    "tests/unit/webhooks/actions.test.ts",
+    "tests/unit/webhooks/delivery.test.ts",
+    "tests/unit/webhooks/url.test.ts",
   ],
+  // Webhook delivery (BARY-249): mocks `@/lib/permissions` and `@/lib/audit`
+  // with its own shapes, unlike `webhooks/actions.test.ts` in segment 0.
+  // `destination.test.ts` (BARY-266) mocks nothing and shares it.
+  [
+    "tests/unit/webhooks/deliver.test.ts",
+    "tests/unit/webhooks/destination.test.ts",
+  ],
+  // `lib/labels` with its own `@/lib/db` mock: in segment 0 the issue
+  // actions load it first, bound to another file's mock.
+  ["tests/unit/labels/labelsForProject.test.ts"],
   ["tests/unit/permissions/resolver.test.ts"],
   // Saved views (BARY-163): `actions.test.ts` mocks `@/lib/permissions` and
   // `@/lib/audit` entirely — kept out of segment 0, where files test or rely

@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
+import {
+  type CheckGroup,
+  CheckGroups,
+} from "@/components/ui/layout/CheckGroups/CheckGroups";
 import { ModalFooter } from "@/components/ui/layout/Modal/components/ModalFooter";
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
 import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
@@ -16,6 +20,13 @@ import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import styles from "./accountApiKeys.module.scss";
 
 type ExpiryChoice = "never" | "30" | "60" | "90";
+
+/** The resources in `API_SCOPES`' order — one group each, read before
+ *  write. */
+type ApiResource = ApiScope extends `${infer R}:${string}` ? R : never;
+const RESOURCES = [
+  ...new Set(API_SCOPES.map((scope) => scope.split(":")[0] as ApiResource)),
+];
 
 export interface NewApiKeyInput {
   name: string;
@@ -53,13 +64,20 @@ export function NewApiKeyModal({
   const bodyRef = useRef<HTMLDivElement>(null);
   const swipe = useSwipeToClose(close, bodyRef);
 
-  const toggleScope = (scope: ApiScope, checked: boolean) =>
-    setScopes((prev) => {
-      const next = new Set(prev);
-      if (checked) next.add(scope);
-      else next.delete(scope);
-      return next;
-    });
+  const scopeGroups: CheckGroup[] = RESOURCES.map((resource) => ({
+    id: resource,
+    label: t(`apiKeys.res_${resource}`),
+    items: API_SCOPES.filter((scope) => scope.startsWith(`${resource}:`)).map(
+      (scope) => ({
+        id: scope,
+        label: scope.endsWith(":read")
+          ? t("apiKeys.actionRead")
+          : t("apiKeys.actionWrite"),
+        hint: scopeDesc[scope],
+        code: scope,
+      }),
+    ),
+  }));
 
   const canCreate = !!name.trim() && scopes.size > 0 && !isPending;
 
@@ -156,26 +174,26 @@ export function NewApiKeyModal({
 
         <div className={styles.scopeSection}>
           <span className={styles.fieldLabel}>{t("apiKeys.scopesLabel")}</span>
-          <div className={styles.scopeCards}>
-            {API_SCOPES.map((scope) => (
-              <label
-                key={scope}
-                className={styles.scopeCard}
-                data-checked={scopes.has(scope) || undefined}
-              >
-                <input
-                  type="checkbox"
-                  checked={scopes.has(scope)}
-                  disabled={isPending}
-                  onChange={(e) => toggleScope(scope, e.target.checked)}
-                />
-                <span className={styles.scopeCardText}>
-                  <code>{scope}</code>
-                  <span>{scopeDesc[scope]}</span>
-                </span>
-              </label>
-            ))}
-          </div>
+          <CheckGroups
+            label={t("apiKeys.scopesLabel")}
+            groups={scopeGroups}
+            value={scopes}
+            onChange={(next) => setScopes(next as Set<ApiScope>)}
+            disabled={isPending}
+            searchPlaceholder={t("apiKeys.scopeSearch")}
+            presets={[
+              {
+                id: "read",
+                label: t("apiKeys.presetRead"),
+                ids: API_SCOPES.filter((scope) => scope.endsWith(":read")),
+              },
+              {
+                id: "all",
+                label: t("apiKeys.presetAll"),
+                ids: [...API_SCOPES],
+              },
+            ]}
+          />
         </div>
 
         {error && (

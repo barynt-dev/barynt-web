@@ -14,7 +14,8 @@ import { APP_VERSION, GITHUB_URL } from "@/lib/app-info";
  * CLI wouldn't install.
  *
  * The only outgoing call this app makes on its own, so it can be switched
- * off: `UPDATE_CHECK=false`. Every failure — offline, rate limit, no release
+ * off: `UPDATE_CHECK=false`. (Every outgoing connection, and its switch, is
+ * listed in `docs/guide/en/administration/connections.md`.) Every failure — offline, rate limit, no release
  * yet — means "nothing to show", never an error.
  */
 

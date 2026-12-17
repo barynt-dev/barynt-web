@@ -136,6 +136,13 @@ export const PERMISSIONS = {
     desc: "Create, edit, and delete the workspace's webhooks",
     scopes: WORKSPACE_ONLY,
   },
+  // Your own webhooks (Account → Developer, BARY-266): they deliver only
+  // what you see yourself, so this hands out no reach — it only decides
+  // whether a role may automate at all. Everyone but a guest by default.
+  "webhook.personal": {
+    desc: "Set up personal webhooks that deliver what you can see",
+    scopes: WORKSPACE_ONLY,
+  },
   // The same key in all three scopes, three slices of the same log: the
   // whole thing on the platform, only what happened there in the workspace,
   // only what happened there in the project. The permission doesn't set the

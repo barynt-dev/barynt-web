@@ -65,6 +65,13 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
 }
 
+const CONTROL_SELECTOR =
+  'button, a[href], select, summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="tab"], [role="option"]';
+
+function isControlTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && !!target.closest(CONTROL_SELECTOR);
+}
+
 /**
  * Provide `true` around a part of the page that is shown but must not react
  * — the issue's widgets while they are being arranged.
@@ -80,6 +87,12 @@ interface UseShortcutOptions {
    * "mod+enter" to submit a form) make sense in there.
    */
   allowInEditable?: boolean;
+  /**
+   * Stay out while a button, link or other control has the focus, so its
+   * own key handling wins — Enter on a focused "Cancel" must cancel, not
+   * trigger the dialog's default action.
+   */
+  skipOnControls?: boolean;
 }
 
 /**
@@ -101,7 +114,11 @@ interface UseShortcutOptions {
 export function useShortcut(
   defaultSpec: string,
   handler: (e: KeyboardEvent) => void,
-  { enabled = true, allowInEditable = false }: UseShortcutOptions = {},
+  {
+    enabled = true,
+    allowInEditable = false,
+    skipOnControls = false,
+  }: UseShortcutOptions = {},
 ) {
   // The caller names the shortcut by its default keys; a person's own
   // choice (`shortcutOverrides`, keyed by those defaults) replaces them
@@ -121,6 +138,7 @@ export function useShortcut(
     const onKeyDown = (e: KeyboardEvent) => {
       if (consumedBySequence.has(e)) return;
       if (!allowInEditable && isEditableTarget(e.target)) return;
+      if (skipOnControls && isControlTarget(e.target)) return;
       if (!eventMatches(e, parsed)) return;
       e.preventDefault();
       handlerRef.current(e);
@@ -128,7 +146,7 @@ export function useShortcut(
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [spec, enabled, paused, allowInEditable]);
+  }, [spec, enabled, paused, allowInEditable, skipOnControls]);
 }
 
 interface UseShortcutSequenceOptions {

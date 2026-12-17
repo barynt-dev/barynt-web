@@ -274,6 +274,7 @@ export interface PendingInvitationsView {
 export interface ActiveInviteLink {
   token: string;
   url: string;
+  /** The role's key — the same value as `Role.id` in the role pickers. */
   roleId: string;
   roleName: string;
   expiresAt: Date | null;
@@ -284,5 +285,25 @@ export interface InviteLinkView {
   activeLink: ActiveInviteLink | null;
   /** Roles the current user is allowed to assign. */
   assignableRoles: Role[];
+  /** The role a new link starts with: the plain member role of the scope
+   *  (`DEFAULT_WORKSPACE_ROLE_KEY`/`DEFAULT_PROJECT_ROLE_KEY`). */
+  defaultRole: string;
   canManage: boolean;
+}
+
+/**
+ * The outcome of inviting one address (workspace or project). `inviteUrl`
+ * only when a new account was created and the link still has to reach
+ * someone; `mailSent` whether it also went out by mail. `code` marks an
+ * error the dialog can offer a way out of — `unproven_email`: the address
+ * belongs to an account that typed it in and never confirmed it (BARY-248),
+ * so the dialog offers the invite link.
+ */
+export type InviteResult =
+  | { ok: true; inviteUrl?: string; mailSent?: boolean }
+  | { error: string; code?: "unproven_email" };
+
+export interface InviteRow {
+  email: string;
+  result: InviteResult;
 }

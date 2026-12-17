@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Menschen sollen sich so anmelden, wie sie es schon überall sonst tun. Barynt unterstützt mehrere Wege nebeneinander, und **keiner davon ist ein kostenpflichtiges Extra**. Diese Seite ist für die Person, die den Server verwaltet: Sie erklärt die Möglichkeiten und wie du sie einschaltest.
+Menschen sollen sich so anmelden, wie sie es schon überall sonst tun. Barynt unterstützt mehrere Wege nebeneinander, und **alle sind enthalten**. Diese Seite ist für die Person, die den Server verwaltet: Sie erklärt die Möglichkeiten und wie du sie einschaltest.
 
 ![Die Anmeldeseite mit Firmen-Login](../../assets/de/login-sso.webp)
 
@@ -119,3 +119,6 @@ Wechselst du von einem Anbieter zu einem anderen (etwa authentik zu Keycloak), k
 ## Verbundene Konten
 
 Menschen, die sich über einen Firmen-Login anmelden, sehen ihre verbundenen Konten unter _Persönliche Einstellungen → Verbundene Konten_. Haben sie zusätzlich einen Passkey, können sie sie trennen. Der letzte verbleibende Weg hinein lässt sich nicht entfernen.
+
+> [!NOTE]
+> Namen und Logos der Identity Provider auf dieser Seite und auf der Anmeldeseite sind Marken und Eigentum ihrer jeweiligen Inhaber. Ihre Nennung bedeutet keine Verbindung zu Barynt und keine Billigung durch sie.

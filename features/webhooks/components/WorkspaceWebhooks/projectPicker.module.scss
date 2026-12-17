@@ -1,0 +1,100 @@
+@use "breakpoints" as bp;
+
+/* The projects a webhook gets events from: all, or the ticked ones — the
+   same cards as the events above. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A `legend` sits outside the fieldset's flex flow, so it brings its own
+   space to what follows. */
+.label {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 550;
+  color: var(--on-surface-variant);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-height: 15rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+
+  @include bp.phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.project {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--on-surface);
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+
+  &:hover {
+    border-color: var(--outline);
+  }
+
+  &[data-checked] {
+    border-color: var(--primary);
+    background: var(--primary-container);
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--primary);
+  }
+
+  & > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @include bp.coarse {
+    min-height: var(--touch-min);
+  }
+}
+
+.hint {
+  font-size: var(--text-xs);
+  color: var(--on-surface-variant);
+}
+
+/* Why "Next"/"Save" is off: nothing ticked yet. */
+.need {
+  font-size: var(--text-xs);
+  color: var(--warning);
+}
+
+/* Nothing to pick: no project this person can see. */
+.empty {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border: 1px dashed var(--outline-variant);
+  border-radius: var(--radius-lg);
+  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+  text-align: center;
+}

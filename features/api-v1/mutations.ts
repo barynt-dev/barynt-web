@@ -17,6 +17,7 @@ import {
   resolveIssueId,
 } from "@/features/api-v1/queries";
 import { richTextFromApiMarkdown } from "@/features/api-v1/richtext";
+import { commentWebhook, issueWebhook } from "@/features/api-v1/webhooks";
 import {
   issueAuditCtx,
   issueRef,
@@ -39,6 +40,7 @@ import type { RelationChangeMeta } from "@/lib/audit/actions";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { recordStatusEvent } from "@/lib/issue-status-events";
+import { labelsForProject } from "@/lib/labels";
 import { notify } from "@/lib/notify";
 import { can } from "@/lib/permissions";
 import { enrollMember, enrollWorkspaceMembers } from "@/lib/project-membership";
@@ -195,6 +197,18 @@ async function chainContains(
   return false;
 }
 
+/** Whether a project belongs to this workspace. */
+async function sameWorkspace(
+  workspaceId: string,
+  projectId: string,
+): Promise<boolean> {
+  const project = await db.project.findUnique({
+    where: { id: projectId },
+    select: { workspaceId: true },
+  });
+  return project?.workspaceId === workspaceId;
+}
+
 /**
  * Validates a `parentId` patch: the parent must exist, be visible to the
  * caller, not be the issue itself, and not turn the issue into its own
@@ -206,13 +220,17 @@ async function validateParentId(
   userId: string,
   issueId: string | null,
   parentId: string,
+  projectId: string,
 ): Promise<422 | 404 | null> {
   if (parentId === issueId) return 422;
   const parent = await db.issue.findUnique({
     where: { id: parentId },
-    select: { projectId: true },
+    select: { projectId: true, project: { select: { workspaceId: true } } },
   });
   if (!parent) return 404;
+  // Never across workspaces: a webhook or a member of one workspace would
+  // see the other one's issue in the relationship.
+  if (!(await sameWorkspace(parent.project.workspaceId, projectId))) return 404;
   if (!(await can(userId, "project.view", { projectId: parent.projectId })))
     return 404;
   // A brand-new issue (`issueId === null`, `createIssueForUser`) can't
@@ -273,7 +291,12 @@ export async function createIssueForUser(
   // Checked before `project.update` below claims a key — a rejected
   // `parentId` shouldn't burn one of the project's issue numbers.
   if (input.parentId) {
-    const invalid = await validateParentId(userId, null, input.parentId);
+    const invalid = await validateParentId(
+      userId,
+      null,
+      input.parentId,
+      projectId,
+    );
     if (invalid) return fail(invalid);
   }
 
@@ -331,7 +354,10 @@ export async function createIssueForUser(
       ...((await isClosedStatus(status)) ? { closedAt: new Date() } : {}),
       priority: input.priority ?? 0,
       assigneeId: input.assignee ?? null,
-      labels: input.labels ?? [],
+      labels: await labelsForProject(input.labels ?? [], {
+        workspaceId,
+        projectId,
+      }),
       type: input.type ?? "feature",
       reporterId: userId,
       source,
@@ -360,7 +386,7 @@ export async function createIssueForUser(
   // returns for the same issue.
   const data = await getIssueUnchecked(id);
   if (!data) return fail(404);
-  fireWebhookEvent(workspaceId, "issue.created", data);
+  fireWebhookEvent(workspaceId, "issue.created", issueWebhook(id, projectId));
   await notifyMentions(
     mentionedUserIds(doc),
     { workspaceId, projectId, issueId: id, text: toPreview(doc) },
@@ -478,7 +504,12 @@ export async function updateIssueForUser(
   }
 
   if (patch.parentId) {
-    const invalid = await validateParentId(userId, issueId, patch.parentId);
+    const invalid = await validateParentId(
+      userId,
+      issueId,
+      patch.parentId,
+      issue.projectId,
+    );
     if (invalid) return fail(invalid);
   }
 
@@ -516,6 +547,15 @@ export async function updateIssueForUser(
     fieldValues = translated.values;
   }
 
+  // Only labels this issue may carry (`labelsForProject`).
+  const labels =
+    patch.labels !== undefined
+      ? await labelsForProject(patch.labels, {
+          workspaceId: issue.project.workspaceId,
+          projectId: issue.projectId,
+        })
+      : undefined;
+
   await db.issue.update({
     where: { id: issueId },
     data: {
@@ -524,7 +564,7 @@ export async function updateIssueForUser(
       ...(patch.priority !== undefined && { priority: patch.priority }),
       ...(patch.type !== undefined && { type: patch.type }),
       ...(patch.assignee !== undefined && { assigneeId: patch.assignee }),
-      ...(patch.labels !== undefined && { labels: patch.labels }),
+      ...(labels !== undefined && { labels }),
       ...(patch.title !== undefined && { title: patch.title }),
       ...(patch.parentId !== undefined && { parentId: patch.parentId }),
       ...(dueDate !== undefined && { dueDate }),
@@ -565,7 +605,11 @@ export async function updateIssueForUser(
   // second `can()` call would be redundant.
   const updated = await getIssueUnchecked(issueId);
   if (updated)
-    fireWebhookEvent(issue.project.workspaceId, "issue.updated", updated);
+    fireWebhookEvent(
+      issue.project.workspaceId,
+      "issue.updated",
+      issueWebhook(issueId, updated.project.id),
+    );
 
   if (doc !== null) {
     const before = new Set(mentionedUserIds(issue.description));
@@ -691,13 +735,13 @@ export async function updateIssueForUser(
     );
   }
 
-  if (patch.labels !== undefined) {
+  if (labels !== undefined) {
     await recordLabelsChangeAudit(
       issueId,
       auditCtx,
       userId,
       issue.labels,
-      patch.labels,
+      labels,
     );
   }
 
@@ -846,10 +890,11 @@ export async function addIssueRelationForUser(
 
   const related = await db.issue.findUnique({
     where: { id: relatedId },
-    select: { projectId: true },
+    select: { projectId: true, project: { select: { workspaceId: true } } },
   });
   if (
     !related ||
+    !(await sameWorkspace(related.project.workspaceId, issue.projectId)) ||
     !(await can(userId, "project.view", { projectId: related.projectId }))
   ) {
     return fail(404);
@@ -1048,7 +1093,11 @@ export async function createCommentForUser(
 
   const data = await getCommentUnchecked(row.id);
   if (!data) return fail(404);
-  fireWebhookEvent(issue.project.workspaceId, "comment.created", data);
+  fireWebhookEvent(
+    issue.project.workspaceId,
+    "comment.created",
+    commentWebhook(issueId, issue.projectId, data),
+  );
   await notifyMentions(
     mentionedUserIds(doc),
     {

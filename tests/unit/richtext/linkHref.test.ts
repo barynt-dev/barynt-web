@@ -59,15 +59,23 @@ describe("hostOf / faviconOf", () => {
     expect(hostOf("https://docs.example.com")).toBe("docs.example.com");
   });
 
-  test("derives the icon from the site itself", () => {
-    // Deliberately no third-party service: it would otherwise get to see
-    // every linked address.
+  test("fetches the icon through this server, never from the site (BARY-245)", () => {
+    // Neither the linked site nor a third-party service gets to see who
+    // opened the link: the browser only ever asks this app.
     expect(faviconOf("https://example.com/tief/drin?a=b")).toBe(
-      "https://example.com/favicon.ico",
+      "/api/favicon?host=example.com",
     );
-    expect(faviconOf("http://example.com:8080/x")).toBe(
-      "http://example.com:8080/favicon.ico",
+    expect(faviconOf("http://Docs.Example.com/x")).toBe(
+      "/api/favicon?host=docs.example.com",
     );
+    expect(faviconOf("https://bücher.example/")).toBe(
+      "/api/favicon?host=xn--bcher-kva.example",
+    );
+  });
+
+  test("has no icon for an address with its own port", () => {
+    // The server only fetches default ports (lib/public-fetch.ts).
+    expect(faviconOf("http://example.com:8080/x")).toBeNull();
   });
 
   test("returns no icon for URLs without a host", () => {
@@ -79,7 +87,7 @@ describe("hostOf / faviconOf", () => {
 
   test("builds a `style` attribute that can't be used to inject anything", () => {
     const style = faviconStyle("https://example.com");
-    expect(style).toBe('--favicon: url("https://example.com/favicon.ico")');
+    expect(style).toBe('--favicon: url("/api/favicon?host=example.com")');
     // Quotes could break out of the attribute — the URL parser doesn't allow
     // them in the host, but they get encoded regardless.
     expect(faviconStyle('https://ex"ample.com')).not.toContain('"ample');
