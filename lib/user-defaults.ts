@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import type { Prisma } from "@/lib/generated/prisma/client";
 
 // Color palette for generated avatars/accents of new users (credentials & OAuth).
 const USER_COLORS = [
@@ -22,7 +23,12 @@ export function pickUserColor(): string {
  * the DB and appends a counter on collision. Used by credentials
  * registration and the Auth.js adapter's createUser (OAuth).
  */
-export async function generateHandle(source: string): Promise<string> {
+export async function generateHandle(
+  source: string,
+  // Inside a transaction (createUser's lock in auth.ts) the check has to see
+  // what the same transaction sees.
+  client: Prisma.TransactionClient = db,
+): Promise<string> {
   const base =
     source
       .split("@")[0]
@@ -32,7 +38,7 @@ export async function generateHandle(source: string): Promise<string> {
 
   let handle = base;
   let suffix = 1;
-  while (await db.user.findUnique({ where: { handle } })) {
+  while (await client.user.findUnique({ where: { handle } })) {
     handle = `${base}${suffix++}`;
   }
   return handle;

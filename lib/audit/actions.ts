@@ -31,6 +31,9 @@
 export const AUDIT_ACTIONS = {
   "auth.login": "Signed in",
   "auth.login.failed": "Sign-in failed",
+  // `barynt login-link` on the server (BARY-270): someone with a shell made a
+  // one-time sign-in link for this account (and created it, if new).
+  "auth.loginLink.created": "Sign-in link created on the server",
   "user.role.platform": "Platform role changed",
   "user.deactivated": "Account deactivated",
   "user.reactivated": "Account reactivated",

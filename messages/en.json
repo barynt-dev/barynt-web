@@ -1392,7 +1392,13 @@
     "accessDenied": "Access denied. Ask an administrator for an invitation.",
     "resendCode": "Resend code",
     "resendSent": "Sent again",
-    "backToLogin": "Back to sign in"
+    "backToLogin": "Back to sign in",
+    "linkTitle": "Sign in with a link",
+    "linkSubtitle": "You'll be signed in as {email}.",
+    "linkSubmit": "Sign in",
+    "linkInvalid": "This sign-in link is invalid, has expired or was already used.",
+    "linkNewHint": "Make a new one on the server: <cmd>barynt login-link you@example.com</cmd>",
+    "passkeyNeedsHttps": "Passkeys need HTTPS, so they aren't available at this address. Ask your administrator for a sign-in link — on the server: <cmd>barynt login-link you@example.com</cmd>"
   },
   "onboarding": {
     "title": "Almost there",
@@ -2320,6 +2326,7 @@
     "action": {
       "authLogin": "Signed in",
       "authLoginFailed": "Sign-in failed",
+      "authLoginLinkCreated": "Sign-in link created on the server",
       "userRolePlatform": "Platform role changed",
       "userDeactivated": "Account deactivated",
       "userReactivated": "Account reactivated",

@@ -79,6 +79,11 @@ export const AUDIT_ACTION_META = {
     message: "authLoginFailed",
     loud: true,
   },
+  "auth.loginLink.created": {
+    icon: "lucide:link",
+    message: "authLoginLinkCreated",
+    loud: true,
+  },
   "user.role.platform": {
     icon: "lucide:shield-check",
     message: "userRolePlatform",

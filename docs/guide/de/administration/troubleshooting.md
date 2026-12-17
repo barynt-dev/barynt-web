@@ -13,7 +13,7 @@ Die meisten Probleme haben eine kurze Antwort. Finde deines danach, was du siehs
 Passkeys sind abgeschaltet, und es gibt weder Firmen-Login noch E-Mail. Schalte mindestens einen Weg ein, siehe [Anmeldung und SSO](sso.md). Hast du Passkeys mit `AUTH_PASSKEY_LOGIN_ENABLED=false` abgeschaltet, entferne diese Einstellung.
 
 ### Die Passkey-Schaltfläche fehlt, oder „Passkey sign-in was cancelled or failed.“
-- Passkeys brauchen eine **sichere Adresse**: `https://…` oder `localhost`. Schlichtes `http://` über eine IP-Adresse funktioniert nicht.
+- Passkeys brauchen eine **sichere Adresse**: `https://…` oder `localhost`. Schlichtes `http://` über eine IP-Adresse oder einen Hostnamen im eigenen Netzwerk funktioniert nicht. Melde dich stattdessen mit einem Link vom Server an: `barynt login-link du@example.com` (siehe [Anmeldelinks](sso.md#anmeldelinks-vom-server)).
 - Ein Passkey gehört zu einer **Domain**. Hat sich die Adresse von Barynt geändert, registriere einen neuen Passkey.
 - Hat die Person die Abfrage am Gerät abgebrochen, versuche es erneut.
 

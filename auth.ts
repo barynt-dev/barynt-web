@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
+import Credentials from "next-auth/providers/credentials";
 import Nodemailer from "next-auth/providers/nodemailer";
 import WebAuthn from "next-auth/providers/webauthn";
 import {
@@ -15,6 +16,7 @@ import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
+import { redeemLoginLink } from "@/lib/login-link";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import { touchLastSeen } from "@/lib/presence";
@@ -67,7 +69,10 @@ function generateMagicCode(): string {
 // placeholder address.
 const NO_EMAIL_SENTINEL_DOMAIN = "@no-email.invalid";
 
-function createAdapter(): Adapter {
+// Exported for `app/api/internal/login-link` (BARY-270): an account created
+// there for a sign-in link goes through the same `createUser` as every other
+// way in — handle, color, platform role, domain auto-join.
+export function createAdapter(): Adapter {
   const base = PrismaAdapter(db);
   return {
     ...base,
@@ -82,24 +87,31 @@ function createAdapter(): Adapter {
       const { firstName, lastName } = data.name
         ? splitName(data.name)
         : { firstName: "", lastName: "" };
-      const handle = await generateHandle(email ?? data.name ?? "user");
       // Every new account starts without platform permissions — except the
       // very first one on a fresh instance, which would otherwise have no
       // way to ever reach the admin panel at all (see isFirstAccount()).
-      const platformRoleKey = (await isFirstAccount(db))
-        ? "platform_admin"
-        : DEFAULT_PLATFORM_ROLE_KEY;
-      const user = await db.user.create({
-        data: {
-          firstName,
-          lastName,
-          email,
-          emailVerified: data.emailVerified,
-          image: data.image,
-          handle,
-          color: pickUserColor(),
-          platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
-        },
+      // Counting, picking a handle and creating under one lock: two sign-ups
+      // at the same time would otherwise both see zero accounts and both
+      // become administrator, or both pick the same free handle and one
+      // fail on its unique key (BARY-275).
+      const user = await db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('barynt:create-user'))`;
+        const handle = await generateHandle(email ?? data.name ?? "user", tx);
+        const platformRoleKey = (await isFirstAccount(tx))
+          ? "platform_admin"
+          : DEFAULT_PLATFORM_ROLE_KEY;
+        return tx.user.create({
+          data: {
+            firstName,
+            lastName,
+            email,
+            emailVerified: data.emailVerified,
+            image: data.image,
+            handle,
+            color: pickUserColor(),
+            platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
+          },
+        });
       });
       if (email) {
         await provisionNewUser(db, { userId: user.id, email });
@@ -360,6 +372,34 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           }),
         ]
       : []),
+    // Sign-in link (BARY-270) — a one-time token from `barynt login-link`
+    // on the server (`lib/login-link.ts`), redeemed on `/login/link`. Always
+    // on: nobody gets a token without a shell on the server. The account
+    // already exists by then (the CLI endpoint created it), so this only
+    // signs in — deactivated accounts are still turned away by the `signIn`
+    // callback above, which also writes the audit entry.
+    Credentials({
+      id: "login-link",
+      name: "Sign-in link",
+      credentials: { token: {} },
+      async authorize(credentials) {
+        const token =
+          typeof credentials?.token === "string" ? credentials.token : "";
+        const userId = await redeemLoginLink(token);
+        if (!userId) return null;
+        const user = await db.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            color: true,
+          },
+        });
+        return user ?? null;
+      },
+    }),
     // Magic link — only active when SMTP is configured (see
     // `isMailConfigured()`); without SMTP the provider is left out entirely
     // instead of faking an email that never arrives. `server` is a dummy

@@ -69,8 +69,8 @@ name: orbit
 # footgun. `caddy` is the one service meant to be reachable externally
 # (80/443). Need direct access to one of the others from outside the host
 # — e.g. connecting a DB client from your laptop — override its _BIND var
-# (DB_BIND, S3_BIND, APP_BIND) to "0.0.0.0", ideally behind your own
-# firewall rule.
+# (DB_BIND, S3_BIND, S3_CONSOLE_BIND, APP_BIND) to "0.0.0.0", ideally behind
+# your own firewall rule.
 #
 # TLS: `caddy` gets you HTTPS with a zero-config Let's Encrypt certificate
 # as soon as DOMAIN in .env is a real, publicly resolvable domain pointed
@@ -151,7 +151,10 @@ services:
       RUSTFS_SECRET_KEY: "${S3_SECRET_ACCESS_KEY:-rustfsadmin}"
     ports:
       - "${S3_BIND:-127.0.0.1}:${S3_PORT:-9000}:9000"
-      - "${S3_BIND:-127.0.0.1}:${S3_CONSOLE_PORT:-9001}:9001" # web console, e.g. for a manual look at uploaded files
+      # Web console, e.g. for a manual look at uploaded files: an admin login
+      # to all of them, so it stays on this machine even when S3_BIND opens
+      # the API to the network — S3_CONSOLE_BIND opens it on purpose.
+      - "${S3_CONSOLE_BIND:-127.0.0.1}:${S3_CONSOLE_PORT:-9001}:9001"
     volumes:
       - orbit-storage:/data
     healthcheck:
@@ -291,10 +294,13 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      # Ports 80/443 for a public domain (Let's Encrypt needs them); the
-      # installer moves them only for a local/LAN setup when they're taken.
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
+      # Ports 80/443 for a public domain (Let's Encrypt needs them), on every
+      # address. Without a domain Caddy has nothing to serve to others: the
+      # installer sets PROXY_BIND="127.0.0.1:" (with the colon — empty means
+      # "all addresses", IPv6 included) and moves the ports when they're
+      # taken, so a NAS's own web UI on 80/443 never collides with it.
+      - "${PROXY_BIND-}${HTTP_PORT:-80}:80"
+      - "${PROXY_BIND-}${HTTPS_PORT:-443}:443"
     environment:
       DOMAIN: "${DOMAIN:-localhost}"
       # The second site in the Caddyfile: bundled file storage on a host of

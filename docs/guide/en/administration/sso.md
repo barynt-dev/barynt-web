@@ -16,6 +16,7 @@ People should sign in the way they already do everywhere else. Barynt supports s
 | **Passkey** | No, works out of the box | Everyone. The safest and the easiest. |
 | **Company login (SSO)** | Yes, a few settings | Companies with Google, Microsoft, Okta, Keycloak and the like. |
 | **Magic link by email** | Yes, [email](email.md) | People who have not set up a passkey yet, and recovery. |
+| **Sign-in link from the server** | No, `barynt login-link` | The first sign-in, and servers without HTTPS and email. |
 
 Which buttons people see on the sign-in page follows what you have switched on.
 
@@ -27,6 +28,18 @@ Two things to know:
 
 - Passkeys only work on a secure address: `https://…` or `localhost`. A server reached over plain `http://` with an IP address will not offer them.
 - A passkey belongs to a domain. If you move Barynt to a different domain, people register new passkeys.
+
+## Sign-in links from the server
+
+Anyone with a shell on the server can make a one-time sign-in link for an account:
+
+```bash
+barynt login-link you@example.com
+```
+
+The link works once and for 60 minutes (`--minutes` changes that, up to a day). It asks _Sign in as you@example.com?_ and only signs in on the button, so a chat app's link preview can't use it up. If the account doesn't exist yet, it is created. On a brand-new server that makes it the administrator. The installer does this for you at the end and prints the link.
+
+This is the way in when nothing else works. Passkeys need HTTPS (or `localhost`), and magic links need email. A server in your own network at `http://nas:3000` without email has neither. There the sign-in page says that passkeys aren't available and points to this command. Each link creation is recorded in the [audit log](audit.md).
 
 ## Company login (SSO)
 

@@ -18,7 +18,7 @@ Dieser Rundgang führt dich von der Anmeldung zu einer ersten Aufgabe und einem 
 ![Die Anmeldeseite](../../assets/de/login.webp)
 
 > [!NOTE]
-> Das allererste Konto auf einem neuen Server wird zur **Plattform-Administration**, also zur Person, die sich um den Server selbst kümmert. Alle danach sind normale Nutzerinnen und Nutzer.
+> Das allererste Konto auf einem neuen Server wird zur **Plattform-Administration**, also zur Person, die sich um den Server selbst kümmert. Alle danach sind normale Nutzerinnen und Nutzer. Der Installer legt dieses Konto für die Adresse an, die du ihm nennst, und gibt dafür einen Anmeldelink aus.
 
 Nach der ersten Anmeldung bittet dich Barynt, deinen Namen und einen kurzen Benutzernamen zu bestätigen. Mit diesem Benutzernamen erwähnen dich andere (`@mara`).
 
