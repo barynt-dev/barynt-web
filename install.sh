@@ -253,11 +253,21 @@ require_installation() {
 compose() {
   cp_project=''
   [ ! -f "$DIR/.env" ] || cp_project=$(env_get COMPOSE_PROJECT_NAME)
-  if [ -n "$cp_project" ]; then
-    (cd "$DIR" && dk compose -p "$cp_project" --profile app "$@")
-  else
-    (cd "$DIR" && dk compose --profile app "$@")
-  fi
+  (
+    # The .env is the configuration. A variable of the same name exported in
+    # the shell would win over it in Compose and publish other ports or
+    # addresses than the summary and AUTH_URL say.
+    for cp_var in $PORT_KEYS $BIND_KEYS; do unset "$cp_var"; done
+    # The first start of a new install keeps Barynt on this machine until
+    # the administrator exists (install_files).
+    if [ -n "${FIRST_START_BIND-}" ]; then APP_BIND=$FIRST_START_BIND && export APP_BIND; fi
+    cd "$DIR" || exit 12
+    if [ -n "$cp_project" ]; then
+      dk compose -p "$cp_project" --profile app "$@"
+    else
+      dk compose --profile app "$@"
+    fi
+  )
 }
 
 # env_quote VALUE — VALUE as Compose reads it back unchanged: in single
@@ -496,9 +506,10 @@ health_ok() {
   curl -fsS --max-time 5 "$(app_url)/api/health" >/dev/null 2>&1
 }
 
+# wait_healthy [MESSAGE] — until /api/health answers, or stops the run.
 wait_healthy() {
   [ "$DRY_RUN" = 1 ] && return 0
-  info "Waiting for Barynt to answer (first start migrates the database) …"
+  info "${1:-Waiting for Barynt to answer (first start migrates the database) …}"
   waited=0
   while ! health_ok; do
     if [ "$waited" -ge "$HEALTH_TIMEOUT" ]; then
@@ -654,6 +665,11 @@ valid_email_or_empty() {
   [ -z "$1" ] || valid_email "$1"
 }
 
+# The test mail's address, or "-" for none.
+valid_test_mail_to() {
+  [ "$1" = - ] || valid_email "$1"
+}
+
 # A sender: "Name <a@b.c>" or a bare address.
 valid_sender() {
   valid_email "$(mail_address "$1")"
@@ -688,6 +704,8 @@ normalize_dir() {
 
 # Every host port the stack publishes, with its .env name and default.
 PORT_KEYS="HTTP_PORT HTTPS_PORT APP_PORT S3_PORT S3_CONSOLE_PORT DB_PORT REDIS_PORT"
+# The addresses those ports are published on (docker-compose.yml).
+BIND_KEYS="APP_BIND S3_BIND S3_CONSOLE_BIND DB_BIND PROXY_BIND"
 
 port_default() {
   case "$1" in
@@ -703,8 +721,8 @@ port_default() {
 
 port_label() {
   case "$1" in
-    HTTP_PORT) printf 'HTTP' ;;
-    HTTPS_PORT) printf 'HTTPS' ;;
+    HTTP_PORT) printf 'Caddy HTTP' ;;
+    HTTPS_PORT) printf 'Caddy HTTPS' ;;
     APP_PORT) printf 'Barynt' ;;
     S3_PORT) printf 'file storage' ;;
     S3_CONSOLE_PORT) printf 'storage console' ;;
@@ -751,10 +769,15 @@ port_busy() {
   printf '%s\n' "$BUSY_PORTS" | grep -qx "$1"
 }
 
-# port_claimed PORT KEY — another of our own ports already has it.
+# port_claimed PORT KEY — another of our own ports already has it. While
+# check_ports looks at the ports asked for by flag (CP_FIXED_PASS), only
+# those count: the others move afterwards.
+CP_FIXED_PASS=''
 port_claimed() {
   for pc_key in $PORT_KEYS; do
-    [ "$pc_key" != "$2" ] && [ "$(port_get "$pc_key")" = "$1" ] && return 0
+    [ "$pc_key" != "$2" ] || continue
+    [ -z "$CP_FIXED_PASS" ] || port_fixed "$pc_key" || continue
+    [ "$(port_get "$pc_key")" = "$1" ] && return 0
   done
   return 1
 }
@@ -789,8 +812,18 @@ port_owner_hint() {
 # all: Let's Encrypt and browsers expect them.
 check_ports() {
   BUSY_PORTS=$(busy_ports)
-  PORTS_MOVED='' cp_problems=''
+  PORTS_MOVED='' cp_problems='' cp_first='' cp_rest=''
+  # The ports asked for by flag first: one the installer picked by itself
+  # moves out of their way, not the other way round.
   for PORT_KEY in $PORT_KEYS; do
+    if port_fixed "$PORT_KEY"; then cp_first="$cp_first $PORT_KEY"; else cp_rest="$cp_rest $PORT_KEY"; fi
+  done
+  CP_FIXED_PASS=1
+  for PORT_KEY in $cp_first - $cp_rest; do
+    if [ "$PORT_KEY" = - ]; then
+      CP_FIXED_PASS=''
+      continue
+    fi
     cp_port=$(port_get "$PORT_KEY")
     cp_label=$(port_label "$PORT_KEY")
     valid_port "$cp_port" || die "Not a port for $cp_label: $cp_port" 10
@@ -829,12 +862,9 @@ check_ports() {
     cp_new=$(next_free_port "$cp_port" "$PORT_KEY")
     [ -n "$cp_new" ] || die "No free port left for $cp_label." 18
     port_set "$PORT_KEY" "$cp_new"
-    # Without a domain Caddy only listens on 127.0.0.1 and serves no one:
-    # where its ports went isn't worth a line in the summary.
-    if [ "$ACCESS" = public ] || { [ "$PORT_KEY" != HTTP_PORT ] && [ "$PORT_KEY" != HTTPS_PORT ]; }; then
-      PORTS_MOVED="$PORTS_MOVED, $cp_label $cp_new (instead of $cp_port)"
-    fi
+    PORTS_MOVED="$PORTS_MOVED, $cp_label $cp_new (instead of $cp_port)"
   done
+  CP_FIXED_PASS=''
   PORTS_MOVED=${PORTS_MOVED#, }
   [ -z "$cp_problems" ] || die "Ports already in use:$cp_problems
 Free them, or pick others — nothing was changed." 18
@@ -1117,6 +1147,9 @@ MAIL
 # SMTP_STATUS: off, tested, untested.
 configure_smtp() {
   SMTP_STATUS=off
+  if [ -n "$SMTP_TEST_TO" ] && [ -z "$smtp_host" ] && ! can_ask; then
+    die "--smtp-test needs --smtp-host: there's no email server to send through." 10
+  fi
   if [ -z "$smtp_host" ] && [ "${1-}" != asked ]; then
     can_ask || return 0
     say ""
@@ -1141,8 +1174,8 @@ configure_smtp() {
       return 0
     fi
     stm_to=''
-    ask_valid stm_to "Send a test mail to (empty: skip)" "${SMTP_TEST_TO:-$ADMIN_EMAIL}" valid_email_or_empty "Not an email address"
-    if [ -z "$stm_to" ]; then
+    ask_valid stm_to "Send a test mail to (- skips it)" "${SMTP_TEST_TO:-$ADMIN_EMAIL}" valid_test_mail_to "Not an email address"
+    if [ "$stm_to" = - ] || [ -z "$stm_to" ]; then
       SMTP_STATUS=untested
       return 0
     fi
@@ -1375,13 +1408,42 @@ install_files() {
   fi
   info "Pulling images …"
   run compose pull --quiet --ignore-pull-failures
-  run compose up -d --remove-orphans
+  if [ "${1-}" = write_env ] && [ -n "$ADMIN_EMAIL" ]; then
+    claim_admin
+  else
+    run compose up -d --remove-orphans
+    wait_healthy
+  fi
   if [ "$DRY_RUN" = 1 ]; then
     ok "Dry run finished — nothing was changed."
     return 0
   fi
-  wait_healthy
   print_done "${1-}"
+}
+
+# claim_admin — the first start of a new install with --admin-email. On an
+# empty instance the first account becomes the administrator, so nobody may
+# reach Barynt before the installer has created that account: Barynt starts
+# on 127.0.0.1 only and without Caddy, the account and its sign-in link are
+# made, and only then does everything start the way .env says. Sets
+# ADMIN_LINK, or ADMIN_LINK_STATUS (1 failed, 3 version without links,
+# 4 the account exists but isn't the administrator).
+claim_admin() {
+  ADMIN_LINK='' ADMIN_LINK_STATUS=0
+  FIRST_START_BIND=127.0.0.1
+  run compose up -d --remove-orphans app
+  if [ "$DRY_RUN" = 0 ]; then
+    wait_healthy
+    if request_login_link "$ADMIN_EMAIL" 1440; then
+      ADMIN_LINK=$LINK_URL
+      [ "$LINK_ADMIN" = true ] || ADMIN_LINK_STATUS=4
+    else
+      ADMIN_LINK_STATUS=$?
+    fi
+  fi
+  FIRST_START_BIND=''
+  run compose up -d --remove-orphans
+  [ "$DRY_RUN" = 1 ] || wait_healthy "Starting everything …"
 }
 
 # plan_docker — is Docker there? If not, ask now whether to install it, and
@@ -1406,7 +1468,10 @@ plan_docker() {
 # env_line KEY VALUE — one .env line, quoted the way Compose reads it back
 # unchanged (see env_quote).
 env_line() {
-  printf '%s=%s\n' "$1" "$(env_quote "$2")"
+  # Not inline in printf: a die inside "$(…)" there would be swallowed and
+  # leave KEY= empty.
+  el_value=$(env_quote "$2") || exit $?
+  printf '%s=%s\n' "$1" "$el_value"
 }
 
 # First-time configuration from the choices made (flags or the wizard):
@@ -1491,17 +1556,12 @@ public_ready() {
 }
 
 # print_done [write_env] — the closing words; "write_env" (a fresh install)
-# adds the administrator's sign-in link.
+# adds the administrator's sign-in link (made by claim_admin).
 print_done() {
   pd_fresh=${1-}
   url=$(public_url)
   access=$(install_access)
-  # First: the administrator. Right after the first start, so nobody gets to
-  # claim that account before the installer does.
-  pd_link='' pd_link_status=0
-  if [ "$pd_fresh" = write_env ] && [ -n "$ADMIN_EMAIL" ]; then
-    if request_login_link "$ADMIN_EMAIL" 1440; then pd_link=$LINK_URL; else pd_link_status=$?; fi
-  fi
+  pd_link=${ADMIN_LINK-} pd_link_status=${ADMIN_LINK_STATUS:-0}
 
   say ""
   say "${C_GREEN}${C_BOLD}Barynt is running.${C_RESET}"
@@ -1520,6 +1580,10 @@ print_done() {
   say ""
   if [ "$pd_fresh" != write_env ]; then
     :
+  elif [ -n "$pd_link" ] && [ "$pd_link_status" = 4 ]; then
+    warn "$ADMIN_EMAIL already had an account here, and it isn't the administrator."
+    say "  Its sign-in link (once, within 24 hours): $pd_link"
+    say "  ${C_DIM}Someone else was first — check who in the admin area, or reinstall into an empty directory.${C_RESET}"
   elif [ -n "$pd_link" ]; then
     say "  ${C_BOLD}Sign in as administrator${C_RESET} — open this link (once, within 24 hours):"
     say ""
@@ -1862,6 +1926,8 @@ detect_docker_or_die() {
 # EXTRA_ENV, which is written last and would undo what the checks decided.
 add_env() {
   printf '%s' "$1" | grep -Eq '^[A-Z_][A-Z0-9_]*=' || die "--env needs KEY=VALUE with an upper-case KEY, got: $1" 10
+  case "$1" in *"
+"* | *"$(printf '\r')"*) die "A setting can't contain a line break: ${1%%=*}" 10 ;; esac
   ae_key=${1%%=*} ae_value=${1#*=}
   case " $PORT_KEYS " in
     *" $ae_key "*)
@@ -1940,7 +2006,11 @@ cmd_login_link() {
     ask_valid ll_email "Email address of the account" "" valid_email "Not an email address"
   fi
   valid_email "$ll_email" || die "Not an email address: $ll_email" 10
-  case "$LINK_MINUTES" in '' | *[!0-9]*) [ -z "$LINK_MINUTES" ] || die "--minutes needs a number" 10 ;; esac
+  case "$LINK_MINUTES" in
+    '') ;;
+    *[!0-9]*) die "--minutes needs a number (1–1440)" 10 ;;
+    *) [ "$LINK_MINUTES" -ge 1 ] && [ "$LINK_MINUTES" -le 1440 ] || die "--minutes is 1 to 1440 (24 hours), got: $LINK_MINUTES" 10 ;;
+  esac
   if [ "$DRY_RUN" = 1 ]; then
     run compose exec -T app bun -e '<request a sign-in link>'
     return 0

@@ -49,9 +49,15 @@ link that only the server can make (BARY-270):
 - `barynt login-link <email>` runs `bun -e` **inside** the app container and POSTs
   to [`app/api/internal/login-link`](../../app/api/internal/login-link/route.ts).
   The request carries `x-barynt-cli-key`, an HMAC of `AUTH_SECRET`
-  (`cliKey()` in [`lib/login-link.ts`](../../lib/login-link.ts)). Anything
-  without it, or with an `x-forwarded-for` header (it came through a proxy),
-  gets a 404.
+  (`cliKey()` in [`lib/login-link.ts`](../../lib/login-link.ts)). That key is
+  the lock: anything without it gets a 404, and so does every request while
+  `AUTH_SECRET` is shorter than 32 characters or the public one from
+  `example.env` (`isUsableCliSecret`). A non-loopback address in
+  `x-forwarded-for` is refused too, but that's only a second fence: Next fills
+  the header with the peer address only when the request has none, so a client
+  on a published app port can fake it (through Caddy, which replaces it, it
+  can't). Addresses on `@no-email.invalid`, the placeholder of accounts without
+  an email, are refused.
 - The endpoint creates the account if it's new, through `createAdapter().createUser`
   like every other way in. On an empty instance that makes it `platform_admin`. It
   also ignores `AUTH_REGISTRATION_ENABLED`, because shell access is the operator's

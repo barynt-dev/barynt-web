@@ -29,11 +29,16 @@ Started in a terminal, the installer is a short wizard with three questions. Not
 
 Then a **summary**: address, files, administrator, email, ports, version and what needs sudo. *Install? [Y/n]*.
 
-At the end the installer shows the address Barynt really answers on and a **sign-in link** for the administrator, valid once within 24 hours — with or without email set up. No password to set up first; add a passkey or a password in your account afterwards.
+At the end the installer shows the address Barynt really answers on and a **sign-in link** for the administrator, valid once within 24 hours — with or without email set up. Barynt only becomes reachable from outside once that account exists, so nobody else can claim the administrator first.
 
-The rest the wizard decides by itself: it installs into `/opt/barynt`, on the stable channel, checks memory, disk space and Docker (offering to install it after the summary), and moves a port that's already taken to the next free one — the summary lists every port it moved. Caddy, the HTTPS proxy, only gets ports 80 and 443 for a domain; on one machine or in your network it stays off them. Every answer is checked, and a bad one is simply asked again.
+Barynt has no passwords. Add a passkey in your account afterwards: that needs HTTPS or `localhost`. In your network over plain `http://` browsers don't offer passkeys; sign in again with a link from `barynt login-link`, or set up email for magic links.
+
+The rest the wizard decides by itself: it installs into `/opt/barynt`, on the stable channel, checks memory, disk space and Docker (offering to install it after the summary), and moves a port that's already taken to the next free one — the summary lists every port it moved. Caddy, the HTTPS proxy, is only reachable from outside for a domain; on one machine or in your network it listens on this machine only and moves aside when 80 or 443 are taken. Every answer is checked, and a bad one is simply asked again.
 
 <!-- TODO Screenshot: installer in the terminal (the wizard's questions and the summary · 1280 × 720) -->
+
+> [!IMPORTANT]
+> **In your own network** other devices need two TCP ports: Barynt (3000) and file storage (9000), or the ones the summary shows. Both listen on every network interface of the machine, so on a server that also has a public address, limit them to your network in the firewall. Over plain `http://` sign-in links and sessions travel unencrypted: fine at home, otherwise use a domain with HTTPS.
 
 > [!NOTE]
 > Prefer to read it first? `curl -fsSLO …/install.sh && less install.sh && sh install.sh`. If the download breaks off halfway, nothing runs: the script only acts in its last line.
@@ -44,8 +49,10 @@ Without a terminal, or with `--yes`, the installer asks nothing: it takes the op
 
 ```bash
 curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/install.sh \
-  | sh -s -- --domain issues.example.com --yes
+  | sh -s -- --domain issues.example.com --admin-email you@example.com --yes
 ```
+
+Always pass `--admin-email` on a server others can reach: without it, the first account that signs up becomes the administrator. The sign-in link appears in the output, so keep provisioning logs private, or make a new link later with `barynt login-link`.
 
 | Option | What it does |
 | --- | --- |
@@ -70,7 +77,7 @@ In your own network, without questions:
 
 ```bash
 curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/install.sh \
-  | sh -s -- --host nas.local --port 8080 --yes
+  | sh -s -- --host nas.local --port 8080 --admin-email you@example.com --yes
 ```
 
 Without questions, a busy default port is moved to the next free one as in the wizard. A port you gave with an option stops the run before anything changes, and the message names the option to pick another. Without a terminal, steps that need sudo require `sudo` without a password (or running as root).

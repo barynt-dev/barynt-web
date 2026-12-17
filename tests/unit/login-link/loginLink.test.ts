@@ -84,6 +84,7 @@ mock.module("@/lib/rbac", () => ({
 import { POST } from "@/app/api/internal/login-link/route";
 import {
   cliKey,
+  EXAMPLE_AUTH_SECRET,
   hashLoginToken,
   issueLoginLink,
   isValidCliKey,
@@ -93,7 +94,7 @@ import {
   redeemLoginLink,
 } from "@/lib/login-link";
 
-const SECRET = "test-secret";
+const SECRET = "test-secret-at-least-32-characters-long";
 
 function request(
   body: unknown,
@@ -186,6 +187,13 @@ describe("lib/login-link", () => {
     expect(isValidCliKey("short", SECRET)).toBe(false);
     expect(isValidCliKey(null, SECRET)).toBe(false);
     expect(isValidCliKey(cliKey(SECRET), undefined)).toBe(false);
+  });
+
+  it("refuses a short AUTH_SECRET and the public one from example.env", () => {
+    expect(isValidCliKey(cliKey("short-secret"), "short-secret")).toBe(false);
+    expect(
+      isValidCliKey(cliKey(EXAMPLE_AUTH_SECRET), EXAMPLE_AUTH_SECRET),
+    ).toBe(false);
   });
 });
 
@@ -280,6 +288,12 @@ describe("POST /api/internal/login-link", () => {
   it("rejects a malformed address", async () => {
     expect((await POST(request({ email: "nope" }))).status).toBe(400);
     expect((await POST(request("{not json"))).status).toBe(400);
+  });
+
+  it("refuses the placeholder address of accounts without an email", async () => {
+    const res = await POST(request({ email: "x@no-email.invalid" }));
+    expect(res.status).toBe(400);
+    expect(users).toHaveLength(0);
   });
 
   it("gives no link for a deactivated account", async () => {

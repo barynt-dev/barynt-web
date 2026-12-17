@@ -29,11 +29,16 @@ Im Terminal gestartet, ist der Installer ein kurzer Assistent mit drei Fragen. A
 
 Danach eine **Zusammenfassung**: Adresse, Dateien, Administrator, E-Mail, Ports, Version und was sudo braucht. *Install? [Y/n]*.
 
-Am Ende zeigt der Installer die Adresse, unter der Barynt wirklich erreichbar ist, und einen **Anmeldelink** für den Administrator, einmal innerhalb von 24 Stunden gültig — mit oder ohne eingerichtete E-Mail. Kein Passwort vorab; einen Passkey oder ein Passwort legst du danach in deinem Konto an.
+Am Ende zeigt der Installer die Adresse, unter der Barynt wirklich erreichbar ist, und einen **Anmeldelink** für den Administrator, einmal innerhalb von 24 Stunden gültig — mit oder ohne eingerichtete E-Mail. Von außen erreichbar wird Barynt erst, wenn dieses Konto angelegt ist; niemand sonst kann sich den Administrator vorher schnappen.
 
-Den Rest entscheidet der Assistent selbst: Er installiert nach `/opt/barynt`, auf dem Kanal stable, prüft Arbeitsspeicher, Festplatte und Docker (und bietet an, es nach der Zusammenfassung zu installieren) und verlegt einen schon belegten Port auf den nächsten freien — die Zusammenfassung nennt jeden verlegten Port. Caddy, der HTTPS-Proxy, bekommt die Ports 80 und 443 nur für eine Domain; auf einem Rechner oder im Netzwerk lässt er sie frei. Jede Eingabe wird geprüft, eine falsche einfach noch einmal abgefragt.
+Barynt hat keine Passwörter. Lege danach in deinem Konto einen Passkey an: Das geht nur mit HTTPS oder auf `localhost`. Im eigenen Netzwerk über einfaches `http://` bieten Browser keine Passkeys an; melde dich dann wieder mit einem Link von `barynt login-link` an, oder richte E-Mail für Magic Links ein.
+
+Den Rest entscheidet der Assistent selbst: Er installiert nach `/opt/barynt`, auf dem Kanal stable, prüft Arbeitsspeicher, Festplatte und Docker (und bietet an, es nach der Zusammenfassung zu installieren) und verlegt einen schon belegten Port auf den nächsten freien — die Zusammenfassung nennt jeden verlegten Port. Caddy, der HTTPS-Proxy, ist nur für eine Domain von außen erreichbar; auf einem Rechner oder im Netzwerk lauscht er nur auf diesem Rechner und weicht aus, wenn 80 oder 443 belegt sind. Jede Eingabe wird geprüft, eine falsche einfach noch einmal abgefragt.
 
 <!-- TODO Screenshot: Installer im Terminal (die Fragen des Assistenten und die Zusammenfassung · 1280 × 720) -->
+
+> [!IMPORTANT]
+> **Im eigenen Netzwerk** brauchen andere Geräte zwei TCP-Ports: Barynt (3000) und den Dateispeicher (9000), oder die, die die Zusammenfassung nennt. Beide lauschen auf allen Netzwerkschnittstellen des Rechners; hat ein Server auch eine öffentliche Adresse, beschränke sie in der Firewall auf dein Netzwerk. Über einfaches `http://` gehen Anmeldelinks und Sitzungen unverschlüsselt durchs Netz: zu Hause in Ordnung, sonst eine Domain mit HTTPS nehmen.
 
 > [!NOTE]
 > Lieber erst lesen? `curl -fsSLO …/install.sh && less install.sh && sh install.sh`. Bricht der Download mittendrin ab, passiert nichts: Das Skript handelt erst in seiner letzten Zeile.
@@ -44,8 +49,10 @@ Ohne Terminal oder mit `--yes` fragt der Installer nichts: Er nimmt die Optionen
 
 ```bash
 curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/install.sh \
-  | sh -s -- --domain issues.example.com --yes
+  | sh -s -- --domain issues.example.com --admin-email du@example.com --yes
 ```
+
+Auf einem Server, den andere erreichen, immer `--admin-email` mitgeben: Ohne wird das erste Konto, das sich registriert, Administrator. Der Anmeldelink steht in der Ausgabe; halte Provisioning-Logs also privat, oder erzeuge später mit `barynt login-link` einen neuen.
 
 | Option | Was sie macht |
 | --- | --- |
@@ -70,7 +77,7 @@ Im eigenen Netzwerk, ohne Rückfragen:
 
 ```bash
 curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/install.sh \
-  | sh -s -- --host nas.local --port 8080 --yes
+  | sh -s -- --host nas.local --port 8080 --admin-email du@example.com --yes
 ```
 
 Auch ohne Rückfragen wird ein belegter Standardport wie im Assistenten auf den nächsten freien verlegt. Ein Port, den du per Option angegeben hast, hält den Lauf an, bevor sich etwas ändert, und die Meldung nennt die Option für einen anderen. Ohne Terminal brauchen Schritte mit sudo ein `sudo` ohne Passwort (oder root).

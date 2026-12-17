@@ -165,8 +165,12 @@ stops the run without one; 80/443 for a domain must be free. `check_project` sto
 already runs from another directory or left volumes behind, and `compose()` always passes `-p`, so an exported
 `COMPOSE_PROJECT_NAME` can't redirect it. Values go into `.env` through `env_quote` (single quotes, or double
 quotes with `\`, `"` and `$` escaped when the value holds a quote or a backslash — Compose reads `\'` as an escape inside
-single quotes), and `env_get` undoes exactly that. At the end `print_done` asks the running app for the
-administrator's one-time sign-in link (`request_login_link`, 24 hours). The terminal tests drive the wizard
+single quotes), and `env_get` undoes exactly that; `env_line` stops on a line break instead of writing an empty
+value. `compose()` unsets `PORT_KEYS` and `BIND_KEYS` first, so a variable exported in the shell can't publish other
+ports or addresses than `.env` (and the summary) say. With `--admin-email`, `claim_admin` makes the first start
+closed: only the app, on `127.0.0.1` (`FIRST_START_BIND`), no Caddy; it asks the app for the administrator's
+one-time sign-in link (`request_login_link`, 24 hours), checks the account really is the administrator
+(`LINK_ADMIN`), and only then starts everything as `.env` says. `print_done` shows the link. The terminal tests drive the wizard
 through `script` on a pseudo-terminal.
 
 **Compose project.** A new installation's `.env` sets `COMPOSE_PROJECT_NAME=barynt`, so it never shares

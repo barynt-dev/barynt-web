@@ -256,7 +256,7 @@ busy_ports() { printf '80\n443\n'; }
 reset portsproxy
 ACCESS=lan && resolve_access
 out=$( (check_ports; printf 'HTTP=%s MOVED=[%s]\n' "$(port_get HTTP_PORT)" "$PORTS_MOVED") 2>&1)
-matches "outside public, Caddy's ports move quietly" 'HTTP=81 MOVED=\[\]' "$out"
+matches "outside public, Caddy's moved ports are listed too" 'HTTP=81 MOVED=\[Caddy HTTP 81 \(instead of 80\), Caddy HTTPS 444' "$out"
 busy_ports() { printf '5432\n3000\n'; }
 
 reset portsfixed
@@ -273,6 +273,13 @@ eq "--env DB_PORT doesn't go to EXTRA_ENV" "" "$EXTRA_ENV"
 eq "--env DB_PORT is fixed" " DB_PORT" "$PORTS_FIXED"
 # shellcheck disable=SC2329
 busy_ports() { :; }
+
+# A port asked for by flag that one of the defaults has: the default moves.
+reset portsflagdefault
+OPT_PORT=9000 && resolve_access
+out=$( (check_ports; printf 'APP=%s S3=%s\n' "$(port_get APP_PORT)" "$(port_get S3_PORT)") 2>&1) && status=0 || status=$?
+eq "--port 9000 on a free machine doesn't stop" "0" "$status"
+matches "--port 9000 is kept, file storage moves" 'APP=9000 S3=9002' "$out"
 
 reset portzero
 if valid_port 08; then fail "08 isn't a port"; else pass; fi
@@ -462,6 +469,58 @@ DRIVER
 else
   printf 'skip: no script command, the terminal tests of the wizard did not run\n' >&2
 fi
+
+# ─── line breaks never reach .env ────────────────────────────────────────────
+
+reset linebreak
+printf "A='1'\n" >"$DIR/.env"
+if (env_set A "x
+y" >/dev/null 2>&1); then fail "env_set with a line break must fail"; else pass; fi
+eq "env_set with a line break keeps the old value" "1" "$(env_get A)"
+if (add_env "FOO=a
+b" >/dev/null 2>&1); then fail "--env with a line break must fail"; else pass; fi
+
+# ─── compose: .env wins over the shell ───────────────────────────────────────
+
+reset composeenv
+printf "COMPOSE_PROJECT_NAME='barynt'\n" >"$DIR/.env"
+# shellcheck disable=SC2030,SC2031
+out=$( (dk() { printf 'APP_PORT=[%s] APP_BIND=[%s] args=%s\n' "${APP_PORT-}" "${APP_BIND-}" "$*"; }
+  APP_PORT=4000 APP_BIND=0.0.0.0 && export APP_PORT APP_BIND && compose ps) 2>&1)
+matches "exported ports and addresses don't reach Compose" 'APP_PORT=\[\] APP_BIND=\[\] args=compose -p barynt --profile app ps' "$out"
+# shellcheck disable=SC2031
+out=$( (dk() { printf 'APP_BIND=[%s]\n' "${APP_BIND-}"; }; FIRST_START_BIND=127.0.0.1 compose up -d app) 2>&1)
+matches "the first start keeps Barynt on this machine" 'APP_BIND=\[127\.0\.0\.1\]' "$out"
+
+# ─── claim_admin: nobody reaches Barynt before the administrator exists ──────
+
+claim_stubs() {
+  wait_healthy() { :; }
+  compose() { printf 'compose[%s] %s\n' "${FIRST_START_BIND-}" "$*" >>"$WORK/calls.log"; }
+  request_login_link() {
+    printf 'link %s %s\n' "$1" "$2" >>"$WORK/calls.log"
+    LINK_URL='http://nas:3000/login/link?token=t' LINK_ADMIN=$CLAIM_ADMIN
+  }
+}
+reset claim
+: >"$WORK/calls.log"
+(claim_stubs; ADMIN_EMAIL=a@example.com CLAIM_ADMIN=true claim_admin; printf 'status=%s link=%s\n' "$ADMIN_LINK_STATUS" "$ADMIN_LINK" >>"$WORK/calls.log")
+eq "claim_admin: app alone on 127.0.0.1, then the link, then everything" "compose[127.0.0.1] up -d --remove-orphans app
+link a@example.com 1440
+compose[] up -d --remove-orphans
+status=0 link=http://nas:3000/login/link?token=t" "$(cat "$WORK/calls.log")"
+: >"$WORK/calls.log"
+(claim_stubs; ADMIN_EMAIL=a@example.com CLAIM_ADMIN=false claim_admin; printf 'status=%s\n' "$ADMIN_LINK_STATUS" >>"$WORK/calls.log")
+matches "claim_admin: an account that isn't the administrator is status 4" 'status=4' "$(cat "$WORK/calls.log")"
+
+# ─── SMTP test address ───────────────────────────────────────────────────────
+
+if valid_test_mail_to -; then pass; else fail "- skips the test mail"; fi
+if valid_test_mail_to a@example.com; then pass; else fail "an address is a test mail target"; fi
+if valid_test_mail_to ''; then fail "empty isn't a test mail target (Enter takes the default)"; else pass; fi
+reset smtptestnohost
+out=$( (SMTP_TEST_TO=a@example.com configure_smtp) 2>&1) && status=0 || status=$?
+eq "--smtp-test without --smtp-host stops" "10" "$status"
 
 # ─── env_set / env_get ───────────────────────────────────────────────────────
 
@@ -657,6 +716,10 @@ out=$( (login_link_stubs; LL_MODE=ok LINK_MINUTES='' cmd_login_link not-an-addre
 eq "login-link rejects a bad address" "10" "$status"
 out=$( (login_link_stubs; LL_MODE=ok LINK_MINUTES='ten' cmd_login_link a@example.com) 2>&1) && status=0 || status=$?
 eq "login-link rejects bad --minutes" "10" "$status"
+for ll_m in 0 1441; do
+  out=$( (login_link_stubs; LL_MODE=ok LINK_MINUTES=$ll_m cmd_login_link a@example.com) 2>&1) && status=0 || status=$?
+  eq "login-link rejects --minutes $ll_m" "10" "$status"
+done
 
 # ─── main: help and errors ───────────────────────────────────────────────────
 

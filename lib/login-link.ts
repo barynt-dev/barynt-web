@@ -45,18 +45,35 @@ export function cliKey(secret: string): string {
     .digest("hex");
 }
 
+/**
+ * The secret from `example.env`: public, so a key derived from it locks
+ * nothing. The installer always generates its own.
+ */
+export const EXAMPLE_AUTH_SECRET = "dev-secret-minimum-32-characters-long!";
+
+/** Long enough and not the public example — otherwise the CLI key is off. */
+export function isUsableCliSecret(secret: string | undefined): boolean {
+  return Boolean(
+    secret && secret.length >= 32 && secret !== EXAMPLE_AUTH_SECRET,
+  );
+}
+
 export function isValidCliKey(
   given: string | null | undefined,
   secret: string | undefined,
 ): boolean {
-  if (!given || !secret) return false;
+  if (!given || !secret || !isUsableCliSecret(secret)) return false;
   const expected = Buffer.from(cliKey(secret));
   const actual = Buffer.from(given);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-// Next's own server puts the peer address into `x-forwarded-for`; through a
-// proxy the client's address is in the chain too.
+// Next's own server puts the peer address into `x-forwarded-for` — but only
+// when the request has none: a header the client sent itself is kept. So
+// this is a second fence, not the lock: through Caddy (which replaces the
+// header) it stops every request, on a published app port a client can fake
+// it. The lock is the key (`isValidCliKey`), which only the server's `.env`
+// and the container hold.
 const LOOPBACK = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
 
 /** No header at all (a direct call) or only loopback addresses in it. */
