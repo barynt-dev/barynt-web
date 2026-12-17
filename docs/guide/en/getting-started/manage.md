@@ -16,11 +16,26 @@ sidebar:
 | `barynt backup` | Database, uploaded files and `.env` in one archive |
 | `barynt restore <archive>` | Replace the data with a backup |
 | `barynt logs [service]` | Follow the logs of app, postgres, caddy … |
-| `barynt config [K=V …]` | Change the domain or SMTP (with a test mail); interactive without arguments |
+| `barynt config [K=V …]` | Change where Barynt is opened (this computer, your network, a domain) or SMTP (with a test mail); interactive without arguments |
 | `barynt login-link EMAIL` | A one-time sign-in link for this account; creates it if it's new (see [Sign-in links](../administration/sso.md#sign-in-links-from-the-server)) |
 | `barynt doctor` | Checks Docker, memory, disk, DNS and health |
 | `barynt start \| stop \| restart` | What it says |
 | `barynt uninstall` | Removes the containers; `--purge` also deletes all data. The `barynt` link goes only if it belongs to this installation |
+
+## Changing the address
+
+Started on one computer and now the others should reach it, or you've got a domain since? `barynt config` asks the installer's first question again — *Where will you open Barynt?* — and switches everything that depends on it together: the address, uploads, which network interfaces Barynt listens on, and Caddy's ports 80/443 for a domain. Without questions:
+
+```bash
+barynt config --host nas.local              # your network
+barynt config --domain issues.example.com   # the internet, with HTTPS
+barynt config --access local                # back to this computer only
+```
+
+For a domain both names (`issues.example.com` and `files.issues.example.com`) must point at the server and ports 80 and 443 must be free. DNS warnings are advisory. Unattended changes skip DNS checks. The ports Barynt already uses stay as they are.
+
+> [!WARNING]
+> A passkey belongs to the address it was made on. After a change of address, sign in with `barynt login-link you@example.com` and add a new passkey on HTTPS or localhost. Plain HTTP on the LAN does not support passkeys.
 
 ## Upgrading
 

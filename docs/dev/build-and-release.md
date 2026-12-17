@@ -184,6 +184,13 @@ instead of stopping (BARY-274).
 containers or volumes with a checkout's dev stack (`name: orbit`). Installations from before keep `orbit`:
 `install` and `upgrade` write it down when the `.env` has no project name (`ensure_project_name`).
 
+**Changing the access mode.** `barynt config` asks *Where will you open Barynt?* again (or takes `--domain`,
+`--host`, `--access`); a different answer goes through `change_access`: `load_ports` reads the running ports,
+`OWN_PORTS` (what this project's containers publish) counts as free for `check_ports`, a domain resets Caddy to
+80/443, and `configure_access` asks and checks exactly as on install. Then every setting from `access_settings`
+(addresses, `*_BIND`, `BARYNT_ACCESS`) and the ports are written together; a failed check changes nothing. A new
+address prints the passkey note (BARY-272).
+
 **Channels.** `BARYNT_CHANNEL` in `.env` (`stable` by default, `barynt channel beta|stable`, or `--channel`/`--beta`
 on `install`/`upgrade`) decides what `upgrade` looks for. `stable` follows the `/releases/latest` redirect (no API
 call). `beta` lists the recent releases through the GitHub API and takes the highest version, pre-releases
