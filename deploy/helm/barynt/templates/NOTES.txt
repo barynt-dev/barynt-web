@@ -20,3 +20,9 @@ AUTH_SECRET wurde automatisch generiert und liegt im Secret
 "{{ include "barynt.generatedSecretName" . }}" — für einen reproduzierbaren
 Wert stattdessen `auth.existingSecret` setzen (siehe README.md "Secrets").
 {{- end }}
+
+Ersteinrichtung nach dem Start der App (Adresse ersetzen):
+  kubectl exec -n {{ .Release.Namespace }} deployment/{{ include "barynt.fullname" . }} -c app -- bun /app/login-link.js admin@example.com
+
+Der erste Aufruf auf einer leeren Instanz legt das Administratorkonto an.
+Den ausgegebenen Einmallink vertraulich behandeln und innerhalb einer Stunde öffnen.

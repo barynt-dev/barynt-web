@@ -20,9 +20,9 @@ import { redeemLoginLink } from "@/lib/login-link";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import { touchLastSeen } from "@/lib/presence";
-import { DEFAULT_PLATFORM_ROLE_KEY, systemRoleId } from "@/lib/rbac";
+import { systemRoleId } from "@/lib/rbac";
 import { generateHandle, pickUserColor } from "@/lib/user-defaults";
-import { isFirstAccount, provisionNewUser } from "@/lib/user-provisioning";
+import { newAccountRole, provisionNewUser } from "@/lib/user-provisioning";
 import { splitName } from "@/lib/utils/string";
 import { simpleWebAuthn } from "@/lib/webauthn/server";
 
@@ -72,7 +72,7 @@ const NO_EMAIL_SENTINEL_DOMAIN = "@no-email.invalid";
 // Exported for `app/api/internal/login-link` (BARY-270): an account created
 // there for a sign-in link goes through the same `createUser` as every other
 // way in — handle, color, platform role, domain auto-join.
-export function createAdapter(): Adapter {
+export function createAdapter(source: "public" | "cli" = "public"): Adapter {
   const base = PrismaAdapter(db);
   return {
     ...base,
@@ -87,32 +87,31 @@ export function createAdapter(): Adapter {
       const { firstName, lastName } = data.name
         ? splitName(data.name)
         : { firstName: "", lastName: "" };
-      // Every new account starts without platform permissions — except the
-      // very first one on a fresh instance, which would otherwise have no
-      // way to ever reach the admin panel at all (see isFirstAccount()).
-      // Counting, picking a handle and creating under one lock: two sign-ups
-      // at the same time would otherwise both see zero accounts and both
-      // become administrator, or both pick the same free handle and one
-      // fail on its unique key (BARY-275).
-      const user = await db.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('barynt:create-user'))`;
-        const handle = await generateHandle(email ?? data.name ?? "user", tx);
-        const platformRoleKey = (await isFirstAccount(tx))
-          ? "platform_admin"
-          : DEFAULT_PLATFORM_ROLE_KEY;
-        return tx.user.create({
-          data: {
-            firstName,
-            lastName,
-            email,
-            emailVerified: data.emailVerified,
-            image: data.image,
-            handle,
-            color: pickUserColor(),
-            platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
-          },
-        });
-      });
+      // After waiting for the lock, the next statement must see the
+      // preceding transaction's insert even on a stricter database default.
+      const user = await db.$transaction(
+        async (tx) => {
+          const platformRoleKey = await newAccountRole(
+            tx,
+            source,
+            registrationEnabled,
+          );
+          const handle = await generateHandle(email ?? data.name ?? "user", tx);
+          return tx.user.create({
+            data: {
+              firstName,
+              lastName,
+              email,
+              emailVerified: data.emailVerified,
+              image: data.image,
+              handle,
+              color: pickUserColor(),
+              platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
+            },
+          });
+        },
+        { isolationLevel: "ReadCommitted" },
+      );
       if (email) {
         await provisionNewUser(db, { userId: user.id, email });
       }
@@ -223,21 +222,13 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           ? !(await db.user.findUnique({ where: { email: user.email } }))
           : !user.id;
 
-      // `AUTH_REGISTRATION_ENABLED=false` blocks exactly the remaining case:
-      // a genuinely unknown email/provider account. Returning `false` makes
-      // next-auth redirect with `?error=AccessDenied`.
-      //
-      // Except on a genuinely empty instance: without this, setting
-      // AUTH_REGISTRATION_ENABLED=false before anyone has ever signed in
-      // locks the operator out permanently — nobody could ever create the
-      // first (self-promoting, see isFirstAccount() below) account, and
-      // there'd be no admin left to flip the flag back. Invite-only mode is
-      // meant to close registration once *you're* already in, not before.
+      // Deny public registration before setup, even when registration is
+      // open. The adapter enforces this again under the account creation lock.
       if (
         isNewAccount &&
         !linkedShadowAccount &&
-        !registrationEnabled &&
-        !(await isFirstAccount(db))
+        (!registrationEnabled ||
+          !(await db.user.findFirst({ select: { id: true } })))
       ) {
         return false;
       }

@@ -90,7 +90,8 @@ const createUser = mock(async (data: { email: string }) => {
 const recordAudit = mock(async () => {});
 
 mock.module("@/lib/db", () => ({ db }));
-mock.module("@/auth", () => ({ createAdapter: () => ({ createUser }) }));
+const createAdapter = mock(() => ({ createUser }));
+mock.module("@/auth", () => ({ createAdapter }));
 mock.module("@/lib/audit", () => ({ recordAudit }));
 mock.module("@/lib/rbac", () => ({
   systemRoleId: (_scope: string, key: string) =>
@@ -258,6 +259,7 @@ describe("POST /api/internal/login-link", () => {
     expect(body.email).toBe("admin@example.com");
     expect(body.created).toBe(true);
     expect(body.admin).toBe(true);
+    expect(createAdapter).toHaveBeenCalledWith("cli");
     expect(body.url).toStartWith("http://nas.local:3000/login/link?token=");
     expect(createUser).toHaveBeenCalledTimes(1);
     expect(recordAudit).toHaveBeenCalledWith(

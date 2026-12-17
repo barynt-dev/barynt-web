@@ -111,7 +111,7 @@ Out of the box, anyone who reaches the sign-in page can create an account, and a
 
 | You want… | Setting |
 | --- | --- |
-| **Invite-only:** nobody can register by themselves | `AUTH_REGISTRATION_ENABLED=false`. People with an open **email invitation** still get in, because their account already exists. An invite _link_ only helps people who already have an account. On a brand-new, empty server the first account can always register. |
+| **Invite-only:** nobody can register by themselves | `AUTH_REGISTRATION_ENABLED=false`. People with an open **email invitation** still get in, because their account already exists. An invite _link_ only helps people who already have an account. |
 | Passkeys only for existing accounts | `AUTH_PASSKEY_REGISTRATION_ENABLED=false` |
 | No passkeys at all | `AUTH_PASSKEY_LOGIN_ENABLED=false`, but make sure another way works first |
 | New accounts to land in an existing workspace, not create their own | In the platform [admin settings](platform.md), turn off workspace creation and pick a default workspace. |

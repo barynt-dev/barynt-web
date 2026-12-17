@@ -1357,6 +1357,8 @@
     "workspaceViews": "Workspace"
   },
   "login": {
+    "setupTitle": "Ersteinrichtung erforderlich",
+    "setupPending": "Öffne den Einmallink aus dem Installer oder der Server-CLI. Falls du den Server nicht selbst betreibst, wende dich an die Administration.",
     "subtitle": "Weiter zu Barynt Issue Tracker",
     "or": "oder Single Sign-on",
     "continueWith": "Mit {provider} fortfahren",

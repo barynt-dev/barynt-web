@@ -111,7 +111,7 @@ Von Haus aus kann jeder, der die Anmeldeseite erreicht, ein Konto anlegen, und K
 
 | Du willst … | Einstellung |
 | --- | --- |
-| **Nur auf Einladung:** niemand kann sich selbst registrieren | `AUTH_REGISTRATION_ENABLED=false`. Menschen mit offener **E-Mail-Einladung** kommen weiterhin hinein, weil ihr Konto schon existiert. Ein Einladungs-_Link_ hilft nur Menschen, die schon ein Konto haben. Auf einem ganz neuen, leeren Server kann sich das erste Konto immer registrieren. |
+| **Nur auf Einladung:** niemand kann sich selbst registrieren | `AUTH_REGISTRATION_ENABLED=false`. Menschen mit offener **E-Mail-Einladung** kommen weiterhin hinein, weil ihr Konto schon existiert. Ein Einladungs-_Link_ hilft nur Menschen, die schon ein Konto haben. |
 | Passkeys nur für bestehende Konten | `AUTH_PASSKEY_REGISTRATION_ENABLED=false` |
 | Gar keine Passkeys | `AUTH_PASSKEY_LOGIN_ENABLED=false`, aber stelle vorher sicher, dass ein anderer Weg funktioniert |
 | Neue Konten sollen in einem bestehenden Workspace landen, nicht ihren eigenen anlegen | Schalte in den [Admin Einstellungen](platform.md) der Plattform das Anlegen von Workspaces aus und wähle einen Standard-Workspace. |

@@ -36,8 +36,7 @@ Auth.js is configured in two files so that the middleware can stay light:
 `AUTH_REGISTRATION_ENABLED=false` makes the instance invite-only: a genuinely new
 account can no longer be created by any of the three methods. Anyone with an open
 invitation still gets in, because their account row already exists from the
-moment they were invited. The very first account of a fresh installation is always
-allowed, so closing registration before you have signed in cannot lock you out.
+moment they were invited. Only the installer or server CLI can create the first account, even with registration open.
 
 ### Sign-in links (`barynt login-link`)
 
@@ -104,9 +103,10 @@ them all:
 - A genuinely **new account** gets its `handle` and colour in the adapter's
   `createUser`, then `provisionNewUser()` runs (`lib/user-provisioning.ts`): if the
   address's domain is claimed by a workspace, the person joins it immediately.
-  The **very first account of an installation** becomes platform admin
-  (`isFirstAccount`, counted and created under an advisory lock in `createUser`, so
-  two sign-ups on an empty instance can't both become admin).
+  Only the internal login-link route can bootstrap an empty installation after
+  consuming a single-use CLI proof. `newAccountRole` checks for existing users
+  under the same advisory lock and transaction as the insert. Later accounts
+  start as members, including accounts created through the CLI.
 - `touchLastSeen()` records "last seen", coarsely, for the admin's list of accounts
   (`lib/presence.ts`, one write per hour at most).
 

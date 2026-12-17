@@ -15,6 +15,12 @@ kubectl port-forward -n barynt svc/barynt 3000:80
 
 By default the chart bundles Postgres, Redis and RustFS for S3, so it runs without any outside credentials. `AUTH_SECRET` is generated on the first install. Helm 3.8 or newer is needed for `oci://`.
 
+The installer or server CLI creates the first account as **Platform Admin** on an empty instance. Public registration stays closed until then. Replace the email address and open the printed one-time link within an hour. Keep the link private.
+
+```bash
+kubectl exec -n barynt deployment/barynt -c app -- bun /app/login-link.js admin@example.com
+```
+
 ## For production
 
 - External database, Redis and S3 instead of the bundled ones

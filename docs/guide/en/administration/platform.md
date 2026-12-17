@@ -11,7 +11,7 @@ One Barynt server can host many workspaces. The **platform administration** look
 
 ## Who is a platform administrator?
 
-The first person to sign up on a new server becomes the **Platform Admin** automatically. They can make others platform administrators (or the more limited _Platform Support_) in the user list. People with a platform role see an **Admin** entry in the menu under their name in the sidebar. Everyone else does not see it and cannot open it.
+The installer or server CLI creates the first account as **Platform Admin** on an empty instance. Public registration stays closed until then. They can make others platform administrators (or the more limited _Platform Support_) in the user list. People with a platform role see an **Admin** entry in the menu under their name in the sidebar. Everyone else does not see it and cannot open it.
 
 ## One principle: the shell, not the content
 

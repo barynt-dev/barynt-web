@@ -52,7 +52,7 @@ curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/ins
   | sh -s -- --domain issues.example.com --admin-email du@example.com --yes
 ```
 
-Auf einem Server, den andere erreichen, immer `--admin-email` mitgeben: Ohne wird das erste Konto, das sich registriert, Administrator. Der Anmeldelink steht in der Ausgabe; halte Provisioning-Logs also privat, oder erzeuge später mit `barynt login-link` einen neuen.
+Ohne `--admin-email` legst du das erste Konto nach der Installation mit `barynt login-link du@example.com` an. Der Anmeldelink steht in der Ausgabe; halte Provisioning-Logs also privat, oder erzeuge später mit `barynt login-link` einen neuen.
 
 | Option | Was sie macht |
 | --- | --- |
@@ -91,4 +91,4 @@ In `/opt/barynt`: `docker-compose.yml`, `Caddyfile`, eine `example.env` zum Nach
 
 ## Erste Anmeldung
 
-Öffne den Anmeldelink, den der Installer ausgegeben hat. Verloren, oder ohne `--admin-email` installiert? `barynt login-link du@example.com` erzeugt einen neuen ([Anmeldelinks](../administration/sso.md#anmeldelinks-vom-server)). Ohne Link wird das erste Konto, das auf der Anmeldeseite angelegt wird, Administrator. Danach übernimmt [der barynt-Befehl](manage.md) alles Weitere.
+Öffne den Anmeldelink, den der Installer ausgegeben hat. Verloren, oder ohne `--admin-email` installiert? `barynt login-link du@example.com` erzeugt einen neuen ([Anmeldelinks](../administration/sso.md#anmeldelinks-vom-server)). Danach übernimmt [der barynt-Befehl](manage.md) alles Weitere.

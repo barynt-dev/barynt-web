@@ -359,7 +359,7 @@ matches "summary shows the LAN address" 'Address +http://nas\.local:3000' "$out"
 matches "summary says who reaches it" 'devices in your network' "$out"
 matches "summary shows the files address" 'Files +http://nas\.local:9000' "$out"
 matches "summary says email is off" 'Email +off' "$out"
-matches "summary: first account becomes admin without --admin-email" 'Administrator +the first account' "$out"
+matches "summary: CLI setup without --admin-email" 'Administrator +create after installation with .*login-link' "$out"
 if [ -e "$DIR" ]; then fail "dry-run install created $DIR"; else pass; fi
 
 reset dryadmin

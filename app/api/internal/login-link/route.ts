@@ -84,7 +84,7 @@ export async function POST(request: Request) {
     // counts as confirmed. On an empty instance `createUser` makes it the
     // platform administrator — the installer calls this right after the
     // first start, so nobody else gets to claim that first account.
-    const adapter = createAdapter();
+    const adapter = createAdapter("cli");
     const row = await adapter.createUser?.({
       id: "",
       email,

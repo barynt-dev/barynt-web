@@ -1319,7 +1319,7 @@ print_summary() {
   if [ -n "$ADMIN_EMAIL" ]; then
     summary_row "Administrator" "$ADMIN_EMAIL ${C_DIM}— sign-in link shown at the end, no email needed${C_RESET}"
   else
-    summary_row "Administrator" "the first account that signs up"
+    summary_row "Administrator" "create after installation with $CLI login-link you@example.com"
   fi
   case "$SMTP_STATUS" in
     tested) summary_row "Email" "$smtp_host, from $smtp_from ${C_DIM}(test mail sent)${C_RESET}" ;;
@@ -1665,9 +1665,9 @@ print_done() {
     warn "No sign-in link: $LINK_ERROR"
     say "  Try again with: $CLI login-link $ADMIN_EMAIL"
   else
-    say "  Open it and create the first account — it becomes the administrator."
+    say "  On a new server, create the administrator from the server shell."
     if [ "$pd_link_status" != 3 ]; then
-      say "  ${C_DIM}Or sign in with a link: $CLI login-link you@example.com${C_RESET}"
+      say "  ${C_DIM}Run: $CLI login-link you@example.com${C_RESET}"
     fi
   fi
   if [ "$pd_fresh" = write_env ] && [ "$access" = lan ] && [ -z "$(env_get SMTP_HOST)" ]; then
@@ -2279,7 +2279,7 @@ try {
       "x-barynt-cli-proof": name + "." + secret,
     },
     body: JSON.stringify({
-      email: process.env.BARYNT_LINK_EMAIL,
+      email: process.env.BARYNT_LINK_EMAIL || process.argv[2],
       minutes: Number(process.env.BARYNT_LINK_MINUTES) || undefined,
     }),
   });
@@ -2374,7 +2374,7 @@ Commands:
   config [K=V …]     Change where it's opened (--domain, --host, --access) or
                      SMTP; interactive without arguments
   login-link EMAIL   One-time sign-in link for this account (creates it if
-                     new; the first account becomes administrator)
+                     new; required for setup without --admin-email)
   doctor             Check Docker, memory, disk, DNS and health
   uninstall          Remove the containers (--purge: also all data)
 
