@@ -32,10 +32,10 @@ barynt config --domain issues.example.com   # the internet, with HTTPS
 barynt config --access local                # back to this computer only
 ```
 
-For a domain both names (`issues.example.com` and `files.issues.example.com`) must point at the server and ports 80 and 443 must be free; otherwise nothing is changed. The ports Barynt already uses stay as they are.
+For a domain both names (`issues.example.com` and `files.issues.example.com`) must point at the server and ports 80 and 443 must be free. DNS warnings are advisory. Unattended changes skip DNS checks. The ports Barynt already uses stay as they are.
 
 > [!WARNING]
-> A passkey belongs to the address it was made on. After a change of address, sign in with `barynt login-link you@example.com` and add a new passkey.
+> A passkey belongs to the address it was made on. After a change of address, sign in with `barynt login-link you@example.com` and add a new passkey on HTTPS or localhost. Plain HTTP on the LAN does not support passkeys.
 
 ## Upgrading
 

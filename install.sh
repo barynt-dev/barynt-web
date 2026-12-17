@@ -750,7 +750,7 @@ port_fixed() {
 # TCP ports something on this machine listens on, one per line. Docker's
 # published ports too: without its userland proxy they never show up as a
 # listening socket. Empty when no tool can tell — then nothing counts as busy.
-busy_ports() {
+listening_addresses() {
   {
     if has ss; then
       ss -Htln 2>/dev/null | awk '{ print $4 }'
@@ -758,11 +758,15 @@ busy_ports() {
       netstat -an 2>/dev/null | awk '/LISTEN/ && /tcp/ { print $4 }'
     elif has lsof; then
       lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR > 1 { print $9 }'
-    fi | sed 's/.*[:.]//'
-    if [ -n "$DOCKER" ]; then
-      dk ps --format '{{.Ports}}' 2>/dev/null | tr ',' '\n' | sed -n 's/.*:\([0-9][0-9]*\)->.*/\1/p'
     fi
-  } | grep -E '^[0-9]+$' | sort -un
+    if [ -n "$DOCKER" ]; then
+      dk ps --format '{{.Ports}}' 2>/dev/null | tr ',' '\n' | sed -n 's/^ *\(.*:[0-9][0-9]*\)->.*/\1/p'
+    fi
+  }
+}
+
+busy_ports() {
+  listening_addresses | sed 's/.*[:.]//' | grep -E '^[0-9]+$' | sort -un
 }
 
 # The ports this installation's own containers publish right now: for
@@ -771,8 +775,12 @@ busy_ports() {
 OWN_PORTS=''
 own_ports() {
   op_project=$(env_get COMPOSE_PROJECT_NAME)
-  dk ps --filter "label=com.docker.compose.project=${op_project:-orbit}" --format '{{.Ports}}' 2>/dev/null |
-    tr ',' '\n' | sed -n 's/.*:\([0-9][0-9]*\)->.*/\1/p' | sort -un
+  op_bindings=$(dk ps --filter "label=com.docker.compose.project=${op_project:-orbit}" --format '{{.Ports}}' 2>/dev/null |
+    tr ',' '\n' | sed -n 's/^ *\(.*:[0-9][0-9]*\)->.*/\1/p')
+  [ -n "$op_bindings" ] || return 0
+  # Only exclude a port if every listener on it belongs to this project.
+  op_foreign=$(listening_addresses | grep -vxF "$op_bindings" | sed 's/.*[:.]//' || true)
+  printf '%s\n' "$op_bindings" | sed 's/.*://' | sort -un | grep -vxF "$op_foreign" || true
 }
 
 without_own_ports() {
@@ -1834,7 +1842,9 @@ access_settings() {
   printf 'DOMAIN=%s\n' "$DOMAIN"
   printf 'FILES_DOMAIN=%s\n' "$FILES_DOMAIN"
   printf 'AUTH_URL=%s\n' "$(planned_url)"
-  printf 'COMPOSE_S3_PUBLIC_ENDPOINT=%s\n' "$(planned_files_url)"
+  if [ -z "$(env_get COMPOSE_S3_ENDPOINT)" ]; then
+    printf 'COMPOSE_S3_PUBLIC_ENDPOINT=%s\n' "$(planned_files_url)"
+  fi
   case "$ACCESS" in
     public) printf 'APP_BIND=\nS3_BIND=\nPROXY_BIND=\n' ;;
     lan) printf 'APP_BIND=0.0.0.0\nS3_BIND=0.0.0.0\nPROXY_BIND=127.0.0.1:\n' ;;
@@ -1867,15 +1877,22 @@ change_access() {
   say ""
   say "${C_BOLD}New access${C_RESET}"
   summary_row "Address" "${C_BOLD}$ca_url${C_RESET} ${C_DIM}— $(access_reach "$ACCESS") (was $ca_old_url)${C_RESET}"
-  summary_row "Files" "$(planned_files_url)"
+  if [ -z "$(env_get COMPOSE_S3_ENDPOINT)" ]; then summary_row "Files" "$(planned_files_url)"; else summary_row "Files" "$(env_get COMPOSE_S3_PUBLIC_ENDPOINT)"; fi
   [ -z "$PORTS_MOVED" ] || summary_row "Ports" "taken, so moved: $PORTS_MOVED"
   passkey_note "$ca_old_url" "$ca_url"
   if can_ask; then
     confirm_yes "Apply?" || die "Cancelled — nothing was changed." 1
   fi
   ca_settings=$(access_settings)
+  if [ "$DRY_RUN" = 0 ]; then
+    ca_dir=$DIR
+    ca_stage=$(mktemp -d "$DIR/.access.XXXXXX")
+    cp "$DIR/.env" "$ca_stage/previous"
+    cp "$DIR/.env" "$ca_stage/.env"
+    DIR=$ca_stage
+  fi
   printf '%s\n' "$ca_settings" | while IFS= read -r ca_line; do
-    env_set "${ca_line%%=*}" "${ca_line#*=}"
+    env_set "${ca_line%%=*}" "${ca_line#*=}" || exit 12
   done
   for ca_key in $PORT_KEYS; do
     ca_value=$(port_get "$ca_key")
@@ -1883,6 +1900,10 @@ change_access() {
       env_set "$ca_key" "$ca_value"
     fi
   done
+  if [ "$DRY_RUN" = 0 ]; then
+    DIR=$ca_dir
+    mv "$ca_stage/.env" "$DIR/.env" || die "Cannot apply access settings" 12
+  fi
   CONFIG_ACCESS_CHANGED=1
 }
 
@@ -1890,6 +1911,7 @@ cmd_config() {
   resolve_dir && require_installation && detect_docker_or_die
   CONFIG_ACCESS_CHANGED=0
   if [ -n "$ACCESS$DOMAIN$OPT_HOST" ]; then
+    [ "$#" = 0 ] || die "Use access flags separately from KEY=VALUE settings" 10
     # barynt config --domain … / --host … / --access local: the switch
     # without questions.
     change_access
@@ -1948,8 +1970,19 @@ cmd_config() {
     fi
   fi
   info "Applying …"
-  run compose up -d --remove-orphans
-  wait_healthy
+  if [ "$CONFIG_ACCESS_CHANGED" = 1 ] && [ "$DRY_RUN" = 0 ]; then
+    if ! compose up -d --remove-orphans || ! (wait_healthy); then
+      mv "$ca_stage/previous" "$DIR/.env" || die "Recover settings from $ca_stage/previous" 12
+      rmdir "$ca_stage"
+      compose up -d --remove-orphans || die "Previous settings restored, check containers" 15
+      die "Access change failed. Previous settings restored." 15
+    fi
+    rm -f "$ca_stage/previous"
+    rmdir "$ca_stage"
+  else
+    run compose up -d --remove-orphans
+    wait_healthy
+  fi
   if [ "$CONFIG_ACCESS_CHANGED" = 1 ] && [ "$DRY_RUN" = 0 ]; then
     ok "Barynt answers on $(env_get AUTH_URL) — $(access_reach "$(install_access)")"
     if [ "$(install_access)" = public ] && ! public_ready "$(env_get DOMAIN)"; then

@@ -679,6 +679,7 @@ eq "can_ask survives a missing terminal" "alive" "$(ASSUME_YES=0; can_ask </dev/
 # config_stubs — our own stack publishes 3000/9000 (and Caddy on 83/446);
 # something else holds whatever FOREIGN lists.
 config_stubs() {
+  listening_addresses() { :; }
   detect_docker_or_die() { DOCKER=docker; }
   dk() { case "$1" in ps) printf '0.0.0.0:3000->3000/tcp\n0.0.0.0:9000->9000/tcp, 127.0.0.1:9001->9001/tcp\n127.0.0.1:83->80/tcp, 127.0.0.1:446->443/tcp\n' ;; esac; }
   busy_ports() { printf '3000\n9000\n9001\n83\n446\n%s' "${FOREIGN-}" | grep -E '^[0-9]+$'; }
@@ -694,6 +695,17 @@ a_local_install() {
   ACCESS='' DOMAIN='' FILES_DOMAIN='' OPT_HOST=''
   for k in $PORT_KEYS; do unset "PORT_$k"; done
 }
+
+reset configrollback
+a_local_install
+cp "$DIR/.env" "$WORK/original"
+status=0
+(config_stubs; OPT_HOST=nas.local; wait_healthy() { exit 15; }; cmd_config) >/dev/null 2>&1 || status=$?
+eq "failed health check stops config" 15 "$status"
+eq "failed switch restores settings" "$(cat "$WORK/original")" "$(cat "$DIR/.env")"
+status=0
+(config_stubs; OPT_HOST=nas.local; cmd_config X=1) >/dev/null 2>&1 || status=$?
+eq "mixed settings rejected" 10 "$status"
 
 reset settingslan
 ACCESS=lan OPT_HOST=nas.local && resolve_access
