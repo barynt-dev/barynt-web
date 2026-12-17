@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
   mkdtempSync,
+  rmSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -112,6 +113,10 @@ import {
 const SECRET = "test-secret-at-least-32-characters-long";
 
 let proofDir = "";
+afterEach(() => {
+  if (proofDir) rmSync(proofDir, { recursive: true, force: true });
+  delete process.env.BARYNT_CLI_PROOF_DIR;
+});
 
 /** What the CLI does before its request: a proof file, and its header. */
 function writeProof(): string {

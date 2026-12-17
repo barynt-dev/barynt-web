@@ -183,3 +183,5 @@ keys only.
 
 Tests for the whole flow are in `tests/unit/oauth/`. They mock `@/lib/app-url`, which
 is why that folder runs in its own process, see [Testing](testing.md).
+
+For Helm deployments run the CLI request inside the selected app pod. The app and CLI need the same writable temporary directory (`BARYNT_CLI_PROOF_DIR`, mode 0700, owned by the app user).

@@ -251,6 +251,7 @@ require_installation() {
 # a COMPOSE_PROJECT_NAME exported in the shell would beat the .env and
 # point this at another installation's containers.
 compose() {
+  if [ "${1-}" = up ] && [ -f "$DIR/.admin-pending" ] && [ -z "${FIRST_START_BIND-}" ]; then die "Admin setup pending. Retry: $DIR/barynt start" 17; fi
   cp_project=''
   [ ! -f "$DIR/.env" ] || cp_project=$(env_get COMPOSE_PROJECT_NAME)
   (
@@ -1398,6 +1399,9 @@ cmd_install() {
 # images, start, health — the part that changes the system.
 install_files() {
   fetch_release "$VERSION" "$DIR"
+  if [ "${1-}" = write_env ] && [ -n "$ADMIN_EMAIL" ] && [ "$DRY_RUN" = 0 ]; then
+    (umask 077; echo "$ADMIN_EMAIL" >"$DIR/.admin-pending")
+  fi
   [ "${1-}" != write_env ] || write_env
   install_cli
 
@@ -1408,7 +1412,8 @@ install_files() {
   fi
   info "Pulling images …"
   run compose pull --quiet --ignore-pull-failures
-  if [ "${1-}" = write_env ] && [ -n "$ADMIN_EMAIL" ]; then
+  if [ -f "$DIR/.admin-pending" ] || { [ "${1-}" = write_env ] && [ -n "$ADMIN_EMAIL" ]; }; then
+    if [ -f "$DIR/.admin-pending" ]; then ADMIN_EMAIL=$(cat "$DIR/.admin-pending"); fi
     claim_admin
   else
     run compose up -d --remove-orphans
@@ -1440,6 +1445,10 @@ claim_admin() {
     else
       ADMIN_LINK_STATUS=$?
     fi
+  fi
+  if [ "$DRY_RUN" = 0 ]; then
+    [ "$ADMIN_LINK_STATUS" = 0 ] && [ -n "$ADMIN_LINK" ] || die "Admin setup failed ($ADMIN_LINK_STATUS). App remains private. Check image and account, then retry: $DIR/barynt start" 17
+    rm -f "$DIR/.admin-pending"
   fi
   FIRST_START_BIND=''
   run compose up -d --remove-orphans
@@ -1615,6 +1624,12 @@ print_done() {
 
 cmd_start() {
   resolve_dir && require_installation && detect_docker_or_die
+  if [ -f "$DIR/.admin-pending" ]; then
+    ADMIN_EMAIL=$(cat "$DIR/.admin-pending")
+    claim_admin
+    [ "$DRY_RUN" = 1 ] || print_done
+    return 0
+  fi
   run compose up -d --remove-orphans
   wait_healthy
 }
@@ -1964,7 +1979,9 @@ const key = createHmac("sha256", process.env.AUTH_SECRET || "")
 // consumeCliProof): a file only we can write, read and deleted by the app.
 const dir = process.env.BARYNT_CLI_PROOF_DIR || path.join(os.tmpdir(), "barynt-cli");
 fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-fs.chmodSync(dir, 0o700);
+const stat = fs.lstatSync(dir);
+if (!stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o777) !== 0o700)
+  throw new Error("Check CLI proof directory ownership and mode (0700): " + dir);
 const name = randomBytes(16).toString("hex");
 const secret = randomBytes(32).toString("hex");
 const file = path.join(dir, name);

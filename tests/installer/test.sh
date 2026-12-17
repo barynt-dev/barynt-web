@@ -510,8 +510,10 @@ link a@example.com 1440
 compose[] up -d --remove-orphans
 status=0 link=http://nas:3000/login/link?token=t" "$(cat "$WORK/calls.log")"
 : >"$WORK/calls.log"
-(claim_stubs; ADMIN_EMAIL=a@example.com CLAIM_ADMIN=false claim_admin; printf 'status=%s\n' "$ADMIN_LINK_STATUS" >>"$WORK/calls.log")
-matches "claim_admin: an account that isn't the administrator is status 4" 'status=4' "$(cat "$WORK/calls.log")"
+status=0
+(claim_stubs; ADMIN_EMAIL=a@example.com CLAIM_ADMIN=false claim_admin) 2>/dev/null || status=$?
+eq "non-admin stops setup" 17 "$status"
+eq "no public restart" 2 "$(wc -l <"$WORK/calls.log" | tr -d " ")"
 
 # ─── SMTP test address ───────────────────────────────────────────────────────
 

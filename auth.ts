@@ -87,15 +87,16 @@ export function createAdapter(): Adapter {
       const { firstName, lastName } = data.name
         ? splitName(data.name)
         : { firstName: "", lastName: "" };
-      const handle = await generateHandle(email ?? data.name ?? "user");
       // Every new account starts without platform permissions — except the
       // very first one on a fresh instance, which would otherwise have no
       // way to ever reach the admin panel at all (see isFirstAccount()).
-      // Counting and creating under one lock: two sign-ups at the same time
-      // on an empty instance would otherwise both see zero accounts and
-      // both become administrator (BARY-275).
+      // Counting, picking a handle and creating under one lock: two sign-ups
+      // at the same time would otherwise both see zero accounts and both
+      // become administrator, or both pick the same free handle and one
+      // fail on its unique key (BARY-275).
       const user = await db.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('barynt:create-user'))`;
+        const handle = await generateHandle(email ?? data.name ?? "user", tx);
         const platformRoleKey = (await isFirstAccount(tx))
           ? "platform_admin"
           : DEFAULT_PLATFORM_ROLE_KEY;
