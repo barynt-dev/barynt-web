@@ -8,8 +8,7 @@ describe("checkWebhookUrl()", () => {
   it.each([
     ["https://hooks.example.com/barynt", "https://hooks.example.com/barynt"],
     ["  https://test.de/webhook  ", "https://test.de/webhook"],
-    ["http://localhost:3000/hook", "http://localhost:3000/hook"],
-    ["http://192.168.1.20:8080/", "http://192.168.1.20:8080/"],
+    ["https://localhost:3000/hook", "https://localhost:3000/hook"],
     ["https://[::1]/hook", "https://[::1]/hook"],
     ["https://bücher.de/a?b=1#c", "https://bücher.de/a?b=1#c"],
   ])("accepts %p", (input, url) => {
@@ -27,6 +26,7 @@ describe("checkWebhookUrl()", () => {
     ["ftp://example.com/", "protocol"],
     ["javascript:alert(1)", "protocol"],
     ["https://test", "host"],
+    ["http://hooks.example.com", "protocol"],
     ["https://user:secret@example.com/", "credentials"],
   ])("rejects %p as %p", (input, problem) => {
     expect(checkWebhookUrl(input)).toEqual({ ok: false, problem });

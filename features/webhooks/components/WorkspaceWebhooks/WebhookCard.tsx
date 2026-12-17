@@ -10,7 +10,6 @@ import {
   type DeliveryHealth,
   deliveryFailed,
   deliveryHealth,
-  networkFailure,
   REASON_PHRASES,
   statusExplanation,
 } from "@/features/webhooks/delivery";
@@ -189,8 +188,7 @@ function DeliveryStatus({
   );
 }
 
-/** Unfolded from a failed delivery's chip: what happened and what to check,
- *  and for a connection error the raw message. */
+/** Explain HTTP responses without exposing network diagnostics. */
 function DeliveryProblem({ id, hook }: { id: string; hook: WebhookCardData }) {
   const t = useTranslations();
   const explanation = useExplanation(hook);
@@ -205,11 +203,6 @@ function DeliveryProblem({ id, hook }: { id: string; hook: WebhookCardData }) {
         </span>
       </p>
       <p className={styles.problemText}>{explanation}</p>
-      {status === null && hook.lastDeliveryError && (
-        <code className={styles.raw} title={t("webhooks.problemRaw")}>
-          {hook.lastDeliveryError}
-        </code>
-      )}
     </div>
   );
 }
@@ -225,7 +218,7 @@ function statusTitle(status: number | null, noAnswer: string): string {
 function useExplanation(hook: WebhookCardData): string {
   const t = useTranslations("webhooks");
   return hook.lastDeliveryStatus === null
-    ? t(`net.${networkFailure(hook.lastDeliveryError)}`)
+    ? t("net.other")
     : t(`http.${statusExplanation(hook.lastDeliveryStatus)}`);
 }
 

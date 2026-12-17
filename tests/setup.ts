@@ -4,6 +4,9 @@ import { plugin } from "bun";
 // server-only throws when imported outside of Next.js server context
 mock.module("server-only", () => ({}));
 
+// Local webhook exceptions must not bypass the destination checks under test.
+delete process.env.WEBHOOK_ALLOWED_ORIGINS;
+
 // Bun automatically loads `.env` for every invocation, including `bun test`
 // — an SMTP_HOST set locally for Mailpit & co. would otherwise make
 // `isMailConfigured()` turn true in the middle of a unit test, without any
