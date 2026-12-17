@@ -660,6 +660,70 @@ else
 fi
 chmod 755 "$WORK/opt-readonly"
 
+# ─── backup and restore (BARY-273) ───────────────────────────────────────────
+
+# make_backup NAME [FILES…] — a backup archive with these files in it.
+make_backup() {
+  mb_name=$1 && shift
+  mkdir -p "$WORK/mb/$mb_name"
+  for mb_f in "$@"; do printf 'x' >"$WORK/mb/$mb_name/$mb_f"; done
+  tar czf "$WORK/$mb_name.tar.gz" -C "$WORK/mb" "$mb_name"
+  printf '%s' "$WORK/$mb_name.tar.gz"
+}
+backup_stubs() {
+  detect_docker_or_die() { DOCKER=docker; }
+  compose() { printf 'compose %s\n' "$*" >>"$WORK/calls.log"; }
+  dk() { printf 'dk %s\n' "$*" >>"$WORK/calls.log"; }
+  wait_healthy() { :; }
+}
+
+reset listing
+bk=$(make_backup barynt-1.0.0-20260101-000000 database.dump files.tar.gz env manifest)
+backup_listing "$bk"
+eq "listing finds the backup's directory" "barynt-1.0.0-20260101-000000" "$BK_TOP"
+eq "listing sees database, files, env, manifest" "yes yes yes yes" "$BK_HAS_DB $BK_HAS_FILES $BK_HAS_ENV $BK_HAS_MANIFEST"
+printf 'not a tar' >"$WORK/junk.tar.gz"
+out=$( (backup_listing "$WORK/junk.tar.gz") 2>&1) && status=0 || status=$?
+eq "listing refuses a file that isn't an archive" "10" "$status"
+other=$(make_backup something-else database.dump)
+out=$( (backup_listing "$other") 2>&1) && status=0 || status=$?
+eq "listing refuses an archive that isn't a Barynt backup" "10" "$status"
+
+# restore --dry-run used to look for extracted files it never extracted.
+reset restoredry
+: >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+out=$( (backup_stubs; DRY_RUN=1 ASSUME_YES=0; cmd_restore "$bk") 2>&1) && status=0 || status=$?
+eq "restore --dry-run of a good backup exits 0" "0" "$status"
+matches "restore --dry-run shows what's in it" 'database yes, uploaded files yes, \.env yes' "$out"
+matches "restore --dry-run plans the database restore" 'pg_restore' "$out"
+if grep -Eq 'compose (stop|up|exec|down)' "$WORK/calls.log"; then fail "restore --dry-run must not change anything"; else pass; fi
+
+reset restorebad
+: >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+out=$( (backup_stubs; cmd_restore "$other") 2>&1) && status=0 || status=$?
+eq "restore of something else stops" "10" "$status"
+if grep -q 'stop app' "$WORK/calls.log"; then fail "a wrong file must not stop Barynt"; else pass; fi
+
+# No file storage volume: the backup is written, but marked incomplete.
+reset backupnofiles
+printf "BARYNT_VERSION='1.0.0'\nCOMPOSE_PROJECT_NAME='barynt'\n" >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+out=$( (backup_stubs; compose() { :; }; storage_volume() { :; }; OUTPUT="$WORK/bk-out"; cmd_backup_only) 2>&1) && status=0 || status=$?
+eq "backup without the files exits 21" "21" "$status"
+matches "backup without the files says so" 'INCOMPLETE backup' "$out"
+bk_new=$(find "$WORK/bk-out" -name 'barynt-*.tar.gz' | head -n 1)
+matches "the incomplete backup's manifest says so" 'complete=no' "$(tar -xzOf "$bk_new" --wildcards '*/manifest' 2>/dev/null)"
+
+# An upgrade doesn't go on with an incomplete backup.
+reset upgradeincomplete
+printf "BARYNT_VERSION='1.0.0'\nCOMPOSE_PROJECT_NAME='barynt'\n" >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+out=$( (backup_stubs; detect_platform() { :; }
+  cmd_backup() { BACKUP_COMPLETE=no BACKUP_MISSING=' uploaded files'; }
+  fetch_release() { printf 'fetch %s\n' "$1" >>"$WORK/calls.log"; }
+  VERSION=1.1.0; cmd_upgrade) 2>&1) && status=0 || status=$?
+eq "upgrade with an incomplete backup exits 21" "21" "$status"
+if grep -q '^fetch' "$WORK/calls.log"; then fail "upgrade must not fetch after an incomplete backup"; else pass; fi
+eq "upgrade with an incomplete backup leaves the version" "1.0.0" "$(env_get BARYNT_VERSION)"
+
 # ─── dry run changes nothing ─────────────────────────────────────────────────
 
 reset dry
