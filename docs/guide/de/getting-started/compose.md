@@ -35,7 +35,7 @@ Erzeuge ein Secret und füge es ein in `AUTH_SECRET`. Für ein echtes Deployment
 ## Stack starten
 
 ```bash
-Docker Compose --profile app up -d
+docker compose --profile app up -d
 ```
 
 Das startet die App, den mitgelieferten RustFS-Objektspeicher und Caddy als Reverse Proxy. Bevor der Server startet, spielt die App ausstehende Migrationen ein und legt die Systemdaten an, die jeder Workspace braucht.
@@ -44,6 +44,12 @@ Das startet die App, den mitgelieferten RustFS-Objektspeicher und Caddy als Reve
 > Jeder Dienst außer Caddy lauscht nur auf `127.0.0.1`. Öffentlich erreichbar sein sollten nur die Ports 80 und 443.
 
 <!-- TODO Screenshot: erste Anmeldung mit Passkey (Anmeldeseite · 1280 × 800) -->
+
+Der Installer oder die Server-CLI legt auf einer leeren Instanz das erste Konto als **Platform Admin** an. Bis dahin bleibt die öffentliche Registrierung gesperrt. Ersetze die E-Mail-Adresse und öffne den ausgegebenen Einmallink innerhalb einer Stunde. Halte den Link geheim.
+
+```bash
+docker compose --profile app exec app bun /app/login-link.js admin@example.com
+```
 
 ## Aktualisieren
 

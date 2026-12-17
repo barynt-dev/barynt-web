@@ -1357,6 +1357,8 @@
     "workspaceViews": "Workspace"
   },
   "login": {
+    "setupTitle": "Initial setup required",
+    "setupPending": "Open the one-time link from the installer or server CLI. If someone else runs this server, contact them to finish setup.",
     "subtitle": "Continue to Barynt Issue Tracker",
     "or": "or use single sign-on",
     "continueWith": "Continue with {provider}",

@@ -7,11 +7,11 @@ import {
   passkeyRegistrationEnabled,
   registrationEnabled,
 } from "@/auth.config";
+import { AuthCard } from "@/features/auth/components/AuthCard/AuthCard";
 import { LoginForm } from "@/features/auth/components/LoginForm/LoginForm";
 import { db } from "@/lib/db";
 import { isMailConfigured } from "@/lib/mail/send";
 import { getSession } from "@/lib/session";
-import { isFirstAccount } from "@/lib/user-provisioning";
 
 export default async function LoginPage({
   searchParams,
@@ -24,6 +24,15 @@ export default async function LoginPage({
   // Without the session check, a redirect loop with the proxy would result.
   const session = await getSession();
   if (session) redirect(callbackUrl ?? "/");
+
+  if (!(await db.user.findFirst({ select: { id: true } }))) {
+    const t = await getTranslations("login");
+    return (
+      <AuthCard title={t("setupTitle")}>
+        <p>{t("setupPending")}</p>
+      </AuthCard>
+    );
+  }
 
   // `error` comes from next-auth's own error redirect (`auth.config.ts`'s
   // `pages.error`) — e.g. an expired or already-used magic-link code,
@@ -41,14 +50,6 @@ export default async function LoginPage({
           : t("signInError");
   }
 
-  // "Register with passkey" only makes sense while new accounts are allowed:
-  // with `AUTH_REGISTRATION_ENABLED=false` it could only end in AccessDenied.
-  // Same exception as the `signIn` callback in `auth.ts`: an instance without
-  // any account yet still has to be able to create its first one.
-  const canRegisterWithPasskey =
-    passkeyRegistrationEnabled &&
-    (registrationEnabled || (await isFirstAccount(db)));
-
   return (
     <LoginForm
       callbackUrl={callbackUrl}
@@ -56,7 +57,9 @@ export default async function LoginPage({
       oidcLabel={oidcProviderName}
       mailConfigured={isMailConfigured()}
       passkeyLoginEnabled={passkeyLoginEnabled}
-      passkeyRegistrationEnabled={canRegisterWithPasskey}
+      passkeyRegistrationEnabled={
+        passkeyRegistrationEnabled && registrationEnabled
+      }
       initialError={initialError}
     />
   );

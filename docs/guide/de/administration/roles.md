@@ -147,7 +147,7 @@ Einem [Team](teams.md) lässt sich eine Rolle in einem Projekt geben. Alle seine
 | **Platform Support** | Darf in jeden Workspace schauen, um bei einem Problem zu helfen. Kann keine Konten verwalten. |
 | **Platform Member** | Eine normale Nutzerin. Alle beginnen hier. |
 
-Die erste Person, die sich auf einem frischen Server registriert, wird Platform Admin. Siehe [Plattform-Verwaltung](platform.md).
+Der Installer oder die Server-CLI legt auf einer leeren Instanz das erste Konto als **Platform Admin** an. Bis dahin bleibt die öffentliche Registrierung gesperrt. Siehe [Plattform-Verwaltung](platform.md).
 
 ## Typische Einrichtungen
 

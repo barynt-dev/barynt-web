@@ -45,6 +45,12 @@ This starts the app, bundled RustFS object storage and Caddy as a reverse proxy.
 
 <!-- TODO Screenshot: first sign-in with a passkey (login screen · 1280 × 800) -->
 
+The installer or server CLI creates the first account as **Platform Admin** on an empty instance. Public registration stays closed until then. Replace the email address and open the printed one-time link within an hour. Keep the link private.
+
+```bash
+docker compose --profile app exec app bun /app/login-link.js admin@example.com
+```
+
 ## Updating
 
 Change the image tag, or run `docker compose pull`, and restart. Migrations run on their own. Set `MIGRATE_ON_START=false` if your database is migrated elsewhere.

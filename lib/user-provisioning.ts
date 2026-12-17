@@ -9,7 +9,11 @@
 
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { enrollInWorkspaceProjects } from "@/lib/project-membership";
-import { DEFAULT_WORKSPACE_ROLE_KEY, systemRoleId } from "@/lib/rbac";
+import {
+  DEFAULT_PLATFORM_ROLE_KEY,
+  DEFAULT_WORKSPACE_ROLE_KEY,
+  systemRoleId,
+} from "@/lib/rbac";
 
 /** Fits the Prisma client just as well as a transaction client. */
 type Db = Prisma.TransactionClient;
@@ -35,21 +39,21 @@ export async function joinWorkspaceAsMember(
   await enrollInWorkspaceProjects(db, data);
 }
 
-/**
- * True only for the very first account ever created on this instance —
- * checked right before `db.user.create()` in `auth.ts`'s `createUser()`, the
- * one hook every sign-in method (passkey, OAuth/OIDC, magic link) goes
- * through. A fresh self-hosted deployment otherwise has no way to ever reach
- * `platform_admin`: every account starts as `platform_member`, and nothing
- * short of a manual database edit could promote one — `prisma/bootstrap.ts`
- * seeds the *system* data (statuses, RBAC roles), never a person.
- *
- * `createUser()` counts and creates under one advisory lock (BARY-275), so two
- * sign-ups in the instant a fresh instance goes live can't both become
- * administrator. Pass the transaction client.
- */
-export async function isFirstAccount(db: Db): Promise<boolean> {
-  return (await db.user.count()) === 0;
+/** Only the internal login-link route may select "cli", after consuming
+ * its single-use container proof. Keep this lock through the insert and
+ * handle allocation in the same transaction (BARY-251, BARY-275). */
+export async function newAccountRole(
+  tx: Db,
+  source: "public" | "cli",
+  registrationEnabled: boolean,
+) {
+  if (source === "public" && !registrationEnabled)
+    throw new Error("Registration disabled");
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('barynt:create-user'))`;
+  if (await tx.user.findFirst({ select: { id: true } }))
+    return DEFAULT_PLATFORM_ROLE_KEY;
+  if (source !== "cli") throw new Error("Administrator setup required");
+  return "platform_admin";
 }
 
 /**
