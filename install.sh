@@ -251,6 +251,7 @@ require_installation() {
 # a COMPOSE_PROJECT_NAME exported in the shell would beat the .env and
 # point this at another installation's containers.
 compose() {
+  if [ "${1-}" = up ] && [ -f "$DIR/.admin-pending" ] && [ -z "${FIRST_START_BIND-}" ]; then die "Admin setup pending. Retry: $DIR/barynt start" 17; fi
   cp_project=''
   [ ! -f "$DIR/.env" ] || cp_project=$(env_get COMPOSE_PROJECT_NAME)
   (
@@ -1398,6 +1399,9 @@ cmd_install() {
 # images, start, health — the part that changes the system.
 install_files() {
   fetch_release "$VERSION" "$DIR"
+  if [ "${1-}" = write_env ] && [ -n "$ADMIN_EMAIL" ] && [ "$DRY_RUN" = 0 ]; then
+    (umask 077; echo "$ADMIN_EMAIL" >"$DIR/.admin-pending")
+  fi
   [ "${1-}" != write_env ] || write_env
   install_cli
 
@@ -1408,7 +1412,8 @@ install_files() {
   fi
   info "Pulling images …"
   run compose pull --quiet --ignore-pull-failures
-  if [ "${1-}" = write_env ] && [ -n "$ADMIN_EMAIL" ]; then
+  if [ -f "$DIR/.admin-pending" ] || { [ "${1-}" = write_env ] && [ -n "$ADMIN_EMAIL" ]; }; then
+    if [ -f "$DIR/.admin-pending" ]; then ADMIN_EMAIL=$(cat "$DIR/.admin-pending"); fi
     claim_admin
   else
     run compose up -d --remove-orphans
@@ -1440,6 +1445,10 @@ claim_admin() {
     else
       ADMIN_LINK_STATUS=$?
     fi
+  fi
+  if [ "$DRY_RUN" = 0 ]; then
+    [ "$ADMIN_LINK_STATUS" = 0 ] && [ -n "$ADMIN_LINK" ] || die "Admin setup failed ($ADMIN_LINK_STATUS). App remains private. Check image and account, then retry: $DIR/barynt start" 17
+    rm -f "$DIR/.admin-pending"
   fi
   FIRST_START_BIND=''
   run compose up -d --remove-orphans
@@ -1562,6 +1571,8 @@ print_done() {
   url=$(public_url)
   access=$(install_access)
   pd_link=${ADMIN_LINK-} pd_link_status=${ADMIN_LINK_STATUS:-0}
+  # A resumed first start also issued a new administrator link.
+  if [ -n "$pd_link" ]; then pd_fresh=write_env; fi
 
   say ""
   say "${C_GREEN}${C_BOLD}Barynt is running.${C_RESET}"
@@ -1615,6 +1626,12 @@ print_done() {
 
 cmd_start() {
   resolve_dir && require_installation && detect_docker_or_die
+  if [ -f "$DIR/.admin-pending" ]; then
+    ADMIN_EMAIL=$(cat "$DIR/.admin-pending")
+    claim_admin
+    [ "$DRY_RUN" = 1 ] || print_done
+    return 0
+  fi
   run compose up -d --remove-orphans
   wait_healthy
 }
@@ -1954,17 +1971,40 @@ $1"
 # proxy. Reads the address and lifetime from the environment, not the
 # command line, so nothing typed ends up quoted into the script.
 LOGIN_LINK_JS='
-const { createHmac } = require("node:crypto");
+const { createHmac, randomBytes } = require("node:crypto");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const key = createHmac("sha256", process.env.AUTH_SECRET || "")
   .update("barynt-cli:login-link").digest("hex");
-const res = await fetch("http://127.0.0.1:3000/api/internal/login-link", {
-  method: "POST",
-  headers: { "content-type": "application/json", "x-barynt-cli-key": key },
-  body: JSON.stringify({
-    email: process.env.BARYNT_LINK_EMAIL,
-    minutes: Number(process.env.BARYNT_LINK_MINUTES) || undefined,
-  }),
-});
+// The proof that this runs inside the container (lib/login-link.ts,
+// consumeCliProof): a file only we can write, read and deleted by the app.
+const dir = process.env.BARYNT_CLI_PROOF_DIR || path.join(os.tmpdir(), "barynt-cli");
+fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+const stat = fs.lstatSync(dir);
+if (!stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o777) !== 0o700)
+  throw new Error("Check CLI proof directory ownership and mode (0700): " + dir);
+const name = randomBytes(16).toString("hex");
+const secret = randomBytes(32).toString("hex");
+const file = path.join(dir, name);
+fs.writeFileSync(file, secret, { mode: 0o600, flag: "wx" });
+let res;
+try {
+  res = await fetch("http://127.0.0.1:3000/api/internal/login-link", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-barynt-cli-key": key,
+      "x-barynt-cli-proof": name + "." + secret,
+    },
+    body: JSON.stringify({
+      email: process.env.BARYNT_LINK_EMAIL,
+      minutes: Number(process.env.BARYNT_LINK_MINUTES) || undefined,
+    }),
+  });
+} finally {
+  fs.rmSync(file, { force: true });
+}
 const text = await res.text();
 if (res.status === 404) { console.log("UNSUPPORTED"); process.exit(3); }
 console.log(text);

@@ -4,6 +4,8 @@ import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import {
+  CLI_PROOF_HEADER,
+  consumeCliProof,
   fromLoopback,
   issueLoginLink,
   isValidCliKey,
@@ -18,7 +20,10 @@ import { systemRoleId } from "@/lib/rbac";
 //   (`cliKey()`), which only the server's `.env` and the container hold. A
 //   short `AUTH_SECRET` or the public one from `example.env` turns the
 //   endpoint off (`isUsableCliSecret`).
-// - A second fence: every address in `x-forwarded-for` has to be loopback.
+// - The second lock: `x-barynt-cli-proof` names a file the CLI wrote into
+//   the container just before (`consumeCliProof`). Nobody outside the
+//   container can create one, header or secret or not.
+// - A fence: every address in `x-forwarded-for` has to be loopback.
 //   Next fills it with the peer address only when the request has none, so
 //   a client talking to a published app port can fake it; through Caddy,
 //   which replaces the header, nothing gets in.
@@ -43,6 +48,9 @@ export async function POST(request: Request) {
       process.env.AUTH_SECRET,
     )
   ) {
+    return notFound();
+  }
+  if (!(await consumeCliProof(request.headers.get(CLI_PROOF_HEADER)))) {
     return notFound();
   }
 

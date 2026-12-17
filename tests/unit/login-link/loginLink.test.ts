@@ -1,4 +1,15 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { randomBytes } from "node:crypto";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // One in-memory store for `VerificationToken` and `User`, shared by the
 // library and the route — both run against it in this file (and only here:
@@ -29,7 +40,12 @@ function matches(row: Row, where: Record<string, unknown>): boolean {
   return true;
 }
 
+const executeRaw = mock(async (..._args: unknown[]) => 0);
 const db = {
+  // One process, no real database: the transaction just runs on the same
+  // store; the lock it takes is checked as a call.
+  $transaction: mock(async (fn: (tx: unknown) => Promise<unknown>) => fn(db)),
+  $executeRaw: executeRaw,
   verificationToken: {
     deleteMany: mock(async ({ where }: { where: Record<string, unknown> }) => {
       const before = tokens.length;
@@ -96,13 +112,36 @@ import {
 
 const SECRET = "test-secret-at-least-32-characters-long";
 
+let proofDir = "";
+afterEach(() => {
+  if (proofDir) rmSync(proofDir, { recursive: true, force: true });
+  delete process.env.BARYNT_CLI_PROOF_DIR;
+});
+
+/** What the CLI does before its request: a proof file, and its header. */
+function writeProof(): string {
+  const name = randomBytes(16).toString("hex");
+  const secret = randomBytes(32).toString("hex");
+  writeFileSync(join(proofDir, name), secret, { mode: 0o600 });
+  return `${name}.${secret}`;
+}
+
+/** A request as the CLI sends it; `proof: false` leaves the proof out. */
 function request(
   body: unknown,
   headers: Record<string, string> = { "x-barynt-cli-key": cliKey(SECRET) },
+  { proof = true }: { proof?: boolean } = {},
 ) {
+  const all: Record<string, string> = {
+    "content-type": "application/json",
+    ...headers,
+  };
+  if (proof && !all["x-barynt-cli-proof"]) {
+    all["x-barynt-cli-proof"] = writeProof();
+  }
   return new Request("http://127.0.0.1:3000/api/internal/login-link", {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
+    headers: all,
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -114,6 +153,9 @@ beforeEach(() => {
   recordAudit.mockClear();
   process.env.AUTH_SECRET = SECRET;
   process.env.AUTH_URL = "http://nas.local:3000";
+  proofDir = mkdtempSync(join(tmpdir(), "barynt-cli-test-"));
+  process.env.BARYNT_CLI_PROOF_DIR = proofDir;
+  executeRaw.mockClear();
 });
 
 describe("lib/login-link", () => {
@@ -164,6 +206,17 @@ describe("lib/login-link", () => {
       expires: new Date(Date.now() + 60_000),
     });
     expect(await redeemLoginLink("ABCDEFGH")).toBeNull();
+  });
+
+  it("issues a link under a lock per account", async () => {
+    await issueLoginLink("u1");
+    expect(db.$transaction).toHaveBeenCalled();
+    const [strings, identifier] = executeRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      string,
+    ];
+    expect(strings.join("?")).toContain("pg_advisory_xact_lock");
+    expect(identifier).toBe(`${LOGIN_LINK_PREFIX}u1`);
   });
 
   it("keeps only the newest link of an account", async () => {
@@ -226,6 +279,79 @@ describe("POST /api/internal/login-link", () => {
     expect(body.created).toBe(false);
     expect(body.admin).toBe(false);
     expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 without a proof file, key or not", async () => {
+    const res = await POST(
+      request({ email: "a@example.com" }, undefined, { proof: false }),
+    );
+    expect(res.status).toBe(404);
+    expect(users).toHaveLength(0);
+  });
+
+  it("uses a proof up: the same header twice works once", async () => {
+    const proof = writeProof();
+    const headers = {
+      "x-barynt-cli-key": cliKey(SECRET),
+      "x-barynt-cli-proof": proof,
+    };
+    expect(
+      (await POST(request({ email: "a@example.com" }, headers))).status,
+    ).toBe(200);
+    expect(
+      (await POST(request({ email: "a@example.com" }, headers))).status,
+    ).toBe(404);
+    expect(existsSync(join(proofDir, proof.split(".")[0]))).toBe(false);
+  });
+
+  it("refuses a made-up proof, a wrong secret and a stale file", async () => {
+    const key = { "x-barynt-cli-key": cliKey(SECRET) };
+    const madeUp = `${"a".repeat(32)}.${"b".repeat(64)}`;
+    expect(
+      (
+        await POST(
+          request(
+            { email: "a@example.com" },
+            { ...key, "x-barynt-cli-proof": madeUp },
+          ),
+        )
+      ).status,
+    ).toBe(404);
+
+    const [name] = writeProof().split(".");
+    const wrong = `${name}.${"c".repeat(64)}`;
+    expect(
+      (
+        await POST(
+          request(
+            { email: "a@example.com" },
+            { ...key, "x-barynt-cli-proof": wrong },
+          ),
+        )
+      ).status,
+    ).toBe(404);
+    expect(existsSync(join(proofDir, name))).toBe(false);
+
+    const stale = writeProof();
+    const old = new Date(Date.now() - 5 * 60_000);
+    utimesSync(join(proofDir, stale.split(".")[0]), old, old);
+    expect(
+      (
+        await POST(
+          request(
+            { email: "a@example.com" },
+            { ...key, "x-barynt-cli-proof": stale },
+          ),
+        )
+      ).status,
+    ).toBe(404);
+    expect(users).toHaveLength(0);
+  });
+
+  it("refuses a proof from a directory others can write to", async () => {
+    chmodSync(proofDir, 0o777);
+    expect((await POST(request({ email: "a@example.com" }))).status).toBe(404);
+    expect(users).toHaveLength(0);
   });
 
   it("answers 404 without the right key", async () => {

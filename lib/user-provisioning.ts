@@ -44,10 +44,9 @@ export async function joinWorkspaceAsMember(
  * short of a manual database edit could promote one — `prisma/bootstrap.ts`
  * seeds the *system* data (statuses, RBAC roles), never a person.
  *
- * A `count()` right before `create()` isn't transactionally atomic, but two
- * people registering in the exact instant a brand-new instance goes live is
- * not a real-world race worth guarding against here — the failure mode
- * (both become admin) isn't a security hole, just a shared first login.
+ * `createUser()` counts and creates under one advisory lock (BARY-275), so two
+ * sign-ups in the instant a fresh instance goes live can't both become
+ * administrator. Pass the transaction client.
  */
 export async function isFirstAccount(db: Db): Promise<boolean> {
   return (await db.user.count()) === 0;

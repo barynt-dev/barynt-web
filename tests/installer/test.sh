@@ -503,6 +503,8 @@ claim_stubs() {
   }
 }
 reset claim
+out=$(public_url() { echo http://localhost; }; install_access() { echo local; }; ADMIN_EMAIL=a@example.com ADMIN_LINK="http://localhost/login/link?token=retry" print_done)
+matches "resumed setup prints the issued admin link" "token=retry" "$out"
 : >"$WORK/calls.log"
 (claim_stubs; ADMIN_EMAIL=a@example.com CLAIM_ADMIN=true claim_admin; printf 'status=%s link=%s\n' "$ADMIN_LINK_STATUS" "$ADMIN_LINK" >>"$WORK/calls.log")
 eq "claim_admin: app alone on 127.0.0.1, then the link, then everything" "compose[127.0.0.1] up -d --remove-orphans app
@@ -510,8 +512,10 @@ link a@example.com 1440
 compose[] up -d --remove-orphans
 status=0 link=http://nas:3000/login/link?token=t" "$(cat "$WORK/calls.log")"
 : >"$WORK/calls.log"
-(claim_stubs; ADMIN_EMAIL=a@example.com CLAIM_ADMIN=false claim_admin; printf 'status=%s\n' "$ADMIN_LINK_STATUS" >>"$WORK/calls.log")
-matches "claim_admin: an account that isn't the administrator is status 4" 'status=4' "$(cat "$WORK/calls.log")"
+status=0
+(claim_stubs; ADMIN_EMAIL=a@example.com CLAIM_ADMIN=false claim_admin) 2>/dev/null || status=$?
+eq "non-admin stops setup" 17 "$status"
+eq "no public restart" 2 "$(wc -l <"$WORK/calls.log" | tr -d " ")"
 
 # ─── SMTP test address ───────────────────────────────────────────────────────
 
