@@ -146,7 +146,6 @@ export function OptionVisualPicker({
               settings that offer more than one way. */}
           {kinds.length > 1 && (
             <SegmentedControl
-              variant="surface"
               value={kind}
               onChange={(v) => setKind(v as OptionVisualKind)}
               items={kinds.map((k) => ({ value: k, label: kindLabel(k) }))}

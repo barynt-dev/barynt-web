@@ -512,13 +512,4 @@
   @include bp.phone {
     display: none;
   }
-
-  & > * {
-    display: flex;
-    width: 100%;
-
-    & > * {
-      flex: 1 1 0;
-    }
-  }
 }

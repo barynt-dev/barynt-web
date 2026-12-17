@@ -34,7 +34,7 @@
       display: flex;
       width: 100%;
 
-      & > * {
+      [role="radio"] {
         flex: 1 1 0;
       }
     }
@@ -110,17 +110,6 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--on-surface-variant);
-}
-
-.fullSwitch {
-  & > * {
-    display: flex;
-    width: 100%;
-
-    & > * {
-      flex: 1 1 0;
-    }
-  }
 }
 
 .body {

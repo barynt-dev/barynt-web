@@ -93,7 +93,7 @@ export function ColorParts<Part extends string>({
     <fieldset className={styles.field}>
       <legend className={styles.label}>{t("colors")}</legend>
       <SegmentedControl
-        variant="surface"
+        fill
         value={part}
         onChange={(next) => {
           const selectedPart = parts.find((part) => part === next);

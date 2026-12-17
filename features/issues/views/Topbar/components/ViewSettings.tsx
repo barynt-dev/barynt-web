@@ -868,7 +868,7 @@ export function DisplayPanel({
       {onLayout && (
         <div className={styles.layoutSwitch}>
           <SegmentedControl
-            variant="surface"
+            fill
             value={state.view}
             onChange={(v) => onLayout(v as GroupView)}
             items={[

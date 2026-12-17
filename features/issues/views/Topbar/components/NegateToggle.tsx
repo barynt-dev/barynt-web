@@ -16,7 +16,7 @@ export function NegateToggle({
   return (
     <div className={styles.negate}>
       <SegmentedControl
-        variant="surface"
+        fill
         value={negated ? "not" : "is"}
         onChange={(v) => onChange(v === "not")}
         items={[

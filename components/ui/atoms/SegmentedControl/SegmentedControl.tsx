@@ -1,10 +1,17 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import {
   scrollFade,
   scrollFadeClass,
 } from "@/components/ui/atoms/ScrollFade/ScrollFade";
+import type { SwitchColor } from "@/components/ui/atoms/Switch/Switch";
 import styles from "./segmentedControl.module.scss";
 
 interface SegmentedItem {
@@ -27,7 +34,8 @@ interface SegmentedControlProps {
   items: SegmentedItem[];
   value: string;
   onChange: (value: string) => void;
-  variant?: "primary" | "surface";
+  color?: SwitchColor;
+  label?: string;
   /**
    * Marks the active segment `data-field-nav`, for a caller with its own
    * Up/Down field-roving (e.g. the create-project window). Opt-in and off
@@ -59,7 +67,8 @@ export function SegmentedControl({
   items,
   value,
   onChange,
-  variant = "primary",
+  color = "primary",
+  label,
   fieldNav,
   onConfirm,
   after,
@@ -73,6 +82,69 @@ export function SegmentedControl({
     rootRef.current = element;
     return scrollFade(element);
   }, []);
+
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  const previous = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const track = rootRef.current;
+    const thumb = thumbRef.current;
+    if (!track || !thumb) return;
+    const active =
+      buttonRefs.current[items.findIndex((item) => item.value === value)];
+    if (!active) {
+      previous.current = null;
+      delete track.dataset.measured;
+      return;
+    }
+
+    // Offset coordinates stay relative to the scrolling track, even in a
+    // scaled dialog. Resize and font changes should snap into place.
+    function place(button: HTMLButtonElement, indicator: HTMLSpanElement) {
+      indicator.style.left = `${button.offsetLeft}px`;
+      indicator.style.width = `${button.offsetWidth}px`;
+    }
+    let from = thumb.offsetLeft;
+    let width = thumb.offsetWidth;
+    // A second selection can interrupt the spring mid-flight.
+    if (previous.current !== value && thumb.getAnimations().length) {
+      const transform = getComputedStyle(thumb).transform;
+      if (transform !== "none") {
+        const matrix = new DOMMatrixReadOnly(transform);
+        from += matrix.e;
+        width *= matrix.a;
+      }
+      for (const animation of thumb.getAnimations()) animation.cancel();
+    }
+    place(active, thumb);
+    track.dataset.measured = "";
+    if (
+      previous.current !== null &&
+      previous.current !== value &&
+      width &&
+      active.offsetWidth &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const dx = from - active.offsetLeft;
+      const scale = width / active.offsetWidth;
+      thumb.animate(
+        [
+          { transform: `translateX(${dx}px) scaleX(${scale})` },
+          {
+            transform: `translateX(${dx * 0.4}px) scaleX(${scale * 0.4 + 0.68})`,
+            offset: 0.32,
+          },
+          { transform: "translateX(0px) scaleX(1)" },
+        ],
+        { duration: 340, easing: "cubic-bezier(0.34, 1.45, 0.64, 1)" },
+      );
+    }
+    previous.current = value;
+    const observer = new ResizeObserver(() => place(active, thumb));
+    for (const child of track.children) {
+      if (child !== thumb) observer.observe(child);
+    }
+    return () => observer.disconnect();
+  }, [items, value]);
 
   // Too many segments for the width: the row scrolls sideways. The active one
   // is brought into view — without touching the page's own scroll position.
@@ -92,8 +164,11 @@ export function SegmentedControl({
     <div
       className={`${styles.root} ${fill ? styles.fill : ""}`}
       role="radiogroup"
+      aria-label={label}
+      data-color={color}
     >
       <div ref={setRoot} className={`${styles.track} ${scrollFadeClass}`}>
+        <span aria-hidden="true" ref={thumbRef} className={styles.thumb} />
         {items.map((item, index) => {
           const isActive = value === item.value;
           const iconOnly = !!item.icon && !item.label;
@@ -116,7 +191,6 @@ export function SegmentedControl({
                 styles.item,
                 iconOnly && styles.iconOnly,
                 isActive && styles.active,
-                isActive && variant === "surface" && styles.activeSurface,
                 extra?.className,
               ]
                 .filter(Boolean)

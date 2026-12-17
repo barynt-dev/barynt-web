@@ -12,7 +12,6 @@ interface ViewSwitchProps {
 export function ViewSwitch({ value, onChange }: ViewSwitchProps) {
   return (
     <SegmentedControl
-      variant="surface"
       value={value}
       onChange={(v) => onChange(v as View)}
       items={[

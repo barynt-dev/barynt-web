@@ -31,7 +31,7 @@ function Choice({
     <fieldset className={styles.group}>
       <legend className={styles.label}>{label}</legend>
       <SegmentedControl
-        variant="surface"
+        fill
         value={value}
         onChange={onPick}
         items={options.map(([value, label]) => ({ value, label }))}

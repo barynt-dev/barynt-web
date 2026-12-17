@@ -226,19 +226,15 @@ export function WidgetForm({
   const sizeField = !hideSize && def.sizes.length > 1 && (
     <div className={appearanceStyles.field}>
       <span className={appearanceStyles.label}>{t("size")}</span>
-      <span className={styles.full}>
-        <SegmentedControl
-          variant="surface"
-          value={widget.size}
-          onChange={(size) =>
-            apply({ ...widget, size: size as Widget["size"] })
-          }
-          items={def.sizes.map((s) => ({
-            value: s,
-            label: t(`size_${s}`),
-          }))}
-        />
-      </span>
+      <SegmentedControl
+        fill
+        value={widget.size}
+        onChange={(size) => apply({ ...widget, size: size as Widget["size"] })}
+        items={def.sizes.map((s) => ({
+          value: s,
+          label: t(`size_${s}`),
+        }))}
+      />
     </div>
   );
 
