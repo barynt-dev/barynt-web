@@ -20,7 +20,7 @@ sidebar:
 | `barynt login-link EMAIL` | Einmaliger Anmeldelink für dieses Konto; legt es an, wenn es neu ist (siehe [Anmeldelinks](../administration/sso.md#anmeldelinks-vom-server)) |
 | `barynt doctor` | Prüft Docker, Speicher, Platte, DNS und Zustand |
 | `barynt start \| stop \| restart` | Was draufsteht |
-| `barynt uninstall` | Entfernt die Container; `--purge` löscht zusätzlich alle Daten |
+| `barynt uninstall` | Entfernt die Container; `--purge` löscht zusätzlich alle Daten. Der `barynt`-Link geht nur, wenn er zu dieser Installation gehört |
 
 ## Upgrades
 

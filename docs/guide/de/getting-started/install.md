@@ -63,7 +63,7 @@ Auf einem Server, den andere erreichen, immer `--admin-email` mitgeben: Ohne wir
 | `--access MODE` | `public`, `lan` oder `local`. Meist unnötig: `--domain` heißt public, `--host` heißt lan, keins von beiden local |
 | `--port N` | Port für Barynt, 3000 als Standard. Ein hier angegebener Port wird nie verlegt: Ist er belegt, hält die Installation an |
 | `--s3-port N` | Port für den Dateispeicher, 9000 als Standard |
-| `--env KEY=VALUE` | Jede andere Einstellung für die `.env`, z. B. `--env DB_PORT=5433`, oder `--env COMPOSE_PROJECT_NAME=barynt2` für eine zweite Installation auf demselben Rechner. Mehrfach möglich |
+| `--env KEY=VALUE` | Jede andere Einstellung für die `.env`, z. B. `--env DB_PORT=5433`, oder `--env COMPOSE_PROJECT_NAME=barynt2` für eine zweite Installation auf demselben Rechner (ihr Befehl ist dann `<dir>/barynt`: `barynt` bleibt bei der ersten). Mehrfach möglich |
 | `--smtp-host NAME` | E-Mail-Server; dazu `--smtp-port`, `--smtp-user`, `--smtp-from` und das Passwort in `BARYNT_SMTP_PASS` |
 | `--smtp-test ADRESSE` | Während der Installation eine Testmail dorthin schicken; schlägt sie fehl, hält die Installation an, bevor sich etwas ändert |
 | `--channel NAME` | `stable` (Standard) oder `beta` |
@@ -80,7 +80,7 @@ curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/ins
   | sh -s -- --host nas.local --port 8080 --admin-email du@example.com --yes
 ```
 
-Auch ohne Rückfragen wird ein belegter Standardport wie im Assistenten auf den nächsten freien verlegt. Ein Port, den du per Option angegeben hast, hält den Lauf an, bevor sich etwas ändert, und die Meldung nennt die Option für einen anderen. Ohne Terminal brauchen Schritte mit sudo ein `sudo` ohne Passwort (oder root).
+Auch ohne Rückfragen wird ein belegter Standardport wie im Assistenten auf den nächsten freien verlegt. Ein Port, den du per Option angegeben hast, hält den Lauf an, bevor sich etwas ändert, und die Meldung nennt die Option für einen anderen. Ohne Terminal brauchen Schritte mit sudo ein `sudo` ohne Passwort (oder root). Nur `barynt` in den Pfad zu legen ist optional: Ohne Weg zu root lässt der Installer das aus und nennt stattdessen `<dir>/barynt`.
 
 ## Was er einrichtet
 

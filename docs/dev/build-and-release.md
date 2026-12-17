@@ -173,6 +173,13 @@ one-time sign-in link (`request_login_link`, 24 hours), checks the account reall
 (`LINK_ADMIN`), and only then starts everything as `.env` says. `print_done` shows the link. The terminal tests drive the wizard
 through `script` on a pseudo-terminal.
 
+**The `barynt` link.** `install_cli` links `$BIN_DIR/barynt` (`/usr/local/bin`) to `<dir>/barynt` only when
+`cli_link` says it's free (missing, or pointing at something that's gone) or already ours; a link to another
+installation, or a file, is left alone and `CLI` becomes `<dir>/barynt`. `uninstall` removes the link only when it
+points at its own directory. The link is optional: `sudo_steps` lists it only when root is reachable without hanging
+(`can_link`: writable, root, a terminal, or passwordless sudo), so a run without any of them uses `<dir>/barynt`
+instead of stopping (BARY-274).
+
 **Compose project.** A new installation's `.env` sets `COMPOSE_PROJECT_NAME=barynt`, so it never shares
 containers or volumes with a checkout's dev stack (`name: orbit`). Installations from before keep `orbit`:
 `install` and `upgrade` write it down when the `.env` has no project name (`ensure_project_name`).
