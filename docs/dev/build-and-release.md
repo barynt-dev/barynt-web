@@ -173,6 +173,13 @@ one-time sign-in link (`request_login_link`, 24 hours), checks the account reall
 (`LINK_ADMIN`), and only then starts everything as `.env` says. `print_done` shows the link. The terminal tests drive the wizard
 through `script` on a pseudo-terminal.
 
+**Changing the access mode.** `barynt config` asks *Where will you open Barynt?* again (or takes `--domain`,
+`--host`, `--access`); a different answer goes through `change_access`: `load_ports` reads the running ports,
+`OWN_PORTS` (what this project's containers publish) counts as free for `check_ports`, a domain resets Caddy to
+80/443, and `configure_access` asks and checks exactly as on install. Then every setting from `access_settings`
+(addresses, `*_BIND`, `BARYNT_ACCESS`) and the ports are written together; a failed check changes nothing. A new
+address prints the passkey note (BARY-272).
+
 **Compose project.** A new installation's `.env` sets `COMPOSE_PROJECT_NAME=barynt`, so it never shares
 containers or volumes with a checkout's dev stack (`name: orbit`). Installations from before keep `orbit`:
 `install` and `upgrade` write it down when the `.env` has no project name (`ensure_project_name`).

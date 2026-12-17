@@ -16,11 +16,26 @@ sidebar:
 | `barynt backup` | Datenbank, hochgeladene Dateien und `.env` in einem Archiv |
 | `barynt restore <archive>` | Die Daten durch ein Backup ersetzen |
 | `barynt logs [service]` | Den Logs von app, postgres, caddy … folgen |
-| `barynt config [K=V …]` | Domain oder SMTP ändern (mit Testmail); ohne Argumente interaktiv |
+| `barynt config [K=V …]` | Ändern, wo Barynt geöffnet wird (dieser Rechner, dein Netzwerk, eine Domain), oder SMTP (mit Testmail); ohne Argumente interaktiv |
 | `barynt login-link EMAIL` | Einmaliger Anmeldelink für dieses Konto; legt es an, wenn es neu ist (siehe [Anmeldelinks](../administration/sso.md#anmeldelinks-vom-server)) |
 | `barynt doctor` | Prüft Docker, Speicher, Platte, DNS und Zustand |
 | `barynt start \| stop \| restart` | Was draufsteht |
 | `barynt uninstall` | Entfernt die Container; `--purge` löscht zusätzlich alle Daten |
+
+## Die Adresse ändern
+
+Auf einem Rechner angefangen, und jetzt sollen die anderen drankommen, oder inzwischen gibt es eine Domain? `barynt config` stellt die erste Frage des Installers noch einmal — *Wo öffnest du Barynt?* — und stellt alles, was davon abhängt, gemeinsam um: die Adresse, die Uploads, auf welchen Netzwerkschnittstellen Barynt lauscht und Caddys Ports 80/443 für eine Domain. Ohne Rückfragen:
+
+```bash
+barynt config --host nas.local              # dein Netzwerk
+barynt config --domain issues.example.com   # das Internet, mit HTTPS
+barynt config --access local                # zurück auf diesen Rechner
+```
+
+Für eine Domain müssen beide Namen (`issues.example.com` und `files.issues.example.com`) auf den Server zeigen und die Ports 80 und 443 frei sein; sonst wird nichts geändert. Die Ports, die Barynt schon nutzt, bleiben, wie sie sind.
+
+> [!WARNING]
+> Ein Passkey gehört zu der Adresse, auf der er angelegt wurde. Nach einem Adresswechsel meldest du dich mit `barynt login-link du@example.com` an und legst einen neuen Passkey an.
 
 ## Upgrades
 

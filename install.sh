@@ -765,6 +765,20 @@ busy_ports() {
   } | grep -E '^[0-9]+$' | sort -un
 }
 
+# The ports this installation's own containers publish right now: for
+# `barynt config` changing the access mode they aren't "taken", they're ours
+# to keep or move (OWN_PORTS, set by change_access).
+OWN_PORTS=''
+own_ports() {
+  op_project=$(env_get COMPOSE_PROJECT_NAME)
+  dk ps --filter "label=com.docker.compose.project=${op_project:-orbit}" --format '{{.Ports}}' 2>/dev/null |
+    tr ',' '\n' | sed -n 's/.*:\([0-9][0-9]*\)->.*/\1/p' | sort -un
+}
+
+without_own_ports() {
+  if [ -n "$OWN_PORTS" ]; then grep -vxF "$OWN_PORTS" || true; else cat; fi
+}
+
 port_busy() {
   printf '%s\n' "$BUSY_PORTS" | grep -qx "$1"
 }
@@ -811,7 +825,7 @@ port_owner_hint() {
 # stops a run without a terminal. 80/443 for a public domain can't move at
 # all: Let's Encrypt and browsers expect them.
 check_ports() {
-  BUSY_PORTS=$(busy_ports)
+  BUSY_PORTS=$(busy_ports | without_own_ports)
   PORTS_MOVED='' cp_problems='' cp_first='' cp_rest=''
   # The ports asked for by flag first: one the installer picked by itself
   # moves out of their way, not the other way round.
@@ -839,7 +853,7 @@ check_ports() {
         warn "Port $cp_port is in use. A domain with HTTPS needs ports 80 and 443."
         say "  See what uses it: ${C_BOLD}$(port_owner_hint "$cp_port")${C_RESET} — stop it, then check again."
         confirm_yes "Check again?" || die "Cancelled — nothing was changed." 1
-        BUSY_PORTS=$(busy_ports)
+        BUSY_PORTS=$(busy_ports | without_own_ports)
       done
       continue
     fi
@@ -1803,9 +1817,83 @@ cmd_restore() {
   ok "Restored from $archive"
 }
 
+# load_ports — PORT_* from the installation's .env, as the stack runs now.
+load_ports() {
+  for lp_key in $PORT_KEYS; do
+    lp_value=$(env_get "$lp_key")
+    [ -z "$lp_value" ] || port_set "$lp_key" "$lp_value"
+  done
+}
+
+# access_settings — every .env setting that follows from the access mode,
+# one KEY=VALUE per line (ACCESS, DOMAIN, FILES_DOMAIN, OPT_HOST and the
+# ports as resolved). An empty *_BIND means the default from
+# docker-compose.yml: 127.0.0.1, and for PROXY_BIND every address.
+access_settings() {
+  printf 'BARYNT_ACCESS=%s\n' "$ACCESS"
+  printf 'DOMAIN=%s\n' "$DOMAIN"
+  printf 'FILES_DOMAIN=%s\n' "$FILES_DOMAIN"
+  printf 'AUTH_URL=%s\n' "$(planned_url)"
+  printf 'COMPOSE_S3_PUBLIC_ENDPOINT=%s\n' "$(planned_files_url)"
+  case "$ACCESS" in
+    public) printf 'APP_BIND=\nS3_BIND=\nPROXY_BIND=\n' ;;
+    lan) printf 'APP_BIND=0.0.0.0\nS3_BIND=0.0.0.0\nPROXY_BIND=127.0.0.1:\n' ;;
+    *) printf 'APP_BIND=\nS3_BIND=\nPROXY_BIND=127.0.0.1:\n' ;;
+  esac
+}
+
+# passkey_note OLD NEW — a passkey belongs to the address it was made on.
+passkey_note() {
+  [ "$1" != "$2" ] || return 0
+  warn "Passkeys belong to an address: the ones made on $1 won't work on $2."
+  say "  ${C_DIM}Sign in with a link from $CLI login-link you@example.com, then add a new passkey.${C_RESET}"
+}
+
+# change_access — `barynt config` to another access mode (BARY-272): the
+# same questions and checks as the install wizard, then every setting that
+# depends on it at once — addresses, binds, Caddy's ports — so the .env
+# never ends up half local, half public.
+change_access() {
+  ca_old_url=$(env_get AUTH_URL)
+  load_ports
+  OWN_PORTS=$(own_ports)
+  # A domain needs 80/443 for Caddy, wherever they were moved to before.
+  if [ "$ACCESS" = public ] || { [ -z "$ACCESS" ] && [ -n "$DOMAIN" ]; }; then
+    port_set HTTP_PORT 80 && port_set HTTPS_PORT 443
+  fi
+  configure_access
+  OWN_PORTS=''
+  ca_url=$(planned_url)
+  say ""
+  say "${C_BOLD}New access${C_RESET}"
+  summary_row "Address" "${C_BOLD}$ca_url${C_RESET} ${C_DIM}— $(access_reach "$ACCESS") (was $ca_old_url)${C_RESET}"
+  summary_row "Files" "$(planned_files_url)"
+  [ -z "$PORTS_MOVED" ] || summary_row "Ports" "taken, so moved: $PORTS_MOVED"
+  passkey_note "$ca_old_url" "$ca_url"
+  if can_ask; then
+    confirm_yes "Apply?" || die "Cancelled — nothing was changed." 1
+  fi
+  ca_settings=$(access_settings)
+  printf '%s\n' "$ca_settings" | while IFS= read -r ca_line; do
+    env_set "${ca_line%%=*}" "${ca_line#*=}"
+  done
+  for ca_key in $PORT_KEYS; do
+    ca_value=$(port_get "$ca_key")
+    if [ "$ca_value" != "$(port_default "$ca_key")" ] || [ -n "$(env_get "$ca_key")" ]; then
+      env_set "$ca_key" "$ca_value"
+    fi
+  done
+  CONFIG_ACCESS_CHANGED=1
+}
+
 cmd_config() {
   resolve_dir && require_installation && detect_docker_or_die
-  if [ $# -gt 0 ]; then
+  CONFIG_ACCESS_CHANGED=0
+  if [ -n "$ACCESS$DOMAIN$OPT_HOST" ]; then
+    # barynt config --domain … / --host … / --access local: the switch
+    # without questions.
+    change_access
+  elif [ $# -gt 0 ]; then
     for pair in "$@"; do
       case "$pair" in
         *=*) env_set "${pair%%=*}" "${pair#*=}" ;;
@@ -1813,34 +1901,46 @@ cmd_config() {
       esac
     done
   else
-    can_ask || die "Without a terminal, pass settings directly: $CLI config KEY=VALUE …" 10
-    say "Press Enter to keep a value."
-    # Set by `ask` (through eval) — declared here so they're never unset.
-    new_domain='' new_files='' new_host=''
-    case "$(install_access)" in
-      public)
-        ask_valid new_domain "Domain" "$(env_get DOMAIN)" valid_domain "Not a domain"
-        if [ "$new_domain" != "$(env_get DOMAIN)" ]; then
-          DOMAIN=$new_domain FILES_DOMAIN=''
-          ask_valid new_files "Domain for uploaded files" "files.$new_domain" valid_domain "Not a domain"
-          FILES_DOMAIN=$new_files && check_domains
-          env_set DOMAIN "$new_domain"
-          env_set FILES_DOMAIN "$new_files"
-          env_set AUTH_URL "https://$new_domain"
-          env_set COMPOSE_S3_PUBLIC_ENDPOINT "https://$new_files"
-        fi
-        ;;
-      lan)
-        cf_host=$(env_get AUTH_URL | sed 's#^https\{0,1\}://##; s#[:/].*$##')
-        ask_valid new_host "Address other devices use" "$cf_host" valid_lan_host "Not a host name or IPv4 address"
-        if [ "$new_host" != "$cf_host" ]; then
-          cf_app=$(env_get APP_PORT) cf_s3=$(env_get S3_PORT)
-          env_set AUTH_URL "http://$new_host:${cf_app:-3000}"
-          env_set COMPOSE_S3_PUBLIC_ENDPOINT "http://$new_host:${cf_s3:-9000}"
-        fi
-        ;;
-    esac
-    if confirm "Set up email (SMTP) for invitations, sign-in links and notifications?"; then
+    can_ask || die "Without a terminal, pass settings directly: $CLI config KEY=VALUE … (or --domain, --host, --access)" 10
+    cf_access=$(install_access)
+    say ""
+    choose ACCESS "Where will you open Barynt?" "$cf_access" \
+      "local|On this computer only" \
+      "lan|From other devices in my network — a home server, NAS or office machine" \
+      "public|From the internet, with my own domain and HTTPS"
+    if [ "$ACCESS" != "$cf_access" ]; then
+      change_access
+    else
+      say "Press Enter to keep a value."
+      # Set by `ask` (through eval) — declared here so they're never unset.
+      new_domain='' new_files='' new_host=''
+      cf_old_url=$(env_get AUTH_URL)
+      case "$cf_access" in
+        public)
+          ask_valid new_domain "Domain" "$(env_get DOMAIN)" valid_domain "Not a domain"
+          if [ "$new_domain" != "$(env_get DOMAIN)" ]; then
+            DOMAIN=$new_domain FILES_DOMAIN=''
+            ask_valid new_files "Domain for uploaded files" "files.$new_domain" valid_domain "Not a domain"
+            FILES_DOMAIN=$new_files && check_domains
+            env_set DOMAIN "$new_domain"
+            env_set FILES_DOMAIN "$new_files"
+            env_set AUTH_URL "https://$new_domain"
+            env_set COMPOSE_S3_PUBLIC_ENDPOINT "https://$new_files"
+          fi
+          ;;
+        lan)
+          cf_host=$(env_get AUTH_URL | sed 's#^https\{0,1\}://##; s#[:/].*$##')
+          ask_valid new_host "Address other devices use" "$cf_host" valid_lan_host "Not a host name or IPv4 address"
+          if [ "$new_host" != "$cf_host" ]; then
+            cf_app=$(env_get APP_PORT) cf_s3=$(env_get S3_PORT)
+            env_set AUTH_URL "http://$new_host:${cf_app:-3000}"
+            env_set COMPOSE_S3_PUBLIC_ENDPOINT "http://$new_host:${cf_s3:-9000}"
+          fi
+          ;;
+      esac
+      passkey_note "$cf_old_url" "$(env_get AUTH_URL)"
+    fi
+    if confirm "Set up email (SMTP) for invitations, magic links and notifications?"; then
       smtp_host=$(env_get SMTP_HOST) smtp_port=$(env_get SMTP_PORT) smtp_user=$(env_get SMTP_USER)
       smtp_pass=$(env_get SMTP_PASS) smtp_from=$(env_get SMTP_FROM)
       configure_smtp asked
@@ -1848,8 +1948,14 @@ cmd_config() {
     fi
   fi
   info "Applying …"
-  run compose up -d
+  run compose up -d --remove-orphans
   wait_healthy
+  if [ "$CONFIG_ACCESS_CHANGED" = 1 ] && [ "$DRY_RUN" = 0 ]; then
+    ok "Barynt answers on $(env_get AUTH_URL) — $(access_reach "$(install_access)")"
+    if [ "$(install_access)" = public ] && ! public_ready "$(env_get DOMAIN)"; then
+      warn "$(env_get AUTH_URL) doesn't answer from here yet — DNS for $(env_get DOMAIN) and $(env_get FILES_DOMAIN), and ports 80/443. Check with: $CLI doctor"
+    fi
+  fi
 }
 
 cmd_doctor() {
@@ -2050,7 +2156,8 @@ Commands:
   backup             Database, uploaded files and .env into one archive
   restore <archive>  Replace data with a backup
   logs [service]     Follow logs (app, postgres, caddy, …)
-  config [K=V …]     Change domain or SMTP (interactive without arguments)
+  config [K=V …]     Change where it's opened (--domain, --host, --access) or
+                     SMTP; interactive without arguments
   login-link EMAIL   One-time sign-in link for this account (creates it if
                      new; the first account becomes administrator)
   doctor             Check Docker, memory, disk, DNS and health

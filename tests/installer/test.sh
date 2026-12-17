@@ -660,6 +660,79 @@ else
 fi
 chmod 755 "$WORK/opt-readonly"
 
+# ─── barynt config: switching the access mode (BARY-272) ─────────────────────
+
+# config_stubs — our own stack publishes 3000/9000 (and Caddy on 83/446);
+# something else holds whatever FOREIGN lists.
+config_stubs() {
+  detect_docker_or_die() { DOCKER=docker; }
+  dk() { case "$1" in ps) printf '0.0.0.0:3000->3000/tcp\n0.0.0.0:9000->9000/tcp, 127.0.0.1:9001->9001/tcp\n127.0.0.1:83->80/tcp, 127.0.0.1:446->443/tcp\n' ;; esac; }
+  busy_ports() { printf '3000\n9000\n9001\n83\n446\n%s' "${FOREIGN-}" | grep -E '^[0-9]+$'; }
+  compose() { printf 'compose %s\n' "$*" >>"$WORK/calls.log"; }
+  wait_healthy() { :; }
+  public_ready() { return 0; }
+}
+# a_local_install — the .env of a local install whose Caddy moved to 83/446.
+a_local_install() {
+  write_env >/dev/null
+  env_set HTTP_PORT 83 && env_set HTTPS_PORT 446
+  : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+  ACCESS='' DOMAIN='' FILES_DOMAIN='' OPT_HOST=''
+  for k in $PORT_KEYS; do unset "PORT_$k"; done
+}
+
+reset settingslan
+ACCESS=lan OPT_HOST=nas.local && resolve_access
+eq "access_settings for the network" "BARYNT_ACCESS=lan
+DOMAIN=
+FILES_DOMAIN=
+AUTH_URL=http://nas.local:3000
+COMPOSE_S3_PUBLIC_ENDPOINT=http://nas.local:9000
+APP_BIND=0.0.0.0
+S3_BIND=0.0.0.0
+PROXY_BIND=127.0.0.1:" "$(access_settings)"
+
+reset cfglan
+a_local_install
+out=$( (config_stubs; OPT_HOST=nas.local; cmd_config) 2>&1) && status=0 || status=$?
+eq "config --host exits 0" "0" "$status"
+eq "config --host: access lan" "lan" "$(env_get BARYNT_ACCESS)"
+eq "config --host: the new address" "http://nas.local:3000" "$(env_get AUTH_URL)"
+eq "config --host: files on the network" "http://nas.local:9000" "$(env_get COMPOSE_S3_PUBLIC_ENDPOINT)"
+eq "config --host: Barynt on every address" "0.0.0.0" "$(env_get APP_BIND)"
+case "$out" in *"so moved"*) fail "config --host: our own ports must not move: $out" ;; *) pass ;; esac
+matches "config --host warns about passkeys" "Passkeys belong to an address" "$out"
+matches "config --host applies it" 'compose up -d --remove-orphans' "$(cat "$WORK/calls.log")"
+
+reset cfgpublic
+a_local_install
+out=$( (config_stubs; DOMAIN=issues.example.com; cmd_config) 2>&1) && status=0 || status=$?
+eq "config --domain exits 0" "0" "$status"
+eq "config --domain: access public" "public" "$(env_get BARYNT_ACCESS)"
+eq "config --domain: https address" "https://issues.example.com" "$(env_get AUTH_URL)"
+eq "config --domain: files domain" "https://files.issues.example.com" "$(env_get COMPOSE_S3_PUBLIC_ENDPOINT)"
+eq "config --domain: Caddy back on 80" "80" "$(env_get HTTP_PORT)"
+eq "config --domain: Caddy back on 443" "443" "$(env_get HTTPS_PORT)"
+eq "config --domain: Caddy on every address" "" "$(env_get PROXY_BIND)"
+eq "config --domain: Barynt itself behind Caddy only" "" "$(env_get APP_BIND)"
+
+# Something else on port 80: nothing is changed.
+reset cfgpublicbusy
+a_local_install
+before=$(cat "$DIR/.env")
+out=$( (config_stubs; FOREIGN='80'; DOMAIN=issues.example.com; cmd_config) 2>&1) && status=0 || status=$?
+eq "config --domain with port 80 taken stops" "18" "$status"
+eq "config --domain with port 80 taken changes nothing" "$before" "$(cat "$DIR/.env")"
+
+reset cfgbacklocal
+ACCESS=lan OPT_HOST=nas.local && resolve_access && write_env >/dev/null
+: >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+ACCESS='' OPT_HOST='' && for k in $PORT_KEYS; do unset "PORT_$k"; done
+out=$( (config_stubs; ACCESS=local; cmd_config) 2>&1) && status=0 || status=$?
+eq "config --access local exits 0" "0" "$status"
+eq "config --access local: localhost again" "http://localhost:3000" "$(env_get AUTH_URL)"
+eq "config --access local: Barynt on this machine only" "" "$(env_get APP_BIND)"
+
 # ─── dry run changes nothing ─────────────────────────────────────────────────
 
 reset dry
