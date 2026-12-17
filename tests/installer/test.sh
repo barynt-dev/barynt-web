@@ -34,6 +34,9 @@ matches() {
 }
 
 BARYNT_SOURCED=1
+# Never touch a real /usr/local/bin/barynt on the machine running the tests.
+BARYNT_BIN_DIR="$WORK/bin"
+mkdir -p "$BARYNT_BIN_DIR"
 # shellcheck source=../../install.sh
 . "$ROOT/install.sh"
 
@@ -196,6 +199,50 @@ fetch_release 1.0.0 "$DIR" >/dev/null
 for f in docker-compose.yml Caddyfile example.env install.sh; do
   if [ -f "$DIR/$f" ]; then pass; else fail "fetch_release copies $f"; fi
 done
+
+# ─── uninstall --purge: the directory goes, also under a root-owned parent ───
+
+# Stubs for the parts that need Docker or root. `as_root` records the call and
+# runs it with the parent made writable — what sudo would allow.
+# The stubs replace install.sh functions and are called from there.
+# shellcheck disable=SC2329
+uninstall_stubs() {
+  detect_docker_or_die() { DOCKER=docker; }
+  compose() { printf 'compose %s\n' "$*" >>"$WORK/calls.log"; }
+  as_root() {
+    printf 'as_root %s\n' "$*" >>"$WORK/calls.log"
+    chmod 755 "$(dirname "$DIR")"
+    "$@"
+  }
+}
+
+reset purge
+DIR="$WORK/opt-writable/barynt" && mkdir -p "$DIR"
+: >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+out=$( (uninstall_stubs; PURGE=1 cmd_uninstall) 2>&1) && status=0 || status=$?
+eq "purge exits 0" "0" "$status"
+if [ -e "$DIR" ]; then fail "purge leaves $DIR behind"; else pass; fi
+matches "purge reports success" 'Barynt removed' "$out"
+if grep -q '^as_root' "$WORK/calls.log"; then fail "writable parent needs no root"; else pass; fi
+matches "purge removes the volumes" 'down --volumes' "$(cat "$WORK/calls.log")"
+
+reset purgeroot
+DIR="$WORK/opt-readonly/barynt" && mkdir -p "$DIR"
+ln -s "$DIR/barynt" "$BIN_DIR/barynt"
+: >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+chmod 555 "$WORK/opt-readonly"
+if [ -w "$WORK/opt-readonly" ]; then
+  # Running as root (a container): every directory is writable, nothing to test.
+  pass
+else
+  out=$( (uninstall_stubs; PURGE=1 cmd_uninstall) 2>&1) && status=0 || status=$?
+  eq "purge under a read-only parent exits 0" "0" "$status"
+  if [ -e "$DIR" ]; then fail "purge under a read-only parent leaves $DIR behind"; else pass; fi
+  matches "purge under a read-only parent reports success" 'Barynt removed' "$out"
+  matches "purge deletes with root" "as_root rm -rf $DIR" "$(cat "$WORK/calls.log")"
+  if [ -L "$BIN_DIR/barynt" ]; then fail "purge leaves the barynt link behind"; else pass; fi
+fi
+chmod 755 "$WORK/opt-readonly"
 
 # ─── dry run changes nothing ─────────────────────────────────────────────────
 
