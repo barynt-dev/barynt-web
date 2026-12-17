@@ -32,6 +32,8 @@ BETA_IMAGE="ghcr.io/barynt-dev/barynt-beta"
 # Every file a running installation needs. `barynt` is this script itself.
 RELEASE_FILES="docker-compose.yml Caddyfile example.env install.sh"
 HEALTH_TIMEOUT=300
+# Where the `barynt` command is linked (BARYNT_BIN_DIR moves it; the tests do).
+BIN_DIR=${BARYNT_BIN_DIR:-/usr/local/bin}
 
 # ─── Output ──────────────────────────────────────────────────────────────────
 
@@ -383,17 +385,17 @@ fetch_release() {
 install_cli() {
   run mv "$DIR/install.sh" "$DIR/barynt"
   run chmod 755 "$DIR/barynt"
-  if [ -w /usr/local/bin ] || [ "$(id -u)" = 0 ]; then
-    run ln -sf "$DIR/barynt" /usr/local/bin/barynt && CLI=barynt
-  elif has sudo && can_ask && as_root ln -sf "$DIR/barynt" /usr/local/bin/barynt; then
+  if [ -w "$BIN_DIR" ] || [ "$(id -u)" = 0 ]; then
+    run ln -sf "$DIR/barynt" "$BIN_DIR/barynt" && CLI=barynt
+  elif has sudo && can_ask && as_root ln -sf "$DIR/barynt" "$BIN_DIR/barynt"; then
     CLI=barynt
-  elif has sudo && sudo -n true 2>/dev/null && run sudo -n ln -sf "$DIR/barynt" /usr/local/bin/barynt; then
+  elif has sudo && sudo -n true 2>/dev/null && run sudo -n ln -sf "$DIR/barynt" "$BIN_DIR/barynt"; then
     # No terminal to ask for a password on (cloud-init, CI): only with
     # passwordless sudo, never a prompt that would hang.
     CLI=barynt
   else
     CLI="$DIR/barynt"
-    warn "Couldn't link /usr/local/bin/barynt — use $CLI instead."
+    warn "Couldn't link $BIN_DIR/barynt — use $CLI instead."
   fi
 }
 
@@ -836,15 +838,26 @@ cmd_uninstall() {
     warn "This deletes Barynt AND all its data: database, uploaded files, configuration."
     confirm "Delete everything in $DIR for good?" || die "Cancelled." 0
     run compose down --volumes --remove-orphans
-    run rm -rf "$DIR"
+    remove_dir "$DIR"
   else
     confirm "Stop and remove the Barynt containers? Data and configuration stay in $DIR." || die "Cancelled." 0
     run compose down --remove-orphans
   fi
-  if [ -L /usr/local/bin/barynt ]; then
-    if [ -w /usr/local/bin ]; then run rm -f /usr/local/bin/barynt; else as_root rm -f /usr/local/bin/barynt; fi
+  if [ -L "$BIN_DIR/barynt" ]; then
+    if [ -w "$BIN_DIR" ]; then run rm -f "$BIN_DIR/barynt"; else as_root rm -f "$BIN_DIR/barynt"; fi
   fi
   ok "Barynt removed$([ "$PURGE" = 1 ] || printf ' (data kept — reinstall with the installer to use it again)')"
+}
+
+# remove_dir DIR — deletes the installation directory. `install` creates it
+# with root when its parent isn't writable (/opt), so deleting it needs root
+# there too: the directory is ours, its entry in /opt isn't.
+remove_dir() {
+  if [ -w "$(dirname "$1")" ]; then
+    run rm -rf "$1"
+  else
+    as_root rm -rf "$1"
+  fi
 }
 
 detect_docker_or_die() {
