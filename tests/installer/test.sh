@@ -660,6 +660,43 @@ else
 fi
 chmod 755 "$WORK/opt-readonly"
 
+# ─── two installations: each keeps its own barynt link (BARY-274) ────────────
+
+reset otherlink
+DIR="$WORK/second/barynt" && mkdir -p "$DIR" "$WORK/first/barynt"
+: >"$WORK/first/barynt/barynt"
+rm -f "$BIN_DIR/barynt" && ln -s "$WORK/first/barynt/barynt" "$BIN_DIR/barynt"
+eq "a link to another installation is someone else's" "other" "$(cli_link)"
+: >"$DIR/install.sh"
+out=$(install_cli 2>&1; printf 'CLI=%s\n' "$CLI")
+eq "install leaves another installation's link alone" "$WORK/first/barynt/barynt" "$(readlink "$BIN_DIR/barynt")"
+matches "install names its own command instead" "CLI=$DIR/barynt" "$out"
+matches "install says why" 'belongs to another installation' "$out"
+: >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+out=$( (uninstall_stubs; cmd_uninstall) 2>&1) && status=0 || status=$?
+eq "uninstall of the second exits 0" "0" "$status"
+eq "uninstall keeps the first installation's link" "$WORK/first/barynt/barynt" "$(readlink "$BIN_DIR/barynt")"
+
+reset danglinglink
+rm -f "$BIN_DIR/barynt" && ln -s "$WORK/gone/barynt" "$BIN_DIR/barynt"
+eq "a link to something that's gone is free" "free" "$(cli_link)"
+: >"$DIR/install.sh"
+install_cli >/dev/null 2>&1
+eq "install takes over a dangling link" "$DIR/barynt" "$(readlink "$BIN_DIR/barynt")"
+eq "and it's ours now" "ours" "$(cli_link)"
+rm -f "$BIN_DIR/barynt"
+
+# The link is optional: no terminal and no sudo means $DIR/barynt, not a stop.
+reset linknosudo
+mkdir -p "$WORK/ro-bin" && chmod 555 "$WORK/ro-bin"
+if [ -w "$WORK/ro-bin" ]; then
+  pass # running as root: nothing to test
+else
+  out=$( (BIN_DIR="$WORK/ro-bin"; has() { [ "$1" != sudo ] && command -v "$1" >/dev/null 2>&1; }; sudo_steps) 2>&1)
+  eq "without a way to root the link isn't a sudo step" "" "$out"
+fi
+chmod 755 "$WORK/ro-bin"
+
 # ─── dry run changes nothing ─────────────────────────────────────────────────
 
 reset dry

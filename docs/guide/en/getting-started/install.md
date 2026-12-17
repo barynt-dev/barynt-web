@@ -63,7 +63,7 @@ Always pass `--admin-email` on a server others can reach: without it, the first 
 | `--access MODE` | `public`, `lan` or `local`. Usually not needed: `--domain` means public, `--host` means lan, neither means local |
 | `--port N` | Port for Barynt, 3000 by default. A port given here is never moved: if it's taken, the install stops |
 | `--s3-port N` | Port for file storage, 9000 by default |
-| `--env KEY=VALUE` | Any other setting for `.env`, e.g. `--env DB_PORT=5433`, or `--env COMPOSE_PROJECT_NAME=barynt2` for a second installation on the same machine. Can be repeated |
+| `--env KEY=VALUE` | Any other setting for `.env`, e.g. `--env DB_PORT=5433`, or `--env COMPOSE_PROJECT_NAME=barynt2` for a second installation on the same machine (its command is then `<dir>/barynt`: `barynt` stays with the first). Can be repeated |
 | `--smtp-host NAME` | Email server; with `--smtp-port`, `--smtp-user`, `--smtp-from`, and the password in `BARYNT_SMTP_PASS` |
 | `--smtp-test ADDRESS` | Send a test mail there during the install; if it fails, the install stops before anything changes |
 | `--channel NAME` | `stable` (default) or `beta` |
@@ -80,7 +80,7 @@ curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/ins
   | sh -s -- --host nas.local --port 8080 --admin-email you@example.com --yes
 ```
 
-Without questions, a busy default port is moved to the next free one as in the wizard. A port you gave with an option stops the run before anything changes, and the message names the option to pick another. Without a terminal, steps that need sudo require `sudo` without a password (or running as root).
+Without questions, a busy default port is moved to the next free one as in the wizard. A port you gave with an option stops the run before anything changes, and the message names the option to pick another. Without a terminal, steps that need sudo require `sudo` without a password (or running as root). Only putting `barynt` on your path is optional: without a way to root the installer skips it and names `<dir>/barynt` instead.
 
 ## What it sets up
 

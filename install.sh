@@ -477,10 +477,40 @@ fetch_release() {
   ok "Files of v$fr_version downloaded and verified (SHA-256)"
 }
 
+# cli_link — whose $BIN_DIR/barynt it is: "ours" (points at $DIR/barynt),
+# "free" (missing, or a link to something that's gone) or "other" (another
+# installation's command, or a file someone put there). Two installations
+# on one machine (--env COMPOSE_PROJECT_NAME=…) must not take each other's.
+cli_link() {
+  cl_path="$BIN_DIR/barynt"
+  if [ -L "$cl_path" ]; then
+    if [ "$(readlink "$cl_path")" = "$DIR/barynt" ]; then printf ours
+    elif [ -e "$cl_path" ]; then printf other
+    else printf free
+    fi
+  elif [ -e "$cl_path" ]; then
+    printf other
+  else
+    printf free
+  fi
+}
+
+# Root can link without asking: writable, root, or passwordless sudo — or
+# a terminal to ask for the password on.
+can_link() {
+  [ -w "$BIN_DIR" ] || [ "$(id -u)" = 0 ] || { has sudo && { can_ask || sudo -n true 2>/dev/null; }; }
+}
+
 # The installed copy of this script becomes the `barynt` command.
 install_cli() {
   run mv "$DIR/install.sh" "$DIR/barynt"
   run chmod 755 "$DIR/barynt"
+  if [ "$(cli_link)" = other ]; then
+    CLI="$DIR/barynt"
+    warn "$BIN_DIR/barynt belongs to another installation ($(readlink "$BIN_DIR/barynt" 2>/dev/null || printf 'a file')) — left alone."
+    say "  ${C_DIM}This one's command: $CLI${C_RESET}"
+    return 0
+  fi
   if [ -w "$BIN_DIR" ] || [ "$(id -u)" = 0 ]; then
     run ln -sf "$DIR/barynt" "$BIN_DIR/barynt" && CLI=barynt
   elif has sudo && can_ask && as_root ln -sf "$DIR/barynt" "$BIN_DIR/barynt"; then
@@ -1241,7 +1271,11 @@ sudo_steps() {
   fi
   [ "$INSTALL_DOCKER" != 1 ] || ss_steps="$ss_steps, install Docker"
   [ "$DOCKER" != "sudo docker" ] || ss_steps="$ss_steps, run docker"
-  [ -w "$BIN_DIR" ] || ss_steps="$ss_steps, link $BIN_DIR/barynt"
+  # The link is optional: without a way to get root (no terminal, no
+  # passwordless sudo) install_cli uses $DIR/barynt instead of stopping.
+  if [ ! -w "$BIN_DIR" ] && [ "$(cli_link)" != other ] && can_link; then
+    ss_steps="$ss_steps, link $BIN_DIR/barynt"
+  fi
   printf '%s' "${ss_steps#, }"
 }
 
@@ -1898,7 +1932,9 @@ cmd_uninstall() {
     confirm "Stop and remove the Barynt containers? Data and configuration stay in $DIR." || die "Cancelled." 0
     run compose down --remove-orphans
   fi
-  if [ -L "$BIN_DIR/barynt" ]; then
+  # Only our own link: on a machine with two installations the other one's
+  # `barynt` stays.
+  if [ -L "$BIN_DIR/barynt" ] && [ "$(readlink "$BIN_DIR/barynt")" = "$DIR/barynt" ]; then
     if [ -w "$BIN_DIR" ]; then run rm -f "$BIN_DIR/barynt"; else as_root rm -f "$BIN_DIR/barynt"; fi
   fi
   ok "Barynt removed$([ "$PURGE" = 1 ] || printf ' (data kept — reinstall with the installer to use it again)')"
