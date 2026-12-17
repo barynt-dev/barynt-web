@@ -18,21 +18,20 @@ sidebar:
 curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/install.sh | sh
 ```
 
-Started in a terminal, the installer is a short wizard. Nothing on the system changes before you confirm the summary, and Ctrl+C quits at any point.
+Started in a terminal, the installer is a short wizard with three questions. Nothing on the system changes before you confirm the summary, and Ctrl+C quits at any point.
 
-1. **Checks.** Docker and Compose, memory, disk space and the ports Barynt needs. If Docker is missing, the wizard offers to install it after the summary.
-2. **Installation directory**, `/opt/barynt` by default.
-3. **Update channel**: stable (releases only) or beta (previews too).
-4. **Access**, one of three:
-   - **From the internet:** a domain with HTTPS from Let's Encrypt, plus one for uploaded files. The wizard checks whether both names point at this server. Ports 80 and 443 must be reachable.
-   - **In your network:** a host name or IP address that other devices use (a home server, a NAS), and the port. Barynt then answers on `http://<host>:<port>`, uploads included.
-   - **Only on this machine:** `http://localhost:3000`.
-5. **Email (optional):** SMTP server, port, user, password and sender, with a test mail to an address of your choice.
-6. **Summary:** version, directory, addresses, ports, email and what needs sudo. Then *Install? [Y/n]*.
+1. **Where will you open Barynt?**
+   - **On this computer only:** `http://localhost:3000`.
+   - **From other devices in your network** (a home server, a NAS, an office machine): the address the others type, a host name like `nas.local` or an IP address. The wizard suggests one. Barynt then answers on `http://<address>:3000`, uploads included.
+   - **From the internet:** your domain, e.g. `issues.example.com`. Uploaded files get `files.<domain>`. The wizard checks that both names point at this server; HTTPS comes from Let's Encrypt and needs ports 80 and 443.
+2. **Your email address.** The administrator account is created for it.
+3. **Email (optional):** SMTP server, port, user, password and sender. A test mail goes to your address; if it fails you can correct the settings, skip email or keep them anyway.
 
-At the end the installer shows the address Barynt really answers on.
+Then a **summary**: address, files, administrator, email, ports, version and what needs sudo. *Install? [Y/n]*.
 
-A port that's already taken is caught before anything starts. The wizard offers the next free one, or (for 80 and 443 with a public domain) tells you how to find what uses it. Every answer is checked, and a bad one is simply asked again.
+At the end the installer shows the address Barynt really answers on and a **sign-in link** for the administrator, valid once within 24 hours. No password to set up first; add a passkey or a password in your account afterwards.
+
+The rest the wizard decides by itself: it installs into `/opt/barynt`, on the stable channel, checks memory, disk space and Docker (offering to install it after the summary), and moves a port that's already taken to the next free one — the summary lists every port it moved. Caddy, the HTTPS proxy, only gets ports 80 and 443 for a domain; on one machine or in your network it stays off them. Every answer is checked, and a bad one is simply asked again.
 
 <!-- TODO Screenshot: installer in the terminal (the wizard's questions and the summary · 1280 × 720) -->
 
@@ -52,13 +51,14 @@ curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/ins
 | --- | --- |
 | `--domain NAME` | Domain for HTTPS, e.g. issues.example.com |
 | `--files-domain NAME` | Domain for uploaded files, `files.<domain>` by default |
+| `--admin-email ADDRESS` | Create the administrator account for this address and print a sign-in link at the end |
 | `--host NAME` | Host name or IP address other devices in your network use, e.g. `nas.local` |
 | `--access MODE` | `public`, `lan` or `local`. Usually not needed: `--domain` means public, `--host` means lan, neither means local |
-| `--port N` | Port for Barynt, 3000 by default |
+| `--port N` | Port for Barynt, 3000 by default. A port given here is never moved: if it's taken, the install stops |
 | `--s3-port N` | Port for file storage, 9000 by default |
-| `--env KEY=VALUE` | Any other setting for `.env`, e.g. `--env DB_PORT=5433`. Can be repeated |
+| `--env KEY=VALUE` | Any other setting for `.env`, e.g. `--env DB_PORT=5433`, or `--env COMPOSE_PROJECT_NAME=barynt2` for a second installation on the same machine. Can be repeated |
 | `--smtp-host NAME` | Email server; with `--smtp-port`, `--smtp-user`, `--smtp-from`, and the password in `BARYNT_SMTP_PASS` |
-| `--smtp-test ADDRESS` | Send a test mail there during the install |
+| `--smtp-test ADDRESS` | Send a test mail there during the install; if it fails, the install stops before anything changes |
 | `--channel NAME` | `stable` (default) or `beta` |
 | `--version X.Y.Z` | Install this release instead of the newest |
 | `--dir DIR` | Installation directory, `/opt/barynt` by default |
@@ -73,7 +73,7 @@ curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/ins
   | sh -s -- --host nas.local --port 8080 --yes
 ```
 
-A busy port stops a run without questions before anything changes, and the message names the option that moves it.
+Without questions, a busy default port is moved to the next free one as in the wizard. A port you gave with an option stops the run before anything changes, and the message names the option to pick another. Without a terminal, steps that need sudo require `sudo` without a password (or running as root).
 
 ## What it sets up
 
@@ -84,4 +84,4 @@ In `/opt/barynt`: `docker-compose.yml`, `Caddyfile`, an `example.env` for refere
 
 ## First sign-in
 
-Open the address the installer showed and create the first account. It becomes the administrator. Then [the barynt command](manage.md) takes care of everything else.
+Open the sign-in link the installer printed. Lost it, or installed without `--admin-email`? `barynt login-link you@example.com` makes a new one ([sign-in links](../administration/sso.md#sign-in-links-from-the-server)). Without a link, the first account created on the sign-in page becomes the administrator. Then [the barynt command](manage.md) takes care of everything else.

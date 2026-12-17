@@ -148,16 +148,28 @@ also installed as the `barynt` command: `status`, `upgrade`, `channel`, `backup`
 that breaks off halfway through `curl | sh` does nothing at all. It installs the release's compose file, Caddyfile and
 `.env`, then waits for `/api/health`. Tests: `tests/installer/test.sh`.
 
-**The wizard.** In a terminal, `install` first collects every answer (directory, channel, access mode, ports,
-SMTP with a test mail via `curl smtp://`), shows a summary and changes nothing before it's confirmed. Questions
-go to `/dev/tty` (`ask`, `ask_valid` with a check function, `choose`, `ask_secret`); without a terminal or with
-`--yes` every one of them silently takes its flag or default, and `ask_valid` stops on a bad value instead of
-asking again. The access mode decides `AUTH_URL`, `COMPOSE_S3_PUBLIC_ENDPOINT` and, for `lan`, `APP_BIND`/`S3_BIND`
-(`write_env`). `check_ports` compares every published port (`PORT_KEYS`) with what listens (`ss`, `netstat` or
-`lsof`, plus Docker's published ports) before anything starts. The terminal tests drive the wizard through
-`script` on a pseudo-terminal.
+**The wizard.** In a terminal, `install` asks three things — where Barynt will be opened (`local`, `lan` with
+the address others type, `public` with the domain; `configure_access`), the administrator's email
+(`configure_admin`) and optionally SMTP with a test mail via `curl smtp://` to that address (`configure_smtp`) —
+then shows a summary and changes nothing before it's confirmed. Everything else is decided, not asked: the
+directory (`/opt/barynt`, or `--dir`), the channel, the default access (`lan` over SSH or on Linux without a
+display), the LAN address (`host.local` with mDNS, else the LAN IP). Questions go to `/dev/tty` (`ask`, `ask_valid`
+with a check function, `choose`, `ask_secret`, `confirm_yes`, which asks again on an unclear answer); without a
+terminal or with `--yes` every one of them silently takes its flag or default, and `ask_valid` stops on a bad
+value instead of asking again. The access mode decides `AUTH_URL`, `COMPOSE_S3_PUBLIC_ENDPOINT`, for `lan`
+`APP_BIND`/`S3_BIND`, and for anything but `public` `PROXY_BIND="127.0.0.1:"`, so Caddy only takes 80/443 for a
+domain (`write_env`). `check_ports` compares every published port (`PORT_KEYS`) with what listens (`ss`, `netstat`
+or `lsof`, plus Docker's published ports) before anything starts: a port the installer picked moves to the next free
+one (listed in the summary, `PORTS_MOVED`); a port given by flag (`PORTS_FIXED`) is asked again in a terminal and
+stops the run without one; 80/443 for a domain must be free. `check_project` stops when the Compose project
+already runs from another directory or left volumes behind, and `compose()` always passes `-p`, so an exported
+`COMPOSE_PROJECT_NAME` can't redirect it. Values go into `.env` through `env_quote` (single quotes, or double
+quotes with `\`, `"` and `$` escaped when the value holds a quote or a backslash — Compose reads `\'` as an escape inside
+single quotes), and `env_get` undoes exactly that. At the end `print_done` asks the running app for the
+administrator's one-time sign-in link (`request_login_link`, 24 hours). The terminal tests drive the wizard
+through `script` on a pseudo-terminal.
 
-**Compose project.** A new installation's `.env` sets `COMPOSE_PROJECT_NAME="barynt"`, so it never shares
+**Compose project.** A new installation's `.env` sets `COMPOSE_PROJECT_NAME=barynt`, so it never shares
 containers or volumes with a checkout's dev stack (`name: orbit`). Installations from before keep `orbit`:
 `install` and `upgrade` write it down when the `.env` has no project name (`ensure_project_name`).
 

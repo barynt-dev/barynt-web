@@ -18,21 +18,20 @@ sidebar:
 curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/install.sh | sh
 ```
 
-Im Terminal gestartet, ist der Installer ein kurzer Assistent. Am System ändert sich nichts, bevor du die Zusammenfassung bestätigst, und Ctrl+C bricht jederzeit ab.
+Im Terminal gestartet, ist der Installer ein kurzer Assistent mit drei Fragen. Am System ändert sich nichts, bevor du die Zusammenfassung bestätigst, und Ctrl+C bricht jederzeit ab.
 
-1. **Prüfung:** Docker und Compose, Arbeitsspeicher, Festplatte und die Ports, die Barynt braucht. Fehlt Docker, bietet der Assistent an, es nach der Zusammenfassung zu installieren.
-2. **Installationsordner**, `/opt/barynt` als Standard.
-3. **Update-Kanal:** stable (nur Releases) oder beta (auch Vorabversionen).
-4. **Zugriff**, eine von drei Arten:
-   - **Aus dem Internet:** eine Domain mit HTTPS von Let's Encrypt und eine für hochgeladene Dateien. Der Assistent prüft, ob beide Namen auf diesen Server zeigen. Die Ports 80 und 443 müssen erreichbar sein.
-   - **Im eigenen Netzwerk:** ein Hostname oder eine IP-Adresse, unter der andere Geräte den Rechner erreichen (Homeserver, NAS), und der Port. Barynt antwortet dann unter `http://<host>:<port>`, Uploads eingeschlossen.
+1. **Wo wirst du Barynt öffnen?**
    - **Nur auf diesem Rechner:** `http://localhost:3000`.
-5. **E-Mail (optional):** SMTP-Server, Port, Nutzer, Passwort und Absender, mit einer Testmail an eine Adresse deiner Wahl.
-6. **Zusammenfassung:** Version, Ordner, Adressen, Ports, E-Mail und was sudo braucht. Dann *Install? [Y/n]*.
+   - **Von anderen Geräten im eigenen Netzwerk** (Homeserver, NAS, Rechner im Büro): die Adresse, die die anderen eintippen, ein Hostname wie `nas.local` oder eine IP-Adresse. Der Assistent schlägt eine vor. Barynt antwortet dann unter `http://<adresse>:3000`, Uploads eingeschlossen.
+   - **Aus dem Internet:** deine Domain, z. B. `issues.example.com`. Hochgeladene Dateien bekommen `files.<domain>`. Der Assistent prüft, ob beide Namen auf diesen Server zeigen; HTTPS kommt von Let's Encrypt und braucht die Ports 80 und 443.
+2. **Deine E-Mail-Adresse.** Für sie wird das Administratorkonto angelegt.
+3. **E-Mail (optional):** SMTP-Server, Port, Nutzer, Passwort und Absender. Eine Testmail geht an deine Adresse; schlägt sie fehl, kannst du die Angaben korrigieren, E-Mail überspringen oder sie trotzdem behalten.
 
-Am Ende zeigt der Installer die Adresse, unter der Barynt wirklich erreichbar ist.
+Danach eine **Zusammenfassung**: Adresse, Dateien, Administrator, E-Mail, Ports, Version und was sudo braucht. *Install? [Y/n]*.
 
-Ein schon belegter Port fällt auf, bevor etwas startet. Der Assistent schlägt den nächsten freien vor oder sagt (bei 80 und 443 mit öffentlicher Domain), wie du herausfindest, was ihn belegt. Jede Eingabe wird geprüft, eine falsche einfach noch einmal abgefragt.
+Am Ende zeigt der Installer die Adresse, unter der Barynt wirklich erreichbar ist, und einen **Anmeldelink** für den Administrator, einmal innerhalb von 24 Stunden gültig. Kein Passwort vorab; einen Passkey oder ein Passwort legst du danach in deinem Konto an.
+
+Den Rest entscheidet der Assistent selbst: Er installiert nach `/opt/barynt`, auf dem Kanal stable, prüft Arbeitsspeicher, Festplatte und Docker (und bietet an, es nach der Zusammenfassung zu installieren) und verlegt einen schon belegten Port auf den nächsten freien — die Zusammenfassung nennt jeden verlegten Port. Caddy, der HTTPS-Proxy, bekommt die Ports 80 und 443 nur für eine Domain; auf einem Rechner oder im Netzwerk lässt er sie frei. Jede Eingabe wird geprüft, eine falsche einfach noch einmal abgefragt.
 
 <!-- TODO Screenshot: Installer im Terminal (die Fragen des Assistenten und die Zusammenfassung · 1280 × 720) -->
 
@@ -52,13 +51,14 @@ curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/ins
 | --- | --- |
 | `--domain NAME` | Domain für HTTPS, z. B. issues.example.com |
 | `--files-domain NAME` | Domain für hochgeladene Dateien, `files.<domain>` als Standard |
+| `--admin-email ADRESSE` | Das Administratorkonto für diese Adresse anlegen und am Ende einen Anmeldelink ausgeben |
 | `--host NAME` | Hostname oder IP-Adresse für andere Geräte im Netzwerk, z. B. `nas.local` |
 | `--access MODE` | `public`, `lan` oder `local`. Meist unnötig: `--domain` heißt public, `--host` heißt lan, keins von beiden local |
-| `--port N` | Port für Barynt, 3000 als Standard |
+| `--port N` | Port für Barynt, 3000 als Standard. Ein hier angegebener Port wird nie verlegt: Ist er belegt, hält die Installation an |
 | `--s3-port N` | Port für den Dateispeicher, 9000 als Standard |
-| `--env KEY=VALUE` | Jede andere Einstellung für die `.env`, z. B. `--env DB_PORT=5433`. Mehrfach möglich |
+| `--env KEY=VALUE` | Jede andere Einstellung für die `.env`, z. B. `--env DB_PORT=5433`, oder `--env COMPOSE_PROJECT_NAME=barynt2` für eine zweite Installation auf demselben Rechner. Mehrfach möglich |
 | `--smtp-host NAME` | E-Mail-Server; dazu `--smtp-port`, `--smtp-user`, `--smtp-from` und das Passwort in `BARYNT_SMTP_PASS` |
-| `--smtp-test ADRESSE` | Während der Installation eine Testmail dorthin schicken |
+| `--smtp-test ADRESSE` | Während der Installation eine Testmail dorthin schicken; schlägt sie fehl, hält die Installation an, bevor sich etwas ändert |
 | `--channel NAME` | `stable` (Standard) oder `beta` |
 | `--version X.Y.Z` | Diese Version statt der neuesten installieren |
 | `--dir DIR` | Installationsverzeichnis, `/opt/barynt` als Standard |
@@ -73,7 +73,7 @@ curl -fsSL https://github.com/barynt-dev/barynt-web/releases/latest/download/ins
   | sh -s -- --host nas.local --port 8080 --yes
 ```
 
-Ein belegter Port hält einen Lauf ohne Rückfragen an, bevor sich etwas ändert. Die Meldung nennt die Option, mit der du ihn verlegst.
+Auch ohne Rückfragen wird ein belegter Standardport wie im Assistenten auf den nächsten freien verlegt. Ein Port, den du per Option angegeben hast, hält den Lauf an, bevor sich etwas ändert, und die Meldung nennt die Option für einen anderen. Ohne Terminal brauchen Schritte mit sudo ein `sudo` ohne Passwort (oder root).
 
 ## Was er einrichtet
 
@@ -84,4 +84,4 @@ In `/opt/barynt`: `docker-compose.yml`, `Caddyfile`, eine `example.env` zum Nach
 
 ## Erste Anmeldung
 
-Öffne die Adresse, die der Installer angezeigt hat, und lege das erste Konto an. Es wird Administrator. Danach übernimmt [der barynt-Befehl](manage.md) alles Weitere.
+Öffne den Anmeldelink, den der Installer ausgegeben hat. Verloren, oder ohne `--admin-email` installiert? `barynt login-link du@example.com` erzeugt einen neuen ([Anmeldelinks](../administration/sso.md#anmeldelinks-vom-server)). Ohne Link wird das erste Konto, das auf der Anmeldeseite angelegt wird, Administrator. Danach übernimmt [der barynt-Befehl](manage.md) alles Weitere.

@@ -129,13 +129,17 @@ sha256_of() {
 }
 
 # Root for one command, when we aren't root ourselves.
+# Without a terminal (or with --yes) only passwordless sudo: a password
+# prompt nobody can answer would hang cloud-init or CI forever.
 as_root() {
   if [ "$(id -u)" = 0 ]; then
     run "$@"
-  elif has sudo; then
+  elif ! has sudo; then
+    die "This step needs root, and sudo isn't available: $*" 16
+  elif can_ask; then
     run sudo "$@"
   else
-    die "This step needs root and sudo isn't available: $*"
+    run sudo -n "$@" || die "This step needs root: $* — run as root or with passwordless sudo." 16
   fi
 }
 
@@ -179,6 +183,9 @@ detect_docker() {
 
 ensure_docker() {
   detect_docker && return 0
+  if has docker && [ "$OS" = macos ]; then
+    die "Docker Desktop isn't running. Start it (open -a Docker), wait until it's ready, then run this again." 11
+  fi
   if has docker; then
     die "Docker is installed but not reachable for $(id -un). Start the Docker service, or add yourself to the docker group: sudo usermod -aG docker $(id -un) (then log in again)." 11
   fi
@@ -212,16 +219,22 @@ default_dir() {
   fi
 }
 
-# Where the installation lives: --dir, BARYNT_DIR, the directory this
-# script sits in (the `barynt` CLI inside an installation), or the default.
+# Where the installation lives: --dir, BARYNT_DIR, the directory the
+# installed `barynt` command sits in, or the default.
 resolve_dir() {
   [ -n "$DIR" ] && return 0
   self=$0
   if [ -L "$self" ]; then
     self=$(readlink -f "$self" 2>/dev/null || readlink "$self")
   fi
-  self_dir=$(cd "$(dirname "$self")" 2>/dev/null && pwd) || self_dir=''
-  if [ -n "$self_dir" ] && [ -f "$self_dir/docker-compose.yml" ] && [ -f "$self_dir/.env" ]; then
+  # Only the installed `barynt` command looks next to itself. With
+  # `curl | sh`, $0 is "sh" and its directory the current one — which may be
+  # any project with a .env and a compose file.
+  self_dir=''
+  case "$(basename "$self")" in
+    barynt) self_dir=$(cd "$(dirname "$self")" 2>/dev/null && pwd) || self_dir='' ;;
+  esac
+  if [ -n "$self_dir" ] && is_installation "$self_dir"; then
     DIR=$self_dir
   else
     DIR=$(default_dir)
@@ -234,13 +247,53 @@ require_installation() {
   fi
 }
 
+# The project name from the installation's .env goes on the command line:
+# a COMPOSE_PROJECT_NAME exported in the shell would beat the .env and
+# point this at another installation's containers.
 compose() {
-  (cd "$DIR" && dk compose --profile app "$@")
+  cp_project=''
+  [ ! -f "$DIR/.env" ] || cp_project=$(env_get COMPOSE_PROJECT_NAME)
+  if [ -n "$cp_project" ]; then
+    (cd "$DIR" && dk compose -p "$cp_project" --profile app "$@")
+  else
+    (cd "$DIR" && dk compose --profile app "$@")
+  fi
 }
 
-# env_get KEY — a value from the installation's .env (empty if unset).
+# env_quote VALUE — VALUE as Compose reads it back unchanged: in single
+# quotes (literal, no $-interpolation), or — when it contains a single
+# quote or a backslash — in double quotes with \\, \" and \$ escaped. A line
+# break can't be written at all.
+env_quote() {
+  case "$1" in
+    *"
+"* | *"$(printf '\r')"*) die "A setting can't contain a line break." 10 ;;
+    # Compose reads \' inside single quotes as an escape, so a value with
+    # a quote or a backslash goes in double quotes, with \ " $ escaped.
+    *"'"* | *\\*) printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"$]/\\&/g')" ;;
+    *) printf "'%s'" "$1" ;;
+  esac
+}
+
+# env_get KEY — a value from the installation's .env (empty if unset),
+# unquoted the way env_quote wrote it (older installers wrote "…").
 env_get() {
-  sed -n "s/^$1=//p" "$DIR/.env" | tail -n 1 | sed 's/^"\(.*\)"$/\1/'
+  eg_line=$(grep "^$1=" "$DIR/.env" 2>/dev/null | tail -n 1)
+  eg_value=${eg_line#*=}
+  case "$eg_value" in
+    \'*\') eg_value=${eg_value#\'} && printf '%s' "${eg_value%\'}" ;;
+    \"*\") eg_value=${eg_value#\"} && printf '%s' "${eg_value%\"}" |
+      awk '{
+        out = ""
+        for (i = 1; i <= length($0); i++) {
+          c = substr($0, i, 1); n = substr($0, i + 1, 1)
+          if ((c == "\\" && (n == "\\" || n == "\"" || n == "$")) || (c == "$" && n == "$")) { c = n; i++ }
+          out = out c
+        }
+        printf "%s", out
+      }' ;;
+    *) printf '%s' "$eg_value" ;;
+  esac
 }
 
 # env_set KEY VALUE — replaces the line, or appends it.
@@ -249,15 +302,32 @@ env_set() {
     printf '%s[dry-run]%s set %s in .env\n' "$C_DIM" "$C_RESET" "$1"
     return 0
   fi
-  env_tmp="$DIR/.env.tmp.$$"
+  es_line=$(env_line "$1" "$2") || exit $?
+  # mktemp creates the file 0600 from the start: it holds every secret.
+  env_tmp=$(mktemp "$DIR/.env.XXXXXX") || die "Can't write next to $DIR/.env." 12
+  # The new line through the environment, not `awk -v` — that would turn
+  # a \n typed in a password into a line break.
   if grep -q "^$1=" "$DIR/.env"; then
-    awk -v k="$1" -v v="$2" 'index($0, k "=") == 1 { print k "=\"" v "\""; next } { print }' "$DIR/.env" >"$env_tmp"
+    ES_KEY=$1 ES_LINE=$es_line awk 'index($0, ENVIRON["ES_KEY"] "=") == 1 { print ENVIRON["ES_LINE"]; next } { print }' "$DIR/.env" >"$env_tmp"
   else
-    cp "$DIR/.env" "$env_tmp"
-    printf '%s="%s"\n' "$1" "$2" >>"$env_tmp"
+    cat "$DIR/.env" >"$env_tmp"
+    printf '%s\n' "$es_line" >>"$env_tmp"
   fi
-  chmod 600 "$env_tmp"
   mv "$env_tmp" "$DIR/.env"
+}
+
+# install_access — public, lan or local for the installation in $DIR:
+# BARYNT_ACCESS, or for installs from before it was written, from what
+# their .env says.
+install_access() {
+  ia_access=$(env_get BARYNT_ACCESS)
+  if [ -z "$ia_access" ]; then
+    ia_domain=$(env_get DOMAIN)
+    if [ "$(env_get APP_BIND)" = 0.0.0.0 ]; then ia_access=lan
+    elif [ -n "$ia_domain" ] && [ "$ia_domain" != localhost ]; then ia_access=public
+    else ia_access=local; fi
+  fi
+  printf '%s' "$ia_access"
 }
 
 # An installation whose .env has no COMPOSE_PROJECT_NAME was created before
@@ -448,16 +518,32 @@ public_url() {
 
 # ─── Wizard: input ───────────────────────────────────────────────────────────
 
-# confirm_yes "Question" — like confirm, but Enter means yes, and without a
-# terminal (or with --yes) the answer is yes: for "go on?" questions where
-# going on is what a non-interactive run has always done.
+# lower_trim TEXT — lower case, without surrounding blanks (for y/n answers).
+lower_trim() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+}
+
+# confirm_yes "Question" — Enter means yes. Without a terminal (or with
+# --yes) the answer is yes: for "go on?" questions where going on is what a
+# non-interactive run has always done. Only y/yes/n/no (and Enter) count;
+# anything else is asked again, and Ctrl+D cancels — a typo must never be
+# taken for "install".
 confirm_yes() {
   [ "$ASSUME_YES" = 1 ] && return 0
   can_ask || return 0
-  printf '%s%s%s [Y/n]: ' "$C_BOLD" "$1" "$C_RESET" >/dev/tty
-  confirm_answer=''
-  IFS= read -r confirm_answer </dev/tty || true
-  case "$confirm_answer" in n | N | no | NO | nein) return 1 ;; *) return 0 ;; esac
+  while :; do
+    printf '%s%s%s [Y/n]: ' "$C_BOLD" "$1" "$C_RESET" >/dev/tty
+    confirm_answer=''
+    if ! IFS= read -r confirm_answer </dev/tty; then
+      printf '\n' >/dev/tty
+      return 1
+    fi
+    case "$(lower_trim "$confirm_answer")" in
+      '' | y | yes | j | ja) return 0 ;;
+      n | no | nein) return 1 ;;
+    esac
+    warn "Please answer y or n."
+  done
 }
 
 # ask_secret VAR "Question" — like ask, without echoing what's typed. Empty
@@ -522,14 +608,17 @@ choose() {
 
 # ─── Wizard: checks ──────────────────────────────────────────────────────────
 
+# 1–65535, written plainly: "08" or "0080" would compare unequal to the
+# listener on 8/80 and break shell arithmetic (leading zero = octal).
 valid_port() {
-  case "$1" in '' | *[!0-9]*) return 1 ;; esac
-  [ "${#1}" -le 5 ] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+  case "$1" in '' | 0* | *[!0-9]*) return 1 ;; esac
+  [ "${#1}" -le 5 ] && [ "$1" -le 65535 ]
 }
 
 valid_ipv4() {
   printf '%s' "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || return 1
   for octet in $(printf '%s' "$1" | tr '.' ' '); do
+    case "$octet" in 0?*) return 1 ;; esac
     [ "$octet" -le 255 ] || return 1
   done
 }
@@ -556,12 +645,45 @@ valid_lan_host() {
   if looks_like_ipv4 "$1"; then valid_ipv4 "$1"; else valid_hostname "$1"; fi
 }
 
+# name@domain.tld — what a mail server will accept as an address.
 valid_email() {
-  printf '%s' "$1" | grep -Eq '^[^[:space:]@<>]+@[^[:space:]@<>]+$'
+  printf '%s' "$1" | grep -Eq '^[^[:space:]@<>"]+@[^[:space:]@<>".]+(\.[^[:space:]@<>".]+)+$'
+}
+
+valid_email_or_empty() {
+  [ -z "$1" ] || valid_email "$1"
+}
+
+# A sender: "Name <a@b.c>" or a bare address.
+valid_sender() {
+  valid_email "$(mail_address "$1")"
 }
 
 valid_access() {
   case "$1" in public | lan | local) return 0 ;; *) return 1 ;; esac
+}
+
+# An absolute path other than / itself.
+valid_dir() {
+  case "$1" in /) return 1 ;; /*) return 0 ;; *) return 1 ;; esac
+}
+
+# normalize_dir PATH — ~ expanded, trailing slashes dropped (but / stays /).
+normalize_dir() {
+  nd_path=$1
+  # shellcheck disable=SC2088 # the literal "~/" typed in, expanded here
+  case "$nd_path" in
+    '~') nd_path=$HOME ;;
+    '~/'*) nd_path="$HOME/${nd_path#??}" ;;
+  esac
+  while :; do
+    case "$nd_path" in
+      / | '') break ;;
+      */) nd_path=${nd_path%/} ;;
+      *) break ;;
+    esac
+  done
+  printf '%s' "$nd_path"
 }
 
 # Every host port the stack publishes, with its .env name and default.
@@ -581,11 +703,11 @@ port_default() {
 
 port_label() {
   case "$1" in
-    HTTP_PORT) printf 'HTTP (Caddy)' ;;
-    HTTPS_PORT) printf 'HTTPS (Caddy)' ;;
+    HTTP_PORT) printf 'HTTP' ;;
+    HTTPS_PORT) printf 'HTTPS' ;;
     APP_PORT) printf 'Barynt' ;;
     S3_PORT) printf 'file storage' ;;
-    S3_CONSOLE_PORT) printf 'file storage console' ;;
+    S3_CONSOLE_PORT) printf 'storage console' ;;
     DB_PORT) printf 'database' ;;
     REDIS_PORT) printf 'Redis' ;;
   esac
@@ -599,6 +721,12 @@ port_get() {
 
 port_set() {
   eval "PORT_$1=\$2"
+}
+
+# A port someone asked for by flag (--port, --s3-port, --env X_PORT=): never
+# moved silently. Every other one the installer may move when it's taken.
+port_fixed() {
+  case " $PORTS_FIXED " in *" $1 "*) return 0 ;; *) return 1 ;; esac
 }
 
 # TCP ports something on this machine listens on, one per line. Docker's
@@ -649,69 +777,91 @@ next_free_port() {
   done
 }
 
+# How to see what holds a port, on this system.
+port_owner_hint() {
+  if [ "$OS" = macos ]; then printf 'sudo lsof -nP -iTCP:%s -sTCP:LISTEN' "$1"; else printf "sudo ss -ltnp 'sport = :%s'" "$1"; fi
+}
+
 # check_ports — every published port must be free before anything starts.
-# In the wizard a busy one gets a new number (80/443 can't move for public
-# HTTPS: stop what uses it, or abort); without a terminal the install stops
-# and says which option moves it.
+# A taken port the installer chose itself just moves to the next free one
+# (listed in the summary); one asked for by flag is asked about again, or
+# stops a run without a terminal. 80/443 for a public domain can't move at
+# all: Let's Encrypt and browsers expect them.
 check_ports() {
   BUSY_PORTS=$(busy_ports)
-  cp_problems=''
+  PORTS_MOVED='' cp_problems=''
   for PORT_KEY in $PORT_KEYS; do
     cp_port=$(port_get "$PORT_KEY")
-    free_port "$cp_port" && continue
     cp_label=$(port_label "$PORT_KEY")
-    if ! valid_port "$cp_port"; then
-      die "Not a port for $cp_label: $cp_port" 10
-    fi
-    if ! can_ask; then
-      cp_problems="$cp_problems
-  $cp_port ($cp_label) — $(port_option "$PORT_KEY")"
-      continue
-    fi
+    valid_port "$cp_port" || die "Not a port for $cp_label: $cp_port" 10
+    free_port "$cp_port" && continue
     if [ "$ACCESS" = public ] && { [ "$PORT_KEY" = HTTP_PORT ] || [ "$PORT_KEY" = HTTPS_PORT ]; }; then
+      port_claimed "$cp_port" "$PORT_KEY" && die "Port $cp_port is set for two services — HTTPS for a domain needs 80 and 443." 10
+      if ! can_ask; then
+        cp_problems="$cp_problems
+  $cp_port ($cp_label) — a domain with HTTPS needs it: stop what uses it ($(port_owner_hint "$cp_port"))"
+        continue
+      fi
       while port_busy "$cp_port"; do
-        warn "Port $cp_port ($cp_label) is in use. HTTPS with a public domain needs ports 80 and 443."
-        say "  See what uses it: ${C_BOLD}sudo ss -ltnp 'sport = :$cp_port'${C_RESET} — stop it, then check again."
+        warn "Port $cp_port is in use. A domain with HTTPS needs ports 80 and 443."
+        say "  See what uses it: ${C_BOLD}$(port_owner_hint "$cp_port")${C_RESET} — stop it, then check again."
         confirm_yes "Check again?" || die "Cancelled — nothing was changed." 1
         BUSY_PORTS=$(busy_ports)
       done
       continue
     fi
-    if port_claimed "$cp_port" "$PORT_KEY"; then
-      warn "Port $cp_port is already taken by another Barynt service."
-    else
-      warn "Port $cp_port ($cp_label) is already in use on this machine."
+    if port_fixed "$PORT_KEY"; then
+      if ! can_ask; then
+        cp_problems="$cp_problems
+  $cp_port ($cp_label) — $(port_option "$PORT_KEY")"
+        continue
+      fi
+      if port_claimed "$cp_port" "$PORT_KEY"; then
+        warn "Port $cp_port is set for two Barynt services."
+      else
+        warn "Port $cp_port ($cp_label) is already in use on this machine."
+      fi
+      cp_new=''
+      ask_valid cp_new "Another port for $cp_label" "$(next_free_port "$cp_port" "$PORT_KEY")" free_port "Not a free port"
+      port_set "$PORT_KEY" "$cp_new"
+      continue
     fi
-    cp_new=''
-    ask_valid cp_new "Another port for $cp_label" "$(next_free_port "$cp_port" "$PORT_KEY")" free_port "Not a free port"
+    cp_new=$(next_free_port "$cp_port" "$PORT_KEY")
+    [ -n "$cp_new" ] || die "No free port left for $cp_label." 18
     port_set "$PORT_KEY" "$cp_new"
+    # Without a domain Caddy only listens on 127.0.0.1 and serves no one:
+    # where its ports went isn't worth a line in the summary.
+    if [ "$ACCESS" = public ] || { [ "$PORT_KEY" != HTTP_PORT ] && [ "$PORT_KEY" != HTTPS_PORT ]; }; then
+      PORTS_MOVED="$PORTS_MOVED, $cp_label $cp_new (instead of $cp_port)"
+    fi
   done
+  PORTS_MOVED=${PORTS_MOVED#, }
   [ -z "$cp_problems" ] || die "Ports already in use:$cp_problems
-Free them, or run the installer in a terminal to pick others." 18
+Free them, or pick others — nothing was changed." 18
 }
 
 # How to move a port without the wizard.
 port_option() {
   case "$1" in
-    APP_PORT) printf -- '--port N' ;;
-    S3_PORT) printf -- '--s3-port N' ;;
-    *) printf -- '--env %s=N' "$1" ;;
+    APP_PORT) printf -- 'pick another with --port N' ;;
+    S3_PORT) printf -- 'pick another with --s3-port N' ;;
+    *) printf -- 'pick another with --env %s=N' "$1" ;;
   esac
 }
 
 # resolve_host NAME — its first address, by whatever resolver is there.
 resolve_host() {
   (getent hosts "$1" 2>/dev/null || host "$1" 2>/dev/null || nslookup "$1" 2>/dev/null) |
-    awk '/^[0-9a-f:.]+ / { print $1; exit } /has address/ { print $4; exit } /^Address: / { a = $2 } END { if (a) print a }'
+    awk '/^[0-9a-f:.]+ / { print $1; exit } /has (IPv6 )?address/ { print $NF; exit } /^Address: / { a = $2 } END { if (a) print a }'
 }
 
-# This machine's own IPv4 addresses, one per line.
+# This machine's own addresses, IPv4 and global IPv6, one per line.
 local_addresses() {
   {
     hostname -I 2>/dev/null | tr ' ' '\n'
-    ip -4 -o addr show 2>/dev/null | awk '{ sub(/\/.*/, "", $4); print $4 }'
-    ifconfig 2>/dev/null | awk '/inet / { sub(/addr:/, "", $2); print $2 }'
-  } | grep -E '^[0-9.]+$' | grep -v '^127\.' | sort -u
+    ip -o addr show scope global 2>/dev/null | awk '{ sub(/\/.*/, "", $4); print $4 }'
+    ifconfig 2>/dev/null | awk '/inet6? / { sub(/addr:/, "", $2); sub(/%.*/, "", $2); print $2 }'
+  } | grep -E '^[0-9a-fA-F:.]+$' | grep -v -e '^127\.' -e '^::1$' -e '^fe80:' | sort -u
 }
 
 # The address other devices most likely reach this machine on: the source
@@ -719,7 +869,7 @@ local_addresses() {
 lan_address() {
   la_ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }')
   [ -n "$la_ip" ] || la_ip=$(ipconfig getifaddr en0 2>/dev/null || true)
-  [ -n "$la_ip" ] || la_ip=$(local_addresses | head -n 1)
+  [ -n "$la_ip" ] || la_ip=$(local_addresses | grep -v ':' | head -n 1)
   printf '%s' "$la_ip"
 }
 
@@ -728,13 +878,13 @@ lan_address() {
 check_dns() {
   cd_addr=$(resolve_host "$1")
   if [ -z "$cd_addr" ]; then
-    warn "DNS: $1 doesn't resolve yet. Create an A/AAAA record pointing at this server — HTTPS starts working once it does."
+    warn "DNS: $1 doesn't resolve yet — create an A (or AAAA) record pointing at this server."
     return 1
   fi
-  if local_addresses | grep -qx "$cd_addr"; then
+  if local_addresses | grep -qix "$cd_addr"; then
     ok "DNS: $1 → $cd_addr (this server)"
   else
-    warn "DNS: $1 → $cd_addr, which isn't an address of this machine ($(local_addresses | tr '\n' ' ' | sed 's/ $//')). Fine behind NAT/port forwarding; otherwise fix the record."
+    warn "DNS: $1 → $cd_addr, not an address of this machine. Fine behind a router with port forwarding; otherwise fix the record."
   fi
 }
 
@@ -758,12 +908,41 @@ check_disk() {
   fi
 }
 
-# ─── Wizard: access, email, summary ──────────────────────────────────────────
+# ─── Wizard: access, administrator, email, summary ───────────────────────────
+
+# Where Barynt is most likely opened from: over SSH, or on a Linux box
+# without a desktop, that's a server for other devices; otherwise this
+# computer.
+default_access() {
+  if [ -n "${SSH_CONNECTION-}${SSH_TTY-}" ]; then
+    printf lan
+  elif [ "$OS" = linux ] && [ -z "${DISPLAY-}${WAYLAND_DISPLAY-}" ]; then
+    printf lan
+  else
+    printf local
+  fi
+}
+
+# The address to suggest for LAN access: <hostname>.local where mDNS answers
+# for it (avahi), otherwise this machine's address — a bare host name often
+# doesn't resolve on the other devices.
+default_lan_host() {
+  if [ -S /run/avahi-daemon/socket ] || [ -S /var/run/avahi-daemon/socket ] || [ "$OS" = macos ]; then
+    dl_name=$(hostname 2>/dev/null | sed 's/\..*//')
+    if valid_hostname "$dl_name"; then
+      printf '%s.local' "$dl_name"
+      return 0
+    fi
+  fi
+  lan_address
+}
 
 # resolve_access — the access mode from flags when the wizard didn't ask:
 # a domain means public, a host means LAN, neither means this machine only.
+# Contradicting flags stop here instead of producing a half-public setup.
 resolve_access() {
-  DOMAIN=$(printf '%s' "$DOMAIN" | sed 's#^https\{0,1\}://##; s#/.*$##')
+  DOMAIN=$(printf '%s' "$DOMAIN" | sed 's#^https\{0,1\}://##; s#/.*$##' | tr '[:upper:]' '[:lower:]')
+  FILES_DOMAIN=$(printf '%s' "$FILES_DOMAIN" | sed 's#^https\{0,1\}://##; s#/.*$##' | tr '[:upper:]' '[:lower:]')
   OPT_HOST=$(printf '%s' "$OPT_HOST" | sed 's#^https\{0,1\}://##; s#[:/].*$##')
   if [ -z "$ACCESS" ]; then
     if [ -n "$DOMAIN" ]; then ACCESS=public
@@ -771,48 +950,81 @@ resolve_access() {
     else ACCESS=local; fi
   fi
   valid_access "$ACCESS" || die "Unknown access mode: $ACCESS (public, lan or local)." 10
+  case "$ACCESS" in
+    public) [ -z "$OPT_HOST" ] || die "--host is for network access (--access lan), not with a domain." 10 ;;
+    *) [ -z "$DOMAIN$FILES_DOMAIN" ] || die "--domain means public access; it doesn't go with --access $ACCESS." 10 ;;
+  esac
   # Taken over once: a port the wizard moves later must stay moved.
-  [ -z "$OPT_PORT" ] || port_set APP_PORT "$OPT_PORT"
-  [ -z "$OPT_S3_PORT" ] || port_set S3_PORT "$OPT_S3_PORT"
+  if [ -n "$OPT_PORT" ]; then port_set APP_PORT "$OPT_PORT" && PORTS_FIXED="$PORTS_FIXED APP_PORT"; fi
+  if [ -n "$OPT_S3_PORT" ]; then port_set S3_PORT "$OPT_S3_PORT" && PORTS_FIXED="$PORTS_FIXED S3_PORT"; fi
   OPT_PORT='' OPT_S3_PORT=''
+  if [ "$ACCESS" = public ]; then
+    { [ "$(port_get HTTP_PORT)" = 80 ] && [ "$(port_get HTTPS_PORT)" = 443 ]; } ||
+      die "A domain with HTTPS needs ports 80 and 443 — leave HTTP_PORT and HTTPS_PORT alone, or use --access lan." 10
+  fi
   return 0
 }
 
+# check_domains — both names valid and not the same one: Caddy serves the
+# app and the file storage as two sites, one per name.
+check_domains() {
+  valid_domain "$DOMAIN" || die "Not a domain: ${DOMAIN:-(empty)}" 10
+  [ -n "$FILES_DOMAIN" ] || FILES_DOMAIN="files.$DOMAIN"
+  valid_domain "$FILES_DOMAIN" || die "Not a domain for files: $FILES_DOMAIN" 10
+  [ "$FILES_DOMAIN" != "$DOMAIN" ] || die "The files domain must differ from $DOMAIN (e.g. files.$DOMAIN)." 10
+}
+
 configure_access() {
-  resolve_access_flags_given=0
-  [ -z "$ACCESS$DOMAIN$OPT_HOST" ] || resolve_access_flags_given=1
-  if [ "$resolve_access_flags_given" = 0 ] && can_ask; then
+  if [ -z "$ACCESS$DOMAIN$OPT_HOST" ] && can_ask; then
     say ""
-    choose ACCESS "Where will Barynt be opened from?" local \
-      "public|From the internet — a domain with HTTPS (Let's Encrypt)" \
-      "lan|In my network — by host name or IP, e.g. a home server or NAS" \
-      "local|Only on this machine — http://localhost"
+    choose ACCESS "Where will you open Barynt?" "$(default_access)" \
+      "local|On this computer only" \
+      "lan|From other devices in my network — a home server, NAS or office machine" \
+      "public|From the internet, with my own domain and HTTPS"
   fi
   resolve_access
   case "$ACCESS" in
     public)
-      ask_valid DOMAIN "Domain, e.g. issues.example.com" "$DOMAIN" valid_domain "Not a domain"
-      ask_valid FILES_DOMAIN "Domain for uploaded files" "${FILES_DOMAIN:-files.$DOMAIN}" valid_domain "Not a domain"
+      if can_ask && [ -z "$DOMAIN" ]; then
+        ask_valid DOMAIN "Domain, e.g. issues.example.com" "" valid_domain "Not a domain"
+        DOMAIN=$(printf '%s' "$DOMAIN" | tr '[:upper:]' '[:lower:]')
+      fi
+      [ -n "$DOMAIN" ] || die "Public access needs a domain (--domain)." 10
+      check_domains
       if can_ask; then
+        say "  ${C_DIM}Uploaded files get a name of their own: $FILES_DOMAIN. Both names must point at this server.${C_RESET}"
         check_dns "$DOMAIN" || true
         check_dns "$FILES_DOMAIN" || true
-        say "  ${C_DIM}Ports 80 and 443 must be reachable from the internet for the certificate.${C_RESET}"
       fi
       ;;
     lan)
-      lan_default=$OPT_HOST
-      if [ -z "$lan_default" ]; then
-        lan_default=$(hostname 2>/dev/null | sed 's/\..*//')
-        valid_lan_host "$lan_default" || lan_default=$(lan_address)
-        can_ask && say "  ${C_DIM}Other devices must reach this machine under it — this one's address: $(lan_address)${C_RESET}"
+      if [ -z "$OPT_HOST" ]; then
+        if can_ask; then
+          say "  ${C_DIM}The address your other devices will type. This machine is $(lan_address); a name like nas.local works where your network knows it.${C_RESET}"
+          ask_valid OPT_HOST "Address" "$(default_lan_host)" valid_lan_host "Not a host name or IPv4 address"
+        else
+          OPT_HOST=$(default_lan_host)
+        fi
       fi
-      ask_valid OPT_HOST "Host name or IP address" "$lan_default" valid_lan_host "Not a host name or IPv4 address"
-      app_port=''
-      ask_valid app_port "Port for Barynt" "$(port_get APP_PORT)" valid_port "Not a port (1–65535)"
-      port_set APP_PORT "$app_port"
+      valid_lan_host "$OPT_HOST" || die "Not a host name or IPv4 address: ${OPT_HOST:-(empty)}" 10
       ;;
   esac
   check_ports
+}
+
+# configure_admin — the address of the first account. The installer creates
+# it right after the first start and prints a sign-in link for it (BARY-270):
+# nobody else gets to claim the administrator, and no passkey (HTTPS) or
+# email is needed for the first sign-in.
+configure_admin() {
+  if [ -n "$ADMIN_EMAIL" ]; then
+    valid_email "$ADMIN_EMAIL" || die "Not an email address: $ADMIN_EMAIL" 10
+    return 0
+  fi
+  can_ask || return 0
+  say ""
+  say "${C_DIM}You'll run this server. Your account is created for this address, and you get a sign-in link for it at the end.${C_RESET}"
+  ask_valid ADMIN_EMAIL "Your email address" "" valid_email "Not an email address"
 }
 
 # The email settings, in lower-case so they never mix with an SMTP_* in the
@@ -821,15 +1033,18 @@ configure_access() {
 
 # ask_smtp — asks for every SMTP setting, the current values as defaults.
 ask_smtp() {
-  ask_valid smtp_host "SMTP host" "$smtp_host" valid_hostname "Not a host name"
-  ask_valid smtp_port "SMTP port (587 STARTTLS, 465 TLS)" "${smtp_port:-587}" valid_port "Not a port (1–65535)"
-  ask smtp_user "SMTP user (empty: none)" "$smtp_user"
+  ask_valid smtp_host "SMTP server, e.g. smtp.example.com" "$smtp_host" valid_hostname "Not a host name"
+  ask_valid smtp_port "Port (587 STARTTLS, 465 TLS)" "${smtp_port:-587}" valid_port "Not a port (1–65535)"
+  ask smtp_user "User name (empty: none)" "$smtp_user"
   if [ -n "$smtp_user" ]; then
-    ask_secret smtp_pass "SMTP password$([ -z "$smtp_pass" ] || printf ' (Enter keeps the current one)')"
+    ask_secret smtp_pass "Password$([ -z "$smtp_pass" ] || printf ' (Enter keeps the current one)')"
   fi
   as_from=$smtp_from
-  [ -n "$as_from" ] || ! valid_email "$smtp_user" || as_from="Barynt <$smtp_user>"
-  ask smtp_from "Sender, e.g. Barynt <barynt@example.com>" "$as_from"
+  if [ -z "$as_from" ]; then
+    if valid_email "$smtp_user"; then as_from="Barynt <$smtp_user>"
+    elif [ -n "$DOMAIN" ]; then as_from="Barynt <noreply@$DOMAIN>"; fi
+  fi
+  ask_valid smtp_from "Sender, e.g. Barynt <barynt@example.com>" "$as_from" valid_sender "Needs an email address"
 }
 
 # apply_smtp — writes the settings to the installation's .env.
@@ -852,7 +1067,10 @@ mail_address() {
 
 # send_test_mail ADDRESS — through the SMTP settings, with curl (already a
 # requirement), so a typo shows up now and not with the first invitation.
-# The password goes in a curl config file, not on the command line.
+# With a user name TLS is required (465: from the start, else STARTTLS): a
+# password never goes over a plain connection. Without one — a relay in
+# your own network — plain SMTP is allowed. The password goes in a curl
+# config file, never on the command line.
 send_test_mail() {
   stm_from=$(mail_address "${smtp_from:-$smtp_user}")
   valid_email "$stm_from" || {
@@ -860,8 +1078,10 @@ send_test_mail() {
     return 1
   }
   if [ "${smtp_port:-587}" = 465 ]; then stm_url="smtps://$smtp_host:465"; else stm_url="smtp://$smtp_host:${smtp_port:-587}"; fi
+  stm_tls='--ssl'
+  if [ -n "$smtp_user" ] || [ "${smtp_port:-587}" = 465 ]; then stm_tls='--ssl-reqd'; fi
   if [ "$DRY_RUN" = 1 ]; then
-    run curl --url "$stm_url" --mail-from "$stm_from" --mail-rcpt "$1"
+    run curl "$stm_tls" --url "$stm_url" --mail-from "$stm_from" --mail-rcpt "$1"
     return 0
   fi
   stm_conf="$TMP/smtp-curl.conf" stm_mail="$TMP/test-mail.txt"
@@ -881,37 +1101,69 @@ Content-Type: text/plain; charset=utf-8
 
 This is a test from the Barynt installer: email works.
 MAIL
-  stm_tls='--ssl'
-  [ "${smtp_port:-587}" != 465 ] || stm_tls='--ssl-reqd'
   if stm_error=$(curl -sS --max-time 30 "$stm_tls" -K "$stm_conf" --url "$stm_url" \
     --mail-from "$stm_from" --mail-rcpt "$1" -T "$stm_mail" 2>&1); then
-    ok "Test mail sent to $1"
+    rm -f "$stm_conf"
+    ok "Test mail sent to $1 — check the inbox (and the spam folder)."
   else
+    rm -f "$stm_conf"
     warn "Test mail failed: $stm_error"
     return 1
   fi
 }
 
 # configure_smtp [asked] — optional in the wizard; with --smtp-host it's set
-# by flags. "asked": the caller already asked whether to set it up.
+# by flags. "asked": the caller already asked whether to set it up. Sets
+# SMTP_STATUS: off, tested, untested.
 configure_smtp() {
+  SMTP_STATUS=off
   if [ -z "$smtp_host" ] && [ "${1-}" != asked ]; then
     can_ask || return 0
     say ""
-    confirm "Set up email (SMTP) for invitations, sign-in links and notifications?" || return 0
+    confirm "Set up email now? Barynt then sends invitations, notifications and sign-in links." || return 0
   fi
   while :; do
-    ask_smtp
-    if [ -n "$SMTP_TEST_TO" ]; then
-      send_test_mail "$SMTP_TEST_TO" || true
+    if can_ask; then
+      ask_smtp
+    else
+      valid_hostname "$smtp_host" || die "Not an SMTP host: $smtp_host" 10
+      valid_port "${smtp_port:-587}" || die "Not an SMTP port: $smtp_port" 10
+      [ -z "$smtp_from" ] || valid_sender "$smtp_from" || die "Not a sender address: $smtp_from" 10
+    fi
+    if ! can_ask; then
+      SMTP_STATUS=untested
+      [ -n "$SMTP_TEST_TO" ] || return 0
+      valid_email "$SMTP_TEST_TO" || die "Not an email address for --smtp-test: $SMTP_TEST_TO" 10
+      send_test_mail "$SMTP_TEST_TO" || die "The test mail didn't go out — check the SMTP settings. Nothing was changed." 20
+      SMTP_STATUS=tested
       return 0
     fi
-    can_ask || return 0
     stm_to=''
-    ask stm_to "Send a test mail to (empty: skip)" ""
-    [ -n "$stm_to" ] || return 0
-    send_test_mail "$stm_to" && return 0
-    confirm "Change the email settings?" || return 0
+    ask_valid stm_to "Send a test mail to (empty: skip)" "${SMTP_TEST_TO:-$ADMIN_EMAIL}" valid_email_or_empty "Not an email address"
+    if [ -z "$stm_to" ]; then
+      SMTP_STATUS=untested
+      return 0
+    fi
+    if send_test_mail "$stm_to"; then
+      SMTP_STATUS=tested
+      return 0
+    fi
+    sm_next=''
+    choose sm_next "What now?" retry \
+      "retry|Change the settings and try again" \
+      "skip|Continue without email (set it up later: barynt config)" \
+      "keep|Keep these settings anyway"
+    case "$sm_next" in
+      skip)
+        smtp_host='' smtp_port='' smtp_user='' smtp_pass='' smtp_from=''
+        SMTP_STATUS=off
+        return 0
+        ;;
+      keep)
+        SMTP_STATUS=untested
+        return 0
+        ;;
+    esac
   done
 }
 
@@ -932,6 +1184,15 @@ planned_files_url() {
   esac
 }
 
+# Who reaches the address, in words.
+access_reach() {
+  case "$1" in
+    public) printf 'anyone on the internet' ;;
+    lan) printf 'devices in your network' ;;
+    *) printf 'this computer only' ;;
+  esac
+}
+
 # What the install will need root for, comma-separated (empty: nothing).
 sudo_steps() {
   [ "$(id -u)" != 0 ] || return 0
@@ -940,6 +1201,8 @@ sudo_steps() {
     ss_parent=$DIR
     while [ ! -d "$ss_parent" ]; do ss_parent=$(dirname "$ss_parent"); done
     [ -w "$ss_parent" ] || ss_steps="$ss_steps, create $DIR"
+  elif [ ! -w "$DIR" ]; then
+    ss_steps="$ss_steps, take over $DIR"
   fi
   [ "$INSTALL_DOCKER" != 1 ] || ss_steps="$ss_steps, install Docker"
   [ "$DOCKER" != "sudo docker" ] || ss_steps="$ss_steps, run docker"
@@ -947,23 +1210,70 @@ sudo_steps() {
   printf '%s' "${ss_steps#, }"
 }
 
+# summary_row LABEL TEXT — one aligned line of the summary.
+summary_row() {
+  printf '  %-13s %s\n' "$1" "$2"
+}
+
 print_summary() {
-  if [ "$ACCESS" = lan ]; then ps_bind='all interfaces'; else ps_bind='this machine only'; fi
   say ""
   say "${C_BOLD}Summary${C_RESET}"
-  say "  Version     $VERSION ($CHANNEL channel)"
-  say "  Directory   $DIR"
-  say "  Address     $(planned_url)"
-  say "  Files       $(planned_files_url)"
-  say "  Ports       $(port_get APP_PORT) Barynt, $(port_get S3_PORT)/$(port_get S3_CONSOLE_PORT) file storage ($ps_bind) · $(port_get HTTP_PORT)/$(port_get HTTPS_PORT) Caddy"
-  say "              $(port_get DB_PORT) database, $(port_get REDIS_PORT) Redis (this machine only)"
-  if [ -n "$smtp_host" ]; then say "  Email       $smtp_host:${smtp_port:-587}, from ${smtp_from:-$smtp_user}"; else say "  Email       off (later: barynt config)"; fi
+  summary_row "Address" "${C_BOLD}$(planned_url)${C_RESET} ${C_DIM}— $(access_reach "$ACCESS")${C_RESET}"
+  summary_row "Files" "$(planned_files_url)"
+  if [ -n "$ADMIN_EMAIL" ]; then
+    summary_row "Administrator" "$ADMIN_EMAIL ${C_DIM}— sign-in link at the end${C_RESET}"
+  else
+    summary_row "Administrator" "the first account that signs up"
+  fi
+  case "$SMTP_STATUS" in
+    tested) summary_row "Email" "$smtp_host, from $smtp_from ${C_DIM}(test mail sent)${C_RESET}" ;;
+    untested) summary_row "Email" "$smtp_host, from ${smtp_from:-$smtp_user} ${C_DIM}(not tested)${C_RESET}" ;;
+    *) summary_row "Email" "off ${C_DIM}— set it up later with: barynt config${C_RESET}" ;;
+  esac
+  [ -z "$PORTS_MOVED" ] || summary_row "Ports" "taken, so moved: $PORTS_MOVED"
+  summary_row "Version" "$VERSION ${C_DIM}($CHANNEL channel) in $DIR${C_RESET}"
   ps_sudo=$(sudo_steps)
-  [ -z "$ps_sudo" ] || say "  With sudo   $ps_sudo"
+  [ -z "$ps_sudo" ] || summary_row "With sudo" "$ps_sudo"
   say ""
 }
 
-# ─── Commands ────────────────────────────────────────────────────────────────
+# ─── Install ─────────────────────────────────────────────────────────────────
+
+# project_in_use NAME — prints where another installation runs as NAME
+# (its directory), or "volumes" when only its data volumes are left. Empty
+# when NAME is free (or for this very directory).
+project_in_use() {
+  [ -n "$DOCKER" ] || return 0
+  pu_dir=$(dk ps -a --filter "label=com.docker.compose.project=$1" \
+    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | head -n 1)
+  if [ -n "$pu_dir" ]; then
+    [ "$pu_dir" = "$DIR" ] || printf '%s' "$pu_dir"
+    return 0
+  fi
+  if [ -n "$(dk volume ls -q --filter "label=com.docker.compose.project=$1" 2>/dev/null)" ]; then
+    printf volumes
+  fi
+}
+
+check_project() {
+  cp_where=$(project_in_use "$PROJECT_NAME")
+  case "$cp_where" in
+    '') return 0 ;;
+    volumes)
+      die "Docker volumes of an earlier Barynt installation (project \"$PROJECT_NAME\") are still there; a new install would start on that old data with new passwords. Remove them (docker volume ls --filter label=com.docker.compose.project=$PROJECT_NAME), or install under another name: --env COMPOSE_PROJECT_NAME=barynt2" 12
+      ;;
+    *)
+      die "Barynt is already running from $cp_where (project \"$PROJECT_NAME\"). Manage that one with barynt there, or install a second one under another name: --env COMPOSE_PROJECT_NAME=barynt2" 12
+      ;;
+  esac
+}
+
+# is_installation DIR — a Barynt installation, not just any folder with a
+# .env and a compose file.
+is_installation() {
+  [ -f "$1/.env" ] && [ -f "$1/docker-compose.yml" ] &&
+    { grep -q '^BARYNT_VERSION=' "$1/.env" || [ -f "$1/barynt" ]; }
+}
 
 cmd_install() {
   detect_platform
@@ -971,25 +1281,26 @@ cmd_install() {
   has curl || die "curl is required." 10
   if can_ask; then
     say ""
-    say "${C_BOLD}Barynt installer${C_RESET} ${C_DIM}· a few questions, then a summary — nothing changes before you confirm it (Ctrl+C quits).${C_RESET}"
+    say "${C_BOLD}Barynt installer${C_RESET} ${C_DIM}· a few questions; nothing changes until you confirm.${C_RESET}"
   fi
 
   # 1. Checks. Docker is only looked for here; installing it waits for the
   #    summary, like every other change.
   say ""
   plan_docker
-  if [ -z "$DIR" ] && can_ask; then
-    ask_valid DIR "Installation directory" "$(default_dir)" valid_dir "Not an absolute path"
-    DIR=$(printf '%s' "$DIR" | sed 's#/*$##')
-  fi
   resolve_dir
+  valid_dir "$DIR" || die "Not an absolute directory: $DIR (e.g. --dir /opt/barynt)" 10
 
-  if [ -f "$DIR/.env" ]; then
+  if is_installation "$DIR"; then
     installed=$(env_get BARYNT_VERSION)
     if [ -n "$VERSION" ] && [ -n "$installed" ] && [ "$VERSION" != "$installed" ]; then
       die "Barynt $installed is already installed in $DIR. Change versions with: barynt upgrade --version $VERSION" 10
     fi
-    info "Barynt is already installed in $DIR — keeping its configuration and starting it."
+    info "Barynt ${installed:-} is already installed in $DIR."
+    if can_ask; then
+      say "  ${C_DIM}Going on puts its files back in place and starts it; data and settings stay. Updates: barynt upgrade.${C_RESET}"
+      confirm_yes "Go on?" || die "Cancelled — nothing was changed." 1
+    fi
     VERSION=${installed:-$VERSION}
     ensure_docker
     ensure_project_name
@@ -999,17 +1310,15 @@ cmd_install() {
     install_files
     return 0
   fi
+  if [ -d "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null)" ]; then
+    die "$DIR isn't empty and isn't a Barynt installation — pick a new or empty directory with --dir." 12
+  fi
+  check_project
 
   check_memory || true
   check_disk "$DIR" || true
 
-  # 2.–4. Channel, access, email.
-  if [ -z "$CHANNEL" ] && can_ask; then
-    say ""
-    choose CHANNEL "Update channel" stable \
-      "stable|Stable — releases only (recommended)" \
-      "beta|Beta — previews of what's coming, for trying out"
-  fi
+  # 2. The version: stable unless --beta/--channel says otherwise.
   resolve_channel
   if [ -z "$VERSION" ]; then
     VERSION=$(latest_version "$CHANNEL")
@@ -1018,16 +1327,22 @@ cmd_install() {
   IMAGE=$(image_for "$VERSION" "$IMAGE")
   is_prerelease "$VERSION" && warn "$VERSION is a beta — for trying out what's coming, not for data you can't lose."
 
+  # 3. The three decisions: where, who, email.
   configure_access
+  configure_admin
   configure_smtp
 
-  # 5. Summary — the last moment to back out.
+  # 4. Summary — the last moment to back out.
+  ps_needs=$(sudo_steps)
+  if [ -n "$ps_needs" ] && ! can_ask && [ "$DRY_RUN" = 0 ] && ! sudo -n true 2>/dev/null; then
+    die "Installing needs root for: $ps_needs. Run as root or with passwordless sudo, or pick a directory you can write with --dir." 16
+  fi
   print_summary
   if can_ask; then
     confirm_yes "Install?" || die "Cancelled — nothing was changed." 1
   fi
 
-  # 6. Install.
+  # 5. Install.
   ensure_docker
   say "${C_BOLD}Barynt $VERSION${C_RESET} ${C_DIM}· $OS $ARCH · $(dk --version 2>/dev/null | sed 's/,.*//') · $DIR${C_RESET}"
   if [ ! -d "$DIR" ]; then
@@ -1037,6 +1352,8 @@ cmd_install() {
       as_root mkdir -p "$DIR"
       as_root chown "$(id -u):$(id -g)" "$DIR"
     fi
+  elif [ ! -w "$DIR" ] && [ "$DRY_RUN" = 0 ]; then
+    as_root chown "$(id -u):$(id -g)" "$DIR"
   fi
   [ -w "$DIR" ] || [ "$DRY_RUN" = 1 ] || die "Can't write to $DIR. Pick another one with --dir." 12
   install_files write_env
@@ -1051,6 +1368,7 @@ install_files() {
 
   if [ "$NO_START" = 1 ]; then
     ok "Installed, not started (--no-start). Start it with: $CLI start"
+    [ -z "$ADMIN_EMAIL" ] || say "  Then sign in with a link: $CLI login-link $ADMIN_EMAIL"
     return 0
   fi
   info "Pulling images …"
@@ -1061,11 +1379,7 @@ install_files() {
     return 0
   fi
   wait_healthy
-  print_done
-}
-
-valid_dir() {
-  case "$1" in /*) return 0 ;; *) return 1 ;; esac
+  print_done "${1-}"
 }
 
 # plan_docker — is Docker there? If not, ask now whether to install it, and
@@ -1087,6 +1401,12 @@ plan_docker() {
   die "Docker is required. Install it (https://docs.docker.com/engine/install/) or run again with --install-docker." 11
 }
 
+# env_line KEY VALUE — one .env line, quoted the way Compose reads it back
+# unchanged (see env_quote).
+env_line() {
+  printf '%s=%s\n' "$1" "$(env_quote "$2")"
+}
+
 # First-time configuration from the choices made (flags or the wizard):
 # addresses, ports, email, and every secret. Never runs over an existing
 # .env — that holds the database password the data was created with.
@@ -1102,38 +1422,50 @@ write_env() {
     printf '%s[dry-run]%s write %s/.env (%s, generated secrets)\n' "$C_DIM" "$C_RESET" "$DIR" "$auth_url"
     return 0
   fi
-  umask 077
-  cat >"$DIR/.env" <<EOF
-# Barynt — written by the installer on $(date -u +%Y-%m-%d).
-# Change settings with \`barynt config\`, then they take effect right away.
-# Every other option (sign-in providers, SMTP, external database/S3, …) is
-# explained in example.env next to this file.
-
-BARYNT_VERSION="$VERSION"
-# The Compose project: container and volume names start with it. Not the
-# "orbit" of a barynt-web checkout, so both can run on one host.
-COMPOSE_PROJECT_NAME="$PROJECT_NAME"
-# stable: releases only · beta: pre-releases too (barynt channel beta|stable)
-BARYNT_CHANNEL="${CHANNEL:-stable}"
-DOMAIN="$DOMAIN"
-FILES_DOMAIN="$FILES_DOMAIN"
-AUTH_URL="$auth_url"
-COMPOSE_S3_PUBLIC_ENDPOINT="$s3_public"
-
-# Generated — keep them secret. POSTGRES_PASSWORD can't be changed here
-# after the first start: the database was created with it.
-AUTH_SECRET="$(random_hex)"
-POSTGRES_PASSWORD="$(random_hex)"
-S3_ACCESS_KEY_ID="barynt"
-S3_SECRET_ACCESS_KEY="$(random_hex)"
-EOF
-  [ -z "$IMAGE" ] || printf 'BARYNT_IMAGE="%s"\n' "$IMAGE" >>"$DIR/.env"
-  if [ "$ACCESS" = lan ]; then
-    printf '\n# Reachable from the network, not only from this machine.\nAPP_BIND="0.0.0.0"\nS3_BIND="0.0.0.0"\n' >>"$DIR/.env"
-  fi
-  for we_key in $PORT_KEYS; do
-    [ "$(port_get "$we_key")" = "$(port_default "$we_key")" ] || printf '%s="%s"\n' "$we_key" "$(port_get "$we_key")" >>"$DIR/.env"
-  done
+  (
+    umask 077
+    {
+      printf '# Barynt — written by the installer on %s.\n' "$(date -u +%Y-%m-%d)"
+      printf '# Change settings with "barynt config", then they take effect right away.\n'
+      printf '# Every other option (sign-in providers, SMTP, external database/S3, …) is\n'
+      printf '# explained in example.env next to this file.\n\n'
+      env_line BARYNT_VERSION "$VERSION"
+      printf '# The Compose project: container and volume names start with it. Not the\n# "orbit" of a barynt-web checkout, so both can run on one host.\n'
+      env_line COMPOSE_PROJECT_NAME "$PROJECT_NAME"
+      printf '# stable: releases only · beta: pre-releases too (barynt channel beta|stable)\n'
+      env_line BARYNT_CHANNEL "${CHANNEL:-stable}"
+      printf '# Who reaches it: public (domain, HTTPS) · lan (your network) · local\n'
+      env_line BARYNT_ACCESS "$ACCESS"
+      env_line DOMAIN "$DOMAIN"
+      env_line FILES_DOMAIN "$FILES_DOMAIN"
+      env_line AUTH_URL "$auth_url"
+      env_line COMPOSE_S3_PUBLIC_ENDPOINT "$s3_public"
+      printf '\n# Generated — keep them secret. POSTGRES_PASSWORD can'"'"'t be changed here\n# after the first start: the database was created with it.\n'
+      env_line AUTH_SECRET "$(random_hex)"
+      env_line POSTGRES_PASSWORD "$(random_hex)"
+      env_line S3_ACCESS_KEY_ID barynt
+      env_line S3_SECRET_ACCESS_KEY "$(random_hex)"
+      [ -z "$IMAGE" ] || env_line BARYNT_IMAGE "$IMAGE"
+      case "$ACCESS" in
+        lan)
+          printf '\n# Reachable from the network, not only from this machine. Caddy (only\n# needed for a domain) stays on this machine.\n'
+          env_line APP_BIND 0.0.0.0
+          env_line S3_BIND 0.0.0.0
+          env_line PROXY_BIND 127.0.0.1:
+          ;;
+        local)
+          printf '\n# Caddy is only needed for a domain: kept on this machine.\n'
+          env_line PROXY_BIND 127.0.0.1:
+          ;;
+      esac
+      we_ports=''
+      for we_key in $PORT_KEYS; do
+        [ "$(port_get "$we_key")" = "$(port_default "$we_key")" ] || we_ports="$we_ports$(env_line "$we_key" "$(port_get "$we_key")")
+"
+      done
+      [ -z "$we_ports" ] || printf '\n# Ports moved off their defaults (taken, or chosen).\n%s' "$we_ports"
+    } >"$DIR/.env"
+  )
   chmod 600 "$DIR/.env"
   [ -z "$smtp_host" ] || apply_smtp
   if [ -n "$EXTRA_ENV" ]; then
@@ -1144,30 +1476,74 @@ EOF
   ok "Configuration written, secrets generated (.env, readable only by you)"
 }
 
+# public_ready — for a domain: does https://DOMAIN answer from here? Caddy
+# fetches the certificate on the first requests; give it a minute.
+public_ready() {
+  pr_waited=0
+  while [ "$pr_waited" -lt 60 ]; do
+    curl -fsS --max-time 5 "https://$1/api/health" >/dev/null 2>&1 && return 0
+    sleep 5
+    pr_waited=$((pr_waited + 5))
+  done
+  return 1
+}
+
+# print_done [write_env] — the closing words; "write_env" (a fresh install)
+# adds the administrator's sign-in link.
 print_done() {
+  pd_fresh=${1-}
   url=$(public_url)
-  domain=$(env_get DOMAIN)
+  access=$(install_access)
+  # First: the administrator. Right after the first start, so nobody gets to
+  # claim that account before the installer does.
+  pd_link='' pd_link_status=0
+  if [ "$pd_fresh" = write_env ] && [ -n "$ADMIN_EMAIL" ]; then
+    if request_login_link "$ADMIN_EMAIL" 1440; then pd_link=$LINK_URL; else pd_link_status=$?; fi
+  fi
+
   say ""
   say "${C_GREEN}${C_BOLD}Barynt is running.${C_RESET}"
   say ""
-  say "  Open ${C_BOLD}$url${C_RESET} and create the first account — it becomes the administrator."
-  case "$url" in
-    http://localhost:* | http://127.0.0.1:*)
-      say "  ${C_DIM}Only reachable on this machine.${C_RESET}"
-      ;;
-  esac
-  if [ -n "$domain" ]; then
+  say "  Address  ${C_BOLD}$url${C_RESET} ${C_DIM}— $(access_reach "$access")${C_RESET}"
+  if [ "$access" = public ]; then
+    if public_ready "$(env_get DOMAIN)"; then
+      ok "HTTPS works: $url"
+    else
+      warn "$url doesn't answer from here yet. Usually DNS or the firewall:"
+      say "    • $(env_get DOMAIN) and $(env_get FILES_DOMAIN) must point at this server (A/AAAA records)"
+      say "    • ports 80 and 443 must be open to the internet"
+      say "  ${C_DIM}It starts working by itself once they are. Check with: $CLI doctor${C_RESET}"
+    fi
+  fi
+  say ""
+  if [ "$pd_fresh" != write_env ]; then
+    :
+  elif [ -n "$pd_link" ]; then
+    say "  ${C_BOLD}Sign in as administrator${C_RESET} — open this link (once, within 24 hours):"
     say ""
-    say "  DNS: point both names at this server (A/AAAA records), then HTTPS works by itself:"
-    say "    $domain"
-    say "    $(env_get FILES_DOMAIN)"
-    say "  Ports 80 and 443 must be reachable from the internet."
+    say "    $pd_link"
+    say ""
+    say "  ${C_DIM}Lost it? $CLI login-link $ADMIN_EMAIL makes a new one.${C_RESET}"
+  elif [ -n "$ADMIN_EMAIL" ] && [ "$pd_link_status" = 1 ]; then
+    warn "No sign-in link: $LINK_ERROR"
+    say "  Try again with: $CLI login-link $ADMIN_EMAIL"
+  else
+    say "  Open it and create the first account — it becomes the administrator."
+    if [ "$pd_link_status" != 3 ]; then
+      say "  ${C_DIM}Or sign in with a link: $CLI login-link you@example.com${C_RESET}"
+    fi
+  fi
+  if [ "$pd_fresh" = write_env ] && [ "$access" = lan ] && [ -z "$(env_get SMTP_HOST)" ]; then
+    say ""
+    say "  ${C_DIM}Without HTTPS there are no passkeys, and without email no magic links. Others sign in with${C_RESET}"
+    say "  ${C_DIM}links from $CLI login-link, until you set up email: $CLI config${C_RESET}"
   fi
   say ""
   say "  Next steps:"
-  say "    $CLI backup   ${C_DIM}back up database, files and settings${C_RESET}"
-  say "    $CLI config   ${C_DIM}change the domain or set up email${C_RESET}"
-  say "    $CLI help     ${C_DIM}every command (status, upgrade, logs, …)${C_RESET}"
+  say "    $CLI status       ${C_DIM}is everything running?${C_RESET}"
+  say "    $CLI backup       ${C_DIM}back up database, files and settings${C_RESET}"
+  say "    $CLI config       ${C_DIM}change the address or set up email${C_RESET}"
+  say "    $CLI help         ${C_DIM}every command${C_RESET}"
   say ""
 }
 
@@ -1301,8 +1677,12 @@ cmd_backup() {
   else
     info "Dumping the database …"
     pg_user=$(env_get POSTGRES_USER) pg_db=$(env_get POSTGRES_DB)
-    run compose exec -T postgres pg_dump -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" -Fc >"$work/database.dump" ||
-      die "Database dump failed. Is the postgres container running? ($CLI status)" 17
+    if [ "$DRY_RUN" = 1 ]; then
+      run compose exec -T postgres pg_dump -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" -Fc "> $work/database.dump"
+    else
+      compose exec -T postgres pg_dump -U "${pg_user:-postgres}" -d "${pg_db:-IssueTracker}" -Fc >"$work/database.dump" ||
+        die "Database dump failed. Is the postgres container running? ($CLI status)" 17
+    fi
   fi
 
   if [ -n "$(env_get COMPOSE_S3_ENDPOINT)" ]; then
@@ -1370,20 +1750,35 @@ cmd_config() {
     can_ask || die "Without a terminal, pass settings directly: $CLI config KEY=VALUE …" 10
     say "Press Enter to keep a value."
     # Set by `ask` (through eval) — declared here so they're never unset.
-    new_domain='' new_files=''
-    ask new_domain "Domain" "$(env_get DOMAIN)"
-    if [ "$new_domain" != "$(env_get DOMAIN)" ]; then
-      ask new_files "Domain for uploaded files" "files.$new_domain"
-      env_set DOMAIN "$new_domain"
-      env_set FILES_DOMAIN "$new_files"
-      env_set AUTH_URL "https://$new_domain"
-      env_set COMPOSE_S3_PUBLIC_ENDPOINT "https://$new_files"
-    fi
+    new_domain='' new_files='' new_host=''
+    case "$(install_access)" in
+      public)
+        ask_valid new_domain "Domain" "$(env_get DOMAIN)" valid_domain "Not a domain"
+        if [ "$new_domain" != "$(env_get DOMAIN)" ]; then
+          DOMAIN=$new_domain FILES_DOMAIN=''
+          ask_valid new_files "Domain for uploaded files" "files.$new_domain" valid_domain "Not a domain"
+          FILES_DOMAIN=$new_files && check_domains
+          env_set DOMAIN "$new_domain"
+          env_set FILES_DOMAIN "$new_files"
+          env_set AUTH_URL "https://$new_domain"
+          env_set COMPOSE_S3_PUBLIC_ENDPOINT "https://$new_files"
+        fi
+        ;;
+      lan)
+        cf_host=$(env_get AUTH_URL | sed 's#^https\{0,1\}://##; s#[:/].*$##')
+        ask_valid new_host "Address other devices use" "$cf_host" valid_lan_host "Not a host name or IPv4 address"
+        if [ "$new_host" != "$cf_host" ]; then
+          cf_app=$(env_get APP_PORT) cf_s3=$(env_get S3_PORT)
+          env_set AUTH_URL "http://$new_host:${cf_app:-3000}"
+          env_set COMPOSE_S3_PUBLIC_ENDPOINT "http://$new_host:${cf_s3:-9000}"
+        fi
+        ;;
+    esac
     if confirm "Set up email (SMTP) for invitations, sign-in links and notifications?"; then
       smtp_host=$(env_get SMTP_HOST) smtp_port=$(env_get SMTP_PORT) smtp_user=$(env_get SMTP_USER)
       smtp_pass=$(env_get SMTP_PASS) smtp_from=$(env_get SMTP_FROM)
       configure_smtp asked
-      apply_smtp
+      [ "$SMTP_STATUS" = off ] || apply_smtp
     fi
   fi
   info "Applying …"
@@ -1460,11 +1855,28 @@ detect_docker_or_die() {
 
 # add_env KEY=VALUE — an extra .env line for a new installation (--env). A
 # port among them also counts for the port check.
+# A port is taken over by the port check (and may be asked about again
+# there), the project name by the project check: neither goes through
+# EXTRA_ENV, which is written last and would undo what the checks decided.
 add_env() {
   printf '%s' "$1" | grep -Eq '^[A-Z_][A-Z0-9_]*=' || die "--env needs KEY=VALUE with an upper-case KEY, got: $1" 10
+  ae_key=${1%%=*} ae_value=${1#*=}
+  case " $PORT_KEYS " in
+    *" $ae_key "*)
+      valid_port "$ae_value" || die "Not a port for $ae_key: $ae_value" 10
+      port_set "$ae_key" "$ae_value"
+      PORTS_FIXED="$PORTS_FIXED $ae_key"
+      return 0
+      ;;
+  esac
+  if [ "$ae_key" = COMPOSE_PROJECT_NAME ]; then
+    printf '%s' "$ae_value" | grep -Eq '^[a-z0-9][a-z0-9_-]*$' ||
+      die "A project name is lower-case letters, digits, - and _: $ae_value" 10
+    PROJECT_NAME=$ae_value
+    return 0
+  fi
   EXTRA_ENV="$EXTRA_ENV
 $1"
-  case " $PORT_KEYS " in *" ${1%%=*} "*) port_set "${1%%=*}" "${1#*=}" ;; esac
 }
 
 # ─── Sign-in links (BARY-270) ────────────────────────────────────────────────
@@ -1578,16 +1990,19 @@ Options:
   --channel NAME     install/upgrade: stable (default) or beta, kept in .env
   --beta             Same as --channel beta
   --access MODE      install: public (domain, HTTPS), lan (host name/IP in
-                     your network) or local (this machine only, the default)
+                     your network) or local (this machine only)
+  --admin-email A    install: the administrator; a sign-in link for it is
+                     printed at the end
   --domain NAME      Domain for HTTPS, e.g. issues.example.com (public)
   --files-domain N   Domain for uploaded files (default files.<domain>)
   --host NAME        Host name or IP other devices use (lan)
-  --port N           Port for Barynt (default 3000)
+  --port N           Port for Barynt (default 3000; a taken default moves)
   --s3-port N        Port for file storage (default 9000)
-  --env KEY=VALUE    install: extra .env setting, e.g. --env DB_PORT=5433
+  --env KEY=VALUE    install: extra .env setting, e.g. --env DB_PORT=5433,
+                     --env COMPOSE_PROJECT_NAME=barynt2 for a second instance
   --smtp-host NAME   install: email server (also --smtp-port, --smtp-user,
                      --smtp-from; the password via BARYNT_SMTP_PASS)
-  --smtp-test ADDR   install: send a test mail there
+  --smtp-test ADDR   install: send a test mail there (stops if it fails)
   --yes, -y          Don't ask; take defaults
   --install-docker   Install Docker if it's missing, without asking
   --no-start         Install, but don't start
@@ -1608,6 +2023,7 @@ main() {
   DOCKER='' CLI=barynt OS='' ARCH=''
   ACCESS=${BARYNT_ACCESS-} OPT_HOST=${BARYNT_HOST-} OPT_PORT=${BARYNT_PORT-} OPT_S3_PORT='' EXTRA_ENV=''
   smtp_host='' smtp_port='' smtp_user='' smtp_pass=${BARYNT_SMTP_PASS-} smtp_from='' SMTP_TEST_TO=''
+  ADMIN_EMAIL=${BARYNT_ADMIN_EMAIL-} PORTS_FIXED='' PORTS_MOVED='' SMTP_STATUS=off
   ARGS='' LINK_MINUTES=''
 
   while [ $# -gt 0 ]; do
@@ -1622,6 +2038,8 @@ main() {
       --files-domain=*) FILES_DOMAIN=${1#*=} ;;
       --access) ACCESS=${2:?--access needs public, lan or local}; shift ;;
       --access=*) ACCESS=${1#*=} ;;
+      --admin-email) ADMIN_EMAIL=${2:?--admin-email needs an address}; shift ;;
+      --admin-email=*) ADMIN_EMAIL=${1#*=} ;;
       --host) OPT_HOST=${2:?--host needs a host name or IP}; shift ;;
       --host=*) OPT_HOST=${1#*=} ;;
       --port) OPT_PORT=${2:?--port needs a number}; shift ;;
@@ -1664,7 +2082,7 @@ main() {
     shift
   done
   VERSION=${VERSION#v}
-  [ -z "$DIR" ] || DIR=$(printf '%s' "$DIR" | sed 's#/*$##')
+  [ -z "$DIR" ] || DIR=$(normalize_dir "$DIR")
 
   TMP=$(mktemp -d 2>/dev/null || mktemp -d -t barynt)
   trap 'rm -rf "$TMP"' EXIT
