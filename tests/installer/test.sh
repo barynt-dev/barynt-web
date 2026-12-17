@@ -443,11 +443,55 @@ if [ -e "$DIR/.env" ]; then fail "dry run wrote .env"; else pass; fi
 # take the whole script down (dash exits on a failed redirection of `:`).
 eq "can_ask survives a missing terminal" "alive" "$(ASSUME_YES=0; can_ask </dev/null >/dev/null 2>&1 || :; echo alive)"
 
+# ─── login-link (BARY-270) ───────────────────────────────────────────────────
+
+ll_json='{"url":"http://nas:3000/login/link?token=abc_D-1","email":"a@example.com","created":true,"admin":false,"expiresAt":"2026-01-01T00:00:00.000Z"}'
+eq "json_field reads a string" "http://nas:3000/login/link?token=abc_D-1" "$(json_field "$ll_json" url)"
+eq "json_field reads true" "true" "$(json_field "$ll_json" created)"
+eq "json_field reads false" "false" "$(json_field "$ll_json" admin)"
+eq "json_field: missing field is empty" "" "$(json_field "$ll_json" nope)"
+
+login_link_stubs() {
+  detect_docker_or_die() { DOCKER=docker; }
+  health_ok() { return 0; }
+  compose() {
+    printf 'compose %s\n' "$*" >>"$WORK/calls.log"
+    case "$LL_MODE" in
+      ok) printf '%s\n' "$ll_json" ;;
+      old) printf 'UNSUPPORTED\n'; return 3 ;;
+      gone) printf '{"error":"This account is deactivated"}\n'; return 2 ;;
+    esac
+  }
+}
+
+reset loginlink
+: >"$DIR/.env" && : >"$DIR/docker-compose.yml" && : >"$WORK/calls.log"
+out=$( (login_link_stubs; LL_MODE=ok LINK_MINUTES='' cmd_login_link a@example.com) 2>&1) && status=0 || status=$?
+eq "login-link exits 0" "0" "$status"
+matches "login-link prints the link" 'login/link\?token=abc_D-1' "$out"
+matches "login-link says it's a new account" 'new account' "$out"
+matches "login-link passes the address by environment" 'BARYNT_LINK_EMAIL=a@example.com' "$(cat "$WORK/calls.log")"
+if grep -q 'a@example.com' "$WORK/calls.log" && ! grep -q 'bun -e' "$WORK/calls.log"; then fail "login-link must run bun in the container"; else pass; fi
+
+out=$( (login_link_stubs; LL_MODE=old LINK_MINUTES='' cmd_login_link a@example.com) 2>&1) && status=0 || status=$?
+eq "login-link on an old version exits 19" "19" "$status"
+matches "login-link on an old version says to upgrade" 'upgrade' "$out"
+
+out=$( (login_link_stubs; LL_MODE=gone LINK_MINUTES='' cmd_login_link gone@example.com) 2>&1) && status=0 || status=$?
+eq "login-link failure exits 19" "19" "$status"
+matches "login-link failure shows the reason" 'deactivated' "$out"
+
+out=$( (login_link_stubs; LL_MODE=ok LINK_MINUTES='' cmd_login_link not-an-address) 2>&1) && status=0 || status=$?
+eq "login-link rejects a bad address" "10" "$status"
+out=$( (login_link_stubs; LL_MODE=ok LINK_MINUTES='ten' cmd_login_link a@example.com) 2>&1) && status=0 || status=$?
+eq "login-link rejects bad --minutes" "10" "$status"
+
 # ─── main: help and errors ───────────────────────────────────────────────────
 
 out=$(main --help)
 matches "help lists commands" 'upgrade' "$out"
 matches "help lists the channel" 'channel \[stable\|beta\]' "$out"
+matches "help lists login-link" 'login-link EMAIL' "$out"
 if (main --bogus >/dev/null 2>&1); then fail "unknown option must fail"; else pass; fi
 if (main frobnicate >/dev/null 2>&1); then fail "unknown command must fail"; else pass; fi
 

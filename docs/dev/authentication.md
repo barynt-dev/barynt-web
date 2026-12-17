@@ -31,12 +31,43 @@ Auth.js is configured in two files so that the middleware can stay light:
 | Passkey | Auth.js `WebAuthn` (`@simplewebauthn`) | On by default. `AUTH_PASSKEY_LOGIN_ENABLED=false` turns passkeys off entirely, `AUTH_PASSKEY_REGISTRATION_ENABLED=false` only blocks *new accounts* from registering one. |
 | OAuth / OIDC | Every provider Auth.js ships, plus a generic OIDC one | `AUTH_<ID>_ID` and `AUTH_<ID>_SECRET` (plus `AUTH_<ID>_ISSUER` where needed) switch a provider on by itself. `AUTH_OIDC_ISSUER`/`_CLIENT_ID`/`_CLIENT_SECRET`/`_NAME` is the generic one. The list is in [`lib/auth-providers/registry.ts`](../../lib/auth-providers/registry.ts). |
 | Magic link | Nodemailer | Only when SMTP is configured (`isMailConfigured()`). The link and an 8-character code (alphabet without `O/0/I/1`) share one token, valid 15 minutes. |
+| Sign-in link | Credentials `login-link` | Always on, but only a shell on the server can make one (see below). |
 
 `AUTH_REGISTRATION_ENABLED=false` makes the instance invite-only: a genuinely new
 account can no longer be created by any of the three methods. Anyone with an open
 invitation still gets in, because their account row already exists from the
 moment they were invited. The very first account of a fresh installation is always
 allowed, so closing registration before you have signed in cannot lock you out.
+
+### Sign-in links (`barynt login-link`)
+
+Passkeys need a secure context (HTTPS or `localhost`), and magic links need SMTP.
+A LAN install at `http://nas:3000` without email has neither, and a public install
+used to let whoever came first claim the first (admin) account. Both are solved by a
+link that only the server can make (BARY-270):
+
+- `barynt login-link <email>` runs `bun -e` **inside** the app container and POSTs
+  to [`app/api/internal/login-link`](../../app/api/internal/login-link/route.ts).
+  The request carries `x-barynt-cli-key`, an HMAC of `AUTH_SECRET`
+  (`cliKey()` in [`lib/login-link.ts`](../../lib/login-link.ts)). Anything
+  without it, or with an `x-forwarded-for` header (it came through a proxy),
+  gets a 404.
+- The endpoint creates the account if it's new, through `createAdapter().createUser`
+  like every other way in. On an empty instance that makes it `platform_admin`. It
+  also ignores `AUTH_REGISTRATION_ENABLED`, because shell access is the operator's
+  own word, and marks the address as confirmed. Then it stores the SHA-256 of a
+  32-byte token in `VerificationToken` (identifier `login-link:<userId>`, newest link
+  only, 1 minute to 24 hours, default 60) and writes `auth.loginLink.created` to
+  the audit log.
+- `/login/link?token=…` only *peeks* at the token (`peekLoginLink`). The button
+  calls `signIn("login-link")`, whose `authorize` redeems it (`redeemLoginLink`:
+  the delete is the claim, so it is single-use). The `signIn` callback still turns
+  away deactivated accounts and writes `auth.login`.
+- The installer calls the same endpoint right after the first start, so the admin
+  account exists before anyone else can open the page.
+
+On an insecure origin `LoginForm` hides the passkey buttons
+(`window.isSecureContext`) and points to the command instead.
 
 All provider variables are listed and explained in `example.env`; the operator's
 view is in the user guide's [Single sign-on](../guide/en/administration/sso.md).

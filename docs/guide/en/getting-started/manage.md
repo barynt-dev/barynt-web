@@ -17,6 +17,7 @@ sidebar:
 | `barynt restore <archive>` | Replace the data with a backup |
 | `barynt logs [service]` | Follow the logs of app, postgres, caddy … |
 | `barynt config [K=V …]` | Change the domain or SMTP (with a test mail); interactive without arguments |
+| `barynt login-link EMAIL` | A one-time sign-in link for this account; creates it if it's new (see [Sign-in links](../administration/sso.md#sign-in-links-from-the-server)) |
 | `barynt doctor` | Checks Docker, memory, disk, DNS and health |
 | `barynt start \| stop \| restart` | What it says |
 | `barynt uninstall` | Removes the containers; `--purge` also deletes all data |

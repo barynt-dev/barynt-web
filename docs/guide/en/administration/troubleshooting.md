@@ -13,7 +13,7 @@ Most problems have a short answer. Find yours by what you see.
 Passkeys are switched off and there is neither a company login nor email. Switch at least one on, see [Sign-in and SSO](sso.md). If you turned passkeys off with `AUTH_PASSKEY_LOGIN_ENABLED=false`, remove that setting.
 
 ### The passkey button is missing, or "Passkey sign-in was cancelled or failed."
-- Passkeys need a **secure address**: `https://…` or `localhost`. Plain `http://` over an IP address does not work.
+- Passkeys need a **secure address**: `https://…` or `localhost`. Plain `http://` over an IP address or a host name in your network does not work. Sign in with a link from the server instead: `barynt login-link you@example.com` (see [Sign-in links](sso.md#sign-in-links-from-the-server)).
 - A passkey is tied to a **domain**. If the address of Barynt changed, register a new passkey.
 - If the person cancelled the prompt on the device, try again.
 

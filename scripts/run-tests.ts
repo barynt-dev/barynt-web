@@ -134,6 +134,9 @@ const SEGMENTS: string[][] = [
   ["tests/unit/oauth"],
   // Real `next/server` import — patches process-wide globals, see CLAUDE.md.
   ["tests/unit/proxy"],
+  // Sign-in links (BARY-270): mocks `@/auth`, `@/lib/audit` and `@/lib/rbac`
+  // away for the CLI endpoint — would leak into the auth tests of segment 0.
+  ["tests/unit/login-link"],
   // Mocks `@/lib/project-membership` away entirely — see CLAUDE.md.
   [
     "tests/unit/workspace/inviteLinks.test.ts",

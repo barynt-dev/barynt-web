@@ -1467,6 +1467,88 @@ $1"
   case " $PORT_KEYS " in *" ${1%%=*} "*) port_set "${1%%=*}" "${1#*=}" ;; esac
 }
 
+# ─── Sign-in links (BARY-270) ────────────────────────────────────────────────
+
+# The request runs inside the app container: bun is there, AUTH_SECRET is in
+# its environment, and the endpoint refuses anything that came through a
+# proxy. Reads the address and lifetime from the environment, not the
+# command line, so nothing typed ends up quoted into the script.
+LOGIN_LINK_JS='
+const { createHmac } = require("node:crypto");
+const key = createHmac("sha256", process.env.AUTH_SECRET || "")
+  .update("barynt-cli:login-link").digest("hex");
+const res = await fetch("http://127.0.0.1:3000/api/internal/login-link", {
+  method: "POST",
+  headers: { "content-type": "application/json", "x-barynt-cli-key": key },
+  body: JSON.stringify({
+    email: process.env.BARYNT_LINK_EMAIL,
+    minutes: Number(process.env.BARYNT_LINK_MINUTES) || undefined,
+  }),
+});
+const text = await res.text();
+if (res.status === 404) { console.log("UNSUPPORTED"); process.exit(3); }
+console.log(text);
+process.exit(res.ok ? 0 : 2);
+'
+
+# json_field JSON NAME — a string or boolean field of a flat JSON object.
+# Enough for the endpoint's own answer (no nesting, no escaped quotes in it).
+json_field() {
+  jf=$(printf '%s' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p")
+  [ -n "$jf" ] || jf=$(printf '%s' "$1" | sed -n "s/.*\"$2\":\([a-z]*\).*/\1/p")
+  printf '%s' "$jf"
+}
+
+# request_login_link EMAIL [MINUTES] — sets LINK_URL, LINK_ADMIN,
+# LINK_CREATED; returns 3 when the running version has no sign-in links yet
+# (older than 1.2), 1 on any other failure (message in LINK_ERROR).
+request_login_link() {
+  LINK_URL='' LINK_ADMIN='' LINK_CREATED='' LINK_ERROR=''
+  rl_out=$(compose exec -T -e BARYNT_LINK_EMAIL="$1" -e BARYNT_LINK_MINUTES="${2-}" app \
+    bun -e "$LOGIN_LINK_JS" 2>&1)
+  rl_status=$?
+  if [ "$rl_status" = 3 ] || [ "$rl_out" = UNSUPPORTED ]; then return 3; fi
+  LINK_URL=$(json_field "$rl_out" url)
+  if [ "$rl_status" != 0 ] || [ -z "$LINK_URL" ]; then
+    LINK_ERROR=$(json_field "$rl_out" error)
+    [ -n "$LINK_ERROR" ] || LINK_ERROR=$(printf '%s' "$rl_out" | tail -n 3)
+    return 1
+  fi
+  LINK_ADMIN=$(json_field "$rl_out" admin)
+  LINK_CREATED=$(json_field "$rl_out" created)
+}
+
+cmd_login_link() {
+  resolve_dir && require_installation && detect_docker_or_die
+  ll_email=${1-}
+  if [ -z "$ll_email" ]; then
+    can_ask || die "Usage: $CLI login-link EMAIL [--minutes N]" 10
+    ask_valid ll_email "Email address of the account" "" valid_email "Not an email address"
+  fi
+  valid_email "$ll_email" || die "Not an email address: $ll_email" 10
+  case "$LINK_MINUTES" in '' | *[!0-9]*) [ -z "$LINK_MINUTES" ] || die "--minutes needs a number" 10 ;; esac
+  if [ "$DRY_RUN" = 1 ]; then
+    run compose exec -T app bun -e '<request a sign-in link>'
+    return 0
+  fi
+  health_ok || die "Barynt isn't answering — start it first: $CLI start" 17
+  if request_login_link "$ll_email" "$LINK_MINUTES"; then
+    ll_what='existing account'
+    [ "$LINK_CREATED" != true ] || ll_what='new account'
+    [ "$LINK_ADMIN" != true ] || ll_what="$ll_what, administrator"
+    ok "Sign-in link for $ll_email ($ll_what)"
+    say ""
+    say "  ${C_BOLD}$LINK_URL${C_RESET}"
+    say ""
+    say "  ${C_DIM}Works once, for ${LINK_MINUTES:-60} minutes. Whoever has it can sign in as this account — don't post it anywhere.${C_RESET}"
+  else
+    case $? in
+      3) die "This Barynt version has no sign-in links yet — update first: $CLI upgrade" 19 ;;
+      *) die "No sign-in link: $LINK_ERROR" 19 ;;
+    esac
+  fi
+}
+
 usage() {
   cat <<EOF
 Barynt installer and management CLI
@@ -1485,6 +1567,8 @@ Commands:
   restore <archive>  Replace data with a backup
   logs [service]     Follow logs (app, postgres, caddy, …)
   config [K=V …]     Change domain or SMTP (interactive without arguments)
+  login-link EMAIL   One-time sign-in link for this account (creates it if
+                     new; the first account becomes administrator)
   doctor             Check Docker, memory, disk, DNS and health
   uninstall          Remove the containers (--purge: also all data)
 
@@ -1509,6 +1593,7 @@ Options:
   --no-start         Install, but don't start
   --no-backup        upgrade: skip the backup
   --output DIR       backup: where the archive goes (default <dir>/backups)
+  --minutes N        login-link: how long the link works (default 60, max 1440)
   --purge            uninstall: also delete all data
   --force            upgrade: reinstall the same version, or go back to an older one
   --dry-run          Show what would happen, change nothing
@@ -1523,7 +1608,7 @@ main() {
   DOCKER='' CLI=barynt OS='' ARCH=''
   ACCESS=${BARYNT_ACCESS-} OPT_HOST=${BARYNT_HOST-} OPT_PORT=${BARYNT_PORT-} OPT_S3_PORT='' EXTRA_ENV=''
   smtp_host='' smtp_port='' smtp_user='' smtp_pass=${BARYNT_SMTP_PASS-} smtp_from='' SMTP_TEST_TO=''
-  ARGS=''
+  ARGS='' LINK_MINUTES=''
 
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -1558,6 +1643,8 @@ main() {
       --channel) CHANNEL=${2:?--channel needs stable or beta}; shift ;;
       --channel=*) CHANNEL=${1#*=} ;;
       --beta) CHANNEL=beta ;;
+      --minutes) LINK_MINUTES=${2:?--minutes needs a number}; shift ;;
+      --minutes=*) LINK_MINUTES=${1#*=} ;;
       --output) OUTPUT=${2:?--output needs a directory}; shift ;;
       --output=*) OUTPUT=${1#*=} ;;
       -y | --yes) ASSUME_YES=1 ;;
@@ -1597,6 +1684,7 @@ main() {
     restore) cmd_restore "$@" ;;
     config) cmd_config "$@" ;;
     doctor) cmd_doctor ;;
+    login-link) cmd_login_link "$@" ;;
     uninstall) cmd_uninstall ;;
     version)
       resolve_dir
