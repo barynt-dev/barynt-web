@@ -1,5 +1,13 @@
 name: orbit
 
+# The project name is "orbit" for a checkout (the dev stack's volumes are
+# orbit_orbit-db …). An installation sets COMPOSE_PROJECT_NAME in its own
+# .env, which wins over `name:`: "barynt" for new ones (install.sh,
+# write_env), "orbit" for older ones (ensure_project_name), so their
+# volumes stay theirs. No `container_name:` anywhere: fixed names would
+# collide between a checkout and an installation on the same host
+# (BARY-267). Compose names the containers <project>-<service>-1.
+
 # One file for local dev AND self-hosted production — split by Compose
 # profiles, the standard way to do this without a second file (Docker's own
 # docs recommend this over docker-compose.prod.yml + `-f` juggling):
@@ -76,7 +84,6 @@ name: orbit
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: orbit-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: "${POSTGRES_USER:-postgres}"
@@ -104,7 +111,6 @@ services:
   # too, not just the containerized `app`.
   redis:
     image: redis:7-alpine
-    container_name: orbit-redis
     restart: unless-stopped
     ports:
       - "${DB_BIND:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
@@ -124,7 +130,6 @@ services:
   mailpit:
     profiles: ["dev"]
     image: axllent/mailpit:v1.32
-    container_name: barynt-mailpit
     restart: unless-stopped
     ports:
       - "127.0.0.1:1025:1025"
@@ -136,7 +141,6 @@ services:
   rustfs:
     profiles: ["app"]
     image: rustfs/rustfs:latest
-    container_name: orbit-rustfs
     restart: unless-stopped
     environment:
       RUSTFS_VOLUMES: /data
@@ -177,7 +181,6 @@ services:
   rustfs-init:
     profiles: ["app"]
     image: amazon/aws-cli:latest
-    container_name: orbit-rustfs-init
     restart: "no"
     entrypoint: ["sh", "-c"]
     command:
@@ -286,7 +289,6 @@ services:
   caddy:
     profiles: ["app"]
     image: caddy:2-alpine
-    container_name: orbit-caddy
     restart: unless-stopped
     ports:
       - "80:80"

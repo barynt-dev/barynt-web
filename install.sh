@@ -32,6 +32,12 @@ BETA_IMAGE="ghcr.io/barynt-dev/barynt-beta"
 # Every file a running installation needs. `barynt` is this script itself.
 RELEASE_FILES="docker-compose.yml Caddyfile example.env install.sh"
 HEALTH_TIMEOUT=300
+# The Compose project of a new installation. docker-compose.yml says
+# "orbit" (a checkout's dev stack); the installation's .env overrides it.
+PROJECT_NAME=barynt
+# What installations from before COMPOSE_PROJECT_NAME was written ran as:
+# their volumes are orbit_orbit-db … and must stay theirs.
+LEGACY_PROJECT_NAME=orbit
 # Where the `barynt` command is linked (BARYNT_BIN_DIR moves it; the tests do).
 BIN_DIR=${BARYNT_BIN_DIR:-/usr/local/bin}
 
@@ -254,6 +260,16 @@ env_set() {
   mv "$env_tmp" "$DIR/.env"
 }
 
+# An installation whose .env has no COMPOSE_PROJECT_NAME was created before
+# the installer wrote one, and ran under docker-compose.yml's `name: orbit`
+# — or under a COMPOSE_PROJECT_NAME exported in the shell. Writing that name
+# down keeps the containers on the volumes that hold the data; switching to
+# "barynt" would start them on new, empty ones.
+ensure_project_name() {
+  [ -z "$(env_get COMPOSE_PROJECT_NAME)" ] || return 0
+  env_set COMPOSE_PROJECT_NAME "${COMPOSE_PROJECT_NAME:-$LEGACY_PROJECT_NAME}"
+}
+
 # ─── Releases ────────────────────────────────────────────────────────────────
 
 # X.Y.Z, or a pre-release X.Y.Z-beta.N (semver's pre-release part).
@@ -446,6 +462,7 @@ cmd_install() {
     fi
     info "Barynt is already installed in $DIR — keeping its configuration and starting it."
     VERSION=${installed:-$VERSION}
+    ensure_project_name
   fi
   resolve_channel
   if [ -z "$VERSION" ]; then
@@ -522,6 +539,9 @@ write_env() {
 # explained in example.env next to this file.
 
 BARYNT_VERSION="$VERSION"
+# The Compose project: container and volume names start with it. Not the
+# "orbit" of a barynt-web checkout, so both can run on one host.
+COMPOSE_PROJECT_NAME="$PROJECT_NAME"
 # stable: releases only · beta: pre-releases too (barynt channel beta|stable)
 BARYNT_CHANNEL="${CHANNEL:-stable}"
 DOMAIN="$DOMAIN"
@@ -602,6 +622,7 @@ cmd_upgrade() {
   resolve_dir && require_installation && detect_docker_or_die
   current=$(env_get BARYNT_VERSION)
   saved_channel=$(env_get BARYNT_CHANNEL)
+  ensure_project_name
   resolve_channel
   # --channel/--beta on an upgrade switches for good, like `barynt channel`.
   [ "$CHANNEL" = "${saved_channel:-stable}" ] || env_set BARYNT_CHANNEL "$CHANNEL"
