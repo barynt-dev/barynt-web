@@ -237,6 +237,31 @@ describe("POST /api/internal/login-link", () => {
     expect(users).toHaveLength(0);
   });
 
+  it("accepts a call from inside the container (loopback)", async () => {
+    for (const xff of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
+      const res = await POST(
+        request(
+          { email: "a@example.com" },
+          { "x-barynt-cli-key": cliKey(SECRET), "x-forwarded-for": xff },
+        ),
+      );
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it("answers 404 when a non-loopback address is in the chain", async () => {
+    const res = await POST(
+      request(
+        { email: "a@example.com" },
+        {
+          "x-barynt-cli-key": cliKey(SECRET),
+          "x-forwarded-for": "10.0.0.5, 127.0.0.1",
+        },
+      ),
+    );
+    expect(res.status).toBe(404);
+  });
+
   it("answers 404 to anything that came through a proxy, key or not", async () => {
     const res = await POST(
       request(

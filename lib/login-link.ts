@@ -55,6 +55,19 @@ export function isValidCliKey(
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
+// Next's own server puts the peer address into `x-forwarded-for`; through a
+// proxy the client's address is in the chain too.
+const LOOPBACK = /^(127\.\d+\.\d+\.\d+|::1|::ffff:127\.\d+\.\d+\.\d+)$/;
+
+/** No header at all (a direct call) or only loopback addresses in it. */
+export function fromLoopback(forwardedFor: string | null): boolean {
+  if (!forwardedFor) return true;
+  return forwardedFor
+    .split(",")
+    .map((part) => part.trim())
+    .every((part) => LOOPBACK.test(part));
+}
+
 /** Clamps a requested lifetime to 1 minute … 24 hours; default one hour. */
 export function loginLinkMinutes(requested: unknown): number {
   const n = typeof requested === "number" ? Math.floor(requested) : Number.NaN;

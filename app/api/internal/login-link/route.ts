@@ -4,6 +4,7 @@ import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import {
+  fromLoopback,
   issueLoginLink,
   isValidCliKey,
   loginLinkMinutes,
@@ -16,8 +17,11 @@ import { systemRoleId } from "@/lib/rbac";
 // Two locks:
 // - `x-barynt-cli-key` must be the HMAC of `AUTH_SECRET` (`cliKey()`), which
 //   only the server's `.env` and the container hold.
-// - A request carrying `x-forwarded-for` came through a proxy (Caddy, a load
-//   balancer), so from outside the container: refused, even with the key.
+// - It must come from inside the container: every address in
+//   `x-forwarded-for` (which Next's own server fills with the peer address)
+//   has to be loopback. Through Caddy the browser's address is in there, from
+//   the host through the published port the Docker gateway's — refused, even
+//   with the key.
 // Anything wrong answers 404, the same as a route that doesn't exist.
 
 export const dynamic = "force-dynamic";
@@ -29,7 +33,7 @@ function notFound() {
 }
 
 export async function POST(request: Request) {
-  if (request.headers.has("x-forwarded-for")) return notFound();
+  if (!fromLoopback(request.headers.get("x-forwarded-for"))) return notFound();
   if (
     !isValidCliKey(
       request.headers.get("x-barynt-cli-key"),
