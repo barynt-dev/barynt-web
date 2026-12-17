@@ -59,6 +59,7 @@ matches "AUTH_SECRET is 64 hex" '^[0-9a-f]{64}$' "$(env_get AUTH_SECRET)"
 matches "POSTGRES_PASSWORD is 64 hex" '^[0-9a-f]{64}$' "$(env_get POSTGRES_PASSWORD)"
 matches "S3 secret is 64 hex" '^[0-9a-f]{64}$' "$(env_get S3_SECRET_ACCESS_KEY)"
 if [ "$(env_get AUTH_SECRET)" != "$(env_get POSTGRES_PASSWORD)" ]; then pass; else fail "secrets must differ"; fi
+eq "own Compose project, not the checkout's" "barynt" "$(env_get COMPOSE_PROJECT_NAME)"
 eq ".env is private" "600" "$(stat -c %a "$DIR/.env" 2>/dev/null || stat -f %Lp "$DIR/.env")"
 
 # ─── write_env: local ────────────────────────────────────────────────────────
@@ -76,6 +77,31 @@ DOMAIN=barynt.example.org FILES_DOMAIN=cdn.example.org IMAGE=barynt
 write_env >/dev/null
 eq "explicit files domain" "cdn.example.org" "$(env_get FILES_DOMAIN)"
 eq "test image recorded" "barynt" "$(env_get BARYNT_IMAGE)"
+
+# ─── Compose project name (BARY-267) ─────────────────────────────────────────
+
+# An installation from before COMPOSE_PROJECT_NAME was written keeps the
+# project its volumes belong to.
+reset legacy
+printf 'BARYNT_VERSION="1.1.2"\nAUTH_SECRET="x"\n' >"$DIR/.env"
+(unset COMPOSE_PROJECT_NAME; ensure_project_name)
+eq "legacy install stays on orbit" "orbit" "$(env_get COMPOSE_PROJECT_NAME)"
+ensure_project_name
+eq "a written name is never changed" "orbit" "$(env_get COMPOSE_PROJECT_NAME)"
+
+reset legacyexported
+printf 'BARYNT_VERSION="1.1.2"\n' >"$DIR/.env"
+(COMPOSE_PROJECT_NAME=mybarynt && export COMPOSE_PROJECT_NAME && ensure_project_name)
+eq "a name exported in the shell is kept" "mybarynt" "$(env_get COMPOSE_PROJECT_NAME)"
+
+reset newproject
+write_env >/dev/null
+(COMPOSE_PROJECT_NAME=other && export COMPOSE_PROJECT_NAME && ensure_project_name)
+eq "a new install keeps barynt" "barynt" "$(env_get COMPOSE_PROJECT_NAME)"
+
+if grep -q '^[[:space:]]*container_name:' "$ROOT/docker-compose.yml"; then
+  fail "docker-compose.yml must not set container_name (collides with a checkout)"
+else pass; fi
 
 # ─── env_set / env_get ───────────────────────────────────────────────────────
 
