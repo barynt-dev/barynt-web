@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Label as LabelChip } from "@/components/ui/atoms/Label/Label";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
@@ -241,16 +242,17 @@ export function IssueLabels({
       add={
         canEdit &&
         picker(
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className={`${styles.iconBtn} ${styles.relationAddButton}`}
+            className={styles.iconBtn}
             aria-label={t("actions.addLabel")}
             title={t("actions.addLabel")}
             data-field-nav
             data-label-add
-          >
-            <Icon icon="lucide:plus" width={15} aria-hidden="true" />
-          </button>,
+            icon={<Icon icon="lucide:plus" width={15} aria-hidden="true" />}
+          />,
         )
       }
       foldable={issueLabels.length > 0}
@@ -340,9 +342,10 @@ export function IssueLabels({
 
   // More than fit fold behind a count, which opens them all.
   const more = issueLabels.length > LABELS_SHOWN && (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
-      className={styles.moreLabels}
       aria-expanded={expanded}
       title={issueLabels
         .slice(LABELS_SHOWN)
@@ -351,35 +354,32 @@ export function IssueLabels({
       onClick={() => setExpanded(!expanded)}
     >
       {expanded ? t("issueWidgets.labelsLess") : `+${hidden}`}
-    </button>
+    </Button>
   );
 
-  // The way to add: a dashed chip that says what it does.
   const add =
     !card &&
     canEdit &&
     picker(
-      <button
+      <Button
+        variant="outline"
+        dashed
+        size="sm"
         type="button"
-        className={styles.addLabel}
         aria-label={t("actions.addLabel")}
         title={t("actions.addLabel")}
         data-field-nav
         data-label-add
+        icon={<Icon icon="lucide:plus" width={13} aria-hidden="true" />}
       >
-        <Icon icon="lucide:plus" width={13} aria-hidden="true" />
         <span>
           {issueLabels.length === 0 ? t("actions.addLabel") : t("fields.label")}
         </span>
-      </button>,
+      </Button>,
     );
 
   const list = (
-    <div
-      className={styles.labelsList}
-      data-size={config?.chipSize}
-      data-shape={config?.shape}
-    >
+    <div className={styles.labelsList}>
       {chips}
       {more}
       {add}

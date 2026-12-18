@@ -25,23 +25,6 @@
   animation: floatIn 0.2s ease;
 }
 
-.refresh {
-  flex: none;
-  padding: 0.1875rem 0.75rem;
-  border: 1px solid var(--on-primary-container);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--on-primary-container);
-    color: var(--primary-container);
-  }
-}
-
 @keyframes floatIn {
   from {
     opacity: 0;

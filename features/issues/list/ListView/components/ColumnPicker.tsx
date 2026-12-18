@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { Popover } from "@/components/ui/atoms/Popover/Popover";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import {
@@ -37,7 +38,9 @@ export function ColumnPicker({
 
   return (
     <>
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         ref={anchor}
         type="button"
         className={styles.columnMenu}
@@ -47,9 +50,8 @@ export function ColumnPicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-      >
-        <Icon icon="lucide:plus" width={14} />
-      </button>
+        icon={<Icon icon="lucide:plus" width={14} />}
+      />
       <Popover
         anchorRef={anchor}
         open={open}

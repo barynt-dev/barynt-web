@@ -77,7 +77,9 @@ export function IssueTopbar({
         aria-current={mode === "page" ? "page" : undefined}
       >
         {onCopyId ? (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             className={styles.copyId}
             onClick={onCopyId}
@@ -90,7 +92,7 @@ export function IssueTopbar({
               icon="lucide:copy"
               aria-hidden="true"
             />
-          </button>
+          </Button>
         ) : (
           identifierText
         )}

@@ -74,16 +74,17 @@ export function ValuePopover<T>({
           {t("actions.save")}
         </Button>
         {clearable && (
-          <button
+          <Button
+            variant="text"
+            size="sm"
             type="button"
-            className={styles.clear}
             onClick={() => {
               onClear();
               close();
             }}
           >
             {t("actions.clear")}
-          </button>
+          </Button>
         )}
       </div>
     </div>

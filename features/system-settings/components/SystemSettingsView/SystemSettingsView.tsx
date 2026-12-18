@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState, useTransition } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
@@ -96,14 +97,15 @@ export function SystemSettingsView({ data }: Props) {
       control: (
         <InlinePicker
           trigger={
-            <button
+            <Button
+              variant="outline"
+              size="md"
               type="button"
-              className={styles.picker}
               disabled={isPending}
             >
               {data.defaultWorkspaceName ?? t("systemSettings.none")}
               <Icon icon="lucide:chevron-down" width={14} />
-            </button>
+            </Button>
           }
           width={260}
         >

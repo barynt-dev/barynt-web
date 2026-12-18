@@ -541,14 +541,16 @@ function FilterPanel(props: FilterPanelProps) {
     return (
       <>
         {showBack && (
-          <button
+          <Button
+            variant="ghost"
+            size="md"
             type="button"
             className={styles.backRow}
             onClick={() => onFacetChange(null)}
+            icon={<Icon icon="lucide:chevron-left" width={18} />}
           >
-            <Icon icon="lucide:chevron-left" width={18} />
             {t("filters.advancedTitle")}
-          </button>
+          </Button>
         )}
         <FilterEditor
           key={props.editorKey}
@@ -567,14 +569,16 @@ function FilterPanel(props: FilterPanelProps) {
     return (
       <>
         {showBack && (
-          <button
+          <Button
+            variant="ghost"
+            size="md"
             type="button"
             className={styles.backRow}
             onClick={() => onFacetChange(null)}
+            icon={<Icon icon="lucide:chevron-left" width={18} />}
           >
-            <Icon icon="lucide:chevron-left" width={18} />
             {open.title}
-          </button>
+          </Button>
         )}
         {open.negatable && (
           <NegateToggle

@@ -398,34 +398,10 @@
   grid-row: span 1;
 }
 
-.addTile {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 0.25rem;
-  border: 1px dashed var(--outline);
-  border-radius: 1.375rem;
-  background: transparent;
-  color: var(--on-surface-variant);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: pointer;
-
-  & > svg {
-    color: var(--primary);
-  }
-
-  &:hover {
-    border-color: var(--primary);
-    color: var(--on-surface);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--tertiary);
-    outline-offset: 2px;
-  }
+button.addTile {
+  --button-height: 100%;
+  flex-direction: column;
+  white-space: normal;
 }
 
 .emptyPage {

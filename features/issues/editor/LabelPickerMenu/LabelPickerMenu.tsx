@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { ColorPicker } from "@/components/ui/atoms/ColorPicker/ColorPicker";
 import {
   SelectAction,
@@ -71,13 +72,13 @@ export function LabelPickerMenu({
     return (
       <>
         <div className={styles.colorHeader}>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className={styles.backButton}
             onClick={() => setPending(null)}
-          >
-            <Icon icon="lucide:arrow-left" width={14} />
-          </button>
+            icon={<Icon icon="lucide:arrow-left" width={14} />}
+          />
           <span>
             Choose a color for <strong>"{pending.name}"</strong>
           </span>

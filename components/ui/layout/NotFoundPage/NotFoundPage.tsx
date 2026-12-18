@@ -1,5 +1,6 @@
 import { Icon } from "@iconify/react";
 import { getTranslations } from "next-intl/server";
+import button from "@/components/ui/atoms/Button/button.module.scss";
 import { Logo } from "@/components/ui/atoms/Logo/Logo";
 import { Link } from "@/i18n/navigation";
 import { BackButton } from "./BackButton";
@@ -36,7 +37,15 @@ export async function NotFoundPage() {
         <p className={styles.description}>{t("description")}</p>
 
         <div className={styles.actions}>
-          <Link href="/" className={styles.primary}>
+          <Link
+            href="/"
+            className={[
+              button.btn,
+              button.primary,
+              button.lg,
+              button.hasIcon,
+            ].join(" ")}
+          >
             <Icon icon="lucide:house" width={16} />
             {t("home")}
           </Link>

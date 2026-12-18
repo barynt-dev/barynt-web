@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/atoms/Button/Button";
 import styles from "./updateBanner.module.scss";
 
 interface UpdateBannerProps {
@@ -21,9 +22,9 @@ export function UpdateBanner({
   return (
     <output className={styles.banner}>
       <span>{label}</span>
-      <button type="button" className={styles.refresh} onClick={onRefresh}>
+      <Button variant="outline" size="sm" type="button" onClick={onRefresh}>
         {refreshLabel}
-      </button>
+      </Button>
     </output>
   );
 }

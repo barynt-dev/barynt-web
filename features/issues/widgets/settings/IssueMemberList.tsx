@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import styles from "./issueMemberList.module.scss";
@@ -100,29 +101,32 @@ export function IssueMemberList({
           </button>
           {onMove && (
             <span className={styles.arrows}>
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 aria-label={labels.up(item.name)}
                 title={labels.up(item.name)}
                 disabled={index === 0}
                 onClick={() => onMove(item.field, -1)}
-              >
-                <Icon icon="lucide:chevron-up" width={14} />
-              </button>
-              <button
+                icon={<Icon icon="lucide:chevron-up" width={14} />}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 aria-label={labels.down(item.name)}
                 title={labels.down(item.name)}
                 disabled={index === items.length - 1}
                 onClick={() => onMove(item.field, 1)}
-              >
-                <Icon icon="lucide:chevron-down" width={14} />
-              </button>
+                icon={<Icon icon="lucide:chevron-down" width={14} />}
+              />
             </span>
           )}
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className={styles.remove}
             aria-label={labels.remove(item.name)}
             title={
               lock && labels.lastHint
@@ -131,9 +135,8 @@ export function IssueMemberList({
             }
             disabled={lock}
             onClick={() => onRemove(item.field)}
-          >
-            <Icon icon="lucide:x" width={14} />
-          </button>
+            icon={<Icon icon="lucide:x" width={14} />}
+          />
         </div>
       ))}
       {addable.length > 0 && (
@@ -141,10 +144,15 @@ export function IssueMemberList({
           width={280}
           stop
           trigger={
-            <button type="button" className={styles.add}>
-              <Icon icon="lucide:plus" width={14} />
+            <Button
+              variant="outline"
+              size="md"
+              full
+              type="button"
+              icon={<Icon icon="lucide:plus" width={14} />}
+            >
               {labels.add}
-            </button>
+            </Button>
           }
         >
           {(close) => (

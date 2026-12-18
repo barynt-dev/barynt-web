@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import styles from "../topbar.module.scss";
 
@@ -45,13 +46,14 @@ export function IssueSearch({ initialValue, onChange }: IssueSearchProps) {
         }}
         iconRight={
           value ? (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               aria-label={t("actions.clear")}
               onClick={() => update("")}
-            >
-              <Icon icon="lucide:x" width={13} />
-            </button>
+              icon={<Icon icon="lucide:x" width={13} />}
+            />
           ) : undefined
         }
       />

@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import styles from "./copyField.module.scss";
 
 interface CopyFieldProps {
@@ -58,15 +59,19 @@ export function CopyField({
         <code ref={valueRef} className={styles.value}>
           {value}
         </code>
-        <button
+        <Button
+          variant="elevated"
+          size="sm"
           type="button"
           className={styles.button}
           onClick={copy}
           aria-label={copied ? copiedLabel : copyLabel}
+          icon={
+            <Icon icon={copied ? "lucide:check" : "lucide:copy"} width={14} />
+          }
         >
-          <Icon icon={copied ? "lucide:check" : "lucide:copy"} width={14} />
           {copied ? copiedLabel : (buttonText ?? copyLabel)}
-        </button>
+        </Button>
       </div>
       {failed && failedLabel && (
         <p className={styles.failed} role="alert">

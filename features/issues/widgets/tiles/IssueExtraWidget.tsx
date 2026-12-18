@@ -2,14 +2,9 @@
 
 import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
-import {
-  type ComponentType,
-  type CSSProperties,
-  type ReactNode,
-  useEffect,
-  useState,
-} from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { RichText } from "@/components/ui/atoms/RichText/RichText";
 import {
   setIssueParent,
@@ -898,15 +893,16 @@ function UnlinkButton({
 }: Pick<BlockerSide, "onRemove"> & { label?: string }) {
   if (!onRemove) return null;
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
       className={styles.unlink}
       aria-label={label}
       title={label}
       onClick={onRemove}
-    >
-      <Icon icon="lucide:x" width={14} aria-hidden="true" />
-    </button>
+      icon={<Icon icon="lucide:x" width={14} aria-hidden="true" />}
+    />
   );
 }
 
@@ -990,14 +986,16 @@ function BlockerBanner({
           {status?.name}
         </span>
         {rows.length > 1 ? (
-          <button
+          <Button
+            variant="text"
+            size="sm"
             type="button"
             className={styles.bannerAction}
             aria-expanded={all}
             onClick={() => setAll(!all)}
           >
             {t(all ? "showLess" : "showAll")}
-          </button>
+          </Button>
         ) : (
           <Link className={styles.bannerAction} {...linkProps(identifier)}>
             {t("openIssue")}
@@ -1240,16 +1238,22 @@ function Watchers({
           <b>{people.length}</b>
           <span>{t("watchersCount", { count: people.length })}</span>
         </p>
-        <button
+        <Button
+          variant={watching ? "outline" : "primary"}
+          size="sm"
           type="button"
-          className={styles.watchToggle}
           aria-pressed={watching}
           disabled={!onRefresh || busy}
           onClick={toggle}
+          icon={
+            <Icon
+              icon={watching ? "lucide:eye-off" : "lucide:eye"}
+              width={14}
+            />
+          }
         >
-          <Icon icon={watching ? "lucide:eye-off" : "lucide:eye"} width={14} />
           {watching ? t("unwatch") : t("watch")}
-        </button>
+        </Button>
       </div>
       {people.length > 0 ? (
         <ul className={styles.rows}>
@@ -1406,15 +1410,16 @@ function Notice({
     </a>
   );
   const close = config?.dismissible && !preview && (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
       className={styles.unlink}
       aria-label={t("noticeDismiss")}
       title={t("noticeDismiss")}
       onClick={() => remember(true)}
-    >
-      <Icon icon="lucide:x" width={14} aria-hidden="true" />
-    </button>
+      icon={<Icon icon="lucide:x" width={14} aria-hidden="true" />}
+    />
   );
 
   const notice =
@@ -1474,9 +1479,14 @@ function Notice({
       <p className={styles.noticeWhy} data-widget-empty>
         {t(why)}
         {dismissed && (
-          <button type="button" onClick={() => remember(false)}>
+          <Button
+            variant="text"
+            size="sm"
+            type="button"
+            onClick={() => remember(false)}
+          >
             {t("noticeRestore")}
-          </button>
+          </Button>
         )}
       </p>
     </>

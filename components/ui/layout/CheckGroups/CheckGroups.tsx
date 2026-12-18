@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import styles from "./checkGroups.module.scss";
 
 export interface CheckGroupItem {
@@ -148,7 +149,9 @@ export function CheckGroups({
             </label>
           )}
           {presets?.map((preset) => (
-            <button
+            <Button
+              variant="outline"
+              size="md"
               key={preset.id}
               type="button"
               className={styles.preset}
@@ -157,7 +160,7 @@ export function CheckGroups({
               onClick={() => applyPreset(preset)}
             >
               {preset.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}

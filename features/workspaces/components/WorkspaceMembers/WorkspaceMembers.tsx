@@ -157,23 +157,24 @@ export function WorkspaceMembers({
 
     if (pendingRole)
       return (
-        <span className={styles.roleTrigger} aria-busy>
+        <Button type="button" variant="ghost" size="sm" disabled aria-busy>
           {pill}
           <Icon icon="lucide:loader-2" width={14} className={styles.spinner} />
-        </span>
+        </Button>
       );
 
     return (
       <InlinePicker
         trigger={
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className={styles.roleTrigger}
             title={t("fields.role")}
           >
             {pill}
             <Icon icon="lucide:chevron-down" width={14} />
-          </button>
+          </Button>
         }
         width={220}
         stop

@@ -109,23 +109,8 @@
 }
 
 .pageBack {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--touch-min);
-  height: var(--touch-min);
-  border-radius: var(--radius);
-  color: var(--on-surface-variant);
-
-  &:active {
-    background: var(--surface-container-high);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--tertiary);
-  }
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
 }
 
 .pageTitle {

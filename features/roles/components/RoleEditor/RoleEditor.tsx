@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import type { RoleView } from "@/features/roles/types";
 import styles from "./roleEditor.module.scss";
@@ -87,17 +88,19 @@ export function RoleEditor({
             role carried only next door would otherwise leave a button that
             doesn't do what it promises. */}
         {role.totalCarriers === 0 ? (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             className={styles.delete}
             disabled={pending}
             onClick={() => {
               if (confirm(t("roles.confirmDelete"))) onDelete();
             }}
+            icon={<Icon icon="lucide:trash-2" width={13} />}
           >
-            <Icon icon="lucide:trash-2" width={13} />
             {t("actions.delete")}
-          </button>
+          </Button>
         ) : (
           <span className={styles.inUse}>
             {/* If nobody carries the role here but someone does elsewhere,
@@ -109,15 +112,16 @@ export function RoleEditor({
         )}
       </div>
 
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
         className={styles.close}
         onClick={onClose}
         aria-label={t("actions.close")}
         title={t("actions.close")}
-      >
-        <Icon icon="lucide:x" width={14} />
-      </button>
+        icon={<Icon icon="lucide:x" width={14} />}
+      />
     </div>
   );
 }

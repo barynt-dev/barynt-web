@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { useModal } from "@/lib/context";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { markReleaseSeen } from "../actions";
@@ -64,14 +65,15 @@ export function ReleaseNotesLine({
   }, []);
 
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
       className={className}
       onClick={open}
       title={t("open")}
       aria-label={t("open")}
-    >
-      <Icon icon="lucide:scroll-text" height={14} aria-hidden="true" />
-    </button>
+      icon={<Icon icon="lucide:scroll-text" height={14} aria-hidden="true" />}
+    />
   );
 }

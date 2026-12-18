@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import styles from "./Popover.module.scss";
@@ -169,14 +170,15 @@ export function Popover({
         data-popover-content
       >
         <div className={styles.pageBar}>
-          <button
+          <Button
+            variant="ghost"
+            size="lg"
             type="button"
             className={styles.pageBack}
             aria-label={t("back")}
             onClick={onClose}
-          >
-            <Icon icon="lucide:chevron-left" width={22} />
-          </button>
+            icon={<Icon icon="lucide:chevron-left" width={22} />}
+          />
           {pageTitle && <span className={styles.pageTitle}>{pageTitle}</span>}
         </div>
         <div className={styles.pageBody}>{children}</div>

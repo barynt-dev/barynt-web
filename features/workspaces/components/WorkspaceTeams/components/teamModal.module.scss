@@ -125,22 +125,6 @@
   width: 100%;
 }
 
-.addProject {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.1875rem 0.25rem;
-  border-radius: var(--radius-sm);
-  color: var(--primary);
-  font-size: var(--text-sm);
-  font-weight: 550;
-  transition: color 0.12s;
-
-  &:hover {
-    color: var(--on-surface);
-  }
-}
-
 /* Selected projects appear as a list: one row per project with a role and
    a remove button — unlike a cloud of chips, this leaves room for the role. */
 .projectList {

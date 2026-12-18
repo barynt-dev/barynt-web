@@ -49,30 +49,6 @@
   }
 }
 
-.action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 1.625rem;
-  height: 1.625rem;
-  border-radius: var(--radius-sm);
-  color: var(--on-surface-variant);
-  transition:
-    background 0.12s,
-    color 0.12s;
-
-  &:hover:not(:disabled) {
-    background: var(--surface-container-high);
-    color: var(--on-surface);
-  }
-
-  &:disabled {
-    opacity: var(--opacity-disabled);
-    cursor: not-allowed;
-  }
-}
-
 /* Local, even though `pop` also exists globally: CSS modules rename keyframe
    names even when referenced without being defined here — otherwise the
    reference would point to a name that doesn't exist anywhere. */

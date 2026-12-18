@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import type { IssueComposerData } from "@/features/issues/types";
@@ -282,17 +283,19 @@ export function NoticeSettings({ config, set, data, focusText, part }: Props) {
                       onChange={(on) => change(index, { not: on || undefined })}
                       label={t("ruleNot")}
                     />
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
-                      className={styles.noticeRuleRemove}
                       aria-label={t("removeRule")}
                       title={t("removeRule")}
                       onClick={() =>
                         setRules(rules.filter((_, i) => i !== index))
                       }
-                    >
-                      <Icon icon="lucide:x" width={14} aria-hidden="true" />
-                    </button>
+                      icon={
+                        <Icon icon="lucide:x" width={14} aria-hidden="true" />
+                      }
+                    />
                   </div>
                   {valued && (
                     <>
@@ -328,16 +331,18 @@ export function NoticeSettings({ config, set, data, focusText, part }: Props) {
             })}
 
             {rules.length > 0 && rules.length < ISSUE_NOTICE_RULES_MAX && (
-              <button
+              <Button
+                variant="text"
+                size="sm"
                 type="button"
                 className={styles.noticeAdd}
                 onClick={() =>
                   setRules([...rules, { field: "status", values: [] }])
                 }
+                icon={<Icon icon="lucide:plus" width={14} aria-hidden="true" />}
               >
-                <Icon icon="lucide:plus" width={14} aria-hidden="true" />
                 {t("addRule")}
-              </button>
+              </Button>
             )}
           </fieldset>
 

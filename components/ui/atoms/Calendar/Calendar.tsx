@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { toIso } from "@/lib/richtext/date";
 import styles from "./calendar.module.scss";
@@ -104,25 +105,25 @@ export function Calendar({
   return (
     <div className={styles.calendar}>
       <div className={styles.head}>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
-          className={styles.nav}
           aria-label="←"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => shift(-1)}
-        >
-          <Icon icon="lucide:chevron-left" width={15} />
-        </button>
+          icon={<Icon icon="lucide:chevron-left" width={15} />}
+        />
         <span className={styles.month}>{monthName}</span>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
-          className={styles.nav}
           aria-label="→"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => shift(1)}
-        >
-          <Icon icon="lucide:chevron-right" width={15} />
-        </button>
+          icon={<Icon icon="lucide:chevron-right" width={15} />}
+        />
       </div>
 
       {/* No `role="grid"`: that would require row and cell roles, and the
@@ -167,24 +168,28 @@ export function Calendar({
       {(todayLabel || tomorrowLabel) && (
         <div className={styles.quick}>
           {todayLabel && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               className={styles.quickBtn}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => quick(0)}
             >
               {todayLabel}
-            </button>
+            </Button>
           )}
           {tomorrowLabel && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               className={styles.quickBtn}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => quick(1)}
             >
               {tomorrowLabel}
-            </button>
+            </Button>
           )}
         </div>
       )}

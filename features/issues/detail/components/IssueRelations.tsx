@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import {
@@ -373,15 +374,16 @@ function RemoveCell({
 }) {
   if (!onRemove) return null;
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
       className={styles.tableRemove}
       aria-label={label}
       title={label}
       onClick={onRemove}
-    >
-      <Icon icon="lucide:x" width={13} />
-    </button>
+      icon={<Icon icon="lucide:x" width={13} />}
+    />
   );
 }
 
@@ -618,15 +620,19 @@ function AddRelationMenu({
           const group = groupFor(kind, "outgoing");
           if (!group) return null;
           return (
-            <button
+            <Button
+              variant="ghost"
+              size="md"
+              full
+              textAlign="left"
               key={kind}
               type="button"
               className={styles.attachmentChooserOption}
               onClick={() => setType(kind)}
+              icon={<Icon icon={group.icon} width={15} color={group.color} />}
             >
-              <Icon icon={group.icon} width={15} color={group.color} />
               {t(group.labelKey)}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -876,21 +882,20 @@ export function IssueRelations({
   }, []);
 
   const addTrigger = (label: string) => (
-    <button
+    <Button
+      variant={inTab ? "outline" : "ghost"}
+      size={inTab ? "md" : "sm"}
+      full={inTab}
       type="button"
-      className={
-        inTab
-          ? styles.relationListAdd
-          : `${styles.iconBtn} ${styles.relationAddButton}`
-      }
+      className={inTab ? styles.relationListAdd : styles.iconBtn}
       aria-label={label}
       title={label}
       disabled={busy}
       data-field-nav
+      icon={<Icon icon="lucide:plus" width={15} />}
     >
-      <Icon icon="lucide:plus" width={15} />
-      <span>{label}</span>
-    </button>
+      {inTab && label}
+    </Button>
   );
 
   const run = async (fn: () => Promise<ActionResult>) => {

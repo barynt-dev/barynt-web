@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import { Fragment } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { modKey } from "@/lib/a11y";
 import styles from "./editorToolbar.module.scss";
 
@@ -181,7 +182,9 @@ export function EditorToolbar({
               // No button for a feature this editor instance doesn't offer.
               .filter((button) => button.id !== "attachment" || onAttachment)
               .map((button) => (
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   key={button.id}
                   type="button"
                   className={styles.btn}
@@ -205,16 +208,17 @@ export function EditorToolbar({
                       e.currentTarget,
                     )
                   }
-                >
-                  <Icon icon={button.icon} width={15} />
-                </button>
+                  icon={<Icon icon={button.icon} width={15} />}
+                />
               ))}
           </Fragment>
         ))}
       </div>
       {/* Outside the row: on a phone the row scrolls sideways, this one
           stays put at the right edge. */}
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
         className={styles.btn}
         data-active={fullscreen ? "" : undefined}
@@ -223,12 +227,13 @@ export function EditorToolbar({
         title={t(fullscreen ? "exitFullscreen" : "fullscreen")}
         onMouseDown={(e) => e.preventDefault()}
         onClick={onToggleFullscreen}
-      >
-        <Icon
-          icon={fullscreen ? "lucide:minimize-2" : "lucide:maximize-2"}
-          width={15}
-        />
-      </button>
+        icon={
+          <Icon
+            icon={fullscreen ? "lucide:minimize-2" : "lucide:maximize-2"}
+            width={15}
+          />
+        }
+      />
     </div>
   );
 }

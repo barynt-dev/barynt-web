@@ -44,50 +44,16 @@
 
 /* Back and close: 44px squares in the bar. */
 .iconButton {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--touch-min);
-  height: var(--touch-min);
-  border-radius: var(--radius);
-  color: var(--on-surface-variant);
-
-  &:active {
-    background: var(--surface-container-high);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--tertiary);
-  }
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
 }
 
 /* A text action in the bar ("Reset"). */
 .action {
   flex: none;
   min-height: var(--touch-min);
-  padding: 0 0.5rem;
-  border-radius: var(--radius);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--tertiary);
 
   &[data-tone="secondary"] {
     color: var(--secondary);
-  }
-
-  &:active:not(:disabled) {
-    background: var(--surface-container-high);
-  }
-
-  &:disabled {
-    color: var(--on-surface-variant);
-    opacity: var(--opacity-disabled);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--tertiary);
   }
 }

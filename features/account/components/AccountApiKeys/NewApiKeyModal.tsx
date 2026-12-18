@@ -133,12 +133,12 @@ export function NewApiKeyModal({
             </span>
             <InlinePicker
               trigger={
-                <button type="button" className={styles.expiryTrigger}>
+                <Button variant="outline" size="md" type="button">
                   {expiry === "never"
                     ? t("apiKeys.expiryNever")
                     : t("apiKeys.expiresInDays", { count: Number(expiry) })}
                   <Icon icon="lucide:chevron-down" width={14} />
-                </button>
+                </Button>
               }
               width={200}
               stop

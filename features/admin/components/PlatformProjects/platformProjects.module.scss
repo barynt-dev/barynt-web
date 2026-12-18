@@ -60,22 +60,6 @@
   color: var(--amber);
 }
 
-.ownerTrigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.1875rem 0.3125rem;
-  margin: -0.1875rem -0.3125rem;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  color: var(--on-surface-variant);
-  transition: background 0.1s;
-
-  &:hover {
-    background: var(--surface-container-high);
-  }
-}
-
 .warn {
   color: var(--amber);
 }

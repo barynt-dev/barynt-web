@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { listSwitchableViews } from "@/features/views/actions";
 import { viewIconOf } from "@/features/views/icons";
 import type { ViewEntry } from "@/features/views/queries";
@@ -121,16 +122,17 @@ export function ViewSwitcher({
           }}
         />
         {hasKeyboard && <span className={`kbd ${styles.escHint}`}>ESC</span>}
-        <button
+        <Button
+          variant="ghost"
+          size="lg"
           type="button"
           className={[styles.closeBtn, !hasKeyboard && styles.closeAlways]
             .filter(Boolean)
             .join(" ")}
           aria-label={t("actions.close")}
           onClick={onClose}
-        >
-          <Icon icon="lucide:x" width={20} />
-        </button>
+          icon={<Icon icon="lucide:x" width={20} />}
+        />
       </div>
 
       <div className={styles.results} ref={resultsRef}>

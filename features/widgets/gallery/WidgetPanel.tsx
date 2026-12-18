@@ -281,7 +281,9 @@ export function WidgetPanel({
               {labels.addedOne(notice.name)}
             </span>
             {undo && (
-              <button
+              <Button
+                variant="text"
+                size="sm"
                 type="button"
                 className={styles.noticeUndo}
                 onClick={() => {
@@ -290,7 +292,7 @@ export function WidgetPanel({
                 }}
               >
                 {undo.label}
-              </button>
+              </Button>
             )}
           </div>,
           document.body,
@@ -410,15 +412,15 @@ export function WidgetPanel({
       >
         <header className={styles.head}>
           {current ? (
-            <button
+            <Button
+              variant="ghost"
+              size="md"
               type="button"
-              className={styles.back}
               onClick={() => setSelected(null)}
               aria-label={labels.back}
               title={labels.back}
-            >
-              <Icon icon="lucide:arrow-left" width={18} />
-            </button>
+              icon={<Icon icon="lucide:arrow-left" width={18} />}
+            />
           ) : (
             <Icon
               icon="lucide:layout-dashboard"
@@ -427,15 +429,15 @@ export function WidgetPanel({
             />
           )}
           <h2>{current ? current.name : title}</h2>
-          <button
+          <Button
+            variant="ghost"
+            size="md"
             type="button"
-            className={styles.close}
             onClick={onClose}
             aria-label={labels.close}
             title={labels.close}
-          >
-            <Icon icon="lucide:x" width={18} />
-          </button>
+            icon={<Icon icon="lucide:x" width={18} />}
+          />
         </header>
 
         {/* The cards stay mounted under a detail: search and scroll are

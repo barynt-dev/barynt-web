@@ -1,13 +1,25 @@
 import styles from "./button.module.scss";
 
-type ButtonVariant = "primary" | "elevated" | "ghost" | "outline" | "text";
-type ButtonSize = "sm" | "md" | "lg";
+export type ButtonVariant =
+  | "primary"
+  | "elevated"
+  | "ghost"
+  | "outline"
+  | "text";
+export type ButtonSize = "sm" | "md" | "lg";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: React.Ref<HTMLButtonElement>;
   variant?: ButtonVariant;
   size?: ButtonSize;
   full?: boolean;
+  dashed?: boolean;
+  colors?: {
+    background?: string;
+    foreground?: string;
+    border?: string;
+    accent?: string;
+  };
   icon?: React.ReactNode;
   iconRight?: React.ReactNode;
   textAlign?: "left" | "center" | "right";
@@ -18,6 +30,9 @@ export function Button({
   variant = "elevated",
   size = "md",
   full = false,
+  dashed = false,
+  colors,
+  style,
   icon,
   iconRight,
   className,
@@ -26,11 +41,22 @@ export function Button({
 }: ButtonProps) {
   const isIconOnly = (!!icon || !!iconRight) && !children;
 
+  const buttonStyle = colors
+    ? ({
+        "--button-bg": colors.background,
+        "--button-fg": colors.foreground,
+        "--button-border": colors.border,
+        "--button-accent": colors.accent,
+        ...style,
+      } as React.CSSProperties)
+    : style;
+
   const cls = [
     styles.btn,
     styles[variant],
     styles[size],
     full && styles.full,
+    variant === "outline" && dashed && styles.dashed,
     isIconOnly && styles.iconOnly,
     !isIconOnly && !!icon && styles.hasIcon,
     !isIconOnly && !!iconRight && styles.hasIconRight,
@@ -41,7 +67,7 @@ export function Button({
     .join(" ");
 
   return (
-    <button className={cls} {...rest}>
+    <button className={cls} style={buttonStyle} {...rest}>
       {icon}
       {children}
       {iconRight}

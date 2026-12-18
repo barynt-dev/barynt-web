@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import {
   addIssueLinkAttachment,
   deleteIssueAttachment,
@@ -150,15 +151,16 @@ export function IssueDescription({
             <h3>{card.name}</h3>
           </div>
           {!locked && !editing && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               className={styles.iconBtn}
               aria-label={t("placeholders.editDescription")}
               title={t("placeholders.editDescription")}
               onClick={() => setEditing(true)}
-            >
-              <Icon icon="lucide:pencil" width={15} aria-hidden="true" />
-            </button>
+              icon={<Icon icon="lucide:pencil" width={15} aria-hidden="true" />}
+            />
           )}
           {fold.toggle}
         </header>

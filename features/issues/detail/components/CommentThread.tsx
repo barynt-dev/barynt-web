@@ -185,13 +185,15 @@ export function CommentThread({
       {expanded && (replies.length > 0 || writingHere) && (
         <div className={styles.threadReplies}>
           {earlier > 0 && (
-            <button
+            <Button
+              variant="text"
+              size="sm"
               type="button"
               className={styles.threadLink}
               onClick={() => setAll(true)}
             >
               {t("comments.earlierReplies", { count: earlier })}
-            </button>
+            </Button>
           )}
 
           <ol>
@@ -284,7 +286,9 @@ export function CommentThread({
           ) : null}
 
           {replies.length > 0 && !writingHere && (
-            <button
+            <Button
+              variant="text"
+              size="sm"
               type="button"
               className={styles.threadLink}
               data-quiet
@@ -295,7 +299,7 @@ export function CommentThread({
               }}
             >
               {t("comments.hideReplies", { count: replies.length })}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -436,15 +440,15 @@ export function CommentItem({
   }));
 
   const more = (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
-      className={styles.commentActionButton}
       aria-label={t("actions.moreActions")}
       title={t("actions.moreActions")}
       onClick={compact ? openSheet : undefined}
-    >
-      <Icon icon="lucide:more-horizontal" width={16} />
-    </button>
+      icon={<Icon icon="lucide:more-horizontal" width={16} />}
+    />
   );
 
   return (
@@ -486,15 +490,15 @@ export function CommentItem({
           {/* A phone reacts from the sheet. */}
           {!footed && !compact && reactions}
           {!compact && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
-              className={styles.commentActionButton}
               aria-label={t("comments.reply")}
               title={t("comments.reply")}
               onClick={() => onStartReply(comment.id)}
-            >
-              <Icon icon="lucide:reply" width={14} />
-            </button>
+              icon={<Icon icon="lucide:reply" width={14} />}
+            />
           )}
           {compact ? (
             more
@@ -539,14 +543,16 @@ export function CommentItem({
           <div className={styles.commentFoot}>
             {reactions}
             {compact && !small && !replyInMenu && (
-              <button
+              <Button
+                variant="text"
+                size="sm"
                 type="button"
                 className={styles.threadLink}
                 data-quiet
                 onClick={() => onStartReply(comment.id)}
               >
                 {t("comments.reply")}
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -595,13 +601,15 @@ function Clamp({
         {children}
       </div>
       {clamped && over && (
-        <button
+        <Button
+          variant="text"
+          size="sm"
           type="button"
           className={styles.threadLink}
           onClick={() => setOpen(true)}
         >
           {t("comments.readMore")}
-        </button>
+        </Button>
       )}
     </>
   );

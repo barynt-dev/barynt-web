@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import button from "@/components/ui/atoms/Button/button.module.scss";
 import { CopyField } from "@/components/ui/atoms/CopyField/CopyField";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import {
@@ -200,31 +201,40 @@ export function IssueSharePanel({
                   href={`${url}?${new URLSearchParams({ [parameter]: shareUrl })}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={styles.channel}
+                  className={[
+                    button.btn,
+                    button.sm,
+                    button.outline,
+                    styles.channel,
+                  ].join(" ")}
                 >
                   {content}
                 </a>
               ) : (
-                <button
+                <Button
+                  variant="outline"
+                  size="sm"
                   key={label}
                   type="button"
                   className={styles.channel}
                   disabled
                 >
                   {content}
-                </button>
+                </Button>
               );
             })}
             {onEmail && (
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 type="button"
                 className={styles.channel}
                 onClick={() => shareUrl && onEmail(shareUrl)}
                 disabled={!shareUrl}
+                icon={<Icon icon="lucide:mail" width={18} aria-hidden="true" />}
               >
-                <Icon icon="lucide:mail" width={18} aria-hidden="true" />
                 <span>{t("share.emailChannel")}</span>
-              </button>
+              </Button>
             )}
           </section>
         </section>

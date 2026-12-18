@@ -116,24 +116,26 @@ export function IssueLinksEditor({
                 )}
                 {links.length > 1 && (
                   <span className={styles.linkMove}>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={index === 0}
                       aria-label={t("linkUp")}
                       title={t("linkUp")}
                       onClick={() => move(index, -1)}
-                    >
-                      <Icon icon="lucide:chevron-up" width={14} />
-                    </button>
-                    <button
+                      icon={<Icon icon="lucide:chevron-up" width={14} />}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={index === links.length - 1}
                       aria-label={t("linkDown")}
                       title={t("linkDown")}
                       onClick={() => move(index, 1)}
-                    >
-                      <Icon icon="lucide:chevron-down" width={14} />
-                    </button>
+                      icon={<Icon icon="lucide:chevron-down" width={14} />}
+                    />
                   </span>
                 )}
               </div>

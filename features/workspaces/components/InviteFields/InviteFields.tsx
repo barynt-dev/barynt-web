@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
@@ -56,12 +57,17 @@ export function InviteRoleField({ roles, value, onChange }: RoleProps) {
       <span className={styles.label}>{t("fields.role")}</span>
       <InlinePicker
         trigger={
-          <button type="button" className={styles.roleTrigger}>
+          <Button
+            variant="elevated"
+            size="md"
+            type="button"
+            className={styles.roleTrigger}
+          >
             <Label size="sm" filled color={roleColor(selected?.rank ?? 0)}>
               {selected?.name ?? value}
             </Label>
             <Icon icon="lucide:chevron-down" width={14} />
-          </button>
+          </Button>
         }
         width={260}
         stop

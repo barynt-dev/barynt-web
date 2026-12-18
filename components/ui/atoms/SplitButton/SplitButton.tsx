@@ -1,11 +1,14 @@
 "use client";
 
 import { Icon } from "@iconify/react";
+import { useState } from "react";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import {
   type ISelectItem,
   SelectMenu,
 } from "@/components/ui/atoms/SelectMenu/SelectMenu";
+import { Button, type ButtonSize } from "../Button/Button";
+import button from "../Button/button.module.scss";
 import styles from "./splitButton.module.scss";
 
 interface SplitButtonProps {
@@ -18,7 +21,8 @@ interface SplitButtonProps {
   /** Accessible name of the arrow, e.g. "More ways to save". */
   menuLabel: string;
   disabled?: boolean;
-  variant?: "primary" | "elevated";
+  size?: ButtonSize;
+  variant?: "primary" | "elevated" | "outline";
 }
 
 /**
@@ -33,32 +37,47 @@ export function SplitButton({
   onPick,
   menuLabel,
   disabled = false,
+  size = "md",
   variant = "primary",
 }: SplitButtonProps) {
+  const [open, setOpen] = useState(false);
   return (
-    <span className={styles.split} data-variant={variant}>
-      <button
+    <span
+      className={[button.btn, button[size], button[variant], styles.split].join(
+        " ",
+      )}
+      data-variant={variant}
+      aria-disabled={disabled || undefined}
+    >
+      <Button
+        variant="ghost"
+        size={size}
         type="button"
         className={styles.main}
         onClick={onClick}
         disabled={disabled}
       >
         {label}
-      </button>
+      </Button>
       <InlinePicker
+        open={open}
+        onOpenChange={setOpen}
         width={240}
         align="end"
         title={menuLabel}
         trigger={
-          <button
+          <Button
+            variant="ghost"
+            size={size}
             type="button"
             className={styles.more}
+            aria-expanded={open}
             aria-label={menuLabel}
             title={menuLabel}
             disabled={disabled}
           >
             <Icon icon="lucide:chevron-down" width={16} />
-          </button>
+          </Button>
         }
       >
         {(close) => (

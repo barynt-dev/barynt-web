@@ -291,7 +291,9 @@ export function ViewsDirectory({
             </span>
           </span>
           <span className={styles.cardActions}>
-            <button
+            <Button
+              variant="ghost"
+              size="md"
               type="button"
               className={styles.iconButton}
               data-on={state.favorite || undefined}
@@ -304,21 +306,25 @@ export function ViewsDirectory({
                 state.favorite ? t("views.unfavorite") : t("views.favorite")
               }
               onClick={() => toggle(v, "favorite")}
+              icon={
+                <Icon
+                  icon={
+                    state.favorite
+                      ? "material-symbols:star-rounded"
+                      : "lucide:star"
+                  }
+                  width={state.favorite ? 18 : 16}
+                />
+              }
             >
               {/* Lucide's star is an outline only — starred, a filled one. */}
-              <Icon
-                icon={
-                  state.favorite
-                    ? "material-symbols:star-rounded"
-                    : "lucide:star"
-                }
-                width={state.favorite ? 18 : 16}
-              />
-            </button>
+            </Button>
             {/* Pinning puts a view under its project in the sidebar — a
                 workspace view has no project to sit under. */}
             {v.projectId && (
-              <button
+              <Button
+                variant="ghost"
+                size="md"
                 type="button"
                 className={styles.iconButton}
                 data-on={state.pinned || undefined}
@@ -326,9 +332,8 @@ export function ViewsDirectory({
                 aria-label={state.pinned ? t("views.unpin") : t("views.pin")}
                 title={state.pinned ? t("views.unpin") : t("views.pin")}
                 onClick={() => toggle(v, "pinned")}
-              >
-                <Icon icon="lucide:pin" width={16} />
-              </button>
+                icon={<Icon icon="lucide:pin" width={16} />}
+              />
             )}
             <InlinePicker
               width={240}
@@ -336,14 +341,15 @@ export function ViewsDirectory({
               open={menuFor === v.id}
               onOpenChange={(open) => setMenuFor(open ? v.id : null)}
               trigger={
-                <button
+                <Button
+                  variant="ghost"
+                  size="md"
                   type="button"
                   className={styles.iconButton}
                   aria-label={t("views.menu")}
                   title={t("views.menu")}
-                >
-                  <Icon icon="lucide:more-horizontal" width={16} />
-                </button>
+                  icon={<Icon icon="lucide:more-horizontal" width={16} />}
+                />
               }
             >
               {(close) => (
@@ -508,11 +514,16 @@ export function ViewsDirectory({
         <InlinePicker
           width={240}
           trigger={
-            <button type="button" className={styles.pick}>
-              <Icon icon="lucide:map-pin" width={14} />
+            <Button
+              variant="elevated"
+              size="sm"
+              type="button"
+              className={styles.pick}
+              icon={<Icon icon="lucide:map-pin" width={14} />}
+            >
               <span>{placeLabel(place)}</span>
               <Icon icon="lucide:chevron-down" width={13} />
-            </button>
+            </Button>
           }
         >
           {(close) => (
@@ -532,15 +543,20 @@ export function ViewsDirectory({
         <InlinePicker
           width={220}
           trigger={
-            <button type="button" className={styles.pick}>
-              <Icon icon="lucide:arrow-up-down" width={14} />
+            <Button
+              variant="elevated"
+              size="sm"
+              type="button"
+              className={styles.pick}
+              icon={<Icon icon="lucide:arrow-up-down" width={14} />}
+            >
               <span>
                 {sort === "name"
                   ? t("viewsPage.sortName")
                   : t("viewsPage.sortUpdated")}
               </span>
               <Icon icon="lucide:chevron-down" width={13} />
-            </button>
+            </Button>
           }
         >
           {(close) => (
@@ -604,18 +620,20 @@ export function ViewsDirectory({
                 )}
                 <h2>{s.project?.name ?? t("viewsPage.workspace")}</h2>
                 <span className={styles.sectionCount}>{s.views.length}</span>
-                <button
+                <Button
+                  variant="text"
+                  size="sm"
                   type="button"
                   className={styles.sectionAdd}
                   onClick={() => openNew(s.project?.id ?? null)}
+                  icon={<Icon icon="lucide:plus" width={14} />}
                 >
-                  <Icon icon="lucide:plus" width={14} />
                   <span>
                     {s.project
                       ? t("viewsPage.addIn", { place: s.project.name })
                       : t("viewsPage.addInWorkspace")}
                   </span>
-                </button>
+                </Button>
                 <Button
                   variant="elevated"
                   size="sm"

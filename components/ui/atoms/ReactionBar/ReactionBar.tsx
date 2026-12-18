@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@iconify/react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { ReactionPicker } from "@/components/ui/atoms/ReactionPicker/ReactionPicker";
 import styles from "./reactionBar.module.scss";
@@ -52,14 +53,14 @@ export function ReactionBar({
         width={220}
         stop
         trigger={
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className={styles.add}
             aria-label={addLabel}
             title={addLabel}
-          >
-            <Icon icon="lucide:smile-plus" width={14} />
-          </button>
+            icon={<Icon icon="lucide:smile-plus" width={14} />}
+          />
         }
       >
         {(close) => (

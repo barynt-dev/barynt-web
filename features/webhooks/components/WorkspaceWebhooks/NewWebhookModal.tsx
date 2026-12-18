@@ -298,7 +298,11 @@ export function NewWebhookModal({
           </>
         ) : (
           <>
-            <button
+            <Button
+              variant="outline"
+              size="md"
+              full
+              textAlign="left"
               type="button"
               className={styles.urlSummary}
               onClick={() => goTo(1)}
@@ -306,13 +310,15 @@ export function NewWebhookModal({
               aria-label={t("webhooks.urlEditLabel", {
                 url: urlCheck.ok ? urlCheck.url : url,
               })}
+              icon={
+                <Icon
+                  icon="lucide:circle-check"
+                  width={16}
+                  className={styles.urlOkIcon}
+                  aria-hidden
+                />
+              }
             >
-              <Icon
-                icon="lucide:circle-check"
-                width={16}
-                className={styles.urlOkIcon}
-                aria-hidden
-              />
               <span className={styles.urlText}>
                 {urlCheck.ok ? urlCheck.url : url}
               </span>
@@ -320,7 +326,7 @@ export function NewWebhookModal({
                 <Icon icon="lucide:pencil" width={12} />
                 {t("webhooks.urlEdit")}
               </span>
-            </button>
+            </Button>
 
             <CheckGroups
               label={t("webhooks.eventsLabel")}

@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import {
   auditActionMeta,
   TargetLabel,
@@ -128,13 +129,15 @@ export function CommentTimeline({
   }
 
   const older = hidden > 0 && (
-    <button
+    <Button
+      variant="text"
+      size="sm"
       type="button"
       className={styles.timelineOlder}
       onClick={() => setAll(true)}
     >
       {t("comments.earlierEntries", { count: hidden })}
-    </button>
+    </Button>
   );
 
   if (!rows.length)

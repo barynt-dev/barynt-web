@@ -200,19 +200,26 @@ export function AccountWebhooks({
                 }
                 onDelete={() => remove(hook)}
                 footer={
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    textAlign="left"
                     type="button"
                     className={cardStyles.projects}
                     disabled={isPending}
                     onClick={() => openFilter(hook)}
                     aria-label={t("webhooks.filterEdit", { url: hook.url })}
+                    icon={
+                      <Icon
+                        icon={
+                          hook.onlyMine ? "lucide:user-round" : "lucide:eye"
+                        }
+                        width={13}
+                        className={cardStyles.projectsIcon}
+                        aria-hidden
+                      />
+                    }
                   >
-                    <Icon
-                      icon={hook.onlyMine ? "lucide:user-round" : "lucide:eye"}
-                      width={13}
-                      className={cardStyles.projectsIcon}
-                      aria-hidden
-                    />
                     {hook.onlyMine
                       ? t("webhooks.filterMine")
                       : t("webhooks.filterAll")}
@@ -222,7 +229,7 @@ export function AccountWebhooks({
                       className={cardStyles.editIcon}
                       aria-hidden
                     />
-                  </button>
+                  </Button>
                 }
               />
             ))}

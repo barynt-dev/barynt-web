@@ -78,23 +78,6 @@
 }
 
 .btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: var(--radius);
-  color: var(--on-surface-variant);
-  transition:
-    background 0.12s ease,
-    color 0.12s ease;
-
-  &:hover {
-    background: var(--surface-container-highest);
-    color: var(--on-surface);
-  }
-
   /* Mark applied at the cursor position. */
   &[data-active] {
     background: color-mix(in oklab, var(--tertiary) 20%, transparent);

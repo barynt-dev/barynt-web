@@ -41,48 +41,13 @@
 }
 
 .delete {
-  display: flex;
-  align-items: center;
-  gap: 0.3125rem;
-  padding: 0.25rem 0.5625rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
   color: var(--red);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-  transition:
-    background 0.12s,
-    border-color 0.12s;
-
-  &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--red) 12%, transparent);
-    border-color: color-mix(in srgb, var(--red) 40%, transparent);
-  }
-
-  &:disabled {
-    opacity: var(--opacity-disabled, 0.4);
-    cursor: not-allowed;
-  }
 }
 
 .close {
   position: absolute;
   top: 0.5625rem;
   right: 0.5625rem;
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--radius-sm);
-  color: var(--on-surface-variant);
-  transition:
-    background 0.12s,
-    color 0.12s;
-
-  &:hover {
-    background: var(--surface-container-high);
-    color: var(--on-surface);
-  }
 }
 
 @media (max-width: 900px) {

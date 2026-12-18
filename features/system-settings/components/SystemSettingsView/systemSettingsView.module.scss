@@ -36,29 +36,6 @@
   line-height: var(--leading-normal);
 }
 
-.picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--on-surface);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: var(--surface-container-high);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-}
-
 .error {
   display: flex;
   align-items: center;

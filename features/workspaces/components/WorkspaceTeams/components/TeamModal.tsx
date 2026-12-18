@@ -327,10 +327,14 @@ export function TeamModal({
               {availableProjects.length > 0 && (
                 <InlinePicker
                   trigger={
-                    <button type="button" className={styles.addProject}>
-                      <Icon icon="lucide:plus" width={13} />
+                    <Button
+                      variant="text"
+                      size="sm"
+                      type="button"
+                      icon={<Icon icon="lucide:plus" width={13} />}
+                    >
                       {t("workspaceTeams.addProject")}
-                    </button>
+                    </Button>
                   }
                   width={240}
                   stop
@@ -416,7 +420,9 @@ export function TeamModal({
                         )}
                       </InlinePicker>
 
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         className={styles.removeProject}
                         aria-label={t("actions.remove")}
@@ -428,9 +434,8 @@ export function TeamModal({
                             return next;
                           })
                         }
-                      >
-                        <Icon icon="lucide:x" width={14} />
-                      </button>
+                        icon={<Icon icon="lucide:x" width={14} />}
+                      />
                     </li>
                   );
                 })}

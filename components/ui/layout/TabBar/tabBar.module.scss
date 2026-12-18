@@ -140,39 +140,7 @@
 }
 
 .close {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: inherit;
   opacity: 0;
-  cursor: pointer;
-  transition: opacity 0.12s;
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: currentColor;
-    opacity: 0;
-    transition: opacity 0.12s;
-  }
-
-  &:hover::after {
-    opacity: var(--opacity-hover);
-  }
-
-  &:active::after {
-    opacity: var(--opacity-active);
-  }
 }
 
 /* Wins over the reveal rules above — the button being pointed at is always

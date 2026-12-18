@@ -471,7 +471,9 @@ export function IssueDetailTopbar({
       icon: "lucide:hash",
       run: clipboard.copyId,
       render: () => (
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           className={`${styles.identifier} ${styles.copyId}`}
           aria-label={t("issueWidgets.copyId", { id: identifier })}
@@ -483,7 +485,7 @@ export function IssueDetailTopbar({
             icon="lucide:copy"
             aria-hidden="true"
           />
-        </button>
+        </Button>
       ),
     },
     title: {
@@ -491,15 +493,17 @@ export function IssueDetailTopbar({
       icon: "lucide:type",
       run: title ? () => clipboard.copyTitle(title) : undefined,
       render: () => (
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           className={styles.inlineTitle}
           title={title}
           aria-label={t("issueTopbar.copyTitle")}
           onClick={() => clipboard.copyTitle(title)}
         >
-          {title}
-        </button>
+          <span className={styles.identifierText}>{title}</span>
+        </Button>
       ),
     },
     previous: {
@@ -1012,7 +1016,9 @@ export function IssueDetailTopbar({
           onPick={pickMore}
         />
         <span className={styles.menuTools}>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             className={styles.menuPin}
             tabIndex={-1}
@@ -1022,11 +1028,12 @@ export function IssueDetailTopbar({
               event.stopPropagation();
               apply(hideTopbarAction(layout, action, true));
             }}
-          >
-            <Icon icon="lucide:eye-off" width={14} aria-hidden="true" />
-          </button>
+            icon={<Icon icon="lucide:eye-off" width={14} aria-hidden="true" />}
+          />
           {pinnable && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               className={styles.menuPin}
               tabIndex={-1}
@@ -1036,9 +1043,8 @@ export function IssueDetailTopbar({
                 event.stopPropagation();
                 apply(pinTopbarAction(layout, action, true));
               }}
-            >
-              <Icon icon="lucide:pin" width={14} aria-hidden="true" />
-            </button>
+              icon={<Icon icon="lucide:pin" width={14} aria-hidden="true" />}
+            />
           )}
         </span>
       </span>
@@ -1166,18 +1172,23 @@ export function IssueDetailTopbar({
         >
           {subMenu ? (
             <div className={styles.subMenu}>
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                full
+                textAlign="left"
                 type="button"
-                className={styles.subMenuBack}
                 onClick={() => setSubMenus((all) => all.slice(0, -1))}
+                icon={
+                  <Icon
+                    icon="lucide:chevron-left"
+                    width={15}
+                    aria-hidden="true"
+                  />
+                }
               >
-                <Icon
-                  icon="lucide:chevron-left"
-                  width={15}
-                  aria-hidden="true"
-                />
                 <span>{menu?.title(subMenu.value)}</span>
-              </button>
+              </Button>
               {subMenu.render(() => {
                 closeMore();
                 focusMore();

@@ -6,6 +6,7 @@ import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { clampAttachmentWidth, formatBytes } from "@/lib/richtext/attachments";
 import styles from "./attachmentView.module.scss";
 
@@ -187,7 +188,9 @@ export function AttachmentView({
   };
 
   const removeButton = onRemove && (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
       className={styles.remove}
       contentEditable={false}
@@ -195,9 +198,8 @@ export function AttachmentView({
       aria-label={t("attachmentRemove")}
       title={t("attachmentRemove")}
       onClick={remove}
-    >
-      <Icon icon="lucide:x" width={13} />
-    </button>
+      icon={<Icon icon="lucide:x" width={13} />}
+    />
   );
 
   if (!url) {

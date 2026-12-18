@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import type { PMDoc } from "@/lib/richtext/types";
@@ -24,7 +25,10 @@ function PropertiesGroup({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(true);
   return (
     <section className={styles.propsGroup}>
-      <button
+      <Button
+        variant="ghost"
+        size="lg"
+        full
         type="button"
         className={styles.propsToggle}
         aria-expanded={open}
@@ -36,7 +40,7 @@ function PropertiesGroup({ children }: { children: React.ReactNode }) {
           width={18}
           className={styles.propsChevron}
         />
-      </button>
+      </Button>
       {/* Hidden, not unmounted: the pickers inside keep their state. */}
       <div className={styles.propsBody} hidden={!open}>
         {children}

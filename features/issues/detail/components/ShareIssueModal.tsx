@@ -157,7 +157,13 @@ export function ShareIssueModal({
                 width={240}
                 stop
                 trigger={
-                  <button type="button" className={styles.memberTrigger}>
+                  <Button
+                    variant="outline"
+                    size="md"
+                    full
+                    type="button"
+                    className={styles.memberTrigger}
+                  >
                     {selectedMember ? (
                       <>
                         <Avatar avatar={selectedMember} size={18} />
@@ -167,7 +173,7 @@ export function ShareIssueModal({
                       t("share.withMemberPlaceholder")
                     )}
                     <Icon icon="lucide:chevron-down" width={14} />
-                  </button>
+                  </Button>
                 }
               >
                 {(closePicker) => (

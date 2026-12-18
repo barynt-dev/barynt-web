@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { RoleChip } from "@/features/roles/components/RoleChip/RoleChip";
 import type { RoleView } from "@/features/roles/types";
 import styles from "./roleCards.module.scss";
@@ -113,16 +114,17 @@ export function RoleCards({
             {/* Pencil and lock share the corner — there's always only one
                 of the two. */}
             {role.manageable ? (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 className={styles.edit}
                 aria-expanded={editing}
                 aria-label={t("roles.editRole")}
                 title={t("roles.editRole")}
                 onClick={() => onEdit(editing ? null : role.id)}
-              >
-                <Icon icon="lucide:pencil" width={13} />
-              </button>
+                icon={<Icon icon="lucide:pencil" width={13} />}
+              />
             ) : (
               <span
                 className={styles.lock}

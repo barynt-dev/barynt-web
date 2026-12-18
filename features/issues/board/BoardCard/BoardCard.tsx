@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { Stamp } from "@/components/ui/atoms/Stamp/Stamp";
 import { FieldChips } from "@/features/custom-fields/components/FieldChips/FieldChips";
@@ -310,7 +311,9 @@ export function BoardCard({
             {title}
           </p>
           {issue.access.canEdit && !compact && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               className={styles.editTitle}
               style={
@@ -327,9 +330,8 @@ export function BoardCard({
                 e.stopPropagation();
                 setIsEditing(true);
               }}
-            >
-              <Icon icon="lucide:pencil" width={13} />
-            </button>
+              icon={<Icon icon="lucide:pencil" width={13} />}
+            />
           )}
         </div>
       )}

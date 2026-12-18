@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { logout } from "@/features/auth/actions";
 import { AuthCard } from "@/features/auth/components/AuthCard/AuthCard";
@@ -55,14 +56,16 @@ export function OnboardingForm({
       submitLabel={t("onboarding.continue")}
       onSubmit={submit}
       extra={
-        <button
+        <Button
+          variant="text"
+          size="md"
           type="button"
           className={styles.signOut}
           disabled={isPending}
           onClick={() => logout()}
         >
           {t("nav.signOut")}
-        </button>
+        </Button>
       }
     >
       <Input

@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useId, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import styles from "./input.module.scss";
 
 type InputVariant =
@@ -160,17 +161,20 @@ export function Input({
 
         {variant === "password" && (
           <span className={styles.iconRight}>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               tabIndex={-1}
               onClick={() => setShowPw((v) => !v)}
               aria-label={showPw ? "Passwort verbergen" : "Passwort anzeigen"}
-            >
-              <Icon
-                icon={showPw ? "lucide:eye-off" : "lucide:eye"}
-                width={15}
-              />
-            </button>
+              icon={
+                <Icon
+                  icon={showPw ? "lucide:eye-off" : "lucide:eye"}
+                  width={15}
+                />
+              }
+            />
           </span>
         )}
 

@@ -168,7 +168,12 @@ export function InviteLinkPanel({
             <span className={styles.fieldLabel}>{t("fields.role")}</span>
             <InlinePicker
               trigger={
-                <button type="button" className={styles.roleTrigger}>
+                <Button
+                  variant="elevated"
+                  size="md"
+                  type="button"
+                  className={styles.roleTrigger}
+                >
                   <Label
                     size="sm"
                     filled
@@ -177,7 +182,7 @@ export function InviteLinkPanel({
                     {selected?.name ?? role}
                   </Label>
                   <Icon icon="lucide:chevron-down" width={14} />
-                </button>
+                </Button>
               }
               width={220}
               stop
@@ -204,12 +209,17 @@ export function InviteLinkPanel({
             <span className={styles.fieldLabel}>{t("inviteLink.expires")}</span>
             <InlinePicker
               trigger={
-                <button type="button" className={styles.roleTrigger}>
+                <Button
+                  variant="elevated"
+                  size="md"
+                  type="button"
+                  className={styles.roleTrigger}
+                >
                   {expiry === "never"
                     ? t("inviteLink.never")
                     : t("inviteLink.expiresInDays", { count: Number(expiry) })}
                   <Icon icon="lucide:chevron-down" width={14} />
-                </button>
+                </Button>
               }
               width={180}
               stop

@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { type DragEvent, useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { FilePreview } from "@/components/ui/atoms/FilePreview/FilePreview";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { LinkForm } from "@/components/ui/layout/RichTextEditor/components/LinkForm/LinkForm";
@@ -103,25 +104,33 @@ function AddAttachmentMenu({
 
   return (
     <div className={styles.attachmentChooser}>
-      <button
+      <Button
+        variant="ghost"
+        size="md"
+        full
+        textAlign="left"
         type="button"
         className={styles.attachmentChooserOption}
         onClick={() => {
           close();
           onPickFile();
         }}
+        icon={<Icon icon="lucide:upload" width={15} />}
       >
-        <Icon icon="lucide:upload" width={15} />
         {t("attachments.addFile")}
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="ghost"
+        size="md"
+        full
+        textAlign="left"
         type="button"
         className={styles.attachmentChooserOption}
         onClick={() => setMode("link")}
+        icon={<Icon icon="lucide:link" width={15} />}
       >
-        <Icon icon="lucide:link" width={15} />
         {t("attachments.addLink")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -246,28 +255,36 @@ export function IssueAttachments({
       stop
       trigger={
         variant === "empty" ? (
-          <button
+          <Button
+            variant="ghost"
+            size="md"
+            full
             type="button"
             className={styles.attachmentEmptyAction}
             disabled={busy}
             data-field-nav
+            icon={
+              <Icon icon="lucide:paperclip" width={20} aria-hidden="true" />
+            }
           >
-            <Icon icon="lucide:paperclip" width={20} aria-hidden="true" />
             {/* Dragging a file in is a desktop thing: on a tablet or phone the
                 box just says to tap (CSS swaps the two). */}
             <span className={styles.hintDrop}>{t("attachments.dropHint")}</span>
             <span className={styles.hintTap}>{t("attachments.tapHint")}</span>
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
+            variant="outline"
+            dashed
+            size="md"
             type="button"
             className={styles.attachmentTileAdd}
             disabled={busy}
             data-field-nav
+            icon={<Icon icon="lucide:plus" width={18} aria-hidden="true" />}
           >
-            <Icon icon="lucide:plus" width={18} aria-hidden="true" />
             <span>{t("attachments.add")}</span>
-          </button>
+          </Button>
         )
       }
     >
@@ -390,16 +407,17 @@ export function IssueAttachments({
                   )}
                 </div>
                 {canAdd && (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     className={styles.attachmentTileRemove}
                     disabled={busy}
                     aria-label={t("attachments.remove")}
                     title={t("attachments.remove")}
                     onClick={() => remove(a.id)}
-                  >
-                    <Icon icon="lucide:x" width={12} />
-                  </button>
+                    icon={<Icon icon="lucide:x" width={12} />}
+                  />
                 )}
               </div>
             ))}

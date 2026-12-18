@@ -1,234 +1,172 @@
 @use "breakpoints" as bp;
 
-.btn {
+:where(.btn) {
   position: relative;
   display: inline-flex;
+}
+
+.btn {
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
-  border-radius: var(--radius-sm);
+  gap: var(--button-gap);
+  height: var(--button-height);
+  padding: 0 var(--button-pad);
+  border: none;
+  border-radius: var(--button-radius);
   font-family: inherit;
-  font-weight: 500;
+  font-size: var(--button-font);
+  font-weight: 550;
+  letter-spacing: -0.008em;
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
-  transition:
-    background 0.12s,
-    border-color 0.12s,
-    box-shadow 0.12s,
-    color 0.12s,
-    transform 0.06s;
+  transition: background-color 150ms, color 150ms, box-shadow 150ms,
+    translate 130ms;
 
-  &::after {
-    content: "";
-    display: block;
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    border-radius: inherit;
-    opacity: 0;
-    transition: opacity 0.12s;
-  }
-  &:hover:not(:disabled)::after {
-    opacity: var(--opacity-hover);
-  }
-  &:focus-visible:not(:disabled)::after {
-    opacity: var(--opacity-focus);
-  }
-  &:active:not(:disabled)::after {
-    opacity: var(--opacity-active);
-  }
-  /* The `::after` tint above is this button's own focus indicator —
-     without this, the global `:focus-visible` outline reset
-     (`styles/globals.scss`) still draws its own ring on top of it too,
-     unopposed, and — inside a scrolling nav list or similar — gets clipped
-     at the edges instead of rendering as a clean ring. `!important`: a
-     bare `:focus-visible` ties this selector's specificity, so without it
-     the loser depends on CSS module load order rather than always being
-     the global rule (same fix already applied to `SelectMenu`'s items,
-     `BoardCard`, `ModalFrame`, and `DockPanel`). */
+  > svg { flex: none; }
+
   &:focus-visible {
-    outline: none !important;
+    outline: 2px solid var(--button-accent, var(--primary));
+    outline-offset: 3px;
   }
 
-  &:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-  &:disabled {
+  &:is(:disabled, [aria-disabled="true"]) {
     opacity: var(--opacity-disabled);
     cursor: not-allowed;
-    pointer-events: none;
-  }
-
-  /* An icon has its own size; it has no opinion about how much space is left
-     over. Without this line it's a flex item like any other and gets
-     squeezed as soon as the label next to it gets too long — the glyph then
-     loses its shape while the text stays intact. The text should shrink
-     instead (see `navLink.module.scss`). */
-  & > svg {
-    flex: none;
-  }
-
-  /* ── Sizes (base padding, no icon) ── */
-  &.sm {
-    height: 1.625rem;
-    padding: 0 0.5rem;
-    font-size: var(--text-xs);
-    gap: 0.3125rem;
-  }
-  &.md {
-    height: 2rem;
-    padding: 0 0.75rem;
-    font-size: var(--text-sm);
-    gap: 0.375rem;
-  }
-  &.lg {
-    height: 2.5rem;
-    padding: 0 1rem;
-    font-size: var(--text-base);
-    gap: 0.4375rem;
-  }
-
-  /* ── Width ── */
-  &.full {
-    width: 100%;
   }
 
   &[data-active="true"] {
     background-color: var(--surface-container-high);
     font-weight: 600;
   }
+
+  @include bp.touch-target;
 }
 
-/* ── Variants ── */
+.sm {
+  --button-height: 1.625rem;
+  --button-radius: 0.25rem;
+  --button-font: var(--text-xs);
+  --button-pad: 0.625rem;
+  --button-gap: 0.3125rem;
+}
+
+.md {
+  --button-height: 2rem;
+  --button-radius: 0.375rem;
+  --button-font: var(--text-sm);
+  --button-pad: 0.8125rem;
+  --button-gap: 0.375rem;
+}
+
+.lg {
+  --button-height: 2.5rem;
+  --button-radius: 0.5625rem;
+  --button-font: var(--text-base);
+  --button-pad: 1rem;
+  --button-gap: 0.4375rem;
+}
+
+.full { width: 100%; }
+.textAlign-left { justify-content: flex-start; }
+.textAlign-center { justify-content: center; }
+.textAlign-right { justify-content: flex-end; }
+.link { font-size: var(--text-base) !important; }
 
 .primary {
-  background: var(--primary);
-  border: 1px solid transparent;
-  color: var(--on-primary);
-  font-weight: 600;
-
-  &::after {
-    background: var(--on-primary);
-  }
+  --button-fill: var(--button-bg, var(--primary));
+  --button-base: color-mix(in srgb, var(--button-fill) 62%, #002b31);
+  background: linear-gradient(color-mix(in srgb, var(--button-fill) 94%, white), var(--button-fill));
+  color: var(--button-fg, var(--on-primary));
+  font-weight: 650;
 }
 
 .elevated {
-  background: var(--surface-container);
-  border: 1px solid var(--outline-variant);
-  color: var(--on-surface);
-  box-shadow: 0 1px 0.125rem rgba(0, 0, 0, 0.1);
+  --button-base: color-mix(in srgb, var(--button-bg, var(--surface-container-low)) 85%, black);
+  background: var(--button-bg, light-dark(white, var(--surface-container-high)));
+  color: var(--button-fg, var(--on-surface));
+}
 
-  &::after {
-    background: var(--on-surface);
+.primary, .elevated {
+  box-shadow: inset 0 1px #fff3, inset 0 0 0 1px #90a0aa44,
+    0 2px var(--button-base), 0 4px 4px #0002;
+
+  &:where(:hover, :focus-visible):not(:disabled, [aria-disabled="true"]) {
+    translate: 0 1px;
+    box-shadow: inset 0 0 0 1px #90a0aa88, 0 1px var(--button-base);
+  }
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    translate: 0 2px;
+    box-shadow: inset 0 1px 3px #0003;
+    transition-duration: 65ms;
   }
 }
 
-.ghost {
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--on-background);
-
-  &::after {
-    background: var(--on-background);
-  }
-}
-
+/* Draw the accent over the existing edge without adding depth or moving it. */
 .outline {
-  background: transparent;
-  border: 1px solid var(--outline);
-  color: var(--on-surface);
+  background: var(--button-bg, transparent);
+  color: var(--button-fg, var(--on-surface));
+  border: 1px solid var(--button-border, color-mix(in srgb, var(--outline) 48%, var(--outline-variant)));
+  box-shadow: none;
+
+  &.dashed {
+    border-style: dashed;
+    border-color: var(--button-border, var(--outline-variant));
+  }
 
   &::after {
-    background: var(--on-surface);
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 1px solid var(--button-accent, var(--primary));
+    border-style: inherit;
+    pointer-events: none;
+    clip-path: inset(0 50%);
+    transition: clip-path 220ms cubic-bezier(.2,.7,.25,1);
+  }
+
+  &:is(:hover, :focus-visible, :has(:focus-visible), :active):not(:disabled, [aria-disabled="true"])::after {
+    clip-path: inset(0);
+  }
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    background-color: color-mix(in srgb, var(--button-accent, var(--primary)) 17%, var(--button-bg, transparent));
+  }
+}
+
+.ghost, .text {
+  background: var(--button-bg, transparent);
+  color: var(--button-fg, var(--on-surface));
+
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, currentColor 9%, var(--button-bg, transparent));
+  }
+
+  &:active:not(:disabled) {
+    background-color: color-mix(in srgb, currentColor 15%, var(--button-bg, transparent));
   }
 }
 
 .text {
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--on-background);
-
-  &.sm {
-    padding-inline: 0.25rem;
-  }
-  &.md {
-    padding-inline: 0.375rem;
-  }
-  &.lg {
-    padding-inline: 0.5rem;
-  }
-
-  &::after {
-    background: var(--on-background);
-  }
+  color: var(--button-fg, var(--primary));
+  padding-inline: calc(var(--button-pad) / 2);
 }
 
-/* ── Icon modifiers ── */
-
-/* Icon-only → square, no text padding */
-.iconOnly {
-  &.sm {
-    width: 1.625rem;
-    padding: 0;
-  }
-  &.md {
-    width: 2rem;
-    padding: 0;
-  }
-  &.lg {
-    width: 2.5rem;
-    padding: 0;
-  }
-}
-
-/* Leading icon + text → tighter left padding to balance icon weight */
-.hasIcon {
-  &.sm {
-    padding-left: 0.375rem;
-  }
-  &.md {
-    padding-left: 0.5625rem;
-  }
-  &.lg {
-    padding-left: 0.75rem;
-  }
-}
-
-/* Trailing icon + text → tighter right padding */
-.hasIconRight {
-  &.sm {
-    padding-right: 0.375rem;
-  }
-  &.md {
-    padding-right: 0.5625rem;
-  }
-  &.lg {
-    padding-right: 0.75rem;
-  }
-}
-
-.textAlign-left {
-  justify-content: flex-start;
-}
-.textAlign-center {
-  justify-content: center;
-}
-.textAlign-right {
-  justify-content: flex-end;
-}
-
-.link {
-  font-size: var(--text-base) !important;
-}
-
-/* Finger: 44px minimum in both directions for icon-only buttons too. */
-.btn {
-  @include bp.touch-target;
-}
+.hasIcon { padding-inline-start: calc(var(--button-pad) - 0.1875rem); }
+.hasIconRight { padding-inline-end: calc(var(--button-pad) - 0.1875rem); }
 
 .iconOnly {
+  flex: none;
+  width: var(--button-height);
+  padding: 0;
   @include bp.touch-target($square: true);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn::after {
+    transition: none;
+    translate: none !important;
+  }
 }

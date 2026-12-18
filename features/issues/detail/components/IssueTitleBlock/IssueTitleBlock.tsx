@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { StatusIcon } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData } from "@/features/issues/types";
@@ -131,9 +132,11 @@ function Copy({
 
   return (
     <>
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
-        className={styles.crumb}
+        className={styles.copy}
         data-copied={done || undefined}
         aria-label={label}
         title={done ? copied : label}
@@ -145,7 +148,7 @@ function Copy({
           width={13}
           aria-hidden="true"
         />
-      </button>
+      </Button>
       <output className={styles.announce}>{done ? copied : ""}</output>
     </>
   );

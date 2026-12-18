@@ -346,15 +346,16 @@ function Box({
           }
         />
         {onRemove && (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             className={styles.remove}
             aria-label={t("filters.removeBox")}
             title={t("filters.removeBox")}
             onClick={onRemove}
-          >
-            <Icon icon="lucide:x" width={14} />
-          </button>
+            icon={<Icon icon="lucide:x" width={14} />}
+          />
         )}
       </div>
 
@@ -386,15 +387,19 @@ function Box({
       )}
 
       <div className={styles.adds}>
-        <button
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           className={styles.add}
           onClick={() => set([...box.rules, newRule()])}
+          icon={<Icon icon="lucide:plus" width={13} />}
         >
-          <Icon icon="lucide:plus" width={13} />
           {t("filters.addCondition")}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           className={styles.add}
           data-op={box.op === "and" ? "or" : "and"}
@@ -404,10 +409,10 @@ function Box({
               { op: box.op === "and" ? "or" : "and", rules: [newRule()] },
             ])
           }
+          icon={<Icon icon="lucide:plus" width={13} />}
         >
-          <Icon icon="lucide:plus" width={13} />
           {t("filters.addBox")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -552,10 +557,14 @@ function ConditionCard({
           width={260}
           title={labels.field(rule.field)}
           trigger={
-            <button type="button" className={styles.addValue}>
-              <Icon icon="lucide:plus" width={13} />
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              icon={<Icon icon="lucide:plus" width={13} />}
+            >
               {selected.length === 0 && t("filters.pickValue")}
-            </button>
+            </Button>
           }
         >
           <SelectMenu
@@ -646,15 +655,16 @@ function ConditionCard({
           }))}
           onChange={(v) => setOp(v as FilterOp)}
         />
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           className={styles.remove}
           aria-label={t("filters.removeCondition")}
           title={t("filters.removeCondition")}
           onClick={onRemove}
-        >
-          <Icon icon="lucide:x" width={14} />
-        </button>
+          icon={<Icon icon="lucide:x" width={14} />}
+        />
       </div>
       {value && <div className={styles.values}>{value}</div>}
     </div>

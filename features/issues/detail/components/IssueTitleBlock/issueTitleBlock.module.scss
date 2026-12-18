@@ -48,12 +48,16 @@
     text-decoration: none;
   }
 
-  &[data-copied] {
-    color: var(--green);
-  }
-
   @include bp.coarse {
     min-height: var(--touch-min);
+  }
+}
+
+.copy {
+  min-width: 0;
+
+  &[data-copied] {
+    color: var(--green);
   }
 }
 

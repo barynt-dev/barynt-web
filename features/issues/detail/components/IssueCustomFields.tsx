@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { Label as LabelChip } from "@/components/ui/atoms/Label/Label";
@@ -267,15 +268,16 @@ export function IssueCustomFields({
               {head}
               {canEdit &&
                 picker(
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     className={styles.iconBtn}
                     aria-label={field.name}
                     title={field.name}
                     data-field-nav
-                  >
-                    <Icon icon="lucide:plus" width={14} />
-                  </button>,
+                    icon={<Icon icon="lucide:plus" width={14} />}
+                  />,
                 )}
             </div>
             {picked.length > 0 && (
@@ -294,18 +296,22 @@ export function IssueCustomFields({
             {chips}
             {canEdit &&
               picker(
-                <button
+                <Button
+                  variant="outline"
+                  dashed
+                  size="sm"
                   type="button"
-                  className={styles.addLabel}
                   aria-label={field.name}
                   title={field.name}
                   data-field-nav
+                  icon={
+                    <Icon icon="lucide:plus" width={13} aria-hidden="true" />
+                  }
                 >
-                  <Icon icon="lucide:plus" width={13} aria-hidden="true" />
                   {picked.length === 0 && (
                     <span>{t("customFields.noValue")}</span>
                   )}
-                </button>,
+                </Button>,
               )}
           </div>
         </div>
@@ -372,15 +378,22 @@ export function IssueCustomFields({
               title={field.name}
               trigger={
                 typeof value === "string" ? (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     className={fieldStyles.editLink}
                     aria-label={t("actions.edit")}
                     title={t("actions.edit")}
                     data-field-nav
-                  >
-                    <Icon icon="lucide:pencil" width={14} aria-hidden="true" />
-                  </button>
+                    icon={
+                      <Icon
+                        icon="lucide:pencil"
+                        width={14}
+                        aria-hidden="true"
+                      />
+                    }
+                  />
                 ) : (
                   trigger
                 )

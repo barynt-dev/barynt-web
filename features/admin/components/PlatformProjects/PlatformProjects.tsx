@@ -154,16 +154,17 @@ export function PlatformProjects({
         return (
           <InlinePicker
             trigger={
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
-                className={styles.ownerTrigger}
                 title={t("platform.reassign")}
               >
                 <span className={row.owner ? undefined : styles.warn}>
                   {label}
                 </span>
                 <Icon icon="lucide:chevron-down" width={14} />
-              </button>
+              </Button>
             }
             width={280}
             stop

@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import type { NotePage, Widget } from "@/features/dashboard/widgets/widgets";
 import { fromMarkdown, isEmptyDoc, toDoc, toPlainText } from "@/lib/richtext";
@@ -126,26 +127,28 @@ export function NoteBody({
           ))}
           {canWrite && (
             <>
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 className={styles.noteIcon}
                 aria-label={t("notePageAdd")}
                 title={t("notePageAdd")}
                 onClick={addPage}
                 disabled={pages.length >= 12}
-              >
-                <Icon icon="lucide:plus" width={14} />
-              </button>
-              <button
+                icon={<Icon icon="lucide:plus" width={14} />}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 className={styles.noteIcon}
                 data-end
                 aria-label={t("notePageDelete")}
                 title={t("notePageDelete")}
                 onClick={removePage}
-              >
-                <Icon icon="lucide:trash-2" width={13} />
-              </button>
+                icon={<Icon icon="lucide:trash-2" width={13} />}
+              />
             </>
           )}
         </div>
@@ -165,15 +168,17 @@ export function NoteBody({
       />
       {canWrite && dirty && (
         <div className={styles.noteSave}>
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             type="button"
             className={styles.noteSaveButton}
             onClick={save}
             disabled={saving}
+            icon={<Icon icon="lucide:check" width={14} />}
           >
-            <Icon icon="lucide:check" width={14} />
             {t("save")}
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -249,14 +249,18 @@ export function DashboardWidgets({
             )}
             {editing && (
               <li className={styles.addCell}>
-                <button
+                <Button
+                  variant="outline"
+                  dashed
+                  size="lg"
+                  full
                   type="button"
                   className={styles.addTile}
                   onClick={openGallery}
+                  icon={<Icon icon="lucide:plus" width={22} />}
                 >
-                  <Icon icon="lucide:plus" width={22} />
                   {t("add")}
-                </button>
+                </Button>
               </li>
             )}
           </ul>

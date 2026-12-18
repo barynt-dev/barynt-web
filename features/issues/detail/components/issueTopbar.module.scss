@@ -195,7 +195,8 @@
   white-space: nowrap;
 }
 
-.inlineTitle {
+button.inlineTitle {
+  padding-inline: 0.25rem;
   min-block-size: var(--button-size);
   max-inline-size: 20cqi;
   color: var(--on-surface);
@@ -220,18 +221,11 @@
   font-weight: 500;
 }
 
-.copyId {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
+button.copyId {
+  padding-inline: 0.25rem;
   max-inline-size: 100%;
   min-block-size: var(--button-size);
-  border-radius: var(--radius-sm);
-  font: inherit;
-
-  &:is(:hover, :focus-visible) {
-    color: var(--on-surface);
-  }
+  font-family: var(--font-mono);
 }
 
 .copyIcon {
@@ -443,26 +437,4 @@
 .subMenu {
   display: grid;
   gap: 0.25rem;
-}
-
-.subMenuBack {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.5rem;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--on-surface-variant);
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    background: var(--surface-container-high);
-    color: var(--on-surface);
-  }
 }

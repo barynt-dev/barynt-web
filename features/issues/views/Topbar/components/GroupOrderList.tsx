@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { GroupIcon } from "@/features/issues/views/GroupIcon/GroupIcon";
 import type { GroupDef } from "@/features/issues/views/group";
 import { moveGroup } from "@/features/issues/views/group-order";
@@ -155,40 +156,43 @@ export function GroupOrderList({
               </label>
               {/* Swap with the neighbour — the way that needs no dragging. */}
               <span className={styles.orderArrows}>
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   type="button"
-                  className={styles.orderArrow}
                   disabled={index === 0}
                   aria-label={t("display.moveUp", { group: group.label })}
                   title={t("display.moveUp", { group: group.label })}
                   onClick={() => move(group, -1, "up")}
-                >
-                  <Icon icon="lucide:chevron-up" width={14} />
-                </button>
-                <button
+                  icon={<Icon icon="lucide:chevron-up" width={14} />}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
                   type="button"
-                  className={styles.orderArrow}
                   disabled={index === groups.length - 1}
                   aria-label={t("display.moveDown", { group: group.label })}
                   title={t("display.moveDown", { group: group.label })}
                   onClick={() => move(group, 1, "down")}
-                >
-                  <Icon icon="lucide:chevron-down" width={14} />
-                </button>
+                  icon={<Icon icon="lucide:chevron-down" width={14} />}
+                />
               </span>
             </li>
           );
         })}
       </ul>
       {onResetOrder && (
-        <button
+        <Button
+          variant="text"
+          size="md"
+          full
           type="button"
           className={styles.orderReset}
           onClick={onResetOrder}
+          icon={<Icon icon="lucide:rotate-ccw" width={14} />}
         >
-          <Icon icon="lucide:rotate-ccw" width={14} />
           {t("display.resetOrder")}
-        </button>
+        </Button>
       )}
     </>
   );

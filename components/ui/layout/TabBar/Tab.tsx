@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import styles from "./tabBar.module.scss";
 import type { TabMeta } from "./tabMeta";
 
@@ -51,7 +52,9 @@ export function Tab({ meta, isActive, onSelect, onClose }: TabProps) {
         />
       )}
       <span className={styles.label}>{title}</span>
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
         className={styles.close}
         aria-label={t("actions.closeTab")}
@@ -59,9 +62,8 @@ export function Tab({ meta, isActive, onSelect, onClose }: TabProps) {
           e.stopPropagation();
           onClose();
         }}
-      >
-        <Icon icon="lucide:x" width={11} />
-      </button>
+        icon={<Icon icon="lucide:x" width={11} />}
+      />
     </div>
   );
 }

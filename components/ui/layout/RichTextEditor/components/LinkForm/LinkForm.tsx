@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import styles from "./linkForm.module.scss";
 
 /**
@@ -117,29 +118,29 @@ export function LinkForm({
         />
 
         {onRemove && (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className={styles.action}
             aria-label={removeLabel}
             title={removeLabel}
             onMouseDown={(e) => e.preventDefault()}
             onClick={onRemove}
-          >
-            <Icon icon="lucide:link-2-off" width={15} />
-          </button>
+            icon={<Icon icon="lucide:link-2-off" width={15} />}
+          />
         )}
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
-          className={styles.action}
           aria-label={applyLabel}
           title={applyLabel}
           // Without a valid address, there's nothing to commit.
           disabled={!href}
           onMouseDown={(e) => e.preventDefault()}
           onClick={submit}
-        >
-          <Icon icon="lucide:check" width={15} />
-        </button>
+          icon={<Icon icon="lucide:check" width={15} />}
+        />
       </div>
 
       {withName && (

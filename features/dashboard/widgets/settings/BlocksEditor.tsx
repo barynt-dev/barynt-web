@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import {
@@ -123,33 +124,35 @@ export function BlocksEditor({
               </button>
               {blocks.length > 1 && (
                 <span className={styles.arrows}>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     aria-label={t("moveUp")}
                     disabled={i === 0}
                     onClick={() => move(i, i - 1)}
-                  >
-                    <Icon icon="lucide:chevron-up" width={14} />
-                  </button>
-                  <button
+                    icon={<Icon icon="lucide:chevron-up" width={14} />}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     aria-label={t("moveDown")}
                     disabled={i === blocks.length - 1}
                     onClick={() => move(i, i + 1)}
-                  >
-                    <Icon icon="lucide:chevron-down" width={14} />
-                  </button>
+                    icon={<Icon icon="lucide:chevron-down" width={14} />}
+                  />
                 </span>
               )}
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
-                className={styles.remove}
                 aria-label={t("blockRemove", { name })}
                 title={t("blockRemove", { name })}
                 onClick={() => remove(block.id)}
-              >
-                <Icon icon="lucide:x" width={14} />
-              </button>
+                icon={<Icon icon="lucide:x" width={14} />}
+              />
             </div>
 
             {isOpen && (
@@ -204,10 +207,15 @@ export function BlocksEditor({
           width={280}
           title={t("blockAdd")}
           trigger={
-            <button type="button" className={styles.add}>
-              <Icon icon="lucide:plus" width={14} />
+            <Button
+              variant="outline"
+              size="md"
+              full
+              type="button"
+              icon={<Icon icon="lucide:plus" width={14} />}
+            >
               {t("blockAdd")}
-            </button>
+            </Button>
           }
         >
           {(close) => (

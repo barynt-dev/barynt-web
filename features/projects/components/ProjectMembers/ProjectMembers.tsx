@@ -153,14 +153,15 @@ export function ProjectMembers({
     return (
       <InlinePicker
         trigger={
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className={styles.roleTrigger}
             title={t("fields.role")}
           >
             {pill}
             <Icon icon="lucide:chevron-down" width={14} />
-          </button>
+          </Button>
         }
         width={220}
         stop

@@ -169,23 +169,9 @@
 
 .closeBtn {
   display: none;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--touch-min);
-  height: var(--touch-min);
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
   margin: -0.5rem -0.5rem -0.5rem 0;
-  border-radius: var(--radius);
-  color: var(--on-surface-variant);
-
-  &:active {
-    background: var(--surface-container-high);
-  }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--tertiary);
-  }
 
   @include bp.phone {
     display: inline-flex;

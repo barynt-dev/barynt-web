@@ -269,21 +269,21 @@ export function BoardColumn({
               </React.Fragment>
             );
           })}
-          {/* Right after the last card, so it follows the column's content
-            instead of floating over the cards. Not in a swimlane cell — a
-            row in every cell is a grid of dashed boxes; the column head's
-            plus is there (BARY-173). */}
+          {/* Swimlanes already have a create button in the column header. */}
           {canCreate && variant === "column" && (
             <div className={styles.addSlot}>
-              <button
+              <Button
+                variant="outline"
+                dashed
+                size="lg"
+                full
                 type="button"
-                className={styles.addCard}
                 title={newIssueLabel}
                 onClick={showCreateIssueModal}
+                icon={<Icon icon="lucide:plus" width={15} />}
               >
-                <Icon icon="lucide:plus" width={15} />
                 <span>{newIssueLabel}</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>

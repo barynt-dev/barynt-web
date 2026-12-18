@@ -1,4 +1,5 @@
 import { Icon } from "@iconify/react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import styles from "./sheetHeader.module.scss";
 
 interface SheetHeaderProps {
@@ -42,21 +43,24 @@ export function SheetHeader({
   return (
     <div className={styles.head}>
       {onBack && (
-        <button
+        <Button
+          variant="ghost"
+          size="lg"
           type="button"
           className={styles.iconButton}
           aria-label={backLabel}
           onClick={onBack}
-        >
-          <Icon icon="lucide:chevron-left" width={22} />
-        </button>
+          icon={<Icon icon="lucide:chevron-left" width={22} />}
+        />
       )}
       <div className={styles.text}>
         {caption && <span className={styles.caption}>{caption}</span>}
         <p className={styles.title}>{title}</p>
       </div>
       {action && (
-        <button
+        <Button
+          variant="text"
+          size="md"
           type="button"
           className={styles.action}
           data-tone={action.tone}
@@ -65,16 +69,17 @@ export function SheetHeader({
           onClick={action.onClick}
         >
           {action.label}
-        </button>
+        </Button>
       )}
-      <button
+      <Button
+        variant="ghost"
+        size="lg"
         type="button"
         className={styles.iconButton}
         aria-label={closeLabel}
         onClick={onClose}
-      >
-        <Icon icon="lucide:x" width={22} />
-      </button>
+        icon={<Icon icon="lucide:x" width={22} />}
+      />
     </div>
   );
 }

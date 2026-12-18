@@ -212,19 +212,24 @@ export function OptionVisualPicker({
                   if (file) upload(file).then(() => undefined);
                 }}
               >
-                <button
+                <Button
+                  variant="ghost"
+                  size="md"
+                  full
                   type="button"
                   className={styles.dropAction}
                   disabled={busy}
                   onClick={() => input.current?.click()}
+                  icon={
+                    <Icon
+                      icon="lucide:image-plus"
+                      width={22}
+                      aria-hidden="true"
+                    />
+                  }
                 >
-                  <Icon
-                    icon="lucide:image-plus"
-                    width={22}
-                    aria-hidden="true"
-                  />
                   <span>{t("customFields.dropImage")}</span>
-                </button>
+                </Button>
               </div>
               <p className={styles.hint}>{t("customFields.imageHint")}</p>
             </>

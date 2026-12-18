@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { Popover } from "@/components/ui/atoms/Popover/Popover";
 import {
   MAX_COLUMN_WIDTH,
@@ -104,7 +105,9 @@ export function ColumnTools({
     <>
       {hasMenu && (
         <>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             ref={anchor}
             type="button"
             className={styles.columnMenu}
@@ -112,9 +115,8 @@ export function ColumnTools({
             aria-haspopup="menu"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-          >
-            <Icon icon="lucide:chevron-down" width={13} />
-          </button>
+            icon={<Icon icon="lucide:chevron-down" width={13} />}
+          />
           <Popover
             anchorRef={anchor}
             open={open}

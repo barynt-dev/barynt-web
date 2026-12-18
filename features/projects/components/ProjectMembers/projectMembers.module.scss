@@ -19,22 +19,6 @@
   @include card-rows.card-rows;
 }
 
-/* Trigger for the role menu: the arrow sits next to the role, not inside
-   it — the colored fill belongs to the role, expanding is its own gesture. */
-.roleTrigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.1875rem 0.25rem 0.1875rem 0;
-  border-radius: var(--radius-sm);
-  color: var(--outline);
-  transition: color 0.12s;
-
-  &:hover {
-    color: var(--on-surface);
-  }
-}
-
 /* Marks a role that was taken over from a team instead of being set by
    hand — the role's color stays, the icon only adds where it came from. */
 .teamIcon {

@@ -13,20 +13,6 @@
   }
 }
 
-.backButton {
-  display: flex;
-  padding: 0.125rem;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--on-surface-variant);
-  cursor: pointer;
-
-  &:hover {
-    color: var(--on-surface);
-  }
-}
-
 /* Just the padding in the menu — grid layout and swatch appearance come from the ColorPicker. */
 .colorGrid {
   padding: 0 0.25rem 0.25rem;

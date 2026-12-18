@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import type { IssueComposerData } from "@/features/issues/types";
 import { useOpenCreateProject } from "@/features/projects/useOpenCreateProject";
 import { useNewViewAction } from "@/features/views/newViewAction";
@@ -73,22 +74,21 @@ export function NewIssueFabClient({
   if (pageAction) {
     return (
       <div className={styles.root} data-always={pageAction.always || undefined}>
-        <button
+        <Button
+          variant={pageAction.variant ?? "primary"}
+          size="lg"
           type="button"
           className={styles.fab}
-          data-variant={pageAction.variant}
           data-extended={pageAction.text ? true : undefined}
           aria-label={pageAction.label}
           title={pageAction.label}
           onClick={pageAction.run}
+          icon={
+            <Icon icon={pageAction.icon} width={pageAction.text ? 20 : 26} />
+          }
         >
-          <Icon
-            icon={pageAction.icon}
-            width={pageAction.text ? 20 : 26}
-            className={styles.plus}
-          />
           {pageAction.text && <span>{pageAction.text}</span>}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -141,7 +141,13 @@ export function NewIssueFabClient({
       {isMenu && open && (
         <div className={styles.menu} role="menu">
           {choices.map((choice, index) => (
-            <button
+            <Button
+              variant="elevated"
+              colors={{
+                background: "var(--primary-container)",
+                foreground: "var(--on-primary-container)",
+              }}
+              size="lg"
               key={choice.id}
               type="button"
               role="menuitem"
@@ -151,25 +157,27 @@ export function NewIssueFabClient({
                 setOpen(false);
                 choice.onPick();
               }}
+              icon={<Icon icon={choice.icon} width={18} />}
             >
-              <Icon icon={choice.icon} width={18} />
               {choice.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}
 
-      <button
+      <Button
+        variant="primary"
+        size="lg"
         type="button"
         className={styles.fab}
         aria-label={isMenu && open ? t("actions.close") : t("actions.create")}
         aria-haspopup={isMenu ? "menu" : undefined}
         aria-expanded={isMenu ? open : undefined}
-        data-open={open || undefined}
         onClick={() => (isMenu ? setOpen((o) => !o) : choices[0].onPick())}
-      >
-        <Icon icon="lucide:plus" width={26} className={styles.plus} />
-      </button>
+        icon={
+          <Icon icon={isMenu && open ? "lucide:x" : "lucide:plus"} width={26} />
+        }
+      />
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import {
   auditActionMeta,
   TargetLabel,
@@ -94,7 +95,9 @@ export function IssueActivity({ activity, workspaceId, config }: Props) {
         <ul className={styles.list}>{shown.map(row)}</ul>
       )}
       {picked.length > SHOWN && (
-        <button
+        <Button
+          variant="text"
+          size="sm"
           type="button"
           className={styles.more}
           aria-expanded={all}
@@ -103,7 +106,7 @@ export function IssueActivity({ activity, workspaceId, config }: Props) {
           {all
             ? t("showLess")
             : t("showOlder", { count: picked.length - SHOWN })}
-        </button>
+        </Button>
       )}
     </div>
   );

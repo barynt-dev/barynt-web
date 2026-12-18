@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { SelectAction } from "@/components/ui/atoms/SelectMenu/atoms/SelectAction";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
@@ -206,14 +207,15 @@ export function ViewTabs({
               open={menuFor === view.id}
               onOpenChange={(open) => setMenuFor(open ? view.id : null)}
               trigger={
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   type="button"
                   className={styles.more}
                   aria-label={t("views.menu")}
                   title={t("views.menu")}
-                >
-                  <Icon icon="lucide:more-horizontal" width={14} />
-                </button>
+                  icon={<Icon icon="lucide:more-horizontal" width={14} />}
+                />
               }
             >
               {(close) => (
@@ -281,11 +283,17 @@ export function ViewTabs({
           align="start"
           title={t("views.moreViews")}
           trigger={
-            <button type="button" className={styles.overflow} ref={moreRef}>
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              className={styles.overflow}
+              ref={moreRef}
+            >
               {t("views.moreViews")}
               <span className={styles.overflowCount}>{overflow.length}</span>
               <Icon icon="lucide:chevron-down" width={13} aria-hidden="true" />
-            </button>
+            </Button>
           }
         >
           {(close) => (
@@ -326,15 +334,16 @@ export function ViewTabs({
           )}
         </InlinePicker>
       )}
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
         className={styles.customize}
         aria-label={t("views.tabs.customizeTabs")}
         title={t("views.tabs.customizeTabs")}
         onClick={customize}
-      >
-        <Icon icon="lucide:sliders-horizontal" width={15} />
-      </button>
+        icon={<Icon icon="lucide:sliders-horizontal" width={15} />}
+      />
       {/* Every tab once more, out of sight, to know their widths. */}
       <div className={styles.measure} ref={measureRef} aria-hidden="true" inert>
         {views.map((view) => tabOf(view, true))}

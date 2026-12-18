@@ -209,29 +209,6 @@
   }
 }
 
-.close {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--on-surface-variant);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--surface-container-high);
-    color: var(--on-surface);
-  }
-
-  @include bp.coarse {
-    width: var(--touch-min);
-    height: var(--touch-min);
-  }
-}
-
 .list,
 .detail {
   display: flex;
@@ -258,29 +235,6 @@
 
   & > * {
     flex: none;
-  }
-}
-
-.back {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--on-surface-variant);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--surface-container-high);
-    color: var(--on-surface);
-  }
-
-  @include bp.coarse {
-    width: var(--touch-min);
-    height: var(--touch-min);
   }
 }
 
@@ -729,21 +683,6 @@
 
 .noticeUndo {
   flex: none;
-  min-height: var(--touch-min);
-  padding: 0 0.75rem;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--primary);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: 2px solid var(--tertiary);
-    outline-offset: 1px;
-  }
 }
 
 /* With a mouse a size can be pulled out onto the page as it is. */

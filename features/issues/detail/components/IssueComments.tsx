@@ -445,7 +445,10 @@ export function IssueCommentField({
   const nothing = !timeline && comments.length === 0;
 
   const older = !timeline && remainingCount > 0 && (
-    <button
+    <Button
+      variant="ghost"
+      size="md"
+      full
       type="button"
       className={styles.loadMoreComments}
       data-top={!newest || undefined}
@@ -454,30 +457,34 @@ export function IssueCommentField({
           Math.min(v + COMMENTS_PAGE_SIZE, topLevel.length),
         )
       }
+      icon={
+        <Icon
+          icon={newest ? "lucide:chevron-down" : "lucide:chevron-up"}
+          width={15}
+          aria-hidden="true"
+        />
+      }
     >
-      <Icon
-        icon={newest ? "lucide:chevron-down" : "lucide:chevron-up"}
-        width={15}
-        aria-hidden="true"
-      />
       {t("comments.olderComments", {
         count: Math.min(COMMENTS_PAGE_SIZE, remainingCount),
       })}
-    </button>
+    </Button>
   );
 
   // The order sits in the head; without one, it has a row of its own.
   const headed = !!card || showHeading;
   const order = (timeline || comments.length > 1) && (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
       className={styles.commentOrder}
       title={t("behavior.commentOrder")}
       onClick={toggleOrder}
+      icon={<Icon icon="lucide:arrow-down-up" width={14} aria-hidden="true" />}
     >
-      <Icon icon="lucide:arrow-down-up" width={14} aria-hidden="true" />
       <span>{t(`behavior.commentOrder_${newest ? "newest" : "oldest"}`)}</span>
-    </button>
+    </Button>
   );
   const toolbar = (timeline || (!headed && order)) && (
     <div className={styles.commentToolbar}>
@@ -589,13 +596,14 @@ export function IssueCommentField({
                     })}{" "}
                     · {toPreview(dockedTarget.body)}
                   </span>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     aria-label={t("comments.cancelReply")}
                     onClick={() => setReplyTo(null)}
-                  >
-                    <Icon icon="lucide:x" width={16} />
-                  </button>
+                    icon={<Icon icon="lucide:x" width={16} />}
+                  />
                 </div>
               )}
               {isFolded ? (
@@ -612,15 +620,16 @@ export function IssueCommentField({
                     {isEmpty ? t("placeholders.addComment") : toPreview(body)}
                   </button>
                   {isCompact && (
-                    <button
+                    <Button
+                      variant="primary"
+                      size="sm"
                       type="button"
                       className={styles.composerSend}
                       aria-label={t("actions.comment")}
                       disabled={isEmpty || isSending}
                       onClick={submit}
-                    >
-                      <Icon icon="lucide:arrow-up" width={18} />
-                    </button>
+                      icon={<Icon icon="lucide:arrow-up" width={18} />}
+                    />
                   )}
                 </div>
               ) : (

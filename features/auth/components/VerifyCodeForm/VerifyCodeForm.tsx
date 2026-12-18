@@ -141,14 +141,15 @@ export function VerifyCodeForm({ email, callbackUrl }: VerifyCodeFormProps) {
       error={error}
       extra={
         <div className={styles.links}>
-          <button
+          <Button
+            variant="text"
+            size="md"
             type="button"
-            className={styles.link}
             disabled={isResending}
             onClick={resend}
           >
             {resent ? t("login.resendSent") : t("login.resendCode")}
-          </button>
+          </Button>
           <Link href="/login" className={styles.link}>
             {t("login.backToLogin")}
           </Link>

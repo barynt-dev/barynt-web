@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { Shortcut } from "@/components/ui/atoms/Shortcut/Shortcut";
 import { shortcutGroups } from "@/features/account/components/AccountShortcuts/shortcutGroups";
 import { searchIssuesForPalette } from "@/features/issues/data/actions";
@@ -461,16 +462,17 @@ export function CommandPalette({
               {hasKeyboard && (
                 <span className={`kbd ${styles.escHint}`}>ESC</span>
               )}
-              <button
+              <Button
+                variant="ghost"
+                size="lg"
                 type="button"
                 className={[styles.closeBtn, !hasKeyboard && styles.closeAlways]
                   .filter(Boolean)
                   .join(" ")}
                 aria-label={t("actions.close")}
                 onClick={onClose}
-              >
-                <Icon icon="lucide:x" width={20} />
-              </button>
+                icon={<Icon icon="lucide:x" width={20} />}
+              />
             </div>
 
             <div className={styles.results} ref={resultsRef}>

@@ -147,7 +147,9 @@ function DeliveryStatus({
   return (
     <div className={styles.delivery}>
       <span className={styles.statusWrap}>
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           className={styles.status}
           data-health={health}
@@ -165,7 +167,7 @@ function DeliveryStatus({
               aria-hidden
             />
           )}
-        </button>
+        </Button>
         <span id={tipId} role="tooltip" className={styles.explain}>
           <strong>{statusTitle(status, t("webhooks.deliveryError"))}</strong>
           {explanation}
@@ -289,7 +291,10 @@ export function ProjectsLine({
   }
 
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
+      textAlign="left"
       type="button"
       className={styles.projects}
       data-tone={tone}
@@ -301,13 +306,15 @@ export function ProjectsLine({
           ? t("webhooks.createdBy", { name: hook.creatorName })
           : undefined
       }
+      icon={
+        <Icon
+          icon={tone === "legacy" ? "lucide:clock" : "lucide:folder"}
+          width={13}
+          className={styles.projectsIcon}
+          aria-hidden
+        />
+      }
     >
-      <Icon
-        icon={tone === "legacy" ? "lucide:clock" : "lucide:folder"}
-        width={13}
-        className={styles.projectsIcon}
-        aria-hidden
-      />
       {content}
       <Icon
         icon="lucide:pencil"
@@ -315,6 +322,6 @@ export function ProjectsLine({
         className={styles.editIcon}
         aria-hidden
       />
-    </button>
+    </Button>
   );
 }

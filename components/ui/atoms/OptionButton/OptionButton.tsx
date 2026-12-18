@@ -1,13 +1,15 @@
 import { Icon } from "@iconify/react";
+import { Button, type ButtonSize } from "../Button/Button";
 import styles from "./optionButton.module.scss";
 
-type OptionButtonVariant = "primary" | "outline";
+type OptionButtonVariant = "primary" | "elevated" | "outline";
 
 interface OptionButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "title"> {
   icon: React.ReactNode;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
+  size?: ButtonSize;
   variant?: OptionButtonVariant;
   /** Off for a row that already leads to another destination on its own (not
    *  the case here so far, but a single-line button never needs it). */
@@ -24,6 +26,7 @@ export function OptionButton({
   icon,
   title,
   subtitle,
+  size = "md",
   variant = "outline",
   chevron = true,
   type = "button",
@@ -31,25 +34,20 @@ export function OptionButton({
   ...rest
 }: OptionButtonProps) {
   return (
-    <button
-      type={type}
-      className={[styles.row, styles[variant], className]
-        .filter(Boolean)
-        .join(" ")}
+    <Button
       {...rest}
+      type={type}
+      variant={variant}
+      size={size}
+      full
+      icon={icon}
+      className={[styles.row, className].filter(Boolean).join(" ")}
     >
-      <span className={styles.icon}>{icon}</span>
       <span className={styles.text}>
         <span className={styles.title}>{title}</span>
         {subtitle && <span className={styles.subtitle}>{subtitle}</span>}
       </span>
-      {chevron && (
-        <Icon
-          icon="lucide:chevron-right"
-          width={16}
-          className={styles.chevron}
-        />
-      )}
-    </button>
+      {chevron && <Icon icon="lucide:chevron-right" width={16} />}
+    </Button>
   );
 }

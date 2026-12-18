@@ -27,21 +27,7 @@
 }
 
 .button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3125rem;
   flex-shrink: 0;
-  padding: 0 0.625rem;
-  height: 1.75rem;
-  border-radius: var(--radius-sm);
-  background: var(--surface-container-high);
-  color: var(--on-surface);
-  font-size: var(--text-xs);
-  transition: background 0.12s;
-
-  &:hover {
-    background: var(--surface-container-highest);
-  }
 }
 
 /* The field and, below it, what to do when copying failed. */

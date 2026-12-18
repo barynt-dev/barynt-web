@@ -1,8 +1,8 @@
 "use client";
 
 import { Icon } from "@iconify/react";
+import { Button } from "@/components/ui/atoms/Button/Button";
 import { useRouter } from "@/i18n/navigation";
-import styles from "./notFoundPage.module.scss";
 
 interface BackButtonProps {
   label: string;
@@ -13,13 +13,14 @@ export function BackButton({ label }: BackButtonProps) {
   const router = useRouter();
 
   return (
-    <button
+    <Button
+      variant="outline"
+      size="lg"
       type="button"
-      className={styles.secondary}
       onClick={() => router.back()}
+      icon={<Icon icon="lucide:arrow-left" width={16} />}
     >
-      <Icon icon="lucide:arrow-left" width={16} />
       {label}
-    </button>
+    </Button>
   );
 }

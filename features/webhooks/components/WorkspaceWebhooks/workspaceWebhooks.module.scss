@@ -125,32 +125,9 @@
 
 /* Step two's reminder of the address — a click goes back to change it. */
 .urlSummary {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  min-width: 0;
   min-height: var(--touch-min);
-  padding: 0 0.5rem 0 0.75rem;
-  border: 1px solid color-mix(in srgb, var(--green) 45%, var(--outline-variant));
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--on-surface);
-  font: inherit;
-  font-size: var(--text-sm);
   text-align: start;
-  cursor: pointer;
-
-  &:hover {
-    border-color: var(--green);
-
-    .urlEdit {
-      background: var(--primary-container);
-    }
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--tertiary);
-    outline-offset: 1px;
-  }
 }
 
 .footSummary {
