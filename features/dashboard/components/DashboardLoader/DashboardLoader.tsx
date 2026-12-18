@@ -105,9 +105,8 @@ export async function DashboardLoader({
   return (
     <WidgetFieldsProvider fields={customFields}>
       <DashboardWidgets
-        // A fresh state for every new server answer (saved layout, other
-        // range or scope) — the edit mode's draft and the fetched data reset.
-        key={JSON.stringify([view.range, view.scope, view.layout.widgets])}
+        // Keep the filter controls mounted across server responses.
+        key={JSON.stringify([target.kind, target.id])}
         view={view}
         issueBase={`/${workspace}/issue`}
         workspaceSlug={workspace}

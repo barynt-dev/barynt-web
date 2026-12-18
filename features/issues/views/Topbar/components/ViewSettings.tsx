@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { Chip } from "@/components/ui/atoms/Chip/Chip";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader";
@@ -892,160 +893,167 @@ export function DisplayPanel({
           />
         </div>
       )}
-      <ChoiceRow
-        title={
-          state.view === "board" ? t("display.columns") : t("display.grouping")
-        }
-        value={groupName(state.groupKey, state.groupLookups.customFields, t)}
-        onOpen={() => onFacetChange("group")}
-      />
-      {/* Swimlanes: a second grouping, the board only (BARY-173). */}
-      {state.view === "board" && (
+      <SegmentContent>
         <ChoiceRow
-          title={t("display.lanes")}
-          value={
-            state.laneKey
-              ? groupName(state.laneKey, state.groupLookups.customFields, t)
-              : t("display.lanesNone")
+          title={
+            state.view === "board"
+              ? t("display.columns")
+              : t("display.grouping")
           }
-          onOpen={() => onFacetChange("lanes")}
+          value={groupName(state.groupKey, state.groupLookups.customFields, t)}
+          onOpen={() => onFacetChange("group")}
         />
-      )}
-      <ChoiceRow
-        title={t("display.ordering")}
-        value={t(SORT_LABEL_KEY[state.sortKey])}
-        onOpen={() => onFacetChange("sort")}
-      />
-
-      {groups.length > 0 && (
+        {/* Swimlanes: a second grouping, the board only (BARY-173). */}
+        {state.view === "board" && (
+          <ChoiceRow
+            title={t("display.lanes")}
+            value={
+              state.laneKey
+                ? groupName(state.laneKey, state.groupLookups.customFields, t)
+                : t("display.lanesNone")
+            }
+            onOpen={() => onFacetChange("lanes")}
+          />
+        )}
         <ChoiceRow
-          title={t("display.groupsTitle")}
-          value={
-            visibleGroups.length === groups.length
-              ? t("display.groupsAll")
-              : `${visibleGroups.length}/${groups.length}`
-          }
-          onOpen={() => onFacetChange("groups")}
+          title={t("display.ordering")}
+          value={t(SORT_LABEL_KEY[state.sortKey])}
+          onOpen={() => onFacetChange("sort")}
         />
-      )}
-
-      <div className={`${styles.row} ${styles.switchRow}`}>
-        <span className={styles.rowLabel}>{t("display.hideEmptyGroups")}</span>
-        <Switch
-          checked={state.hideEmptyGroups}
-          onChange={onToggleHideEmpty}
-          label={t("display.hideEmptyGroups")}
-          labelHidden
-        />
-      </div>
-
-      {state.view === "board" && state.laneKey && (
-        <div className={`${styles.row} ${styles.switchRow}`}>
-          <span className={styles.rowLabel}>{t("display.hideEmptyLanes")}</span>
-          <Switch
-            checked={state.hideEmptyLanes}
-            onChange={onToggleHideEmptyLanes}
-            label={t("display.hideEmptyLanes")}
-            labelHidden
+        {groups.length > 0 && (
+          <ChoiceRow
+            title={t("display.groupsTitle")}
+            value={
+              visibleGroups.length === groups.length
+                ? t("display.groupsAll")
+                : `${visibleGroups.length}/${groups.length}`
+            }
+            onOpen={() => onFacetChange("groups")}
           />
-        </div>
-      )}
-
-      {/* The list keeps sub-issues regardless — only the board can leave them out. */}
-      {state.view === "board" && (
+        )}
         <div className={`${styles.row} ${styles.switchRow}`}>
-          <span className={styles.rowLabel}>{t("display.showSubIssues")}</span>
-          <Switch
-            checked={state.showSubIssues}
-            onChange={onToggleSubIssues}
-            label={t("display.showSubIssues")}
-            labelHidden
-          />
-        </div>
-      )}
-
-      {/* The list shows columns instead of card fields (BARY-175) — the
-          same switches as the "+" in its header. */}
-      {state.view === "list" && columns && (
-        <div className={styles.section}>
-          <span className={styles.sectionTitle}>
-            {t("issues.table.columnsTitle")}
+          <span className={styles.rowLabel}>
+            {t("display.hideEmptyGroups")}
           </span>
-          <div className={styles.chips}>
-            {columns.offered.map((column) => {
-              const on = columns.shown.includes(column);
-              return (
+          <Switch
+            checked={state.hideEmptyGroups}
+            onChange={onToggleHideEmpty}
+            label={t("display.hideEmptyGroups")}
+            labelHidden
+          />
+        </div>
+        {state.view === "board" && state.laneKey && (
+          <div className={`${styles.row} ${styles.switchRow}`}>
+            <span className={styles.rowLabel}>
+              {t("display.hideEmptyLanes")}
+            </span>
+            <Switch
+              checked={state.hideEmptyLanes}
+              onChange={onToggleHideEmptyLanes}
+              label={t("display.hideEmptyLanes")}
+              labelHidden
+            />
+          </div>
+        )}
+        {/* The list keeps sub-issues regardless — only the board can leave them out. */}
+        {state.view === "board" && (
+          <div className={`${styles.row} ${styles.switchRow}`}>
+            <span className={styles.rowLabel}>
+              {t("display.showSubIssues")}
+            </span>
+            <Switch
+              checked={state.showSubIssues}
+              onChange={onToggleSubIssues}
+              label={t("display.showSubIssues")}
+              labelHidden
+            />
+          </div>
+        )}
+        {/* The list shows columns instead of card fields (BARY-175) — the
+          same switches as the "+" in its header. */}
+        {state.view === "list" && columns && (
+          <div className={styles.section}>
+            <span className={styles.sectionTitle}>
+              {t("issues.table.columnsTitle")}
+            </span>
+            <div className={styles.chips}>
+              {columns.offered.map((column) => {
+                const on = columns.shown.includes(column);
+                return (
+                  <Chip
+                    key={column}
+                    type="filter"
+                    variant="text"
+                    selected={on}
+                    onClick={() =>
+                      columns.onChange(
+                        on
+                          ? columns.shown.filter((c) => c !== column)
+                          : [...columns.shown, column],
+                      )
+                    }
+                  >
+                    {t(`issues.table.col_${column}`)}
+                  </Chip>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {state.view !== "list" && (
+          <div className={styles.section}>
+            <span className={styles.sectionTitle}>
+              {t("display.fieldsTitle")}
+            </span>
+            <div className={styles.chips}>
+              {CARD_FIELD_KEYS.map((key) => (
                 <Chip
-                  key={column}
+                  key={key}
                   type="filter"
                   variant="text"
-                  selected={on}
-                  onClick={() =>
-                    columns.onChange(
-                      on
-                        ? columns.shown.filter((c) => c !== column)
-                        : [...columns.shown, column],
-                    )
-                  }
+                  selected={!state.hidden.has(key)}
+                  onClick={() => onToggleField(key)}
                 >
-                  {t(`issues.table.col_${column}`)}
+                  {t(FIELD_LABEL_KEY[key])}
                 </Chip>
-              );
-            })}
+              ))}
+              {state.displayFields.map((field) => (
+                <Chip
+                  key={field.id}
+                  type="filter"
+                  variant="text"
+                  selected={!state.hidden.has(customCardFieldEntry(field.id))}
+                  onClick={() => onToggleField(customCardFieldEntry(field.id))}
+                >
+                  {field.name}
+                </Chip>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
-      {state.view !== "list" && (
-        <div className={styles.section}>
-          <span className={styles.sectionTitle}>
-            {t("display.fieldsTitle")}
-          </span>
-          <div className={styles.chips}>
-            {CARD_FIELD_KEYS.map((key) => (
-              <Chip
-                key={key}
-                type="filter"
-                variant="text"
-                selected={!state.hidden.has(key)}
-                onClick={() => onToggleField(key)}
-              >
-                {t(FIELD_LABEL_KEY[key])}
-              </Chip>
-            ))}
-            {state.displayFields.map((field) => (
-              <Chip
-                key={field.id}
-                type="filter"
-                variant="text"
-                selected={!state.hidden.has(customCardFieldEntry(field.id))}
-                onClick={() => onToggleField(customCardFieldEntry(field.id))}
-              >
-                {field.name}
-              </Chip>
-            ))}
-          </div>
-        </div>
-      )}
-      {/* In the list the custom fields share one column (`fields`) — which
+        )}
+        {/* In the list the custom fields share one column (`fields`) — which
           of them it shows is chosen here. */}
-      {state.view === "list" && state.displayFields.length > 0 && (
-        <div className={styles.section}>
-          <span className={styles.sectionTitle}>{t("customFields.title")}</span>
-          <div className={styles.chips}>
-            {state.displayFields.map((field) => (
-              <Chip
-                key={field.id}
-                type="filter"
-                variant="text"
-                selected={!state.hidden.has(customCardFieldEntry(field.id))}
-                onClick={() => onToggleField(customCardFieldEntry(field.id))}
-              >
-                {field.name}
-              </Chip>
-            ))}
+        {state.view === "list" && state.displayFields.length > 0 && (
+          <div className={styles.section}>
+            <span className={styles.sectionTitle}>
+              {t("customFields.title")}
+            </span>
+            <div className={styles.chips}>
+              {state.displayFields.map((field) => (
+                <Chip
+                  key={field.id}
+                  type="filter"
+                  variant="text"
+                  selected={!state.hidden.has(customCardFieldEntry(field.id))}
+                  onClick={() => onToggleField(customCardFieldEntry(field.id))}
+                >
+                  {field.name}
+                </Chip>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </SegmentContent>
 
       {!hideReset && (
         <div className={styles.footer}>

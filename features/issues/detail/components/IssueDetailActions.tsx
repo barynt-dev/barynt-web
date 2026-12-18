@@ -12,6 +12,7 @@ import {
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { Popover } from "@/components/ui/atoms/Popover/Popover";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import SelectItem from "@/components/ui/atoms/SelectMenu/atoms/SelectItem";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { ModalHeader } from "@/components/ui/layout/Modal/components/ModalHeader";
@@ -1058,45 +1059,47 @@ export function IssueDetailTopbar({
         className={`${styles.bar} ${styles.issueActions}`}
         data-labels={layout.labels}
       >
-        {/* biome-ignore lint/a11y/useSemanticElements: Toolbar actions are a group of commands, outside any form. */}
-        <div
-          role="group"
-          aria-label={t("issueTopbar.title")}
-          ref={track}
-          className={styles.track}
-          onPointerDown={(event) => startDrag(event, "bar")}
-          onDragStart={(event) => event.preventDefault()}
-        >
-          {shownItems.flatMap((item) =>
-            dragging && item === dragging.before
-              ? [slot, renderItem(item)]
-              : [renderItem(item)],
-          )}
-          {dragging?.before === null && slot}
+        <SegmentContent>
+          {/* biome-ignore lint/a11y/useSemanticElements: Toolbar actions are a group of commands, outside any form. */}
           <div
-            className={styles.trackItem}
-            data-topbar-drop={dragging?.place === "more" || undefined}
+            role="group"
+            aria-label={t("issueTopbar.title")}
+            ref={track}
+            className={styles.track}
+            onPointerDown={(event) => startDrag(event, "bar")}
+            onDragStart={(event) => event.preventDefault()}
           >
-            <Button
-              ref={moreButton}
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-issue-more
-              icon={<Icon icon="lucide:more-horizontal" aria-hidden="true" />}
-              aria-label={t("actions.moreActions")}
-              aria-haspopup="menu"
-              aria-expanded={moreOpen}
-              title={t("actions.moreActions")}
-              onClick={() => {
-                menuAnchor.current = moreButton.current;
-                setCustomizing(false);
-                setSubMenus([]);
-                setMoreOpen(!moreOpen);
-              }}
-            />
+            {shownItems.flatMap((item) =>
+              dragging && item === dragging.before
+                ? [slot, renderItem(item)]
+                : [renderItem(item)],
+            )}
+            {dragging?.before === null && slot}
+            <div
+              className={styles.trackItem}
+              data-topbar-drop={dragging?.place === "more" || undefined}
+            >
+              <Button
+                ref={moreButton}
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-issue-more
+                icon={<Icon icon="lucide:more-horizontal" aria-hidden="true" />}
+                aria-label={t("actions.moreActions")}
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                title={t("actions.moreActions")}
+                onClick={() => {
+                  menuAnchor.current = moreButton.current;
+                  setCustomizing(false);
+                  setSubMenus([]);
+                  setMoreOpen(!moreOpen);
+                }}
+              />
+            </div>
           </div>
-        </div>
+        </SegmentContent>
         {onClose && (
           <Button
             type="button"

@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import type { NotificationEvent } from "@/features/account/types";
@@ -107,32 +108,6 @@ export function Inbox({ notifications, workspaceId, filter, statuses }: Props) {
       ? projectPath(workspaceId, n.project.slug, "members")
       : workspacePath(workspaceId, "members");
 
-  if (notifications.length === 0) {
-    return (
-      <div className={styles.root}>
-        <PageHeader
-          divider={false}
-          title={t("nav.inbox")}
-          actions={
-            <SegmentedControl
-              value={filter}
-              onChange={pickScope}
-              items={[
-                { value: "all", label: t("inbox.scope.all") },
-                { value: "workspace", label: t("inbox.scope.workspace") },
-                { value: "project", label: t("inbox.scope.project") },
-              ]}
-            />
-          }
-        />
-        <div className={styles.empty}>
-          <Icon icon="lucide:inbox" width={36} style={{ opacity: 0.3 }} />
-          <p>{t("empty.allCaughtUp")}</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className={styles.root}>
       <PageHeader
@@ -158,73 +133,84 @@ export function Inbox({ notifications, workspaceId, filter, statuses }: Props) {
         }
       />
 
-      <div className={styles.list}>
-        {notifications.map((n) => {
-          const rowClass = [styles.item, !n.read && styles.unread]
-            .filter(Boolean)
-            .join(" ");
-          const meta = n.issue ? (
-            <span className={styles.meta}>
-              <StatusIcon
-                status={n.issue.status}
-                size={12}
-                color={statuses.find((s) => s.id === n.issue?.status)?.color}
-              />
-              <span className={`mono ${styles.identifier}`}>
-                {n.issue.identifier}
-              </span>
-            </span>
-          ) : n.project ? (
-            <span className={styles.meta}>{n.project.name}</span>
-          ) : null;
+      <SegmentContent>
+        {notifications.length === 0 ? (
+          <div key={filter} className={styles.empty}>
+            <Icon icon="lucide:inbox" width={36} style={{ opacity: 0.3 }} />
+            <p>{t("empty.allCaughtUp")}</p>
+          </div>
+        ) : (
+          <div key={filter} className={styles.list}>
+            {notifications.map((n) => {
+              const rowClass = [styles.item, !n.read && styles.unread]
+                .filter(Boolean)
+                .join(" ");
+              const meta = n.issue ? (
+                <span className={styles.meta}>
+                  <StatusIcon
+                    status={n.issue.status}
+                    size={12}
+                    color={
+                      statuses.find((s) => s.id === n.issue?.status)?.color
+                    }
+                  />
+                  <span className={`mono ${styles.identifier}`}>
+                    {n.issue.identifier}
+                  </span>
+                </span>
+              ) : n.project ? (
+                <span className={styles.meta}>{n.project.name}</span>
+              ) : null;
 
-          const content = (
-            <>
-              <span className={styles.iconWrap}>
-                <Icon icon={EVENT_ICON[n.type]} width={16} />
-              </span>
-              <div className={styles.content}>
-                <p className={styles.sentence}>{sentence(n)}</p>
-                {meta}
-              </div>
-              <span className={styles.time} suppressHydrationWarning>
-                {timeAgo(n.createdAt)}
-              </span>
-            </>
-          );
+              const content = (
+                <>
+                  <span className={styles.iconWrap}>
+                    <Icon icon={EVENT_ICON[n.type]} width={16} />
+                  </span>
+                  <div className={styles.content}>
+                    <p className={styles.sentence}>{sentence(n)}</p>
+                    {meta}
+                  </div>
+                  <span className={styles.time} suppressHydrationWarning>
+                    {timeAgo(n.createdAt)}
+                  </span>
+                </>
+              );
 
-          if (n.issue) {
-            const linkProps = issueOpen.linkProps(n.issue.identifier);
-            return (
-              <Link
-                key={n.id}
-                className={rowClass}
-                {...linkProps}
-                scroll={false}
-                onClick={(event) => {
-                  if (!n.read) markRead(n.id);
-                  linkProps.onClick(event);
-                }}
-              >
-                {content}
-              </Link>
-            );
-          }
+              if (n.issue) {
+                const linkProps = issueOpen.linkProps(n.issue.identifier);
+                return (
+                  <Link
+                    key={n.id}
+                    className={rowClass}
+                    {...linkProps}
+                    scroll={false}
+                    onClick={(event) => {
+                      if (!n.read) markRead(n.id);
+                      linkProps.onClick(event);
+                    }}
+                  >
+                    {content}
+                  </Link>
+                );
+              }
 
-          return (
-            <Link
-              key={n.id}
-              className={rowClass}
-              href={target(n)}
-              onClick={() => {
-                if (!n.read) markRead(n.id);
-              }}
-            >
-              {content}
-            </Link>
-          );
-        })}
-      </div>
+              return (
+                <Link
+                  key={n.id}
+                  className={rowClass}
+                  href={target(n)}
+                  onClick={() => {
+                    if (!n.read) markRead(n.id);
+                  }}
+                >
+                  {content}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </SegmentContent>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import type { IssueComposerData } from "@/features/issues/types";
@@ -227,123 +228,129 @@ export function NoticeSettings({ config, set, data, focusText, part }: Props) {
                   : set({ rules: [{ field: "status", values: [] }] }),
             )}
 
-            {rules.length > 1 && (
-              <div className={styles.noticeMatch}>
-                <span>{t("matchHint")}</span>
-                {segmented(
-                  config.matchAny ? "any" : "all",
-                  ["all", "any"] as const,
-                  (option) => t(option === "all" ? "matchAll" : "matchAny"),
-                  (next) =>
-                    set({ matchAny: next === "any" ? true : undefined }),
-                )}
-              </div>
-            )}
-
-            {rules.map((rule, index) => {
-              const valued = isIssueNoticeValueRule(rule.field);
-              const choices = isIssueNoticeValueRule(rule.field)
-                ? choicesFor(rule.field)
-                : [];
-              const picked = rule.values ?? [];
-              return (
-                // The list is edited in place and has no identity beyond its
-                // position.
-                // biome-ignore lint/suspicious/noArrayIndexKey: see above
-                <div key={index} className={styles.noticeRule}>
-                  <div className={styles.noticeRuleHead}>
-                    <select
-                      className={styles.input}
-                      value={rule.field}
-                      aria-label={t("noticeWhen")}
-                      onChange={(event) =>
-                        change(index, {
-                          field: event.target.value as IssueNoticeRuleKind,
-                          values: [],
-                        })
-                      }
-                    >
-                      <optgroup label={t("ruleValues")}>
-                        {ISSUE_NOTICE_VALUE_RULES.map((field) => (
-                          <option key={field} value={field}>
-                            {t(`rule_${field}`)}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="·">
-                        {ISSUE_NOTICE_FLAG_RULES.map((field) => (
-                          <option key={field} value={field}>
-                            {t(`rule_${field}`)}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </select>
-                    <Switch
-                      checked={!!rule.not}
-                      onChange={(on) => change(index, { not: on || undefined })}
-                      label={t("ruleNot")}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      aria-label={t("removeRule")}
-                      title={t("removeRule")}
-                      onClick={() =>
-                        setRules(rules.filter((_, i) => i !== index))
-                      }
-                      icon={
-                        <Icon icon="lucide:x" width={14} aria-hidden="true" />
-                      }
-                    />
-                  </div>
-                  {valued && (
-                    <>
-                      <div className={styles.noticeValues}>
-                        {choices.map((choice) => (
-                          <button
-                            key={choice.id}
-                            type="button"
-                            className={styles.noticeValue}
-                            aria-pressed={picked.includes(choice.id)}
-                            onClick={() =>
-                              change(index, {
-                                values: picked.includes(choice.id)
-                                  ? picked.filter((id) => id !== choice.id)
-                                  : [...picked, choice.id],
-                              })
-                            }
-                          >
-                            {choice.color && (
-                              <i style={{ background: choice.color }} />
-                            )}
-                            {choice.name}
-                          </button>
-                        ))}
-                      </div>
-                      {!picked.length && (
-                        <p className={styles.noticeWarn}>{t("ruleNoValues")}</p>
-                      )}
-                    </>
+            <SegmentContent>
+              {rules.length > 1 && (
+                <div className={styles.noticeMatch}>
+                  <span>{t("matchHint")}</span>
+                  {segmented(
+                    config.matchAny ? "any" : "all",
+                    ["all", "any"] as const,
+                    (option) => t(option === "all" ? "matchAll" : "matchAny"),
+                    (next) =>
+                      set({ matchAny: next === "any" ? true : undefined }),
                   )}
                 </div>
-              );
-            })}
-
-            {rules.length > 0 && rules.length < ISSUE_NOTICE_RULES_MAX && (
-              <Button
-                variant="text"
-                size="sm"
-                type="button"
-                className={styles.noticeAdd}
-                onClick={() =>
-                  setRules([...rules, { field: "status", values: [] }])
-                }
-                icon={<Icon icon="lucide:plus" width={14} aria-hidden="true" />}
-              >
-                {t("addRule")}
-              </Button>
-            )}
+              )}
+              {rules.map((rule, index) => {
+                const valued = isIssueNoticeValueRule(rule.field);
+                const choices = isIssueNoticeValueRule(rule.field)
+                  ? choicesFor(rule.field)
+                  : [];
+                const picked = rule.values ?? [];
+                return (
+                  // The list is edited in place and has no identity beyond its
+                  // position.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                  <div key={index} className={styles.noticeRule}>
+                    <div className={styles.noticeRuleHead}>
+                      <select
+                        className={styles.input}
+                        value={rule.field}
+                        aria-label={t("noticeWhen")}
+                        onChange={(event) =>
+                          change(index, {
+                            field: event.target.value as IssueNoticeRuleKind,
+                            values: [],
+                          })
+                        }
+                      >
+                        <optgroup label={t("ruleValues")}>
+                          {ISSUE_NOTICE_VALUE_RULES.map((field) => (
+                            <option key={field} value={field}>
+                              {t(`rule_${field}`)}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="·">
+                          {ISSUE_NOTICE_FLAG_RULES.map((field) => (
+                            <option key={field} value={field}>
+                              {t(`rule_${field}`)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                      <Switch
+                        checked={!!rule.not}
+                        onChange={(on) =>
+                          change(index, { not: on || undefined })
+                        }
+                        label={t("ruleNot")}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        aria-label={t("removeRule")}
+                        title={t("removeRule")}
+                        onClick={() =>
+                          setRules(rules.filter((_, i) => i !== index))
+                        }
+                        icon={
+                          <Icon icon="lucide:x" width={14} aria-hidden="true" />
+                        }
+                      />
+                    </div>
+                    {valued && (
+                      <>
+                        <div className={styles.noticeValues}>
+                          {choices.map((choice) => (
+                            <button
+                              key={choice.id}
+                              type="button"
+                              className={styles.noticeValue}
+                              aria-pressed={picked.includes(choice.id)}
+                              onClick={() =>
+                                change(index, {
+                                  values: picked.includes(choice.id)
+                                    ? picked.filter((id) => id !== choice.id)
+                                    : [...picked, choice.id],
+                                })
+                              }
+                            >
+                              {choice.color && (
+                                <i style={{ background: choice.color }} />
+                              )}
+                              {choice.name}
+                            </button>
+                          ))}
+                        </div>
+                        {!picked.length && (
+                          <p className={styles.noticeWarn}>
+                            {t("ruleNoValues")}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              {rules.length > 0 && rules.length < ISSUE_NOTICE_RULES_MAX && (
+                <Button
+                  variant="text"
+                  size="sm"
+                  type="button"
+                  className={styles.noticeAdd}
+                  onClick={() =>
+                    setRules([...rules, { field: "status", values: [] }])
+                  }
+                  icon={
+                    <Icon icon="lucide:plus" width={14} aria-hidden="true" />
+                  }
+                >
+                  {t("addRule")}
+                </Button>
+              )}
+            </SegmentContent>
           </fieldset>
 
           <fieldset className={styles.group}>

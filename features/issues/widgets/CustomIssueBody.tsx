@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
@@ -2222,50 +2223,56 @@ export function CustomIssueBody({
             )}
             {/* Always wrapped, so entering edit mode never remounts a field
                 and a half-written comment survives it. */}
-            <div
-              className={styles.issueWidgetBody}
-              inert={editing || undefined}
-            >
-              <ShortcutsPausedContext.Provider value={editing}>
-                {(() => {
-                  const content = (
-                    <>
-                      {renderField(
-                        field,
-                        active &&
-                          selected &&
-                          (!tabDrag?.outside || region !== tabDrag.source),
-                        ownHead || relationCard ? name : undefined,
-                        !singleTab && isIssueLayoutTab(region),
-                        headed,
-                      )}
-                      {renderExtra(field)}
-                    </>
-                  );
-                  // A single value: tile, name and value on one line.
-                  if (plainCard && isIssueSingleValueField(field))
-                    return (
-                      <IssuePropertyCard
-                        field={field}
-                        issue={issue}
-                        data={data}
-                        name={name}
-                        heroIcon={entry.config?.heroIcon}
-                        overdue={overdue}
-                      >
-                        {content}
-                      </IssuePropertyCard>
+            <SegmentContent>
+              <div
+                className={styles.issueWidgetBody}
+                inert={editing || undefined}
+              >
+                <ShortcutsPausedContext.Provider value={editing}>
+                  {(() => {
+                    const content = (
+                      <>
+                        {renderField(
+                          field,
+                          active &&
+                            selected &&
+                            (!tabDrag?.outside || region !== tabDrag.source),
+                          ownHead || relationCard ? name : undefined,
+                          !singleTab && isIssueLayoutTab(region),
+                          headed,
+                        )}
+                        {renderExtra(field)}
+                      </>
                     );
-                  return plainCard ? (
-                    <RelationCard tone="widget" icon={icon(field)} title={name}>
-                      <div className={styles.widgetCardBody}>{content}</div>
-                    </RelationCard>
-                  ) : (
-                    content
-                  );
-                })()}
-              </ShortcutsPausedContext.Provider>
-            </div>
+                    // A single value: tile, name and value on one line.
+                    if (plainCard && isIssueSingleValueField(field))
+                      return (
+                        <IssuePropertyCard
+                          field={field}
+                          issue={issue}
+                          data={data}
+                          name={name}
+                          heroIcon={entry.config?.heroIcon}
+                          overdue={overdue}
+                        >
+                          {content}
+                        </IssuePropertyCard>
+                      );
+                    return plainCard ? (
+                      <RelationCard
+                        tone="widget"
+                        icon={icon(field)}
+                        title={name}
+                      >
+                        <div className={styles.widgetCardBody}>{content}</div>
+                      </RelationCard>
+                    ) : (
+                      content
+                    );
+                  })()}
+                </ShortcutsPausedContext.Provider>
+              </div>
+            </SegmentContent>
             {editing && (
               <>
                 {/* The whole widget drags and, on a click, opens its
@@ -2836,17 +2843,19 @@ export function CustomIssueBody({
             }
           />
         )}
-        {group.tabs.map((region) => (
-          <div key={region} hidden={region !== shownTab}>
-            {renderRegion(
-              region,
-              hasBar ? "tab" : "main",
-              region === tab,
-              region === shownTab,
-              !hasBar,
-            )}
-          </div>
-        ))}
+        <SegmentContent>
+          {group.tabs.map((region) => (
+            <div key={region} hidden={region !== shownTab}>
+              {renderRegion(
+                region,
+                hasBar ? "tab" : "main",
+                region === tab,
+                region === shownTab,
+                !hasBar,
+              )}
+            </div>
+          ))}
+        </SegmentContent>
       </section>
     );
   }

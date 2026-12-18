@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useId } from "react";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import styles from "./projectPicker.module.scss";
 
@@ -41,9 +42,11 @@ export function FilterPicker({
           },
         ]}
       />
-      <span id={`${id}-desc`} className={styles.hint} aria-live="polite">
-        {onlyMine ? t("filterMineDesc") : t("filterAllDesc")}
-      </span>
+      <SegmentContent>
+        <span id={`${id}-desc`} className={styles.hint} aria-live="polite">
+          {onlyMine ? t("filterMineDesc") : t("filterAllDesc")}
+        </span>
+      </SegmentContent>
     </fieldset>
   );
 }

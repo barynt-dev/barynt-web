@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { ColorPicker } from "@/components/ui/atoms/ColorPicker/ColorPicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import {
   ModalFooter,
@@ -229,11 +230,13 @@ export function CreateProjectModal({
             fieldNav
             onConfirm={() => moveFocus(null, 1)}
           />
-          <span className={styles.hint}>
-            {visibility === "public"
-              ? t("projectSettings.publicDesc")
-              : t("projectSettings.privateDescNew")}
-          </span>
+          <SegmentContent>
+            <span className={styles.hint}>
+              {visibility === "public"
+                ? t("projectSettings.publicDesc")
+                : t("projectSettings.privateDescNew")}
+            </span>
+          </SegmentContent>
         </div>
 
         {error && <p className={styles.error}>{error}</p>}

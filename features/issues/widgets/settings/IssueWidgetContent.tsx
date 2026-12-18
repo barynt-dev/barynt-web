@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import type { IssueComposerData } from "@/features/issues/types";
@@ -294,7 +295,7 @@ export function IssueWidgetContent({
       return parts(
         rowView("card"),
         null,
-        <>
+        <SegmentContent>
           {config.view !== "banner" &&
             choice(
               t("listView"),
@@ -315,7 +316,7 @@ export function IssueWidgetContent({
               (option) => t(`warn_${option}`),
               (warn) => set({ warn: warn === "both" ? undefined : warn }),
             )}
-        </>,
+        </SegmentContent>,
       );
     case "comments": {
       const feed = issueCommentView(config);
@@ -633,30 +634,32 @@ export function IssueWidgetContent({
             (option) =>
               set({ noteStyle: option === "plain" ? undefined : option }),
           )}
-          {noteStyle === "callout" && (
-            <fieldset className={styles.group}>
-              <legend className={styles.label}>{t("noteIcon")}</legend>
-              <div className={styles.icons}>
-                {ISSUE_NOTE_ICONS.map((icon, index) => (
-                  <button
-                    key={icon}
-                    type="button"
-                    className={styles.iconChoice}
-                    aria-pressed={
-                      (config.noteIcon ?? ISSUE_NOTE_ICONS[0]) === icon
-                    }
-                    aria-label={t(`noteIcon_${NOTE_ICON_NAMES[index]}`)}
-                    title={t(`noteIcon_${NOTE_ICON_NAMES[index]}`)}
-                    onClick={() =>
-                      set({ noteIcon: index === 0 ? undefined : icon })
-                    }
-                  >
-                    <Icon icon={icon} width={16} />
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          )}
+          <SegmentContent>
+            {noteStyle === "callout" && (
+              <fieldset className={styles.group}>
+                <legend className={styles.label}>{t("noteIcon")}</legend>
+                <div className={styles.icons}>
+                  {ISSUE_NOTE_ICONS.map((icon, index) => (
+                    <button
+                      key={icon}
+                      type="button"
+                      className={styles.iconChoice}
+                      aria-pressed={
+                        (config.noteIcon ?? ISSUE_NOTE_ICONS[0]) === icon
+                      }
+                      aria-label={t(`noteIcon_${NOTE_ICON_NAMES[index]}`)}
+                      title={t(`noteIcon_${NOTE_ICON_NAMES[index]}`)}
+                      onClick={() =>
+                        set({ noteIcon: index === 0 ? undefined : icon })
+                      }
+                    >
+                      <Icon icon={icon} width={16} />
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </SegmentContent>
         </>,
         choice(
           t("noteSize"),
@@ -717,46 +720,49 @@ export function IssueWidgetContent({
             (option) => t(`listMode_${option}`),
             (mode) => pick(mode === "latest" ? ["project"] : ["labels"]),
           )}
-          {!latest && (
-            <fieldset className={styles.group}>
-              <legend className={styles.label}>{t("listMatch")}</legend>
-              <div className={styles.toggles}>
-                {ISSUE_LIST_MATCHES.map((match) => {
-                  const on = sources.includes(match);
-                  return (
-                    <button
-                      key={match}
-                      type="button"
-                      className={styles.toggle}
-                      aria-pressed={on}
-                      // One at least: there is always something in common.
-                      disabled={on && sources.length === 1}
-                      onClick={() =>
-                        pick(
-                          on
-                            ? sources.filter((source) => source !== match)
-                            : ISSUE_LIST_MATCHES.filter(
-                                (source) =>
-                                  source === match || sources.includes(source),
-                              ),
-                        )
-                      }
-                    >
-                      {on && (
-                        <Icon
-                          icon="lucide:check"
-                          width={13}
-                          aria-hidden="true"
-                        />
-                      )}
-                      {t(`match_${match}`)}
-                    </button>
-                  );
-                })}
-              </div>
-              <p className={styles.hint}>{t("listMatchHint")}</p>
-            </fieldset>
-          )}
+          <SegmentContent>
+            {!latest && (
+              <fieldset className={styles.group}>
+                <legend className={styles.label}>{t("listMatch")}</legend>
+                <div className={styles.toggles}>
+                  {ISSUE_LIST_MATCHES.map((match) => {
+                    const on = sources.includes(match);
+                    return (
+                      <button
+                        key={match}
+                        type="button"
+                        className={styles.toggle}
+                        aria-pressed={on}
+                        // One at least: there is always something in common.
+                        disabled={on && sources.length === 1}
+                        onClick={() =>
+                          pick(
+                            on
+                              ? sources.filter((source) => source !== match)
+                              : ISSUE_LIST_MATCHES.filter(
+                                  (source) =>
+                                    source === match ||
+                                    sources.includes(source),
+                                ),
+                          )
+                        }
+                      >
+                        {on && (
+                          <Icon
+                            icon="lucide:check"
+                            width={13}
+                            aria-hidden="true"
+                          />
+                        )}
+                        {t(`match_${match}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className={styles.hint}>{t("listMatchHint")}</p>
+              </fieldset>
+            )}
+          </SegmentContent>
         </>,
         <>
           {choice(
@@ -805,15 +811,17 @@ export function IssueWidgetContent({
         return parts(
           viewChoice,
           <>
-            {config.view === "card" && hasIssueValueIcon(kind) && (
-              <div className={styles.group}>
-                <Switch
-                  checked={!!config.heroIcon}
-                  onChange={(on) => set({ heroIcon: on || undefined })}
-                  label={t(`heroIcon_${kind}`)}
-                />
-              </div>
-            )}
+            <SegmentContent>
+              {config.view === "card" && hasIssueValueIcon(kind) && (
+                <div className={styles.group}>
+                  <Switch
+                    checked={!!config.heroIcon}
+                    onChange={(on) => set({ heroIcon: on || undefined })}
+                    label={t(`heroIcon_${kind}`)}
+                  />
+                </div>
+              )}
+            </SegmentContent>
             {hasIssueValueColor(kind) && (
               <div className={styles.group}>
                 <Switch

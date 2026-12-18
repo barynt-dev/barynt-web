@@ -15,6 +15,7 @@ interface Props {
 export function RangePicker({ value, onChange, label, labelFor }: Props) {
   return (
     <SegmentedControl
+      overflow="truncate"
       label={label}
       items={RANGES.map((key) => ({ value: key, label: labelFor(key) }))}
       value={value}

@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { ISSUE_GROUP_ICONS } from "@/features/issues/widgets/model/field-icons";
 import {
@@ -93,41 +94,42 @@ export function IssueGroupLook({
   return (
     <>
       {/* Rows one under the other: how much room each takes. */}
-      {value.orientation === "vertical" ? (
-        <Choice
-          label={t("density")}
-          value={value.density ?? "normal"}
-          options={ISSUE_PROPERTY_GROUP_DENSITIES.map((d): [string, string] => [
-            d,
-            t(`density_${d}`),
-          ])}
-          onPick={(next) =>
-            set({
-              density:
-                next === "compact" || next === "spacious" ? next : undefined,
-            })
-          }
-        />
-      ) : (
-        <Choice
-          label={t("columns")}
-          value={String(value.columns ?? "auto")}
-          options={[
-            ["auto", t("columnsAuto")],
-            ...ISSUE_PROPERTY_GROUP_COLUMNS.map((n): [string, string] => [
-              String(n),
-              String(n),
-            ]),
-          ]}
-          onPick={(next) =>
-            set({
-              columns: ISSUE_PROPERTY_GROUP_COLUMNS.find(
-                (n) => String(n) === next,
-              ),
-            })
-          }
-        />
-      )}
+      <SegmentContent>
+        {value.orientation === "vertical" ? (
+          <Choice
+            label={t("density")}
+            value={value.density ?? "normal"}
+            options={ISSUE_PROPERTY_GROUP_DENSITIES.map(
+              (d): [string, string] => [d, t(`density_${d}`)],
+            )}
+            onPick={(next) =>
+              set({
+                density:
+                  next === "compact" || next === "spacious" ? next : undefined,
+              })
+            }
+          />
+        ) : (
+          <Choice
+            label={t("columns")}
+            value={String(value.columns ?? "auto")}
+            options={[
+              ["auto", t("columnsAuto")],
+              ...ISSUE_PROPERTY_GROUP_COLUMNS.map((n): [string, string] => [
+                String(n),
+                String(n),
+              ]),
+            ]}
+            onPick={(next) =>
+              set({
+                columns: ISSUE_PROPERTY_GROUP_COLUMNS.find(
+                  (n) => String(n) === next,
+                ),
+              })
+            }
+          />
+        )}
+      </SegmentContent>
       <fieldset className={styles.group}>
         <legend className={styles.label}>{t("groupIcon")}</legend>
         <div className={styles.icons}>
@@ -167,17 +169,21 @@ export function IssueGroupLook({
         }
       />
       {/* A card's tiles are apart already: it draws no dividers. */}
-      {value.view !== "card" && (
-        <Choice
-          label={t("dividers")}
-          value={value.dividers ? "on" : "off"}
-          options={[
-            ["off", t("off")],
-            ["on", t("on")],
-          ]}
-          onPick={(next) => set({ dividers: next === "on" ? true : undefined })}
-        />
-      )}
+      <SegmentContent>
+        {value.view !== "card" && (
+          <Choice
+            label={t("dividers")}
+            value={value.dividers ? "on" : "off"}
+            options={[
+              ["off", t("off")],
+              ["on", t("on")],
+            ]}
+            onPick={(next) =>
+              set({ dividers: next === "on" ? true : undefined })
+            }
+          />
+        )}
+      </SegmentContent>
       {title?.trim() && (
         <>
           <Choice
@@ -191,19 +197,21 @@ export function IssueGroupLook({
               set({ fold: next === "closed" ? "closed" : undefined })
             }
           />
-          {value.view !== "card" && (
-            <Choice
-              label={t("groupTitleDivider")}
-              value={value.titleDivider ? "on" : "off"}
-              options={[
-                ["off", t("off")],
-                ["on", t("on")],
-              ]}
-              onPick={(next) =>
-                set({ titleDivider: next === "on" ? true : undefined })
-              }
-            />
-          )}
+          <SegmentContent>
+            {value.view !== "card" && (
+              <Choice
+                label={t("groupTitleDivider")}
+                value={value.titleDivider ? "on" : "off"}
+                options={[
+                  ["off", t("off")],
+                  ["on", t("on")],
+                ]}
+                onPick={(next) =>
+                  set({ titleDivider: next === "on" ? true : undefined })
+                }
+              />
+            )}
+          </SegmentContent>
         </>
       )}
       <Choice

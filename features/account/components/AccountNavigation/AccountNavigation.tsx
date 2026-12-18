@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { NativeSelect } from "@/components/ui/atoms/NativeSelect/NativeSelect";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { NAV_COLLAPSED_COOKIE } from "@/components/ui/layout/AppShell/navState";
@@ -105,10 +106,15 @@ export function AccountNavigation({ values, viewChoices }: Props) {
     {
       id: "projectLanding",
       label: t("behavior.projectLanding"),
-      desc:
-        current.projectLanding === "view"
-          ? `${t("behavior.projectLandingDesc")} ${t("behavior.landingViewHint")}`
-          : t("behavior.projectLandingDesc"),
+      desc: (
+        <SegmentContent>
+          <span>
+            {current.projectLanding === "view"
+              ? `${t("behavior.projectLandingDesc")} ${t("behavior.landingViewHint")}`
+              : t("behavior.projectLandingDesc")}
+          </span>
+        </SegmentContent>
+      ),
       control: (
         <SegmentedControl
           items={PROJECT_LANDINGS.map((value) => ({

@@ -171,6 +171,8 @@ export function ApiDocs() {
       <DocGuides guides={["auth", "paging", "filter", "webhooks"]} />
 
       <SegmentedControl
+        fill
+        overflow="scroll"
         items={[
           { value: "workspaces", label: t("apiKeys.docsTabWorkspaces") },
           { value: "projects", label: t("apiKeys.docsTabProjects") },
@@ -187,7 +189,7 @@ export function ApiDocs() {
       />
 
       {active && (
-        <div className={styles.endpoints}>
+        <div key={tab} data-segment-panel className={styles.endpoints}>
           {active.endpoints.map((endpoint) => (
             <Endpoint
               key={`${endpoint.method} ${endpoint.path}`}

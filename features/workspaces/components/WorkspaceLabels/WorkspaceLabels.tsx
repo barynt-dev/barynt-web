@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
 import { Label } from "@/components/ui/atoms/Label/Label";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
@@ -280,73 +281,74 @@ export function WorkspaceLabels({
           </div>
         )}
 
-        {!showProjects && (
-          <Table
-            fill
-            variant="card"
-            label={t("nav.labels")}
-            columns={ownColumns}
-            rows={ownSort.sortRows(ownScroll.items)}
-            sort={ownSort.sort}
-            getRowKey={(row) => row.id}
-            empty={
-              <EmptyState
-                icon={<Icon icon="lucide:tag" width={32} />}
-                title={t("workspaceLabels.emptyTitle")}
-                description={t("workspaceLabels.emptyDesc")}
-                action={newButton}
-              />
-            }
-            footer={
-              ownScroll.cursor && (
-                <LoadMoreSentinel
-                  ref={ownScroll.sentinelRef}
-                  loading={ownScroll.loading}
-                />
-              )
-            }
-          />
-        )}
-
-        {showProjects && (
-          <section className={styles.group}>
-            <p className={styles.groupDesc}>
-              {t("workspaceLabels.fromProjectsDesc")}
-            </p>
-
+        <SegmentContent>
+          {!showProjects && (
             <Table
               fill
               variant="card"
-              label={t("workspaceLabels.fromProjectsTitle")}
-              columns={projectColumns}
-              rows={projectSort.sortRows(fromProjectsScroll.items)}
-              sort={projectSort.sort}
+              label={t("nav.labels")}
+              columns={ownColumns}
+              rows={ownSort.sortRows(ownScroll.items)}
+              sort={ownSort.sort}
               getRowKey={(row) => row.id}
-              // A project label is changed wherever it belongs — the row
-              // takes you there instead of just claiming the path exists.
-              rowOverlay={(row) =>
-                row.projectSlug ? (
-                  <Link
-                    href={projectSettingsPath(
-                      workspaceId,
-                      row.projectSlug,
-                      "labels",
-                    )}
-                    aria-label={row.name}
-                  />
-                ) : null
+              empty={
+                <EmptyState
+                  icon={<Icon icon="lucide:tag" width={32} />}
+                  title={t("workspaceLabels.emptyTitle")}
+                  description={t("workspaceLabels.emptyDesc")}
+                  action={newButton}
+                />
               }
               footer={
-                fromProjectsScroll.cursor && (
+                ownScroll.cursor && (
                   <LoadMoreSentinel
-                    ref={fromProjectsScroll.sentinelRef}
-                    loading={fromProjectsScroll.loading}
+                    ref={ownScroll.sentinelRef}
+                    loading={ownScroll.loading}
                   />
                 )
               }
             />
-          </section>
-        )}
+          )}
+          {showProjects && (
+            <section className={styles.group}>
+              <p className={styles.groupDesc}>
+                {t("workspaceLabels.fromProjectsDesc")}
+              </p>
+
+              <Table
+                fill
+                variant="card"
+                label={t("workspaceLabels.fromProjectsTitle")}
+                columns={projectColumns}
+                rows={projectSort.sortRows(fromProjectsScroll.items)}
+                sort={projectSort.sort}
+                getRowKey={(row) => row.id}
+                // A project label is changed wherever it belongs — the row
+                // takes you there instead of just claiming the path exists.
+                rowOverlay={(row) =>
+                  row.projectSlug ? (
+                    <Link
+                      href={projectSettingsPath(
+                        workspaceId,
+                        row.projectSlug,
+                        "labels",
+                      )}
+                      aria-label={row.name}
+                    />
+                  ) : null
+                }
+                footer={
+                  fromProjectsScroll.cursor && (
+                    <LoadMoreSentinel
+                      ref={fromProjectsScroll.sentinelRef}
+                      loading={fromProjectsScroll.loading}
+                    />
+                  )
+                }
+              />
+            </section>
+          )}
+        </SegmentContent>
       </div>
     </>
   );

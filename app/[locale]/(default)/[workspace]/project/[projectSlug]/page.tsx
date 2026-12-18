@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { getMyPreferences } from "@/features/account/queries";
 import { Board } from "@/features/issues/board/Board/Board";
 import { BoardUnlessPhone } from "@/features/issues/board/Board/BoardUnlessPhone";
@@ -56,24 +57,26 @@ export default async function BoardPage({
   return (
     <>
       <Topbar count={issues.length} view="board" projectId={project.id} />
-      <BoardUnlessPhone>
-        <Board
-          issues={issues}
-          projectId={project.id}
-          statuses={statuses}
-          composer={composer}
-          hiddenCardFields={hiddenCardFields}
-          hiddenGroups={groups.hiddenGroups}
-          hideEmptyGroups={groups.hideEmptyGroups}
-          groupOrder={groups.groupOrder}
-          onGroupsChange={setIssueViewGroups.bind(null, project.id, "board")}
-          sortKey={sortKeyFromParam(filters.sort ?? defaults.defaultSort)}
-          groupKey={groupKey}
-          laneKey={laneKeyFromParam(filters.lanes, groupKey)}
-          hideEmptyLanes={groups.hideEmptyLanes}
-          collapsedLanes={groups.collapsedLanes}
-        />
-      </BoardUnlessPhone>
+      <SegmentContent>
+        <BoardUnlessPhone>
+          <Board
+            issues={issues}
+            projectId={project.id}
+            statuses={statuses}
+            composer={composer}
+            hiddenCardFields={hiddenCardFields}
+            hiddenGroups={groups.hiddenGroups}
+            hideEmptyGroups={groups.hideEmptyGroups}
+            groupOrder={groups.groupOrder}
+            onGroupsChange={setIssueViewGroups.bind(null, project.id, "board")}
+            sortKey={sortKeyFromParam(filters.sort ?? defaults.defaultSort)}
+            groupKey={groupKey}
+            laneKey={laneKeyFromParam(filters.lanes, groupKey)}
+            hideEmptyLanes={groups.hideEmptyLanes}
+            collapsedLanes={groups.collapsedLanes}
+          />
+        </BoardUnlessPhone>
+      </SegmentContent>
     </>
   );
 }

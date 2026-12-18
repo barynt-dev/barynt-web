@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/atoms/Button/Button";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { Label } from "@/components/ui/atoms/Label/Label";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { UserCell } from "@/components/ui/atoms/UserCell/UserCell";
 import {
@@ -229,75 +230,77 @@ export function AddProjectMembersModal({
             />
           )}
 
-          {mode === "workspace" ? (
-            candidates.length === 0 ? (
-              <EmptyState
-                icon={<Icon icon="lucide:users" width={28} />}
-                title={t("projectMembers.allAdded")}
-                description={
-                  canInvite ? t("projectMembers.allAddedHint") : undefined
-                }
-              />
-            ) : (
-              <>
-                <Input
-                  autoFocus={!sheet}
-                  variant="search"
-                  size="sm"
-                  placeholder={t("projectMembers.searchPlaceholder")}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+          <SegmentContent>
+            {mode === "workspace" ? (
+              candidates.length === 0 ? (
+                <EmptyState
+                  icon={<Icon icon="lucide:users" width={28} />}
+                  title={t("projectMembers.allAdded")}
+                  description={
+                    canInvite ? t("projectMembers.allAddedHint") : undefined
+                  }
                 />
+              ) : (
+                <>
+                  <Input
+                    autoFocus={!sheet}
+                    variant="search"
+                    size="sm"
+                    placeholder={t("projectMembers.searchPlaceholder")}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
 
-                <ul className={styles.list}>
-                  {filtered.map((user) => {
-                    const isSelected = selected.has(user.id);
-                    return (
-                      <li key={user.id}>
-                        <button
-                          type="button"
-                          className={styles.candidate}
-                          aria-pressed={isSelected}
-                          onClick={() => toggle(user.id)}
-                        >
-                          <UserCell
-                            avatar={user}
-                            name={fullName(user)}
-                            meta={user.email}
-                            size={28}
-                            trailing={
-                              user.pending && (
-                                <Label size="xs" color="var(--amber)">
-                                  {t("projectMembers.pending")}
-                                </Label>
-                              )
-                            }
-                          />
-                          <Icon
-                            className={styles.check}
-                            icon={isSelected ? "lucide:check" : "lucide:plus"}
-                            width={15}
-                          />
-                        </button>
+                  <ul className={styles.list}>
+                    {filtered.map((user) => {
+                      const isSelected = selected.has(user.id);
+                      return (
+                        <li key={user.id}>
+                          <button
+                            type="button"
+                            className={styles.candidate}
+                            aria-pressed={isSelected}
+                            onClick={() => toggle(user.id)}
+                          >
+                            <UserCell
+                              avatar={user}
+                              name={fullName(user)}
+                              meta={user.email}
+                              size={28}
+                              trailing={
+                                user.pending && (
+                                  <Label size="xs" color="var(--amber)">
+                                    {t("projectMembers.pending")}
+                                  </Label>
+                                )
+                              }
+                            />
+                            <Icon
+                              className={styles.check}
+                              icon={isSelected ? "lucide:check" : "lucide:plus"}
+                              width={15}
+                            />
+                          </button>
+                        </li>
+                      );
+                    })}
+
+                    {filtered.length === 0 && (
+                      <li className={styles.noResults}>
+                        {t("empty.noResults", { q: query })}
                       </li>
-                    );
-                  })}
-
-                  {filtered.length === 0 && (
-                    <li className={styles.noResults}>
-                      {t("empty.noResults", { q: query })}
-                    </li>
-                  )}
-                </ul>
-              </>
-            )
-          ) : (
-            <InviteEmailsField
-              value={emailsText}
-              onChange={setEmailsText}
-              scopeHint={t("projectMembers.inviteHint")}
-            />
-          )}
+                    )}
+                  </ul>
+                </>
+              )
+            ) : (
+              <InviteEmailsField
+                value={emailsText}
+                onChange={setEmailsText}
+                scopeHint={t("projectMembers.inviteHint")}
+              />
+            )}
+          </SegmentContent>
 
           <InviteRoleField roles={roles} value={role} onChange={setRole} />
           <InviteError error={error} />

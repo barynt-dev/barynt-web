@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
 import { Label } from "@/components/ui/atoms/Label/Label";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
@@ -293,55 +294,56 @@ export function ProjectLabels({
           </div>
         )}
 
-        {!showInherited && (
-          <Table
-            fill
-            variant="card"
-            label={t("nav.labels")}
-            columns={ownColumns}
-            rows={ownSort.sortRows(ownScroll.items)}
-            sort={ownSort.sort}
-            getRowKey={(row) => row.id}
-            empty={
-              <EmptyState
-                icon={<Icon icon="lucide:tag" width={32} />}
-                title={t("projectLabels.emptyTitle")}
-                description={t("projectLabels.emptyDesc")}
-                action={newButton}
-              />
-            }
-            footer={
-              ownScroll.cursor && (
-                <LoadMoreSentinel
-                  ref={ownScroll.sentinelRef}
-                  loading={ownScroll.loading}
-                />
-              )
-            }
-          />
-        )}
-
-        {showInherited && (
-          <section className={styles.inherited}>
+        <SegmentContent>
+          {!showInherited && (
             <Table
               fill
               variant="card"
-              label={t("projectLabels.inheritedTitle")}
-              columns={inheritedColumns}
-              rows={inheritedSort.sortRows(inheritedScroll.items)}
-              sort={inheritedSort.sort}
+              label={t("nav.labels")}
+              columns={ownColumns}
+              rows={ownSort.sortRows(ownScroll.items)}
+              sort={ownSort.sort}
               getRowKey={(row) => row.id}
+              empty={
+                <EmptyState
+                  icon={<Icon icon="lucide:tag" width={32} />}
+                  title={t("projectLabels.emptyTitle")}
+                  description={t("projectLabels.emptyDesc")}
+                  action={newButton}
+                />
+              }
               footer={
-                inheritedScroll.cursor && (
+                ownScroll.cursor && (
                   <LoadMoreSentinel
-                    ref={inheritedScroll.sentinelRef}
-                    loading={inheritedScroll.loading}
+                    ref={ownScroll.sentinelRef}
+                    loading={ownScroll.loading}
                   />
                 )
               }
             />
-          </section>
-        )}
+          )}
+          {showInherited && (
+            <section className={styles.inherited}>
+              <Table
+                fill
+                variant="card"
+                label={t("projectLabels.inheritedTitle")}
+                columns={inheritedColumns}
+                rows={inheritedSort.sortRows(inheritedScroll.items)}
+                sort={inheritedSort.sort}
+                getRowKey={(row) => row.id}
+                footer={
+                  inheritedScroll.cursor && (
+                    <LoadMoreSentinel
+                      ref={inheritedScroll.sentinelRef}
+                      loading={inheritedScroll.loading}
+                    />
+                  )
+                }
+              />
+            </section>
+          )}
+        </SegmentContent>
       </div>
     </>
   );

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { Input } from "@/components/ui/atoms/Input/Input";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { saveCustomWidget } from "@/features/dashboard/widgets/actions";
 import type {
@@ -149,19 +150,21 @@ export function CustomWidgetBuilder({
           data-size={draft.size}
           aria-hidden="true"
         >
-          <span className={styles.real} inert>
-            <Widget
-              widget={{
-                ...draft,
-                config: { ...draft.config, title: name.trim() || undefined },
-              }}
-              data={data}
-              activeElement={activeElement ?? undefined}
-              unit={unit}
-              issueBase={issueBase}
-              workspaceSlug={workspaceSlug}
-            />
-          </span>
+          <SegmentContent>
+            <span className={styles.real} inert>
+              <Widget
+                widget={{
+                  ...draft,
+                  config: { ...draft.config, title: name.trim() || undefined },
+                }}
+                data={data}
+                activeElement={activeElement ?? undefined}
+                unit={unit}
+                issueBase={issueBase}
+                workspaceSlug={workspaceSlug}
+              />
+            </span>
+          </SegmentContent>
         </span>
         <p className={styles.live}>{t("customLive")}</p>
       </div>

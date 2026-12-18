@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/atoms/Button/Button";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
@@ -587,73 +588,75 @@ export function ViewsDirectory({
         </div>
       </div>
 
-      <div className={styles.body}>
-        {sections.length === 0 ? (
-          <EmptyState
-            icon={<Icon icon="lucide:layers" width={32} />}
-            title={
-              views.length === 0
-                ? t("viewsPage.emptyTitle")
-                : t("viewsPage.noMatchTitle")
-            }
-            description={
-              views.length === 0 ? t("viewsPage.emptyDesc") : undefined
-            }
-            action={views.length === 0 ? newButton : undefined}
-          />
-        ) : (
-          sections.map((s) => (
-            <section key={s.id || "workspace"} className={styles.section}>
-              <header className={styles.sectionHead}>
-                {s.project ? (
-                  <Avatar
-                    avatar={{
-                      name: s.project.name,
-                      color: s.project.color,
-                      image: s.project.avatarUrl ?? undefined,
-                    }}
-                    shape="square"
-                    size={20}
-                  />
+      <SegmentContent>
+        <div className={styles.body}>
+          {sections.length === 0 ? (
+            <EmptyState
+              icon={<Icon icon="lucide:layers" width={32} />}
+              title={
+                views.length === 0
+                  ? t("viewsPage.emptyTitle")
+                  : t("viewsPage.noMatchTitle")
+              }
+              description={
+                views.length === 0 ? t("viewsPage.emptyDesc") : undefined
+              }
+              action={views.length === 0 ? newButton : undefined}
+            />
+          ) : (
+            sections.map((s) => (
+              <section key={s.id || "workspace"} className={styles.section}>
+                <header className={styles.sectionHead}>
+                  {s.project ? (
+                    <Avatar
+                      avatar={{
+                        name: s.project.name,
+                        color: s.project.color,
+                        image: s.project.avatarUrl ?? undefined,
+                      }}
+                      shape="square"
+                      size={20}
+                    />
+                  ) : (
+                    <Icon icon="lucide:layers" width={18} />
+                  )}
+                  <h2>{s.project?.name ?? t("viewsPage.workspace")}</h2>
+                  <span className={styles.sectionCount}>{s.views.length}</span>
+                  <Button
+                    variant="text"
+                    size="sm"
+                    type="button"
+                    className={styles.sectionAdd}
+                    onClick={() => openNew(s.project?.id ?? null)}
+                    icon={<Icon icon="lucide:plus" width={14} />}
+                  >
+                    <span>
+                      {s.project
+                        ? t("viewsPage.addIn", { place: s.project.name })
+                        : t("viewsPage.addInWorkspace")}
+                    </span>
+                  </Button>
+                  <Button
+                    variant="elevated"
+                    size="sm"
+                    icon={<Icon icon="lucide:sliders-horizontal" width={14} />}
+                    onClick={() => customizeTabs(s.id)}
+                  >
+                    {t("views.tabs.customizeTabs")}
+                  </Button>
+                </header>
+                {s.views.length ? (
+                  <div className={styles.cards}>{s.views.map(card)}</div>
                 ) : (
-                  <Icon icon="lucide:layers" width={18} />
+                  <p className={styles.sectionEmpty}>
+                    {t("viewsPage.placeEmpty")}
+                  </p>
                 )}
-                <h2>{s.project?.name ?? t("viewsPage.workspace")}</h2>
-                <span className={styles.sectionCount}>{s.views.length}</span>
-                <Button
-                  variant="text"
-                  size="sm"
-                  type="button"
-                  className={styles.sectionAdd}
-                  onClick={() => openNew(s.project?.id ?? null)}
-                  icon={<Icon icon="lucide:plus" width={14} />}
-                >
-                  <span>
-                    {s.project
-                      ? t("viewsPage.addIn", { place: s.project.name })
-                      : t("viewsPage.addInWorkspace")}
-                  </span>
-                </Button>
-                <Button
-                  variant="elevated"
-                  size="sm"
-                  icon={<Icon icon="lucide:sliders-horizontal" width={14} />}
-                  onClick={() => customizeTabs(s.id)}
-                >
-                  {t("views.tabs.customizeTabs")}
-                </Button>
-              </header>
-              {s.views.length ? (
-                <div className={styles.cards}>{s.views.map(card)}</div>
-              ) : (
-                <p className={styles.sectionEmpty}>
-                  {t("viewsPage.placeEmpty")}
-                </p>
-              )}
-            </section>
-          ))
-        )}
-      </div>
+              </section>
+            ))
+          )}
+        </div>
+      </SegmentContent>
     </div>
   );
 }

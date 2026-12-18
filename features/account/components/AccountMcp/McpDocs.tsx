@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { CopyButton } from "@/components/ui/layout/CopyButton/CopyButton";
@@ -112,6 +112,8 @@ export function McpDocs({
         </div>
 
         <SegmentedControl
+          fill
+          overflow="scroll"
           items={MCP_CLIENT_GUIDES.map((g) => ({
             value: g.id,
             label: doc(g.label),
@@ -121,8 +123,8 @@ export function McpDocs({
         />
 
         {guide && (
-          <>
-            <ol className={styles.steps}>
+          <Fragment key={client}>
+            <ol data-segment-panel className={styles.steps}>
               {guide.steps.map((step) => (
                 <li key={doc(step.text)}>
                   <span>{doc(step.text)}</span>
@@ -137,8 +139,12 @@ export function McpDocs({
                 </li>
               ))}
             </ol>
-            {guide.note && <p className={styles.note}>{doc(guide.note)}</p>}
-          </>
+            {guide.note && (
+              <p data-segment-panel className={styles.note}>
+                {doc(guide.note)}
+              </p>
+            )}
+          </Fragment>
         )}
       </div>
 
@@ -166,6 +172,8 @@ export function McpDocs({
         <DocGuides guides={["filter"]} />
 
         <SegmentedControl
+          fill
+          overflow="scroll"
           items={[
             { value: "workspaces", label: t("apiKeys.docsTabWorkspaces") },
             { value: "projects", label: t("apiKeys.docsTabProjects") },
@@ -182,7 +190,7 @@ export function McpDocs({
         />
 
         {activeGroup && (
-          <div className={styles.toolGroups}>
+          <div key={group} data-segment-panel className={styles.toolGroups}>
             {activeGroup.tools.map((tool) => (
               <div key={tool.name} className={styles.toolRow}>
                 <span className={styles.toolName}>{tool.name}</span>

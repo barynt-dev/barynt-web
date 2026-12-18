@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import type { WidgetData } from "@/features/dashboard/widgets/types";
 import {
@@ -68,13 +69,15 @@ export function DashboardTile({
         }
       }}
     >
-      <Widget
-        widget={widget}
-        data={data}
-        unit={unit}
-        issueBase={issueBase}
-        workspaceSlug={workspaceSlug}
-      />
+      <SegmentContent>
+        <Widget
+          widget={widget}
+          data={data}
+          unit={unit}
+          issueBase={issueBase}
+          workspaceSlug={workspaceSlug}
+        />
+      </SegmentContent>
       {edit && (
         <>
           {/* The whole widget opens its settings; the two controls

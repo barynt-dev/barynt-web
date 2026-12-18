@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { getWorkspaceFieldKeys } from "@/features/custom-fields/queries";
 import { DashboardLoader } from "@/features/dashboard/components/DashboardLoader/DashboardLoader";
 import { Board } from "@/features/issues/board/Board/Board";
@@ -142,31 +143,36 @@ export default async function WorkspaceViewPage({
   return (
     <>
       <Topbar count={issues.length} view={layout} activeView={view} />
-      {layout === "board" ? (
-        <BoardOrPhoneList
-          board={
-            <Board
-              issues={issues}
-              statuses={statuses}
-              composer={composer}
-              hiddenCardFields={display.hiddenFields}
-              hiddenGroups={display.hiddenGroups}
-              hideEmptyGroups={display.hideEmptyGroups}
-              groupOrder={display.groupOrder}
-              displayInUrl
-              sortKey={sortKey}
-              groupKey={groupKey}
-              laneKey={laneKeyFromParam(filters.lanes, groupKey)}
-              hideEmptyLanes={display.hideEmptyLanes}
-              collapsedLanes={view.collapsedGroups}
-              onCollapsedLanesChange={setViewCollapsedLanes.bind(null, view.id)}
-            />
-          }
-          list={list}
-        />
-      ) : (
-        list
-      )}
+      <SegmentContent>
+        {layout === "board" ? (
+          <BoardOrPhoneList
+            board={
+              <Board
+                issues={issues}
+                statuses={statuses}
+                composer={composer}
+                hiddenCardFields={display.hiddenFields}
+                hiddenGroups={display.hiddenGroups}
+                hideEmptyGroups={display.hideEmptyGroups}
+                groupOrder={display.groupOrder}
+                displayInUrl
+                sortKey={sortKey}
+                groupKey={groupKey}
+                laneKey={laneKeyFromParam(filters.lanes, groupKey)}
+                hideEmptyLanes={display.hideEmptyLanes}
+                collapsedLanes={view.collapsedGroups}
+                onCollapsedLanesChange={setViewCollapsedLanes.bind(
+                  null,
+                  view.id,
+                )}
+              />
+            }
+            list={list}
+          />
+        ) : (
+          list
+        )}
+      </SegmentContent>
     </>
   );
 }

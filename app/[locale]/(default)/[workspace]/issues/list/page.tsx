@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { getMyPreferences } from "@/features/account/queries";
 import { setMyIssuesListColumns } from "@/features/issues/data/actions";
 import {
@@ -46,20 +47,24 @@ export default async function WorkspaceListPage({
   return (
     <>
       <Topbar count={issues.length} view="list" />
-      <ListView
-        issues={issues}
-        composer={composer}
-        hiddenCardFields={hiddenCardFields}
-        boardHiddenFields={boardHiddenFields}
-        hiddenGroups={groups.hiddenGroups}
-        hideEmptyGroups={groups.hideEmptyGroups}
-        groupOrder={groups.groupOrder}
-        sortKey={sortKeyFromParam(filters.sort ?? defaults.defaultSort)}
-        groupKey={groupKeyFromParam(filters.group ?? defaults.defaultGrouping)}
-        sortReversed={filters.dir === "desc"}
-        columns={groups.columns}
-        onColumnsChange={setMyIssuesListColumns}
-      />
+      <SegmentContent>
+        <ListView
+          issues={issues}
+          composer={composer}
+          hiddenCardFields={hiddenCardFields}
+          boardHiddenFields={boardHiddenFields}
+          hiddenGroups={groups.hiddenGroups}
+          hideEmptyGroups={groups.hideEmptyGroups}
+          groupOrder={groups.groupOrder}
+          sortKey={sortKeyFromParam(filters.sort ?? defaults.defaultSort)}
+          groupKey={groupKeyFromParam(
+            filters.group ?? defaults.defaultGrouping,
+          )}
+          sortReversed={filters.dir === "desc"}
+          columns={groups.columns}
+          onColumnsChange={setMyIssuesListColumns}
+        />
+      </SegmentContent>
     </>
   );
 }

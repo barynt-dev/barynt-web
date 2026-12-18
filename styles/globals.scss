@@ -296,3 +296,48 @@ body:has([data-resizing]) {
     box-shadow: 0 0 0 2px var(--primary);
   }
 }
+
+/* Only the changed panel fades. Keep its final size and position throughout. */
+::view-transition-group(*.segment-content) {
+  animation: none;
+}
+
+/* Overlapping text is hard to read, especially when panels differ in height. */
+::view-transition-old(*.segment-content) {
+  display: none;
+}
+
+::view-transition-new(*.segment-content) {
+  animation: segment-enter 150ms ease-out both;
+  mix-blend-mode: normal;
+}
+
+@keyframes segment-enter {
+  from {
+    opacity: 0.45;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+:root:active-view-transition-type(segment) {
+  &::view-transition-old(root) {
+    display: none;
+  }
+
+  &::view-transition-group(root),
+  &::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+}
+
+/* Keyed panels in long, scrollable pages must stay inside their scrollport.
+   A view-transition snapshot would paint above sticky headers. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-segment-panel] {
+    animation: segment-enter 150ms ease-out;
+  }
+}

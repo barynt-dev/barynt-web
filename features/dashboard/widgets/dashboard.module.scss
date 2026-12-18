@@ -64,6 +64,7 @@
   }
 
   .range {
+    min-width: 0;
     display: block;
     flex: 1 1 100%;
 
@@ -137,6 +138,16 @@
      takes the phone's columns. */
   &[data-compact] {
     max-width: 26rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame {
+    transition: opacity 150ms ease-out;
+
+    &[aria-busy="true"] {
+      opacity: 0.65;
+    }
   }
 }
 

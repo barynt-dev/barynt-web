@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useId, useRef } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import type { WebhookProjectRef } from "@/features/webhooks/types";
 import type { ProjectPick } from "@/lib/webhooks/scope";
@@ -85,48 +86,49 @@ export function ProjectPicker({
         />
       )}
 
-      {!picked ? (
-        <span id={`${id}-all`} className={styles.hint}>
-          {t("webhooks.projectsAllDesc")}
-        </span>
-      ) : projects.length === 0 ? (
-        <p className={styles.empty}>{t("webhooks.noProjects")}</p>
-      ) : (
-        <ul className={styles.list}>
-          {projects.map((project) => (
-            <li key={project.id}>
-              <label
-                className={styles.project}
-                data-checked={picked.has(project.id) || undefined}
-              >
-                <input
-                  type="checkbox"
-                  checked={picked.has(project.id)}
-                  disabled={disabled}
-                  onChange={(e) => toggle(project.id, e.target.checked)}
-                />
-                <Avatar
-                  avatar={{ name: project.name, color: project.color }}
-                  size={18}
-                  shape="square"
-                />
-                <span>{project.name}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {nothingPicked && projects.length > 0 && (
-        <span id={`${id}-empty`} className={styles.need}>
-          {t("webhooks.pickProject")}
-        </span>
-      )}
-      {picked && kept > 0 && (
-        <span className={styles.hint}>
-          {t("webhooks.projectsKept", { count: kept })}
-        </span>
-      )}
+      <SegmentContent>
+        {!picked ? (
+          <span id={`${id}-all`} className={styles.hint}>
+            {t("webhooks.projectsAllDesc")}
+          </span>
+        ) : projects.length === 0 ? (
+          <p className={styles.empty}>{t("webhooks.noProjects")}</p>
+        ) : (
+          <ul className={styles.list}>
+            {projects.map((project) => (
+              <li key={project.id}>
+                <label
+                  className={styles.project}
+                  data-checked={picked.has(project.id) || undefined}
+                >
+                  <input
+                    type="checkbox"
+                    checked={picked.has(project.id)}
+                    disabled={disabled}
+                    onChange={(e) => toggle(project.id, e.target.checked)}
+                  />
+                  <Avatar
+                    avatar={{ name: project.name, color: project.color }}
+                    size={18}
+                    shape="square"
+                  />
+                  <span>{project.name}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        {nothingPicked && projects.length > 0 && (
+          <span id={`${id}-empty`} className={styles.need}>
+            {t("webhooks.pickProject")}
+          </span>
+        )}
+        {picked && kept > 0 && (
+          <span className={styles.hint}>
+            {t("webhooks.projectsKept", { count: kept })}
+          </span>
+        )}
+      </SegmentContent>
       <span id={`${id}-hint`} className={styles.hint}>
         {t("webhooks.scopeHint")}
       </span>

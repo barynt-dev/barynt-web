@@ -2,8 +2,9 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { Fragment } from "react";
+import { Fragment, useOptimistic } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { RangePicker } from "@/components/ui/charts/RangePicker/RangePicker";
 import { ScopePicker } from "@/components/ui/charts/ScopePicker/ScopePicker";
 import type { DashboardScope } from "@/features/dashboard/scope";
@@ -100,12 +101,23 @@ export function DashboardWidgets({
     },
   };
 
+  const [filters, selectFilters] = useOptimistic({
+    range: view.range,
+    scope: view.scope,
+  });
+  const changing = filters.range !== view.range || filters.scope !== view.scope;
+
   const navigate = (patch: { range?: RangeKey; scope?: DashboardScope }) => {
+    // A second click can arrive before the first URL has committed.
+    const next = { ...filters, ...patch };
     const params = new URLSearchParams(window.location.search);
-    if (patch.range) params.set("range", patch.range);
-    if (patch.scope) params.set("scope", patch.scope);
+    if (patch.range || filters.range !== view.range)
+      params.set("range", next.range);
+    if (patch.scope || filters.scope !== view.scope)
+      params.set("scope", next.scope);
     startTransition(async () => {
-      router.replace(`${pathname}?${params}`);
+      selectFilters(next);
+      router.replace(`${pathname}?${params}`, { scroll: false });
       await setDashboardPrefs(target, patch);
     });
   };
@@ -142,7 +154,7 @@ export function DashboardWidgets({
           <>
             <span className={styles.range}>
               <RangePicker
-                value={view.range}
+                value={filters.range}
                 onChange={(range) => navigate({ range })}
                 label={td("range")}
                 labelFor={(range) => td(`range_${range}`)}
@@ -151,7 +163,7 @@ export function DashboardWidgets({
             {view.canViewAll ? (
               <span className={styles.scope}>
                 <ScopePicker
-                  value={view.scope}
+                  value={filters.scope}
                   onChange={(scope) => navigate({ scope })}
                   label={td("scope")}
                   labelFor={(scope) => td(`scope_${scope}`)}
@@ -175,6 +187,7 @@ export function DashboardWidgets({
                 variant="elevated"
                 size="sm"
                 icon={<Icon icon="lucide:layout-dashboard" width={15} />}
+                disabled={pending}
                 onClick={startEditing}
               >
                 {t("edit")}
@@ -187,6 +200,7 @@ export function DashboardWidgets({
                 icon={<Icon icon="lucide:pencil" width={16} />}
                 aria-label={t("edit")}
                 title={t("edit")}
+                disabled={pending}
                 onClick={startEditing}
               />
             </span>
@@ -195,84 +209,92 @@ export function DashboardWidgets({
       </div>
 
       <NoteContext.Provider value={noteContext}>
-        <div
-          ref={frameRef}
-          className={styles.frame}
-          data-compact={(editing && compact) || undefined}
-        >
-          <ul className={styles.grid} {...hold}>
-            {widgets.map((widget, index) => (
-              <Fragment key={widget.id}>
-                {incoming?.before === widget.id && (
-                  <li
-                    key="drop-slot"
-                    className={`${styles.cell} ${styles.dropSlot}`}
-                    data-size={incoming.size}
-                    data-drop-slot
-                    aria-hidden="true"
+        <SegmentContent>
+          <div
+            key={JSON.stringify([view.range, view.scope, layout.widgets])}
+            aria-busy={changing}
+            ref={frameRef}
+            className={styles.frame}
+            data-compact={(editing && compact) || undefined}
+          >
+            <ul className={styles.grid} {...hold}>
+              {widgets.map((widget, index) => (
+                <Fragment key={widget.id}>
+                  {incoming?.before === widget.id && (
+                    <li
+                      key="drop-slot"
+                      className={`${styles.cell} ${styles.dropSlot}`}
+                      data-size={incoming.size}
+                      data-drop-slot
+                      aria-hidden="true"
+                    />
+                  )}
+                  <DashboardTile
+                    widget={widget}
+                    data={data[widget.id]}
+                    unit={view.unit}
+                    issueBase={issueBase}
+                    workspaceSlug={workspaceSlug}
+                    justAdded={widget.id === justAdded}
+                    dragging={drag?.id === widget.id}
+                    dragOver={drag?.over === widget.id}
+                    edit={
+                      editing
+                        ? {
+                            title: titleOf(widget),
+                            atStart: index === 0,
+                            atEnd: index === widgets.length - 1,
+                            onDrag: pending ? undefined : dragWidget,
+                            onOpen: () => openSettings(widget),
+                            onRemove: () => remove(widget.id),
+                            onMove: (direction) => shift(widget.id, direction),
+                            onChange: update,
+                          }
+                        : undefined
+                    }
                   />
-                )}
-                <DashboardTile
-                  widget={widget}
-                  data={data[widget.id]}
-                  unit={view.unit}
-                  issueBase={issueBase}
-                  workspaceSlug={workspaceSlug}
-                  justAdded={widget.id === justAdded}
-                  dragging={drag?.id === widget.id}
-                  dragOver={drag?.over === widget.id}
-                  edit={
-                    editing
-                      ? {
-                          title: titleOf(widget),
-                          atStart: index === 0,
-                          atEnd: index === widgets.length - 1,
-                          onDrag: pending ? undefined : dragWidget,
-                          onOpen: () => openSettings(widget),
-                          onRemove: () => remove(widget.id),
-                          onMove: (direction) => shift(widget.id, direction),
-                          onChange: update,
-                        }
-                      : undefined
-                  }
+                </Fragment>
+              ))}
+              {incoming?.before === null && (
+                <li
+                  key="drop-slot"
+                  className={`${styles.cell} ${styles.dropSlot}`}
+                  data-size={incoming.size}
+                  data-drop-slot
+                  aria-hidden="true"
                 />
-              </Fragment>
-            ))}
-            {incoming?.before === null && (
-              <li
-                key="drop-slot"
-                className={`${styles.cell} ${styles.dropSlot}`}
-                data-size={incoming.size}
-                data-drop-slot
-                aria-hidden="true"
-              />
-            )}
-            {editing && (
-              <li className={styles.addCell}>
+              )}
+              {editing && (
+                <li className={styles.addCell}>
+                  <Button
+                    variant="outline"
+                    dashed
+                    size="lg"
+                    full
+                    type="button"
+                    className={styles.addTile}
+                    onClick={openGallery}
+                    icon={<Icon icon="lucide:plus" width={22} />}
+                  >
+                    {t("add")}
+                  </Button>
+                </li>
+              )}
+            </ul>
+            {widgets.length === 0 && !editing && (
+              <div className={styles.emptyPage}>
+                <p>{t("emptyDashboard")}</p>
                 <Button
-                  variant="outline"
-                  dashed
-                  size="lg"
-                  full
-                  type="button"
-                  className={styles.addTile}
-                  onClick={openGallery}
-                  icon={<Icon icon="lucide:plus" width={22} />}
+                  variant="primary"
+                  disabled={pending}
+                  onClick={startEditing}
                 >
-                  {t("add")}
+                  {t("edit")}
                 </Button>
-              </li>
+              </div>
             )}
-          </ul>
-          {widgets.length === 0 && !editing && (
-            <div className={styles.emptyPage}>
-              <p>{t("emptyDashboard")}</p>
-              <Button variant="primary" onClick={startEditing}>
-                {t("edit")}
-              </Button>
-            </div>
-          )}
-        </div>
+          </div>
+        </SegmentContent>
       </NoteContext.Provider>
     </div>
   );

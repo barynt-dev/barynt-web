@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { ModalShortcut } from "@/components/ui/layout/Modal/components/ModalFooter";
 import { CommandsButton } from "@/components/ui/layout/RichTextEditor/components/CommandsButton";
@@ -1002,15 +1003,17 @@ export function IssueComments({
           if (next === "comments" || next === "activity") setTab(next);
         }}
       />
-      <div hidden={tab !== "comments"}>
-        <IssueCommentField {...comments} active={tab === "comments"} />
-      </div>
-      {tab === "activity" && (
-        <IssueActivityField
-          activity={activity}
-          workspaceId={comments.workspaceId}
-        />
-      )}
+      <SegmentContent>
+        <div hidden={tab !== "comments"}>
+          <IssueCommentField {...comments} active={tab === "comments"} />
+        </div>
+        {tab === "activity" && (
+          <IssueActivityField
+            activity={activity}
+            workspaceId={comments.workspaceId}
+          />
+        )}
+      </SegmentContent>
     </section>
   );
 }

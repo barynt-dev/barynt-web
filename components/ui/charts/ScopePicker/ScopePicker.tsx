@@ -18,6 +18,7 @@ interface Props {
 export function ScopePicker({ value, onChange, label, labelFor }: Props) {
   return (
     <SegmentedControl
+      overflow="truncate"
       label={label}
       items={DASHBOARD_SCOPES.map((key) => ({
         value: key,

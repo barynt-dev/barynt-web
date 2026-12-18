@@ -15,18 +15,15 @@
      sideways instead of cutting the last segment off. */
   max-width: 100%;
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
 }
 
 /* The scrolling part: no scrollbar — a touch screen scrolls by swiping, and
    a bar would eat the row's height. Only this fades at its ends, never the
    frame around it. */
-.track {
-  position: relative;
+.viewport {
   display: flex;
   flex: 1 1 auto;
-  align-items: stretch;
-  gap: 0.125rem;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -35,6 +32,16 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* The animated thumb can overshoot the last button. Only the row's
+   actual layout width should contribute to the viewport's scroll range. */
+.track {
+  position: relative;
+  display: flex;
+  flex: 1 0 max-content;
+  gap: 0.125rem;
+  overflow: clip;
 }
 
 .item {
@@ -103,6 +110,27 @@
     &.iconOnly {
       min-width: calc(var(--control-h) - 0.375rem);
     }
+  }
+}
+
+.root[data-overflow="truncate"] {
+  .viewport {
+    overflow: clip;
+  }
+
+  .track {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .item:not(.iconOnly) {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 

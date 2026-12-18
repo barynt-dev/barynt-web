@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { NativeSelect } from "@/components/ui/atoms/NativeSelect/NativeSelect";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import {
@@ -236,15 +237,19 @@ export function KindFields({
             onChange={(v) => set({ burn: v === "up" ? undefined : v })}
             items={BURN_VIEWS.map((v) => ({ value: v, label: t(`burn_${v}`) }))}
           />
-          {config.burn === "down" && (
-            <Input
-              variant="date"
-              label={t("targetDate")}
-              hint={t("targetDateHint")}
-              value={config.targetDate ?? ""}
-              onChange={(e) => set({ targetDate: e.target.value || undefined })}
-            />
-          )}
+          <SegmentContent>
+            {config.burn === "down" && (
+              <Input
+                variant="date"
+                label={t("targetDate")}
+                hint={t("targetDateHint")}
+                value={config.targetDate ?? ""}
+                onChange={(e) =>
+                  set({ targetDate: e.target.value || undefined })
+                }
+              />
+            )}
+          </SegmentContent>
         </>
       )}
 
@@ -394,40 +399,42 @@ function EmbedFields({
         }}
         onBlur={() => normalized && setDraft(normalized)}
       />
-      {kind === "image" ? (
-        <div className={appearanceStyles.field}>
-          <span className={appearanceStyles.label}>{t("embedFit")}</span>
-          <SegmentedControl
-            fill
-            value={config.fit ?? "cover"}
-            onChange={(v) => set({ fit: v as (typeof EMBED_FITS)[number] })}
-            items={EMBED_FITS.map((f) => ({
-              value: f,
-              label: t(`embedFit_${f}`),
-            }))}
+      <SegmentContent>
+        {kind === "image" ? (
+          <div className={appearanceStyles.field}>
+            <span className={appearanceStyles.label}>{t("embedFit")}</span>
+            <SegmentedControl
+              fill
+              value={config.fit ?? "cover"}
+              onChange={(v) => set({ fit: v as (typeof EMBED_FITS)[number] })}
+              items={EMBED_FITS.map((f) => ({
+                value: f,
+                label: t(`embedFit_${f}`),
+              }))}
+            />
+          </div>
+        ) : (
+          <SelectField
+            label={t("embedRefresh")}
+            value={String(config.refresh ?? 0)}
+            onChange={(v) =>
+              set({
+                refresh: v === "0" ? undefined : (Number(v) as EmbedRefresh),
+              })
+            }
+            items={[
+              { value: "0", label: t("embedRefresh_never") },
+              ...EMBED_REFRESH.map((n) => ({
+                value: String(n),
+                label: t("embedRefresh_every", { minutes: n }),
+              })),
+            ]}
           />
-        </div>
-      ) : (
-        <SelectField
-          label={t("embedRefresh")}
-          value={String(config.refresh ?? 0)}
-          onChange={(v) =>
-            set({
-              refresh: v === "0" ? undefined : (Number(v) as EmbedRefresh),
-            })
-          }
-          items={[
-            { value: "0", label: t("embedRefresh_never") },
-            ...EMBED_REFRESH.map((n) => ({
-              value: String(n),
-              label: t("embedRefresh_every", { minutes: n }),
-            })),
-          ]}
-        />
-      )}
-      <p className={styles.hint}>
-        {kind === "image" ? t("embedHintImage") : t("embedHintWebsite")}
-      </p>
+        )}
+        <p className={styles.hint}>
+          {kind === "image" ? t("embedHintImage") : t("embedHintWebsite")}
+        </p>
+      </SegmentContent>
     </>
   );
 }

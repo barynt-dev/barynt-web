@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { ColorPicker } from "@/components/ui/atoms/ColorPicker/ColorPicker";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { requestOptionImageUpload } from "@/features/custom-fields/actions";
 import { OptionVisual } from "@/features/custom-fields/components/OptionVisual/OptionVisual";
@@ -152,88 +153,88 @@ export function OptionVisualPicker({
             />
           )}
 
-          {kind === "icon" && kinds.includes("icon") && (
-            <div className={styles.grid}>
-              {CUSTOM_FIELD_ICONS.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={styles.cell}
-                  aria-pressed={value.icon === name && !value.image}
-                  title={name.replace("lucide:", "")}
-                  aria-label={name.replace("lucide:", "")}
-                  onClick={() => {
-                    onChange({
-                      ...value,
-                      icon: name,
-                      image: null,
-                      imageUrl: null,
-                    });
+          <SegmentContent>
+            {kind === "icon" && kinds.includes("icon") && (
+              <div className={styles.grid}>
+                {CUSTOM_FIELD_ICONS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className={styles.cell}
+                    aria-pressed={value.icon === name && !value.image}
+                    title={name.replace("lucide:", "")}
+                    aria-label={name.replace("lucide:", "")}
+                    onClick={() => {
+                      onChange({
+                        ...value,
+                        icon: name,
+                        image: null,
+                        imageUrl: null,
+                      });
+                      close();
+                    }}
+                  >
+                    <Icon icon={name} width={16} />
+                  </button>
+                ))}
+              </div>
+            )}
+            {kind === "color" && kinds.includes("color") && (
+              <div>
+                <ColorPicker
+                  size="sm"
+                  value={value.color ?? undefined}
+                  onChange={(color) => {
+                    onChange({ ...value, color });
                     close();
                   }}
-                >
-                  <Icon icon={name} width={16} />
-                </button>
-              ))}
-            </div>
-          )}
-
-          {kind === "color" && kinds.includes("color") && (
-            <div>
-              <ColorPicker
-                size="sm"
-                value={value.color ?? undefined}
-                onChange={(color) => {
-                  onChange({ ...value, color });
-                  close();
-                }}
-                swatchLabel={(c) => c}
-              />
-            </div>
-          )}
-
-          {kind === "image" && kinds.includes("image") && (
-            <>
-              {/* Same box as the issue's attachments: drop a file on it or
-                  click it. */}
-              {/* biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop target — the interaction itself sits in the button within it */}
-              <div
-                className={styles.dropzone}
-                data-drag-over={dragOver ? "" : undefined}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOver(false);
-                  const file = e.dataTransfer.files[0];
-                  if (file) upload(file).then(() => undefined);
-                }}
-              >
-                <Button
-                  variant="ghost"
-                  size="md"
-                  full
-                  type="button"
-                  className={styles.dropAction}
-                  disabled={busy}
-                  onClick={() => input.current?.click()}
-                  icon={
-                    <Icon
-                      icon="lucide:image-plus"
-                      width={22}
-                      aria-hidden="true"
-                    />
-                  }
-                >
-                  <span>{t("customFields.dropImage")}</span>
-                </Button>
+                  swatchLabel={(c) => c}
+                />
               </div>
-              <p className={styles.hint}>{t("customFields.imageHint")}</p>
-            </>
-          )}
+            )}
+            {kind === "image" && kinds.includes("image") && (
+              <>
+                {/* Same box as the issue's attachments: drop a file on it or
+                  click it. */}
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: drag-and-drop target — the interaction itself sits in the button within it */}
+                <div
+                  className={styles.dropzone}
+                  data-drag-over={dragOver ? "" : undefined}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOver(true);
+                  }}
+                  onDragLeave={() => setDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOver(false);
+                    const file = e.dataTransfer.files[0];
+                    if (file) upload(file).then(() => undefined);
+                  }}
+                >
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    full
+                    type="button"
+                    className={styles.dropAction}
+                    disabled={busy}
+                    onClick={() => input.current?.click()}
+                    icon={
+                      <Icon
+                        icon="lucide:image-plus"
+                        width={22}
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    <span>{t("customFields.dropImage")}</span>
+                  </Button>
+                </div>
+                <p className={styles.hint}>{t("customFields.imageHint")}</p>
+              </>
+            )}
+          </SegmentContent>
 
           {has && (
             <div className={styles.actions}>

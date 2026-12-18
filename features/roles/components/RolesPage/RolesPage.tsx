@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import styles from "./rolesPage.module.scss";
 
@@ -39,15 +40,17 @@ export function RolesPage({ sections }: { sections: RolesSection[] }) {
         </div>
       )}
 
-      {sections.map((section) => (
-        <div
-          key={section.id}
-          className={styles.section}
-          hidden={sections.length > 1 && section.id !== active}
-        >
-          {section.node}
-        </div>
-      ))}
+      <SegmentContent>
+        {sections.map((section) => (
+          <div
+            key={section.id}
+            className={styles.section}
+            hidden={sections.length > 1 && section.id !== active}
+          >
+            {section.node}
+          </div>
+        ))}
+      </SegmentContent>
     </div>
   );
 }

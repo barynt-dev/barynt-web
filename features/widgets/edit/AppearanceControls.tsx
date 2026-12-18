@@ -3,6 +3,7 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import {
   BACKGROUND_OPACITY_MIN,
@@ -118,31 +119,33 @@ export function ColorParts<Part extends string>({
           ),
         }))}
       />
-      <div className={styles.swatches}>
-        {PART_COLORS.map((accent) => (
-          <button
-            key={accent}
-            type="button"
-            className={`${styles.swatch} ${appearanceStyles.accent}`}
-            data-accent={accent}
-            aria-pressed={color === accent}
-            aria-label={t(`accent_${accent}`)}
-            title={t(`accent_${accent}`)}
-            // A single part goes back to following the widget with a
-            // second click on its colour; the accent always has one.
-            onClick={() =>
-              onChange(
-                part,
-                (clearable || part !== "accent") && value[part] === accent
-                  ? undefined
-                  : accent,
-              )
-            }
-          />
-        ))}
-      </div>
-      {!color && <span className={styles.help}>{t("colorFollows")}</span>}
-      {extra?.(part)}
+      <SegmentContent>
+        <div className={styles.swatches}>
+          {PART_COLORS.map((accent) => (
+            <button
+              key={accent}
+              type="button"
+              className={`${styles.swatch} ${appearanceStyles.accent}`}
+              data-accent={accent}
+              aria-pressed={color === accent}
+              aria-label={t(`accent_${accent}`)}
+              title={t(`accent_${accent}`)}
+              // A single part goes back to following the widget with a
+              // second click on its colour; the accent always has one.
+              onClick={() =>
+                onChange(
+                  part,
+                  (clearable || part !== "accent") && value[part] === accent
+                    ? undefined
+                    : accent,
+                )
+              }
+            />
+          ))}
+        </div>
+        {!color && <span className={styles.help}>{t("colorFollows")}</span>}
+        {extra?.(part)}
+      </SegmentContent>
     </fieldset>
   );
 }

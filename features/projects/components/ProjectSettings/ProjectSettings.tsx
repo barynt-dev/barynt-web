@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/atoms/Button/Button";
 import { ColorPicker } from "@/components/ui/atoms/ColorPicker/ColorPicker";
 import { CopyField } from "@/components/ui/atoms/CopyField/CopyField";
 import { Input } from "@/components/ui/atoms/Input/Input";
+import { SegmentContent } from "@/components/ui/atoms/SegmentedControl/SegmentContent";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import { SettingsIdentity } from "@/components/ui/layout/SettingsIdentity/SettingsIdentity";
@@ -54,10 +55,12 @@ const COLUMNS: TableColumn<SettingRow>[] = [
     id: "setting",
     width: "minmax(0, 1fr)",
     cell: (row) => (
-      <div className={styles.setting}>
-        <span className={styles.label}>{row.label}</span>
-        <span className={styles.desc}>{row.desc}</span>
-      </div>
+      <SegmentContent>
+        <div className={styles.setting}>
+          <span className={styles.label}>{row.label}</span>
+          <span className={styles.desc}>{row.desc}</span>
+        </div>
+      </SegmentContent>
     ),
   },
   {
