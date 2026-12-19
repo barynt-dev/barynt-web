@@ -206,11 +206,28 @@ function isDetailField(field: string): field is DetailFieldKey {
   return (DETAIL_FIELD_KEYS as readonly string[]).includes(field);
 }
 
-/**
- * Resolves a public issue link. `null` means the same thing in every case:
- * unknown, disabled, expired, or never-activated token — the same
- * restraint as `openInvitation`/`resolveInviteLink`.
- */
+// Keep the full query scoped to accessible issues. On failure, only
+// inspect expiry, never the project, owner or reason for a suspension.
+export async function resolvePublicLink(token: string, now = new Date()) {
+  const issue = await getIssueByShareToken(token, now);
+  if (issue) return { issue, reason: null } as const;
+  const link = token
+    ? await db.issue.findUnique({
+        where: { shareToken: token },
+        select: { shareTokenExpiresAt: true },
+      })
+    : null;
+  if (!link) return { issue: null, reason: "invalid" } as const;
+  // Expiry is permanent even when a temporary restriction is lifted.
+  return {
+    issue: null,
+    reason:
+      link.shareTokenExpiresAt && link.shareTokenExpiresAt <= now
+        ? "expired"
+        : "blocked",
+  } as const;
+}
+
 export async function getIssueByShareToken(
   token: string,
   now: Date = new Date(),

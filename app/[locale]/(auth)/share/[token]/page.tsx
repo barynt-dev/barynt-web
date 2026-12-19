@@ -1,15 +1,21 @@
 import { Icon } from "@iconify/react";
 import type { Metadata } from "next";
 import { getFormatter, getTimeZone, getTranslations } from "next-intl/server";
+import { cache } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import buttonStyles from "@/components/ui/atoms/Button/button.module.scss";
 import { Label } from "@/components/ui/atoms/Label/Label";
 import { RichText } from "@/components/ui/atoms/RichText/RichText";
+import { BackButton } from "@/components/ui/layout/NotFoundPage/BackButton";
+import errorStyles from "@/components/ui/layout/NotFoundPage/notFoundPage.module.scss";
+import { PublicFooter } from "@/components/ui/layout/PublicPage/PublicFooter";
+import { PublicShell } from "@/components/ui/layout/PublicPage/PublicShell";
+import { getPublicViewer } from "@/components/ui/layout/PublicPage/viewer";
+import { getIssueByRef } from "@/features/issues/data/queries";
 import {
-  getIssueByRef,
-  getIssueByShareToken,
-} from "@/features/issues/data/queries";
-import type { PublicFieldValue } from "@/features/issues/data/shared-issue";
+  type PublicFieldValue,
+  resolvePublicLink,
+} from "@/features/issues/data/shared-issue";
 import {
   ESTIMATE_UNIT_MESSAGE_KEY,
   formatEstimateValue,
@@ -30,9 +36,10 @@ import { formatFieldDate } from "@/lib/custom-fields/datetime";
 import { fullName } from "@/lib/utils/string";
 import { CopyShareLinkButton } from "./CopyShareLinkButton";
 import styles from "./page.module.scss";
-import { ShareThemeShell } from "./ShareThemeShell";
 
 export const dynamic = "force-dynamic";
+
+const loadLink = cache(resolvePublicLink);
 
 type Params = { locale: string; token: string };
 
@@ -42,7 +49,7 @@ export async function generateMetadata({
   params: Promise<Params>;
 }): Promise<Metadata> {
   const { token } = await params;
-  const issue = await getIssueByShareToken(token);
+  const { issue } = await loadLink(token);
   return { title: issue?.title || issue?.identifier || "Issue" };
 }
 
@@ -52,12 +59,7 @@ export async function generateMetadata({
  * The token in the path is the authorization — that's why this page lives in
  * the `(auth)` route group and is reachable without a session (`proxy.ts`).
  *
- * Unknown, disabled, and expired all look the same (no oracle for valid
- * tokens, same as `/invite` and `/join` — `getIssueByShareToken` treats all
- * three as "not found"). Deliberately no comment input, no link back into
- * the signed-in app — the page must be structurally incapable of offering
- * any editing UI, which the minimal projection in `getIssueByShareToken`
- * already ensures.
+ * Only an accessible link can expose ticket details or redirect to the app.
  *
  * Anyone opening the link with a session that already has `project.view` for
  * this issue never even sees the snapshot — `getIssueByRef` (the same query
@@ -76,7 +78,7 @@ export async function generateMetadata({
  * `getIssueByShareToken` doesn't even load what is off; `issue.shown` says
  * what to draw. Planning fields and custom fields can be switched on too.
  *
- * Its own theme instead of the app-wide one (`ShareThemeShell`): whoever
+ * Its own theme instead of the app-wide one (`PublicShell`): whoever
  * lands here is usually not signed in, so it follows their system.
  */
 export default async function SharedIssuePage({
@@ -85,26 +87,78 @@ export default async function SharedIssuePage({
   params: Promise<Params>;
 }) {
   const { locale, token } = await params;
-  const [t, format, timeZone, issue] = await Promise.all([
+  const [t, format, timeZone, { issue, reason }] = await Promise.all([
     getTranslations(),
     getFormatter(),
     getTimeZone(),
-    getIssueByShareToken(token),
+    loadLink(token),
   ]);
 
   if (!issue) {
+    const [title, description] = {
+      blocked: [t("share.blockedTitle"), t("share.blockedText")],
+      expired: [t("share.expiredTitle"), t("share.expiredText")],
+      invalid: [t("share.invalidTitle"), t("share.invalidText")],
+    }[reason];
     return (
-      <ShareThemeShell>
-        <div className={styles.invalidWrap}>
-          <div className={styles.card}>
-            <span className={styles.icon}>
-              <Icon icon="lucide:link-2-off" width={26} />
-            </span>
-            <h1 className={styles.title}>{t("share.invalidTitle")}</h1>
-            <p className={styles.text}>{t("share.invalidText")}</p>
+      <PublicShell unavailable viewer={await getPublicViewer()}>
+        <main className={errorStyles.unavailable}>
+          <svg
+            className={errorStyles.art}
+            viewBox="0 0 206 114"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <ellipse
+              cx="104"
+              cy="58"
+              rx="95"
+              ry="38"
+              strokeDasharray="2 6"
+              opacity=".27"
+              transform="rotate(-13 104 58)"
+            />
+            <g transform="rotate(-9 71 60)">
+              <path
+                d="M37 24H114L106 38L114 50L105 63L111 73L100 93H37Q28 93 28 84V68A10 10 0 0 0 28 48V33Q28 24 37 24Z"
+                fill="var(--surface-container)"
+              />
+              <circle cx="48" cy="42" r="5" fill="currentColor" stroke="none" />
+              <path
+                d="M61 42H91M43 60H88M43 71H69"
+                strokeWidth="4"
+                opacity=".55"
+              />
+            </g>
+            <g transform="rotate(13 150 66)">
+              <path
+                d="M127 31H167Q176 31 176 40V55A10 10 0 0 0 176 75V91Q176 100 167 100H115L126 80L120 70L129 57L121 45Z"
+                fill="var(--surface-container)"
+              />
+              <path d="M145 42V90" strokeDasharray="4 5" opacity=".6" />
+            </g>
+            <path d="M115 12L118 4M124 17L132 12M105 99L102 107M96 96L89 102" />
+            <path
+              d="M23 15V25M18 20H28M186 79V87M182 83H190"
+              stroke="var(--secondary)"
+            />
+          </svg>
+          <h1>{title}</h1>
+          <p>{description}</p>
+          <div className={errorStyles.actions}>
+            <Link href="/" className={errorStyles.primary}>
+              <Icon icon="lucide:house" width={16} />
+              {t("notFound.home")}
+            </Link>
+            <BackButton label={t("notFound.back")} />
           </div>
-        </div>
-      </ShareThemeShell>
+        </main>
+        <PublicFooter />
+      </PublicShell>
     );
   }
 
@@ -116,6 +170,7 @@ export default async function SharedIssuePage({
     });
   }
 
+  const viewer = await getPublicViewer();
   const now = new Date();
   const { shown, planning } = issue;
   const hasProperties =
@@ -191,7 +246,7 @@ export default async function SharedIssuePage({
     : t("share.unknownSharer");
 
   return (
-    <ShareThemeShell>
+    <PublicShell viewer={viewer}>
       <div className={styles.main}>
         <div className={styles.content}>
           {issue.sharedAt && (
@@ -490,48 +545,43 @@ export default async function SharedIssuePage({
           </div>
         </div>
 
-        <div className={styles.bottom}>
-          <div className={styles.cta}>
-            <div>
-              <h2 className={styles.ctaTitle}>{t("share.ctaTitle")}</h2>
-              <p className={styles.ctaDesc}>
-                {t("share.ctaDesc", { workspace: issue.workspaceName })}
-              </p>
-            </div>
-            <div className={styles.ctaActions}>
-              <Link
-                href="/login"
-                className={[
-                  buttonStyles.btn,
-                  buttonStyles.outline,
-                  buttonStyles.md,
-                ].join(" ")}
-              >
-                {t("actions.signIn")}
-              </Link>
-              <Link
-                href="/register"
-                className={[
-                  buttonStyles.btn,
-                  buttonStyles.primary,
-                  buttonStyles.md,
-                ].join(" ")}
-              >
-                {t("actions.requestAccess")}
-              </Link>
+        {!viewer && (
+          <div className={styles.bottom}>
+            <div className={styles.cta}>
+              <div>
+                <h2 className={styles.ctaTitle}>{t("share.ctaTitle")}</h2>
+                <p className={styles.ctaDesc}>
+                  {t("share.ctaDesc", { workspace: issue.workspaceName })}
+                </p>
+              </div>
+              <div className={styles.ctaActions}>
+                <Link
+                  href="/login"
+                  className={[
+                    buttonStyles.btn,
+                    buttonStyles.outline,
+                    buttonStyles.md,
+                  ].join(" ")}
+                >
+                  {t("actions.signIn")}
+                </Link>
+                <Link
+                  href="/register"
+                  className={[
+                    buttonStyles.btn,
+                    buttonStyles.primary,
+                    buttonStyles.md,
+                  ].join(" ")}
+                >
+                  {t("actions.requestAccess")}
+                </Link>
+              </div>
             </div>
           </div>
-
-          <footer className={styles.footer}>
-            <span>{t("share.footerMade")}</span>
-            <span className={styles.footerLinks}>
-              <span>{t("share.footerPrivacy")}</span>
-              <span>{t("share.footerReportAbuse")}</span>
-            </span>
-          </footer>
-        </div>
+        )}
       </div>
-    </ShareThemeShell>
+      <PublicFooter />
+    </PublicShell>
   );
 }
 

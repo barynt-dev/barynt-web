@@ -58,7 +58,10 @@ import {
   shareIssueByEmail,
   shareIssueWithMember,
 } from "@/features/issues/data/actions";
-import { getIssueByShareToken } from "@/features/issues/data/queries";
+import {
+  getIssueByShareToken,
+  resolvePublicLink,
+} from "@/features/issues/data/shared-issue";
 import { isEmptyDoc } from "@/lib/richtext";
 
 const ACTOR = "u-actor";
@@ -325,6 +328,32 @@ describe("shareIssueByEmail()", () => {
     });
     expect(mockIssueUpdate).not.toHaveBeenCalled();
   });
+});
+
+describe("resolvePublicLink()", () => {
+  beforeEach(reset);
+  const now = new Date("2026-12-19T12:00:00Z");
+  it.each([
+    ["invalid", null],
+    ["blocked", { shareTokenExpiresAt: new Date("2027-01-01") }],
+    ["expired", { shareTokenExpiresAt: now }],
+    ["expired", { shareTokenExpiresAt: new Date("2026-12-01") }],
+  ] as const)(
+    "returns only the %s state when access is denied",
+    async (reason, link) => {
+      mockIssueFindUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(link);
+      expect(await resolvePublicLink(TOKEN, now)).toEqual({
+        issue: null,
+        reason,
+      });
+      expect(mockIssueFindUnique.mock.calls[1][0]).toEqual({
+        where: { shareToken: TOKEN },
+        select: { shareTokenExpiresAt: true },
+      });
+    },
+  );
 });
 
 describe("getIssueByShareToken()", () => {

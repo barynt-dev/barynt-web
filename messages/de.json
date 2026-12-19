@@ -1293,8 +1293,8 @@
     "issueNotFoundHint": "Sie wurde gelöscht oder liegt in einem anderen Workspace."
   },
   "notFound": {
-    "title": "Diese Seite gibt es nicht",
-    "description": "Sie wurde verschoben, gelöscht — oder du hast keinen Zugriff darauf.",
+    "title": "Seite nicht gefunden",
+    "description": "Prüfe die Adresse oder öffne die Startseite. Vielleicht wurde die Seite verschoben.",
     "home": "Zur Startseite",
     "back": "Zurück"
   },
@@ -1424,8 +1424,12 @@
     "invalidText": "Der Link ist abgelaufen, wurde widerrufen, oder es gibt ihn nicht. Bitte um einen neuen Link — oder melde dich an, wenn du bereits ein Konto hast."
   },
   "share": {
-    "invalidTitle": "Dieser Link gilt nicht mehr",
-    "invalidText": "Der Link wurde widerrufen, ist abgelaufen, oder es gibt ihn nicht.",
+    "blockedTitle": "Dieser Link ist gesperrt",
+    "blockedText": "Der öffentliche Zugriff auf dieses Ticket ist derzeit gesperrt. Bitte die Person, die es geteilt hat, die Freigabe zu prüfen.",
+    "expiredTitle": "Dieser Link ist abgelaufen",
+    "expiredText": "Die Freigabe ist abgelaufen. Bitte die Person, die das Ticket geteilt hat, um einen neuen Link.",
+    "invalidTitle": "Dieser Link ist ungültig",
+    "invalidText": "Prüfe, ob du den vollständigen Link geöffnet hast. Möglicherweise wurde die Freigabe aufgehoben.",
     "comments": "{count, plural, =0 {Kommentare} one {# Kommentar} other {# Kommentare}}",
     "noComments": "Noch keine Kommentare.",
     "footer": "Öffentlich geteilter, nur lesbarer Auszug dieser Aufgabe.",
@@ -1474,7 +1478,11 @@
     "sidebarVisibilityPublic": "Öffentlich",
     "ctaTitle": "Mitdiskutieren?",
     "ctaDesc": "Kommentieren, Status ändern und den vollständigen Verlauf sehen können nur Mitglieder des Workspace {workspace}.",
-    "footerMade": "Erstellt mit Barynt – Issue-Tracking für kleine Teams",
+    "toApp": "Zur App",
+    "footerMade": "Erstellt mit Barynt",
+    "footerImprint": "Impressum",
+    "footerDocs": "Dokumentation",
+    "footerNav": "Informationen und Rechtliches",
     "footerPrivacy": "Datenschutz",
     "footerReportAbuse": "Missbrauch melden"
   },

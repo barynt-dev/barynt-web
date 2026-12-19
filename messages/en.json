@@ -1293,8 +1293,8 @@
     "issueNotFoundHint": "It may have been deleted or moved to another workspace."
   },
   "notFound": {
-    "title": "This page doesn't exist",
-    "description": "It was moved, deleted, or you don't have access to it.",
+    "title": "Page not found",
+    "description": "Check the address or go to the homepage. The page may have moved.",
     "home": "Go to homepage",
     "back": "Go back"
   },
@@ -1424,8 +1424,12 @@
     "invalidText": "The link has expired, was revoked, or does not exist. Ask for a new link — or sign in if you already have an account."
   },
   "share": {
-    "invalidTitle": "This link is no longer valid",
-    "invalidText": "The link was revoked, has expired, or does not exist.",
+    "blockedTitle": "This link is blocked",
+    "blockedText": "Public access to this ticket is currently blocked. Ask the person who shared it to check the sharing settings.",
+    "expiredTitle": "This link has expired",
+    "expiredText": "The sharing period has ended. Ask the person who shared the ticket for a new link.",
+    "invalidTitle": "This link is invalid",
+    "invalidText": "Check that you opened the full link. Access may have been revoked.",
     "comments": "{count, plural, =0 {Comments} one {# comment} other {# comments}}",
     "noComments": "No comments yet.",
     "footer": "Publicly shared, read-only excerpt of this issue.",
@@ -1474,7 +1478,11 @@
     "sidebarVisibilityPublic": "Public",
     "ctaTitle": "Want to join the discussion?",
     "ctaDesc": "Only members of the {workspace} workspace can comment, change status and see the full history.",
-    "footerMade": "Made with Barynt – issue tracking for small teams",
+    "toApp": "Go to app",
+    "footerMade": "Made with Barynt",
+    "footerImprint": "Legal notice",
+    "footerDocs": "Documentation",
+    "footerNav": "Information and legal links",
     "footerPrivacy": "Privacy",
     "footerReportAbuse": "Report abuse"
   },
