@@ -1357,6 +1357,8 @@
     "workspaceViews": "Workspace"
   },
   "login": {
+    "setupTitle": "Initial setup required",
+    "setupPending": "Open the one-time link from the installer or server CLI. If someone else runs this server, contact them to finish setup.",
     "subtitle": "Continue to Barynt Issue Tracker",
     "or": "or use single sign-on",
     "continueWith": "Continue with {provider}",
@@ -1392,7 +1394,13 @@
     "accessDenied": "Access denied. Ask an administrator for an invitation.",
     "resendCode": "Resend code",
     "resendSent": "Sent again",
-    "backToLogin": "Back to sign in"
+    "backToLogin": "Back to sign in",
+    "linkTitle": "Sign in with a link",
+    "linkSubtitle": "You'll be signed in as {email}.",
+    "linkSubmit": "Sign in",
+    "linkInvalid": "This sign-in link is invalid, has expired or was already used.",
+    "linkNewHint": "Make a new one on the server: <cmd>barynt login-link you@example.com</cmd>",
+    "passkeyNeedsHttps": "Passkeys need HTTPS, so they aren't available at this address. Ask your administrator for a sign-in link — on the server: <cmd>barynt login-link you@example.com</cmd>"
   },
   "onboarding": {
     "title": "Almost there",
@@ -2173,7 +2181,7 @@
     "newWebhook": "New webhook",
     "urlLabel": "Endpoint URL",
     "urlPlaceholder": "https://example.com/webhooks/barynt",
-    "url_private": "Personal webhooks can only send to public addresses.",
+    "url_private": "The webhook destination is unavailable or not permitted.",
     "urlEdit": "Edit",
     "urlEditLabel": "Change address: {url}",
     "pickProject": "Select at least one project.",
@@ -2197,7 +2205,7 @@
     "url_empty": "Enter a URL.",
     "url_tooLong": "The URL can be at most 2048 characters long.",
     "url_invalid": "That isn't a valid URL.",
-    "url_protocol": "The URL must start with http:// or https://.",
+    "url_protocol": "The URL must start with https://.",
     "url_host": "The URL needs a real host name, e.g. hooks.example.com.",
     "url_credentials": "Don't put a user name or password in the URL.",
     "eventsLabel": "Events",
@@ -2252,16 +2260,9 @@
       "c5xx": "The receiver failed while handling the message. Its log shows the error."
     },
     "net": {
-      "blocked": "The address is in a private network (such as localhost or 10.x). Personal webhooks may only send to public addresses; whoever runs Barynt can allow it (WEBHOOK_ALLOW_PRIVATE_NETWORKS).",
-      "timeout": "The receiver did not answer within ten seconds.",
-      "dns": "The address's host name could not be found. Check it for typos, and whether the server can resolve it.",
-      "refused": "Nothing accepted the connection at that address and port. Is the receiver running, and is the port open?",
-      "reset": "The connection broke off before an answer came.",
-      "tls": "The secure connection failed — usually an expired, self-signed or mismatched certificate.",
       "other": "No answer came back from the receiver."
     },
     "problemTitle": "What went wrong",
-    "problemRaw": "Error from the connection",
     "off": "Off",
     "createdBy": "Created by {name}",
     "toggleLabel": "Webhook {url} enabled",
@@ -2320,6 +2321,7 @@
     "action": {
       "authLogin": "Signed in",
       "authLoginFailed": "Sign-in failed",
+      "authLoginLinkCreated": "Sign-in link created on the server",
       "userRolePlatform": "Platform role changed",
       "userDeactivated": "Account deactivated",
       "userReactivated": "Account reactivated",

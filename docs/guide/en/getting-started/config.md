@@ -31,7 +31,7 @@ barynt config SMTP_HOST=smtp.example.com UPDATE_CHECK=false
 | `AUTH_URL` | The public address of Barynt, for example `https://issues.example.com`. Invitation links and sign-in callbacks are built from it. |
 | `DOMAIN` | The domain the bundled web server (Caddy) gets a certificate for. |
 | `POSTGRES_PASSWORD` | The password of the bundled database. Set once at the first start, it cannot be changed afterwards. |
-| `WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `true` lets [personal webhooks](../integrations/webhooks.md#personal-webhooks) send to addresses in private networks (such as `localhost`, `10.x` or `192.168.x`). Off by default, so a member cannot make the server reach internal services. Workspace webhooks, set up by admins, are not affected. |
+| `WEBHOOK_ALLOWED_ORIGINS` | All webhooks require HTTPS and a public address. For internal receivers, `WEBHOOK_ALLOWED_ORIGINS` accepts a comma-separated list of exact HTTPS origins such as `https://hooks.internal:8443`. All webhook authors can reach every path on these origins. Replaces `WEBHOOK_ALLOW_PRIVATE_NETWORKS`. |
 | `UPDATE_CHECK` | `false` stops Barynt from asking GitHub whether a newer version exists. It is the only call Barynt makes on its own. |
 | `LINK_PREVIEW` | `false` stops Barynt's server from fetching the icon and title of sites people link to. Every outgoing connection is listed in [Outgoing connections](../administration/connections.md). |
 

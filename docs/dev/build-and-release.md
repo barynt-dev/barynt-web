@@ -148,6 +148,49 @@ also installed as the `barynt` command: `status`, `upgrade`, `channel`, `backup`
 that breaks off halfway through `curl | sh` does nothing at all. It installs the release's compose file, Caddyfile and
 `.env`, then waits for `/api/health`. Tests: `tests/installer/test.sh`.
 
+**The wizard.** In a terminal, `install` asks three things — where Barynt will be opened (`local`, `lan` with
+the address others type, `public` with the domain; `configure_access`), the administrator's email
+(`configure_admin`) and optionally SMTP with a test mail via `curl smtp://` to that address (`configure_smtp`) —
+then shows a summary and changes nothing before it's confirmed. Everything else is decided, not asked: the
+directory (`/opt/barynt`, or `--dir`), the channel, the default access (`lan` over SSH or on Linux without a
+display), the LAN address (`host.local` with mDNS, else the LAN IP). Questions go to `/dev/tty` (`ask`, `ask_valid`
+with a check function, `choose`, `ask_secret`, `confirm_yes`, which asks again on an unclear answer); without a
+terminal or with `--yes` every one of them silently takes its flag or default, and `ask_valid` stops on a bad
+value instead of asking again. The access mode decides `AUTH_URL`, `COMPOSE_S3_PUBLIC_ENDPOINT`, for `lan`
+`APP_BIND`/`S3_BIND`, and for anything but `public` `PROXY_BIND="127.0.0.1:"`, so Caddy only takes 80/443 for a
+domain (`write_env`). `check_ports` compares every published port (`PORT_KEYS`) with what listens (`ss`, `netstat`
+or `lsof`, plus Docker's published ports) before anything starts: a port the installer picked moves to the next free
+one (listed in the summary, `PORTS_MOVED`); a port given by flag (`PORTS_FIXED`) is asked again in a terminal and
+stops the run without one; 80/443 for a domain must be free. `check_project` stops when the Compose project
+already runs from another directory or left volumes behind, and `compose()` always passes `-p`, so an exported
+`COMPOSE_PROJECT_NAME` can't redirect it. Values go into `.env` through `env_quote` (single quotes, or double
+quotes with `\`, `"` and `$` escaped when the value holds a quote or a backslash — Compose reads `\'` as an escape inside
+single quotes), and `env_get` undoes exactly that; `env_line` stops on a line break instead of writing an empty
+value. `compose()` unsets `PORT_KEYS` and `BIND_KEYS` first, so a variable exported in the shell can't publish other
+ports or addresses than `.env` (and the summary) say. With `--admin-email`, `claim_admin` makes the first start
+closed: only the app, on `127.0.0.1` (`FIRST_START_BIND`), no Caddy; it asks the app for the administrator's
+one-time sign-in link (`request_login_link`, 24 hours), checks the account really is the administrator
+(`LINK_ADMIN`), and only then starts everything as `.env` says. `print_done` shows the link. The terminal tests drive the wizard
+through `script` on a pseudo-terminal.
+
+**The `barynt` link.** `install_cli` links `$BIN_DIR/barynt` (`/usr/local/bin`) to `<dir>/barynt` only when
+`cli_link` says it's free (missing, or pointing at something that's gone) or already ours; a link to another
+installation, or a file, is left alone and `CLI` becomes `<dir>/barynt`. `uninstall` removes the link only when it
+points at its own directory. The link is optional: `sudo_steps` lists it only when root is reachable without hanging
+(`can_link`: writable, root, a terminal, or passwordless sudo), so a run without any of them uses `<dir>/barynt`
+instead of stopping (BARY-274).
+
+**Compose project.** A new installation's `.env` sets `COMPOSE_PROJECT_NAME=barynt`, so it never shares
+containers or volumes with a checkout's dev stack (`name: orbit`). Installations from before keep `orbit`:
+`install` and `upgrade` write it down when the `.env` has no project name (`ensure_project_name`).
+
+**Changing the access mode.** `barynt config` asks *Where will you open Barynt?* again (or takes `--domain`,
+`--host`, `--access`); a different answer goes through `change_access`: `load_ports` reads the running ports,
+`OWN_PORTS` (what this project's containers publish) counts as free for `check_ports`, a domain resets Caddy to
+80/443, and `configure_access` asks and checks exactly as on install. Then every setting from `access_settings`
+(addresses, `*_BIND`, `BARYNT_ACCESS`) and the ports are written together; a failed check changes nothing. A new
+address prints the passkey note (BARY-272).
+
 **Channels.** `BARYNT_CHANNEL` in `.env` (`stable` by default, `barynt channel beta|stable`, or `--channel`/`--beta`
 on `install`/`upgrade`) decides what `upgrade` looks for. `stable` follows the `/releases/latest` redirect (no API
 call). `beta` lists the recent releases through the GitHub API and takes the highest version, pre-releases

@@ -13,6 +13,35 @@
   font-size: var(--text-sm);
 }
 
+// No passkeys on plain HTTP (BARY-270): says why, and how to get in instead.
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 0.5rem;
+  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+
+  > svg {
+    flex: none;
+    margin-top: 0.1875rem;
+  }
+
+  code {
+    padding: 0.0625rem 0.3125rem;
+    border-radius: 0.25rem;
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    white-space: nowrap;
+  }
+}
+
 .divider {
   display: flex;
   align-items: center;

@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
+import Credentials from "next-auth/providers/credentials";
 import Nodemailer from "next-auth/providers/nodemailer";
 import WebAuthn from "next-auth/providers/webauthn";
 import {
@@ -15,12 +16,13 @@ import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
+import { redeemLoginLink } from "@/lib/login-link";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import { touchLastSeen } from "@/lib/presence";
-import { DEFAULT_PLATFORM_ROLE_KEY, systemRoleId } from "@/lib/rbac";
+import { systemRoleId } from "@/lib/rbac";
 import { generateHandle, pickUserColor } from "@/lib/user-defaults";
-import { isFirstAccount, provisionNewUser } from "@/lib/user-provisioning";
+import { newAccountRole, provisionNewUser } from "@/lib/user-provisioning";
 import { splitName } from "@/lib/utils/string";
 import { simpleWebAuthn } from "@/lib/webauthn/server";
 
@@ -67,7 +69,10 @@ function generateMagicCode(): string {
 // placeholder address.
 const NO_EMAIL_SENTINEL_DOMAIN = "@no-email.invalid";
 
-function createAdapter(): Adapter {
+// Exported for `app/api/internal/login-link` (BARY-270): an account created
+// there for a sign-in link goes through the same `createUser` as every other
+// way in — handle, color, platform role, domain auto-join.
+export function createAdapter(source: "public" | "cli" = "public"): Adapter {
   const base = PrismaAdapter(db);
   return {
     ...base,
@@ -82,25 +87,31 @@ function createAdapter(): Adapter {
       const { firstName, lastName } = data.name
         ? splitName(data.name)
         : { firstName: "", lastName: "" };
-      const handle = await generateHandle(email ?? data.name ?? "user");
-      // Every new account starts without platform permissions — except the
-      // very first one on a fresh instance, which would otherwise have no
-      // way to ever reach the admin panel at all (see isFirstAccount()).
-      const platformRoleKey = (await isFirstAccount(db))
-        ? "platform_admin"
-        : DEFAULT_PLATFORM_ROLE_KEY;
-      const user = await db.user.create({
-        data: {
-          firstName,
-          lastName,
-          email,
-          emailVerified: data.emailVerified,
-          image: data.image,
-          handle,
-          color: pickUserColor(),
-          platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
+      // After waiting for the lock, the next statement must see the
+      // preceding transaction's insert even on a stricter database default.
+      const user = await db.$transaction(
+        async (tx) => {
+          const platformRoleKey = await newAccountRole(
+            tx,
+            source,
+            registrationEnabled,
+          );
+          const handle = await generateHandle(email ?? data.name ?? "user", tx);
+          return tx.user.create({
+            data: {
+              firstName,
+              lastName,
+              email,
+              emailVerified: data.emailVerified,
+              image: data.image,
+              handle,
+              color: pickUserColor(),
+              platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
+            },
+          });
         },
-      });
+        { isolationLevel: "ReadCommitted" },
+      );
       if (email) {
         await provisionNewUser(db, { userId: user.id, email });
       }
@@ -211,21 +222,13 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           ? !(await db.user.findUnique({ where: { email: user.email } }))
           : !user.id;
 
-      // `AUTH_REGISTRATION_ENABLED=false` blocks exactly the remaining case:
-      // a genuinely unknown email/provider account. Returning `false` makes
-      // next-auth redirect with `?error=AccessDenied`.
-      //
-      // Except on a genuinely empty instance: without this, setting
-      // AUTH_REGISTRATION_ENABLED=false before anyone has ever signed in
-      // locks the operator out permanently — nobody could ever create the
-      // first (self-promoting, see isFirstAccount() below) account, and
-      // there'd be no admin left to flip the flag back. Invite-only mode is
-      // meant to close registration once *you're* already in, not before.
+      // Deny public registration before setup, even when registration is
+      // open. The adapter enforces this again under the account creation lock.
       if (
         isNewAccount &&
         !linkedShadowAccount &&
-        !registrationEnabled &&
-        !(await isFirstAccount(db))
+        (!registrationEnabled ||
+          !(await db.user.findFirst({ select: { id: true } })))
       ) {
         return false;
       }
@@ -360,6 +363,34 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           }),
         ]
       : []),
+    // Sign-in link (BARY-270) — a one-time token from `barynt login-link`
+    // on the server (`lib/login-link.ts`), redeemed on `/login/link`. Always
+    // on: nobody gets a token without a shell on the server. The account
+    // already exists by then (the CLI endpoint created it), so this only
+    // signs in — deactivated accounts are still turned away by the `signIn`
+    // callback above, which also writes the audit entry.
+    Credentials({
+      id: "login-link",
+      name: "Sign-in link",
+      credentials: { token: {} },
+      async authorize(credentials) {
+        const token =
+          typeof credentials?.token === "string" ? credentials.token : "";
+        const userId = await redeemLoginLink(token);
+        if (!userId) return null;
+        const user = await db.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            color: true,
+          },
+        });
+        return user ?? null;
+      },
+    }),
     // Magic link — only active when SMTP is configured (see
     // `isMailConfigured()`); without SMTP the provider is left out entirely
     // instead of faking an email that never arrives. `server` is a dummy

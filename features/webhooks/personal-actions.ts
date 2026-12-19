@@ -3,10 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { parseWebhookInput } from "@/features/webhooks/input";
-import {
-  WEBHOOK_URL_MESSAGES,
-  type WebhookCreateError,
-} from "@/features/webhooks/url";
+import type { WebhookCreateError } from "@/features/webhooks/url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import {
@@ -15,10 +12,6 @@ import {
   requirePermission,
 } from "@/lib/permissions";
 import { fullName } from "@/lib/utils/string";
-import {
-  literalPrivateHost,
-  privateNetworksAllowed,
-} from "@/lib/webhooks/destination";
 import type { WebhookEvent } from "@/lib/webhooks/events";
 
 /** How many personal webhooks one person may have per workspace: every one
@@ -42,14 +35,9 @@ export async function createPersonalWebhook(
 ): Promise<{ ok: true; secret: string; id: string } | WebhookCreateError> {
   const userId = await requirePermission("webhook.personal", { workspaceId });
 
-  const parsed = parseWebhookInput(input);
+  const parsed = await parseWebhookInput(input);
   if ("error" in parsed) return parsed;
   if (typeof input.onlyMine !== "boolean") return { error: "Invalid filter." };
-
-  // What's clearly private is refused right away; a host name that resolves
-  // to a private address is caught at delivery (`lib/webhooks/destination`).
-  if (!privateNetworksAllowed() && literalPrivateHost(new URL(parsed.url)))
-    return { error: WEBHOOK_URL_MESSAGES.private, urlProblem: "private" };
 
   // Same kind of secret as a workspace webhook (`createWebhook`).
   const secret = randomBytes(32).toString("base64url");

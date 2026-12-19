@@ -1,5 +1,13 @@
 name: orbit
 
+# The project name is "orbit" for a checkout (the dev stack's volumes are
+# orbit_orbit-db …). An installation sets COMPOSE_PROJECT_NAME in its own
+# .env, which wins over `name:`: "barynt" for new ones (install.sh,
+# write_env), "orbit" for older ones (ensure_project_name), so their
+# volumes stay theirs. No `container_name:` anywhere: fixed names would
+# collide between a checkout and an installation on the same host
+# (BARY-267). Compose names the containers <project>-<service>-1.
+
 # One file for local dev AND self-hosted production — split by Compose
 # profiles, the standard way to do this without a second file (Docker's own
 # docs recommend this over docker-compose.prod.yml + `-f` juggling):
@@ -61,8 +69,8 @@ name: orbit
 # footgun. `caddy` is the one service meant to be reachable externally
 # (80/443). Need direct access to one of the others from outside the host
 # — e.g. connecting a DB client from your laptop — override its _BIND var
-# (DB_BIND, S3_BIND, APP_BIND) to "0.0.0.0", ideally behind your own
-# firewall rule.
+# (DB_BIND, S3_BIND, S3_CONSOLE_BIND, APP_BIND) to "0.0.0.0", ideally behind
+# your own firewall rule.
 #
 # TLS: `caddy` gets you HTTPS with a zero-config Let's Encrypt certificate
 # as soon as DOMAIN in .env is a real, publicly resolvable domain pointed
@@ -76,7 +84,6 @@ name: orbit
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: orbit-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: "${POSTGRES_USER:-postgres}"
@@ -104,7 +111,6 @@ services:
   # too, not just the containerized `app`.
   redis:
     image: redis:7-alpine
-    container_name: orbit-redis
     restart: unless-stopped
     ports:
       - "${DB_BIND:-127.0.0.1}:${REDIS_PORT:-6379}:6379"
@@ -124,7 +130,6 @@ services:
   mailpit:
     profiles: ["dev"]
     image: axllent/mailpit:v1.32
-    container_name: barynt-mailpit
     restart: unless-stopped
     ports:
       - "127.0.0.1:1025:1025"
@@ -136,7 +141,6 @@ services:
   rustfs:
     profiles: ["app"]
     image: rustfs/rustfs:latest
-    container_name: orbit-rustfs
     restart: unless-stopped
     environment:
       RUSTFS_VOLUMES: /data
@@ -147,7 +151,10 @@ services:
       RUSTFS_SECRET_KEY: "${S3_SECRET_ACCESS_KEY:-rustfsadmin}"
     ports:
       - "${S3_BIND:-127.0.0.1}:${S3_PORT:-9000}:9000"
-      - "${S3_BIND:-127.0.0.1}:${S3_CONSOLE_PORT:-9001}:9001" # web console, e.g. for a manual look at uploaded files
+      # Web console, e.g. for a manual look at uploaded files: an admin login
+      # to all of them, so it stays on this machine even when S3_BIND opens
+      # the API to the network — S3_CONSOLE_BIND opens it on purpose.
+      - "${S3_CONSOLE_BIND:-127.0.0.1}:${S3_CONSOLE_PORT:-9001}:9001"
     volumes:
       - orbit-storage:/data
     healthcheck:
@@ -177,7 +184,6 @@ services:
   rustfs-init:
     profiles: ["app"]
     image: amazon/aws-cli:latest
-    container_name: orbit-rustfs-init
     restart: "no"
     entrypoint: ["sh", "-c"]
     command:
@@ -286,11 +292,15 @@ services:
   caddy:
     profiles: ["app"]
     image: caddy:2-alpine
-    container_name: orbit-caddy
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      # Ports 80/443 for a public domain (Let's Encrypt needs them), on every
+      # address. Without a domain Caddy has nothing to serve to others: the
+      # installer sets PROXY_BIND="127.0.0.1:" (with the colon — empty means
+      # "all addresses", IPv6 included) and moves the ports when they're
+      # taken, so a NAS's own web UI on 80/443 never collides with it.
+      - "${PROXY_BIND-}${HTTP_PORT:-80}:80"
+      - "${PROXY_BIND-}${HTTPS_PORT:-443}:443"
     environment:
       DOMAIN: "${DOMAIN:-localhost}"
       # The second site in the Caddyfile: bundled file storage on a host of

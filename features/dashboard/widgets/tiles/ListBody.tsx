@@ -231,6 +231,11 @@ function About({ data }: { data: Extract<Data, { type: "about" }> }) {
       timeZone: "UTC",
     }),
   });
+  const compactDate = format.dateTime(new Date(about.createdAt), {
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   const facts: {
     key: "members" | "openIssues" | "teams" | "projects";
     value: number;
@@ -261,12 +266,18 @@ function About({ data }: { data: Extract<Data, { type: "about" }> }) {
           shape="square"
         />
         <div className={styles.aboutTitle}>
-          <b>{about.name}</b>
+          <b title={about.name}>{about.name}</b>
           <span>
             {about.prefix && (
-              <span className={styles.prefix}>{about.prefix}</span>
+              <span className={styles.prefix} title={about.prefix}>
+                {about.prefix}
+              </span>
             )}
-            {since}
+            <span className={styles.since} title={since}>
+              <span>{since}</span>
+              <span>{t("since", { date: compactDate })}</span>
+              <span>{compactDate}</span>
+            </span>
           </span>
         </div>
         {about.editHref && (
@@ -284,23 +295,29 @@ function About({ data }: { data: Extract<Data, { type: "about" }> }) {
       {/* What it's for — or, for whoever may edit, the way to say so. */}
       <div className={styles.aboutText}>
         {about.desc.trim() ? (
-          <p className={styles.aboutDesc}>{about.desc}</p>
+          <div className={styles.aboutCopy}>
+            <p className={styles.aboutDesc} title={about.desc}>
+              {about.desc}
+            </p>
+          </div>
         ) : about.editHref ? (
           <Link href={about.editHref} className={styles.aboutAdd}>
             <Icon icon="lucide:plus" width={13} />
             {t("addDesc")}
           </Link>
         ) : (
-          <p className={styles.aboutDesc} data-empty>
-            {t("noDesc")}
-          </p>
+          <div className={styles.aboutCopy}>
+            <p className={styles.aboutDesc} data-empty>
+              {t("noDesc")}
+            </p>
+          </div>
         )}
         {about.links.length > 0 && (
           <div className={styles.aboutLinks}>
             {about.links.map((link) => (
               <a key={link.id} href={link.url} target="_blank" rel="noreferrer">
                 <Icon icon="lucide:external-link" width={11} />
-                {link.label}
+                <span title={link.label}>{link.label}</span>
               </a>
             ))}
           </div>

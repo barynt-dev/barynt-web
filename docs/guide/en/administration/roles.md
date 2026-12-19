@@ -147,7 +147,7 @@ On top of the two levels above, the server itself has three roles:
 | **Platform Support** | May look inside any workspace to help with a problem. Cannot manage accounts. |
 | **Platform Member** | A normal user. Everyone starts here. |
 
-The first person to register on a fresh server becomes Platform Admin. See [Platform administration](platform.md).
+The installer or server CLI creates the first account as **Platform Admin** on an empty instance. Public registration stays closed until then. See [Platform administration](platform.md).
 
 ## Common setups
 

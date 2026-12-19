@@ -3,6 +3,7 @@ import {
   WEBHOOK_URL_MESSAGES,
   type WebhookCreateError,
 } from "@/features/webhooks/url";
+import { allowedDestination } from "@/lib/webhooks/destination";
 import { isWebhookEvent, type WebhookEvent } from "@/lib/webhooks/events";
 
 /**
@@ -10,10 +11,10 @@ import { isWebhookEvent, type WebhookEvent } from "@/lib/webhooks/events";
  * way for workspace and personal webhooks. Returns the cleaned values or the
  * error to show in the form.
  */
-export function parseWebhookInput(input: {
+export async function parseWebhookInput(input: {
   url: string;
   events: WebhookEvent[];
-}): { url: string; events: WebhookEvent[] } | WebhookCreateError {
+}): Promise<{ url: string; events: WebhookEvent[] } | WebhookCreateError> {
   // Not trusted from the dialog: the same check runs here (`checkWebhookUrl`).
   const checked = checkWebhookUrl(
     typeof input.url === "string" ? input.url : "",
@@ -29,5 +30,7 @@ export function parseWebhookInput(input: {
     ...new Set(Array.isArray(input.events) ? input.events : []),
   ].filter(isWebhookEvent);
   if (events.length === 0) return { error: "Select at least one event." };
+  if (!(await allowedDestination(new URL(url))))
+    return { error: WEBHOOK_URL_MESSAGES.private, urlProblem: "private" };
   return { url, events };
 }

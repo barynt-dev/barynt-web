@@ -1,5 +1,4 @@
 import "server-only";
-import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
 import {
@@ -8,26 +7,34 @@ import {
   publicLookup,
 } from "@/lib/public-fetch";
 
-// ─── Where a personal webhook may send (BARY-266) ────────────────────────────
-//
-// Workspace webhooks are set up by admins; personal ones by any member. A
-// member mustn't be able to make the server talk to what only it can reach —
-// the database, an internal admin page, a cloud metadata endpoint (SSRF).
-// So a personal webhook only goes to public addresses, with the same guard
-// as the link previews (`lib/public-fetch.ts`): every address a name has is
-// checked where the socket connects, and the one used is one of those — no
-// second lookup a rebinding DNS could answer differently. Redirects aren't
-// followed anyway.
-//
-// An install whose automations live in its own network (n8n next to Barynt)
-// allows them with WEBHOOK_ALLOW_PRIVATE_NETWORKS=true.
-
 export { PrivateAddressError };
 
-/** Whether personal webhooks may reach private addresses on this install.
- *  Read per call, like `linkPreviewEnabled`. */
-export function privateNetworksAllowed(): boolean {
-  return process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS === "true";
+/** Exact HTTPS origins only, including any non-default port. No implicit
+ * subdomains or broad opt-in for private networks. */
+export function allowedInternalOrigin(url: URL): boolean {
+  return (
+    url.protocol === "https:" &&
+    (process.env.WEBHOOK_ALLOWED_ORIGINS ?? "")
+      .split(",")
+      .some((entry) => entry.trim() === url.origin)
+  );
+}
+
+/** Fail closed at creation. Repeat the check at socket connection time:
+ * a previously public name may resolve differently by then. */
+export async function allowedDestination(url: URL): Promise<boolean> {
+  if (url.protocol !== "https:" || url.username || url.password) return false;
+  if (allowedInternalOrigin(url)) return true;
+  if (literalPrivateHost(url)) return false;
+  const host = hostOf(url);
+  if (isIP(host)) return true;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), 5000);
+    publicLookup(host, {}, (error) => {
+      clearTimeout(timer);
+      resolve(!error);
+    });
+  });
 }
 
 /** The URL's host as a plain name or address, without IPv6 brackets. */
@@ -62,10 +69,10 @@ export function postToPublicAddress(
     const url = new URL(target);
     const host = hostOf(url);
     // A literal address is connected to without any lookup.
-    if (isIP(host) && isPrivateAddress(host))
-      return reject(new PrivateAddressError(host));
-    const client = url.protocol === "https:" ? https : http;
-    const req = client.request(
+    if (literalPrivateHost(url)) return reject(new PrivateAddressError(host));
+    if (url.protocol !== "https:" || url.username || url.password)
+      return reject(new Error("Invalid webhook URL"));
+    const req = https.request(
       url,
       {
         method: "POST",

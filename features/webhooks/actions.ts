@@ -31,7 +31,7 @@ export async function createWebhook(
 ): Promise<{ ok: true; secret: string; id: string } | WebhookCreateError> {
   const userId = await requirePermission("webhook.manage", { workspaceId });
 
-  const parsed = parseWebhookInput(input);
+  const parsed = await parseWebhookInput(input);
   if ("error" in parsed) return parsed;
   const { url, events } = parsed;
 

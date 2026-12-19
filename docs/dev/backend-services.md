@@ -183,7 +183,7 @@ with a `webhook.restricted` / `webhook.disabled` audit entry for each that lost 
 `bun run webhooks:audit` runs it from source and lists the webhooks without "all projects".
 
 The address is checked by `checkWebhookUrl()` (`features/webhooks/url.ts`, Zod) in both the
-dialog and the create actions: `http(s)` only, a real host (a domain with a TLD, `localhost`, an
+dialog and the create actions: HTTPS only, a real host (a domain with a TLD, `localhost`, an
 IPv4 address or a bracketed IPv6 one), no user name or password, at most 2048 characters. It
 answers with a reason key (`webhooks.url_<reason>` in the dialog, English on the server).
 
@@ -197,10 +197,10 @@ notifications, plus mentions read from the description and comments), resolved o
 from the `issue` ref every issue and comment event passes (`issue.deleted` carries a snapshot
 of assignee and reporter). An admin (`webhook.manage`) sees them summed up without address or
 secret and may set `suspended`; the workspace actions in `features/webhooks/actions.ts` only
-ever look up rows with `ownerId: null`. A personal webhook only reaches public addresses
-(SSRF): `lib/webhooks/destination.ts` posts through `node:http(s)` with a lookup that refuses any
-private answer and connects to the checked address, literal private hosts are refused at
-creation, and `WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` lifts it. A role that loses
+ever look up rows with `ownerId: null`. Both kinds require HTTPS and public addresses. Creation checks DNS,
+and the HTTPS socket repeats the check via `publicLookup` without resolving twice.
+Only exact origins in `WEBHOOK_ALLOWED_ORIGINS` bypass the public-address restriction.
+Connection failures use a generic message, including for previously stored errors. A role that loses
 `webhook.personal` stops its owner's webhooks at delivery; at most ten per owner and workspace. Create, delete, block and unblock are audited
 (`webhook.personal.*`, `webhook.(un)suspended`) with the owner's name as the label.
 

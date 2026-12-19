@@ -16,6 +16,7 @@ Menschen sollen sich so anmelden, wie sie es schon überall sonst tun. Barynt un
 | **Passkey** | Nein, funktioniert von Haus aus | Alle. Am sichersten und am einfachsten. |
 | **Firmen-Login (SSO)** | Ja, ein paar Einstellungen | Firmen mit Google, Microsoft, Okta, Keycloak und Ähnlichem. |
 | **Magic Link per E-Mail** | Ja, [E-Mail](email.md) | Menschen, die noch keinen Passkey eingerichtet haben, und zur Wiederherstellung. |
+| **Anmeldelink vom Server** | Nein, `barynt login-link` | Die erste Anmeldung und Server ohne HTTPS und E-Mail. |
 
 Welche Schaltflächen Menschen auf der Anmeldeseite sehen, richtet sich danach, was du eingeschaltet hast.
 
@@ -27,6 +28,18 @@ Zwei Dinge sind gut zu wissen:
 
 - Passkeys funktionieren nur auf einer sicheren Adresse: `https://…` oder `localhost`. Ein Server, der über schlichtes `http://` mit einer IP-Adresse erreicht wird, bietet sie nicht an.
 - Ein Passkey gehört zu einer Domain. Ziehst du Barynt auf eine andere Domain um, registrieren Menschen neue Passkeys.
+
+## Anmeldelinks vom Server
+
+Wer eine Shell auf dem Server hat, erzeugt für ein Konto einen einmaligen Anmeldelink:
+
+```bash
+barynt login-link du@example.com
+```
+
+Der Link gilt einmal und 60 Minuten lang (`--minutes` ändert das, bis zu einem Tag). Er fragt _Als du@example.com anmelden?_ und meldet erst auf Knopfdruck an. Die Linkvorschau einer Chat-App verbraucht ihn also nicht. Gibt es das Konto noch nicht, wird es angelegt. Auf einem ganz neuen Server wird es damit zur Administration. Der Installer erledigt das am Ende selbst und gibt den Link aus.
+
+Das ist der Weg hinein, wenn sonst nichts geht. Passkeys brauchen HTTPS (oder `localhost`), Magic Links brauchen E-Mail. Ein Server im eigenen Netzwerk unter `http://nas:3000` ohne E-Mail hat beides nicht. Dort sagt die Anmeldeseite, dass Passkeys nicht verfügbar sind, und verweist auf diesen Befehl. Jedes Erzeugen eines Links steht im [Audit-Log](audit.md).
 
 ## Firmen-Login (SSO)
 
@@ -98,7 +111,7 @@ Von Haus aus kann jeder, der die Anmeldeseite erreicht, ein Konto anlegen, und K
 
 | Du willst … | Einstellung |
 | --- | --- |
-| **Nur auf Einladung:** niemand kann sich selbst registrieren | `AUTH_REGISTRATION_ENABLED=false`. Menschen mit offener **E-Mail-Einladung** kommen weiterhin hinein, weil ihr Konto schon existiert. Ein Einladungs-_Link_ hilft nur Menschen, die schon ein Konto haben. Auf einem ganz neuen, leeren Server kann sich das erste Konto immer registrieren. |
+| **Nur auf Einladung:** niemand kann sich selbst registrieren | `AUTH_REGISTRATION_ENABLED=false`. Menschen mit offener **E-Mail-Einladung** kommen weiterhin hinein, weil ihr Konto schon existiert. Ein Einladungs-_Link_ hilft nur Menschen, die schon ein Konto haben. |
 | Passkeys nur für bestehende Konten | `AUTH_PASSKEY_REGISTRATION_ENABLED=false` |
 | Gar keine Passkeys | `AUTH_PASSKEY_LOGIN_ENABLED=false`, aber stelle vorher sicher, dass ein anderer Weg funktioniert |
 | Neue Konten sollen in einem bestehenden Workspace landen, nicht ihren eigenen anlegen | Schalte in den [Admin Einstellungen](platform.md) der Plattform das Anlegen von Workspaces aus und wähle einen Standard-Workspace. |

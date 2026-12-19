@@ -71,6 +71,9 @@ function isWithin(item: TabGroup, pathname: string): boolean {
 function TabItem({ item }: { item: TabGroup }) {
   const pathname = usePathname();
   const runAction = useNavAction();
+  const projectAction =
+    item.action?.kind === "favoriteProject" ||
+    item.action?.kind === "unfavoriteProject";
   const hasGroup = Boolean(item.group && item.group.length > 0);
   const [expanded, setExpanded] = useState(
     () => hasGroup && isWithin(item, pathname),
@@ -107,12 +110,17 @@ function TabItem({ item }: { item: TabGroup }) {
         {item.action && (
           <span
             className={styles.action}
-            data-beside-toggle={hasGroup || undefined}
+            data-project={projectAction || undefined}
           >
             <Button
               type="button"
               variant="text"
-              icon={<Icon icon={ACTION_ICON[item.action.kind]} width={14} />}
+              icon={
+                <Icon
+                  icon={ACTION_ICON[item.action.kind]}
+                  width={projectAction ? 17 : 14}
+                />
+              }
               aria-label={item.action.label}
               title={item.action.label}
               onClick={() => item.action && runAction(item.action)}
@@ -151,7 +159,7 @@ const ACTION_ICON: Record<NavAction, string> = {
   unpinView: "lucide:pin-off",
   unfavoriteView: "lucide:star-off",
   favoriteProject: "lucide:star",
-  unfavoriteProject: "lucide:star-off",
+  unfavoriteProject: "material-symbols:star-rounded",
 };
 
 function TabList({ tabs }: TabListProps) {

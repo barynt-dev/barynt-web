@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { OptionButton } from "@/components/ui/atoms/OptionButton/OptionButton";
@@ -61,6 +61,23 @@ interface LoginFormProps {
  * empty — a misconfiguration case (no passkey, no SMTP, no OAuth) that
  * couldn't exist before this toggle.
  */
+const noSubscribe = () => () => {};
+
+/**
+ * Passkeys only work in a secure context — HTTPS, or `localhost`. Opened as
+ * `http://nas:3000`, the browser refuses the ceremony outright, so the
+ * buttons would only ever fail (BARY-270). The server can't know which
+ * address the browser used: `true` on the server and during hydration, the
+ * browser's answer right after.
+ */
+function useSecureContext(): boolean {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => window.isSecureContext,
+    () => true,
+  );
+}
+
 export function LoginForm({
   callbackUrl,
   oauthProviders = [],
@@ -76,6 +93,8 @@ export function LoginForm({
   const [error, setError] = useState(initialError ?? "");
   const [isMagicPending, startMagicTransition] = useTransition();
   const [isPasskeyPending, startPasskeyTransition] = useTransition();
+  const secureContext = useSecureContext();
+  const passkeysUsable = passkeyLoginEnabled && secureContext;
 
   // Code entry happens on its own page (`/login/verify`), no longer inline
   // below this button — navigating there carries the entered email along,
@@ -118,7 +137,7 @@ export function LoginForm({
   };
 
   const hasAnyMethod =
-    passkeyLoginEnabled || mailConfigured || oauthProviders.length > 0;
+    passkeysUsable || mailConfigured || oauthProviders.length > 0;
 
   return (
     <AuthCard
@@ -127,14 +146,25 @@ export function LoginForm({
       oauthProviders={oauthProviders}
       oauthLabels={oidcLabel ? { oidc: oidcLabel } : undefined}
     >
-      {!hasAnyMethod && (
+      {passkeyLoginEnabled && !secureContext && (
+        <p className={styles.notice}>
+          <Icon icon="lucide:lock-open" width={14} />
+          <span>
+            {t.rich("login.passkeyNeedsHttps", {
+              cmd: (chunks) => <code>{chunks}</code>,
+            })}
+          </span>
+        </p>
+      )}
+
+      {!hasAnyMethod && secureContext && (
         <p className={styles.empty}>
           <Icon icon="lucide:circle-alert" width={14} />
           {t("login.noMethodConfigured")}
         </p>
       )}
 
-      {passkeyLoginEnabled && (
+      {passkeysUsable && (
         <div className={styles.group}>
           <PasskeyLoginButton callbackUrl={callbackUrl} onError={setError} />
           {passkeyRegistrationEnabled && (
@@ -151,7 +181,9 @@ export function LoginForm({
 
       {mailConfigured && (
         <>
-          <div className={styles.divider}>{t("login.orMagicLink")}</div>
+          {passkeysUsable && (
+            <div className={styles.divider}>{t("login.orMagicLink")}</div>
+          )}
           <div className={styles.group}>
             <Input
               id="auth-email"

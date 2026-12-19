@@ -206,7 +206,7 @@ function Labels({ data }: { data: Extract<Data, { type: "labels" }> }) {
                 style={{ "--c": label.color } as CSSProperties}
               >
                 <i />
-                {label.name}
+                <span title={label.name}>{label.name}</span>
                 {label.open > 0 && <b>{label.open}</b>}
               </Link>
             ))}

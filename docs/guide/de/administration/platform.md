@@ -11,7 +11,7 @@ Ein Barynt-Server kann viele Workspaces beherbergen. Die **Plattform-Verwaltung*
 
 ## Wer ist Plattform-Administration?
 
-Wer sich als Erste oder Erster auf einem neuen Server anmeldet, wird automatisch **Platform Admin**. Er kann in der Benutzerliste weitere zu Plattform-Administratoren machen (oder zur eingeschränkteren _Platform Support_). Menschen mit einer Plattform-Rolle sehen im Menü unter ihrem Namen in der Seitenleiste den Eintrag **Admin**. Alle anderen sehen ihn nicht und können ihn nicht öffnen.
+Der Installer oder die Server-CLI legt auf einer leeren Instanz das erste Konto als **Platform Admin** an. Bis dahin bleibt die öffentliche Registrierung gesperrt. Er kann in der Benutzerliste weitere zu Plattform-Administratoren machen (oder zur eingeschränkteren _Platform Support_). Menschen mit einer Plattform-Rolle sehen im Menü unter ihrem Namen in der Seitenleiste den Eintrag **Admin**. Alle anderen sehen ihn nicht und können ihn nicht öffnen.
 
 ## Ein Prinzip: die Hülle, nicht der Inhalt
 

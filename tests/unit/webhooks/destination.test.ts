@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
 
-// Where a personal webhook may send (BARY-266, SSRF). Runs next to
+// Where webhooks may send (BARY-250, SSRF). Runs next to
 // `deliver.test.ts`; no mocks — nothing here touches the network beyond
 // resolving `localhost`.
 
 import { isPrivateAddress } from "@/lib/public-fetch";
 import {
+  allowedDestination,
   literalPrivateHost,
   PrivateAddressError,
   postToPublicAddress,
@@ -66,16 +67,37 @@ describe("literalPrivateHost()", () => {
 describe("postToPublicAddress()", () => {
   it("refuses a literal private address without connecting", async () => {
     await expect(
-      postToPublicAddress("http://127.0.0.1:1/", "{}", {}, 1000),
+      postToPublicAddress("https://127.0.0.1:1/", "{}", {}, 1000),
     ).rejects.toBeInstanceOf(PrivateAddressError);
     await expect(
-      postToPublicAddress("http://[::ffff:7f00:1]:1/", "{}", {}, 1000),
+      postToPublicAddress("https://[::ffff:7f00:1]:1/", "{}", {}, 1000),
     ).rejects.toBeInstanceOf(PrivateAddressError);
   });
 
-  it("refuses a name that resolves to a private address", async () => {
+  it("never posts over HTTP", async () => {
+    await expect(
+      postToPublicAddress("http://1.1.1.1/", "{}", {}, 1000),
+    ).rejects.toThrow("Invalid webhook URL");
+  });
+  it("limits an internal exception to the configured HTTPS origin", async () => {
+    process.env.WEBHOOK_ALLOWED_ORIGINS = "https://localhost:5678";
+    try {
+      expect(
+        await allowedDestination(new URL("https://localhost:5678/hook")),
+      ).toBe(true);
+      for (const url of [
+        "https://localhost:5679",
+        "https://sub.localhost:5678",
+        "http://localhost:5678",
+      ])
+        expect(await allowedDestination(new URL(url))).toBe(false);
+    } finally {
+      delete process.env.WEBHOOK_ALLOWED_ORIGINS;
+    }
+  });
+  it("refuses a local name", async () => {
     const error = await postToPublicAddress(
-      "http://localhost:1/",
+      "https://localhost:1/",
       "{}",
       {},
       1000,

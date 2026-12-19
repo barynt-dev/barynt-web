@@ -9,7 +9,7 @@ export type WebhookUrlProblem =
   | "protocol"
   | "host"
   | "credentials"
-  /** Only from the server: a personal webhook to a private address. */
+  /** Only from the server: destination resolution or policy failure. */
   | "private";
 
 const MAX_LENGTH = 2048;
@@ -42,7 +42,7 @@ const webhookUrl = z
       return fail("invalid");
     }
     const problem: WebhookUrlProblem | null =
-      url.protocol !== "https:" && url.protocol !== "http:"
+      url.protocol !== "https:"
         ? "protocol"
         : !isHost(url.hostname)
           ? "host"
@@ -78,8 +78,8 @@ export const WEBHOOK_URL_MESSAGES: Record<WebhookUrlProblem, string> = {
   empty: "URL is required.",
   tooLong: `The URL can be at most ${MAX_LENGTH} characters long.`,
   invalid: "Enter a valid URL.",
-  protocol: "The URL must start with http:// or https://.",
+  protocol: "The URL must start with https://.",
   host: "The URL needs a real host name, e.g. hooks.example.com.",
   credentials: "Don't put a user name or password in the URL.",
-  private: "Personal webhooks can only send to public addresses.",
+  private: "The webhook destination is unavailable or not permitted.",
 };

@@ -8,12 +8,18 @@ sidebar:
 ## Schnellstart
 
 ```bash
-Helm install barynt oci://ghcr.io/barynt-dev/charts/barynt --version {{version}} \
+helm install barynt oci://ghcr.io/barynt-dev/charts/barynt --version {{version}} \
   -n barynt --create-namespace
 kubectl port-forward -n barynt svc/barynt 3000:80
 ```
 
 Standardmäßig bringt das Chart Postgres, Redis und RustFS als S3 mit, es läuft also ganz ohne externe Zugangsdaten. `AUTH_SECRET` wird bei der ersten Installation erzeugt. Helm 3.8 oder neuer braucht es für `oci://`.
+
+Der Installer oder die Server-CLI legt auf einer leeren Instanz das erste Konto als **Platform Admin** an. Bis dahin bleibt die öffentliche Registrierung gesperrt. Ersetze die E-Mail-Adresse und öffne den ausgegebenen Einmallink innerhalb einer Stunde. Halte den Link geheim.
+
+```bash
+kubectl exec -n barynt deployment/barynt -c app -- bun /app/login-link.js admin@example.com
+```
 
 ## Für die Produktion
 

@@ -9,7 +9,8 @@ const mockWorkspaceMemberCreate = mock();
 const mockWorkspaceMemberFindUnique = mock();
 const mockProjectFindMany = mock();
 const mockProjectMemberCreateMany = mock();
-const mockUserCount = mock();
+const firstUser = mock();
+const lock = mock();
 
 const tx = {
   workspaceDomain: { findUnique: mockWorkspaceDomainFindUnique },
@@ -19,11 +20,12 @@ const tx = {
   },
   project: { findMany: mockProjectFindMany },
   projectMember: { createMany: mockProjectMemberCreateMany },
-  user: { count: mockUserCount },
+  user: { findFirst: firstUser },
+  $executeRaw: lock,
   // biome-ignore lint/suspicious/noExplicitAny: test double for Prisma.TransactionClient
 } as any;
 
-import { isFirstAccount, provisionNewUser } from "@/lib/user-provisioning";
+import { newAccountRole, provisionNewUser } from "@/lib/user-provisioning";
 
 describe("provisionNewUser()", () => {
   beforeEach(() => {
@@ -76,18 +78,35 @@ describe("provisionNewUser()", () => {
   });
 });
 
-describe("isFirstAccount()", () => {
+describe("newAccountRole()", () => {
   beforeEach(() => {
-    mockUserCount.mockReset();
+    firstUser.mockReset().mockResolvedValue(null);
+    lock.mockReset().mockResolvedValue(1);
   });
 
-  it("is true when no account exists yet — the fresh-instance bootstrap case", async () => {
-    mockUserCount.mockResolvedValue(0);
-    expect(await isFirstAccount(tx)).toBe(true);
+  it("never bootstraps through public registration", async () => {
+    await expect(newAccountRole(tx, "public", true)).rejects.toThrow(
+      "setup required",
+    );
+    await expect(newAccountRole(tx, "public", false)).rejects.toThrow(
+      "disabled",
+    );
   });
 
-  it("is false once at least one account exists", async () => {
-    mockUserCount.mockResolvedValue(1);
-    expect(await isFirstAccount(tx)).toBe(false);
+  it("checks for an existing account only after taking the creation lock", async () => {
+    firstUser.mockImplementation(async () => {
+      expect(lock).toHaveBeenCalledTimes(1);
+      return null;
+    });
+    expect(await newAccountRole(tx, "cli", false)).toBe("platform_admin");
+  });
+
+  it("never promotes a later account, including another CLI request", async () => {
+    firstUser.mockResolvedValue({ id: "existing" });
+    expect(await newAccountRole(tx, "cli", false)).toBe("platform_member");
+    expect(await newAccountRole(tx, "public", true)).toBe("platform_member");
+    await expect(newAccountRole(tx, "public", false)).rejects.toThrow(
+      "disabled",
+    );
   });
 });

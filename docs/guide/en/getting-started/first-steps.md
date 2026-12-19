@@ -18,7 +18,7 @@ Open the address your administrator gave you. Which buttons you see depends on h
 ![The sign-in screen](../../assets/en/login.webp)
 
 > [!NOTE]
-> The very first account on a new server becomes the **platform administrator**, the person who looks after the server itself. Everyone after that is a normal user.
+> The installer or server CLI creates the first account as **Platform Admin** on an empty instance. Public registration stays closed until then.
 
 After your first sign-in Barynt asks you to confirm your name and a short username. That username is what others type to mention you (`@mara`).
 

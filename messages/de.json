@@ -1357,6 +1357,8 @@
     "workspaceViews": "Workspace"
   },
   "login": {
+    "setupTitle": "Ersteinrichtung erforderlich",
+    "setupPending": "Öffne den Einmallink aus dem Installer oder der Server-CLI. Falls du den Server nicht selbst betreibst, wende dich an die Administration.",
     "subtitle": "Weiter zu Barynt Issue Tracker",
     "or": "oder Single Sign-on",
     "continueWith": "Mit {provider} fortfahren",
@@ -1392,7 +1394,13 @@
     "accessDenied": "Zugriff verweigert. Bitte eine Einladung von einer Administratorin oder einem Administrator anfragen.",
     "resendCode": "Code erneut senden",
     "resendSent": "Erneut gesendet",
-    "backToLogin": "Zurück zur Anmeldung"
+    "backToLogin": "Zurück zur Anmeldung",
+    "linkTitle": "Mit Link anmelden",
+    "linkSubtitle": "Du wirst als {email} angemeldet.",
+    "linkSubmit": "Anmelden",
+    "linkInvalid": "Dieser Anmeldelink ist ungültig, abgelaufen oder wurde schon benutzt.",
+    "linkNewHint": "Einen neuen gibt es auf dem Server: <cmd>barynt login-link du@example.com</cmd>",
+    "passkeyNeedsHttps": "Passkeys brauchen HTTPS und sind unter dieser Adresse nicht verfügbar. Frag einen Admin nach einem Anmeldelink – auf dem Server: <cmd>barynt login-link du@example.com</cmd>"
   },
   "onboarding": {
     "title": "Fast geschafft",
@@ -2173,7 +2181,7 @@
     "newWebhook": "Neuer Webhook",
     "urlLabel": "Endpunkt-URL",
     "urlPlaceholder": "https://example.com/webhooks/barynt",
-    "url_private": "Persönliche Webhooks können nur an öffentliche Adressen senden.",
+    "url_private": "Das Webhook-Ziel ist nicht erreichbar oder nicht erlaubt.",
     "urlEdit": "Ändern",
     "urlEditLabel": "Adresse ändern: {url}",
     "pickProject": "Wähle mindestens ein Projekt.",
@@ -2197,7 +2205,7 @@
     "url_empty": "Gib eine URL ein.",
     "url_tooLong": "Die URL darf höchstens 2048 Zeichen lang sein.",
     "url_invalid": "Das ist keine gültige URL.",
-    "url_protocol": "Die URL muss mit http:// oder https:// beginnen.",
+    "url_protocol": "Die URL muss mit https:// beginnen.",
     "url_host": "Die URL braucht einen echten Hostnamen, z. B. hooks.example.com.",
     "url_credentials": "Benutzername oder Passwort gehören nicht in die URL.",
     "eventsLabel": "Ereignisse",
@@ -2252,16 +2260,9 @@
       "c5xx": "Der Empfänger ist beim Verarbeiten gescheitert. Sein Log zeigt den Fehler."
     },
     "net": {
-      "blocked": "Die Adresse liegt in einem privaten Netz (etwa localhost oder 10.x). Persönliche Webhooks dürfen nur an öffentliche Adressen schicken; erlauben kann das, wer Barynt betreibt (WEBHOOK_ALLOW_PRIVATE_NETWORKS).",
-      "timeout": "Der Empfänger hat nicht innerhalb von zehn Sekunden geantwortet.",
-      "dns": "Der Hostname der Adresse wurde nicht gefunden. Prüfe ihn auf Tippfehler und ob der Server ihn auflösen kann.",
-      "refused": "Unter dieser Adresse und diesem Port hat niemand die Verbindung angenommen. Läuft der Empfänger, ist der Port offen?",
-      "reset": "Die Verbindung ist abgebrochen, bevor eine Antwort kam.",
-      "tls": "Die sichere Verbindung ist gescheitert – meist ein abgelaufenes, selbst signiertes oder unpassendes Zertifikat.",
       "other": "Vom Empfänger kam keine Antwort zurück."
     },
     "problemTitle": "Was schiefging",
-    "problemRaw": "Fehler der Verbindung",
     "off": "Aus",
     "createdBy": "Erstellt von {name}",
     "toggleLabel": "Webhook {url} aktiv",
@@ -2320,6 +2321,7 @@
     "action": {
       "authLogin": "Angemeldet",
       "authLoginFailed": "Anmeldung fehlgeschlagen",
+      "authLoginLinkCreated": "Anmeldelink auf dem Server erzeugt",
       "userRolePlatform": "Plattform-Rolle geändert",
       "userDeactivated": "Konto stillgelegt",
       "userReactivated": "Konto freigegeben",

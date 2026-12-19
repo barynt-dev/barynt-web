@@ -90,6 +90,8 @@ ENV NODE_ENV=production \
     DATABASE_URL="postgresql://build:build@localhost:5432/build" \
     AUTH_SECRET="build-time-placeholder-unused-at-runtime"
 
+# Ship the same proof-generating CLI for kubectl exec and manual Compose.
+RUN BARYNT_SOURCED=1 . ./install.sh && printf '%s\n' "$LOGIN_LINK_JS" > /tmp/login-link.js
 RUN bun prisma generate
 RUN bun run build
 
@@ -186,6 +188,7 @@ USER bun
 COPY --chown=bun:bun --from=builder /app/.next/standalone ./
 COPY --chown=bun:bun --from=builder /app/.next/static ./.next/static
 COPY --chown=bun:bun --from=builder /app/public ./public
+COPY --from=builder /tmp/login-link.js ./login-link.js
 
 # The migrations and what runs them (`prisma migrate deploy` +
 # `prisma/bootstrap.ts`, with the isolated dependency set of `migrate-deps`)
