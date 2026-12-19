@@ -6,7 +6,11 @@
   justify-content: center;
   text-align: center;
   padding: 2rem 1rem;
-  background: radial-gradient(ellipse 32rem 20rem at 50% 40%, color-mix(in oklab, var(--primary) 10%, transparent), transparent);
+  background: radial-gradient(
+    ellipse 32rem 20rem at 50% 40%,
+    color-mix(in oklab, var(--primary) 10%, transparent),
+    transparent
+  );
 
   h1 {
     margin: 1.25rem 0 0.75rem;
