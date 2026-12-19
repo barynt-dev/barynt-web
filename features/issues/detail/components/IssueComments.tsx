@@ -785,7 +785,6 @@ export function IssueDiscussionTabs({
   icons = true,
   iconOverrides,
   segmented = false,
-  stretch,
   counts,
   customFields,
 }: {
@@ -816,7 +815,6 @@ export function IssueDiscussionTabs({
   iconOverrides?: Partial<Record<IssueLayoutTab, string>>;
   /** The app's segmented control instead of a tab row. */
   segmented?: boolean;
-  stretch?: boolean;
   /** Behind a tab's name: how much it holds. */
   counts?: Partial<Record<IssueLayoutTab, string>>;
   /** The workspace's, for a custom field's tab: its name and symbol. */
@@ -924,7 +922,6 @@ export function IssueDiscussionTabs({
     return (
       <nav className={styles.commentsTabs} aria-label={name} data-segmented>
         <SegmentedControl
-          fill={stretch}
           value={tab}
           onChange={(next) => {
             const picked = list.find((id) => id === next);

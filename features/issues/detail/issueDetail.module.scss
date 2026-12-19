@@ -3400,6 +3400,14 @@
       flex: none;
     }
   }
+
+  &[data-tab-stretch] > nav[data-segmented] > * {
+    flex: 1 1 0;
+
+    [role="radio"] {
+      flex: 1 1 0;
+    }
+  }
 }
 
 /* A bare tab group has no card: its divider is a straight line and the

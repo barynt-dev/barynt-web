@@ -33,6 +33,7 @@ import appearanceStyles from "@/features/widgets/appearance.module.scss";
 import appearanceEditorStyles from "@/features/widgets/edit/appearance.module.scss";
 import { randomId } from "@/lib/utils/id";
 import styles from "./elementsEditor.module.scss";
+import settingsStyles from "./widgetSettings.module.scss";
 
 /** Pace windows for the forecast, in weeks; 0 = the dashboard's range. */
 const WEEKS = [0, 2, 4, 8] as const;
@@ -235,49 +236,57 @@ export function ElementsEditor({
         return (
           <div key={option.key} className={styles.field}>
             <span className={styles.fieldLabel}>{t("elOpt_style")}</span>
-            <SegmentedControl
-              fill
-              value={e.style ?? option.choices[0]}
-              onChange={(v) => update(e.id, { style: v as ElementStyle })}
-              items={option.choices.map((c) => ({
-                value: c,
-                label: t(`elStyle_${c}`),
-              }))}
-            />
+            <span className={settingsStyles.full}>
+              <SegmentedControl
+                variant="surface"
+                value={e.style ?? option.choices[0]}
+                onChange={(v) => update(e.id, { style: v as ElementStyle })}
+                items={option.choices.map((c) => ({
+                  value: c,
+                  label: t(`elStyle_${c}`),
+                }))}
+              />
+            </span>
           </div>
         );
       case "sort":
         return (
           <div key={option.key} className={styles.field}>
             <span className={styles.fieldLabel}>{t("elOpt_sort")}</span>
-            <SegmentedControl
-              fill
-              value={e.sort ?? "priority"}
-              onChange={(v) =>
-                update(e.id, {
-                  sort: v === "priority" ? undefined : (v as ElementSort),
-                })
-              }
-              items={ELEMENT_SORTS.map((s) => ({
-                value: s,
-                label: t(`elSort_${s}`),
-              }))}
-            />
+            <span className={settingsStyles.full}>
+              <SegmentedControl
+                variant="surface"
+                value={e.sort ?? "priority"}
+                onChange={(v) =>
+                  update(e.id, {
+                    sort: v === "priority" ? undefined : (v as ElementSort),
+                  })
+                }
+                items={ELEMENT_SORTS.map((s) => ({
+                  value: s,
+                  label: t(`elSort_${s}`),
+                }))}
+              />
+            </span>
           </div>
         );
       case "weeks":
         return (
           <div key={option.key} className={styles.field}>
             <span className={styles.fieldLabel}>{t("elOpt_weeks")}</span>
-            <SegmentedControl
-              fill
-              value={String(e.value ?? 0)}
-              onChange={(v) => update(e.id, { value: Number(v) || undefined })}
-              items={WEEKS.map((w) => ({
-                value: String(w),
-                label: w ? t("elWeeksShort", { weeks: w }) : t("elRange"),
-              }))}
-            />
+            <span className={settingsStyles.full}>
+              <SegmentedControl
+                variant="surface"
+                value={String(e.value ?? 0)}
+                onChange={(v) =>
+                  update(e.id, { value: Number(v) || undefined })
+                }
+                items={WEEKS.map((w) => ({
+                  value: String(w),
+                  label: w ? t("elWeeksShort", { weeks: w }) : t("elRange"),
+                }))}
+              />
+            </span>
           </div>
         );
       case "flag":

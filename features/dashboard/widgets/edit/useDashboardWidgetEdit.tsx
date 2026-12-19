@@ -462,6 +462,7 @@ export function useDashboardWidgetEdit({
     add: { label: t("add"), shortLabel: t("addShort"), run: openGallery },
     mode: isPhone ? undefined : (
       <SegmentedControl
+        variant="surface"
         value={compact ? "compact" : "wide"}
         onChange={(next) => setCompact(next === "compact")}
         items={[

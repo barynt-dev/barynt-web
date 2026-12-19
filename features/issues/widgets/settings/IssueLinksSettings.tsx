@@ -163,7 +163,7 @@ export function IssueLinksEditor({
       <fieldset className={styles.group}>
         <legend className={styles.label}>{t("linkStyle")}</legend>
         <SegmentedControl
-          fill
+          variant="surface"
           value={value?.linkStyle ?? "tiles"}
           items={ISSUE_LINK_STYLES.map((style) => ({
             value: style,

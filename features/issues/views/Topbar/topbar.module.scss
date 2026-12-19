@@ -150,6 +150,16 @@
 /* "is / is not" at the top of a chip's dropdown (BARY-166). */
 .negate {
   padding: 0 0 0.25rem;
+
+  /* The whole width of the dropdown, both halves the same. */
+  & > * {
+    display: flex;
+    width: 100%;
+
+    & > * {
+      flex: 1 1 0;
+    }
+  }
 }
 
 /* Every active filter in a row of its own below the filter button,
