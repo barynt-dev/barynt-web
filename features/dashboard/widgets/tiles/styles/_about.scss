@@ -21,6 +21,7 @@
 }
 
 .aboutTitle {
+  container: identity / inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
@@ -47,7 +48,37 @@
   }
 }
 
+.since,
 .prefix {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.since > :not(:first-child) {
+  display: none;
+}
+
+@container identity (width < 15rem) {
+  .since > :first-child {
+    display: none;
+  }
+  .since > :nth-child(2) {
+    display: inline;
+  }
+}
+
+@container identity (width < 10rem) {
+  .since > :nth-child(2) {
+    display: none;
+  }
+  .since > :last-child {
+    display: inline;
+  }
+}
+
+.prefix {
+  max-width: 40%;
+  flex: none;
   padding: 0 0.375rem;
   border-radius: 0.375rem;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
@@ -102,18 +133,40 @@
   overflow: hidden;
 }
 
+/* Measure the remaining space after the header, facts, links and faces. */
+.aboutCopy {
+  flex: 1;
+  min-height: 0;
+  container: copy / size;
+}
+
 .aboutDesc {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 1;
+  overflow-wrap: anywhere;
   overflow: hidden;
   margin: 0;
   font-size: 0.9375rem;
-  line-height: 1.55;
+  line-height: 1.25rem;
 
   &[data-empty] {
     color: var(--muted);
     font-style: italic;
+  }
+}
+
+@each $lines in 2, 3 {
+  @container copy (min-height: #{1.25rem * $lines}) {
+    .aboutDesc {
+      -webkit-line-clamp: $lines;
+    }
+  }
+}
+
+@container copy (height < 1.25rem) {
+  .aboutDesc {
+    display: none;
   }
 }
 
@@ -144,10 +197,21 @@
 
 .aboutLinks {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
   gap: 0.375rem;
 
   & > a {
+    flex: none;
+    max-width: 100%;
+    white-space: nowrap;
+
+    & > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -320,10 +384,6 @@
     display: none;
   }
 
-  .aboutDesc {
-    -webkit-line-clamp: 2;
-  }
-
   /* One row is tight: a smaller picture leaves the text (or the "add a
      description" pill) its room. `!important` beats the size the
      component sets inline. */
@@ -345,7 +405,13 @@
 
   .aboutDesc {
     font-size: 0.8125rem;
-    line-height: 1.45;
+    line-height: 1.125rem;
+  }
+
+  @container copy (2.25rem <= height < 2.5rem) {
+    .aboutDesc {
+      -webkit-line-clamp: 2;
+    }
   }
 
   .aboutAdd {
@@ -356,7 +422,7 @@
 
 /* Extra large: who and what on the left, the numbers and how far it's
    come on the right. */
-@container w (min-width: 30rem) and (min-height: 13.75rem) {
+@container w (min-width: 30rem) and (height > 13.75rem) {
   .aboutBox {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -392,6 +458,25 @@
 /* A narrow about (a large one on a tight grid): the count beside the faces
    and the tile labels give way first. */
 @container w (max-width: 22rem) {
+  .aboutHero {
+    gap: 0.5rem;
+  }
+  .aboutBox {
+    row-gap: 0.375rem;
+  }
+  .aboutTitle > span {
+    font-size: 0.75rem;
+  }
+  @container w (height > 13.75rem) {
+    .aboutPeople {
+      padding-block: 0.375rem;
+    }
+
+    .aboutHero > :first-child {
+      --avatar-size: 2.375rem !important;
+    }
+  }
+
   .aboutPeopleText {
     display: none;
   }
@@ -409,6 +494,7 @@
   }
 
   .aboutTitle > b {
-    font-size: 1.25rem;
+    font-size: 1.125rem;
+    line-height: 1.2;
   }
 }
