@@ -97,6 +97,8 @@ interface TabProps
   onSelect?: () => void;
   active?: boolean;
   icon?: React.ReactNode;
+  /** Independent button over the icon, outside the stretched link. */
+  iconAction?: React.ReactNode;
   /** After the label, outside the link — e.g. a menu button. Sits above the
    *  link, which otherwise covers the whole tab. */
   trailing?: React.ReactNode;
@@ -112,6 +114,7 @@ export function Tab({
   onSelect,
   active = false,
   icon,
+  iconAction,
   trailing,
   onLinkContextMenu,
   className,
@@ -145,6 +148,7 @@ export function Tab({
           <span className={styles.label}>{children}</span>
         </button>
       )}
+      {iconAction && <span className={styles.iconAction}>{iconAction}</span>}
       {trailing && <span className={styles.trailing}>{trailing}</span>}
     </div>
   );

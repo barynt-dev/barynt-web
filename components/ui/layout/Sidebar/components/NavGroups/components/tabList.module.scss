@@ -80,7 +80,49 @@
   }
 }
 
-/* A row's hover button (unpin, unstar), at the right edge. */
+/* Reserve the trailing control before hover so long labels truncate once. */
+.row:has(> .toggle, > .action:not([data-project])) > a {
+  padding-right: 2.75rem;
+
+  @include bp.coarse {
+    padding-right: 3.375rem;
+  }
+
+  @include bp.phone {
+    padding-right: 3.375rem;
+  }
+}
+
+/* The project star and the avatar share the same center. */
+.row:has(> .action[data-project]) {
+  & > a {
+    gap: 0.625rem;
+  }
+
+  &:is(:hover, :focus-within) {
+    --project-avatar-opacity: 0;
+  }
+
+  @include bp.no-hover {
+    --project-avatar-opacity: 0;
+  }
+
+  & > a > :first-child {
+    opacity: var(--project-avatar-opacity, 1);
+
+    @include bp.rail {
+      opacity: 1;
+    }
+  }
+
+  @include bp.coarse {
+    & > a {
+      padding-left: 0.875rem;
+      gap: 1rem;
+    }
+  }
+}
+
 .action {
   position: absolute;
   top: 50%;
@@ -88,9 +130,13 @@
   transform: translateY(-50%);
   display: none;
 
-  /* Next to a project's expand chevron. */
-  &[data-beside-toggle] {
-    right: 2.125rem;
+  &[data-project] {
+    right: auto;
+    left: 0.15625rem;
+
+    @include bp.coarse {
+      left: 0;
+    }
   }
 
   .row:is(:hover, :focus-within) > & {

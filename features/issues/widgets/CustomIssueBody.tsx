@@ -2334,6 +2334,7 @@ export function CustomIssueBody({
                     aria-label={t("issueLayout.size")}
                   >
                     <SegmentedControl
+                      variant="surface"
                       value={size}
                       onChange={(next) =>
                         controls.change((draft) =>
@@ -2824,7 +2825,6 @@ export function CustomIssueBody({
             customFields={data.customFields}
             icons={issueTabGroupShowsIcons(look, group.tabs)}
             segmented={look?.style === "segmented"}
-            stretch={look?.stretch}
             counts={tabCounts(group)}
             onRename={
               !editing || controls.pending || drag || tabDrag

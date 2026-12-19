@@ -193,12 +193,13 @@ export function ViewTabs({
         }}
         icon={
           <Icon
+            className={styles.viewIcon}
             icon={viewIconOf(view)}
             width={15}
             style={view.color ? { color: view.color } : undefined}
           />
         }
-        trailing={
+        iconAction={
           measuring ? undefined : (
             <InlinePicker
               width={240}

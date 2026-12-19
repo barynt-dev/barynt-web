@@ -124,21 +124,23 @@ export function KindFields({
           )}
           <div className={appearanceStyles.field}>
             <span className={appearanceStyles.label}>{t("chart")}</span>
-            <SegmentedControl
-              fill
-              value={config.seriesChart ?? "bars"}
-              onChange={(v) =>
-                set({
-                  seriesChart: v === "bars" ? undefined : (v as SeriesChart),
-                })
-              }
-              items={SERIES_CHARTS.filter(
-                (c) =>
-                  c !== "stacked" ||
-                  (config.timeBy ?? "createdClosed") === "createdClosed" ||
-                  !!config.splitBy,
-              ).map((c) => ({ value: c, label: t(`seriesChart_${c}`) }))}
-            />
+            <span className={styles.full}>
+              <SegmentedControl
+                variant="surface"
+                value={config.seriesChart ?? "bars"}
+                onChange={(v) =>
+                  set({
+                    seriesChart: v === "bars" ? undefined : (v as SeriesChart),
+                  })
+                }
+                items={SERIES_CHARTS.filter(
+                  (c) =>
+                    c !== "stacked" ||
+                    (config.timeBy ?? "createdClosed") === "createdClosed" ||
+                    !!config.splitBy,
+                ).map((c) => ({ value: c, label: t(`seriesChart_${c}`) }))}
+              />
+            </span>
           </div>
         </>
       )}
@@ -165,15 +167,17 @@ export function KindFields({
           />
           <div className={appearanceStyles.field}>
             <span className={appearanceStyles.label}>{t("chart")}</span>
-            <SegmentedControl
-              fill
-              value={config.chart ?? "ring"}
-              onChange={(v) => set({ chart: v as WidgetConfig["chart"] })}
-              items={DISTRIBUTION_CHARTS.map((c) => ({
-                value: c,
-                label: t(`chart_${c}`),
-              }))}
-            />
+            <span className={styles.full}>
+              <SegmentedControl
+                variant="surface"
+                value={config.chart ?? "ring"}
+                onChange={(v) => set({ chart: v as WidgetConfig["chart"] })}
+                items={DISTRIBUTION_CHARTS.map((c) => ({
+                  value: c,
+                  label: t(`chart_${c}`),
+                }))}
+              />
+            </span>
           </div>
         </>
       )}
@@ -339,12 +343,14 @@ function Segments<T extends string>({
   return (
     <div className={appearanceStyles.field}>
       <span className={appearanceStyles.label}>{label}</span>
-      <SegmentedControl
-        fill
-        value={value}
-        onChange={(v) => onChange(v as T)}
-        items={items}
-      />
+      <span className={styles.full}>
+        <SegmentedControl
+          variant="surface"
+          value={value}
+          onChange={(v) => onChange(v as T)}
+          items={items}
+        />
+      </span>
     </div>
   );
 }
@@ -369,17 +375,19 @@ function EmbedFields({
     <>
       <div className={appearanceStyles.field}>
         <span className={appearanceStyles.label}>{t("embedKind")}</span>
-        <SegmentedControl
-          fill
-          value={kind}
-          onChange={(v) =>
-            set({ embedKind: v as (typeof EMBED_KINDS)[number] })
-          }
-          items={EMBED_KINDS.map((k) => ({
-            value: k,
-            label: t(`embedKind_${k}`),
-          }))}
-        />
+        <span className={styles.full}>
+          <SegmentedControl
+            variant="surface"
+            value={kind}
+            onChange={(v) =>
+              set({ embedKind: v as (typeof EMBED_KINDS)[number] })
+            }
+            items={EMBED_KINDS.map((k) => ({
+              value: k,
+              label: t(`embedKind_${k}`),
+            }))}
+          />
+        </span>
       </div>
       <Input
         label={t("embedUrl")}
@@ -397,15 +405,17 @@ function EmbedFields({
       {kind === "image" ? (
         <div className={appearanceStyles.field}>
           <span className={appearanceStyles.label}>{t("embedFit")}</span>
-          <SegmentedControl
-            fill
-            value={config.fit ?? "cover"}
-            onChange={(v) => set({ fit: v as (typeof EMBED_FITS)[number] })}
-            items={EMBED_FITS.map((f) => ({
-              value: f,
-              label: t(`embedFit_${f}`),
-            }))}
-          />
+          <span className={styles.full}>
+            <SegmentedControl
+              variant="surface"
+              value={config.fit ?? "cover"}
+              onChange={(v) => set({ fit: v as (typeof EMBED_FITS)[number] })}
+              items={EMBED_FITS.map((f) => ({
+                value: f,
+                label: t(`embedFit_${f}`),
+              }))}
+            />
+          </span>
         </div>
       ) : (
         <SelectField

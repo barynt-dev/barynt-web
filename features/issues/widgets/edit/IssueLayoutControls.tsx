@@ -527,6 +527,7 @@ export function IssueLayoutEditBar({
         mode={
           controls.canPreview ? (
             <SegmentedControl
+              variant="surface"
               value={controls.variant}
               onChange={(next) =>
                 controls.show(next === "compact" ? "compact" : "wide")

@@ -104,11 +104,20 @@ export function FavoritesList({
               image={item.image}
               shape={item.kind === "project" ? "square" : undefined}
             />
-            <span className={styles.action}>
+            <span
+              className={styles.action}
+              data-project={item.kind === "project" || undefined}
+            >
               <Button
                 type="button"
                 variant="text"
-                icon={<Icon icon="lucide:star-off" width={14} />}
+                icon={
+                  item.kind === "project" ? (
+                    <Icon icon="material-symbols:star-rounded" width={17} />
+                  ) : (
+                    <Icon icon="lucide:star-off" width={14} />
+                  )
+                }
                 aria-label={unfavoriteLabel}
                 title={unfavoriteLabel}
                 onClick={() =>

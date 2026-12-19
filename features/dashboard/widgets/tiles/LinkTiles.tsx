@@ -60,12 +60,12 @@ export function Shortcuts({
             data-external
           >
             <Icon icon={item.icon} width={18} />
-            <span>{item.label}</span>
+            <span title={item.label}>{item.label}</span>
           </a>
         ) : (
           <Link key={item.key} href={item.href} className={styles.shortcut}>
             <Icon icon={item.icon} width={18} />
-            <span>{item.label}</span>
+            <span title={item.label}>{item.label}</span>
           </Link>
         ),
       )}
@@ -90,7 +90,7 @@ function Links({ data }: { data: Extract<WidgetData, { type: "links" }> }) {
               className={styles.chip}
             >
               <Icon icon="lucide:external-link" width={12} />
-              {link.label}
+              <span title={link.label}>{link.label}</span>
             </a>
           ))}
         </div>

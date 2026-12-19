@@ -318,7 +318,7 @@ export function IssueWidgetSettings({
           <fieldset className={styles.group}>
             <legend className={styles.label}>{t("size")}</legend>
             <SegmentedControl
-              fill
+              variant="surface"
               value={value.size}
               onChange={(size) => set({ size: size as IssueWidgetSize })}
               items={sizes.map((size) => ({

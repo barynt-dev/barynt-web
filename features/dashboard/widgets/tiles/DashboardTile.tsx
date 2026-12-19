@@ -118,6 +118,7 @@ export function DashboardTile({
           {sizes.length > 1 && (
             <fieldset className={styles.sizes} aria-label={t("size")}>
               <SegmentedControl
+                variant="surface"
                 value={widget.size}
                 onChange={(size) =>
                   edit.onChange({

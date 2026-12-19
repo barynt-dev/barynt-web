@@ -445,15 +445,17 @@ export function ViewsDirectory({
       >
         <div className={styles.options}>
           <span className={styles.optionsLabel}>{t("viewsPage.order")}</span>
-          <SegmentedControl
-            fill
-            value={sort}
-            onChange={(v) => setSort(v as Sort)}
-            items={[
-              { value: "updated", label: t("viewsPage.sortUpdated") },
-              { value: "name", label: t("viewsPage.sortName") },
-            ]}
-          />
+          <div className={styles.fullSwitch}>
+            <SegmentedControl
+              variant="surface"
+              value={sort}
+              onChange={(v) => setSort(v as Sort)}
+              items={[
+                { value: "updated", label: t("viewsPage.sortUpdated") },
+                { value: "name", label: t("viewsPage.sortName") },
+              ]}
+            />
+          </div>
           <span className={styles.optionsLabel}>{t("viewsPage.place")}</span>
           <SelectMenu
             items={placeItems}
@@ -495,6 +497,7 @@ export function ViewsDirectory({
       <div className={styles.toolbar}>
         <div className={styles.showSwitch}>
           <SegmentedControl
+            variant="surface"
             value={show}
             onChange={(v) => setShow(v as Show)}
             items={[
