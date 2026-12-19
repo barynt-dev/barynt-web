@@ -1439,6 +1439,7 @@
     "peopleTitle": "Mit Personen teilen",
     "peopleAction": "Mit Personen teilen…",
     "publicToggle": "Öffentlicher Zugriff",
+    "publicBlocked": "Öffentliche Links sind nur für aktive Aufgaben in öffentlichen, nicht archivierten Projekten verfügbar.",
     "publicActive": "Schreibgeschützt für alle mit dem Link.",
     "externalHint": "Aktiviere den Link zum externen Teilen.",
     "socialChannels": "Teilen über soziale Netzwerke und E-Mail",
@@ -2168,6 +2169,7 @@
   "oauth": {
     "title": "Zugriff autorisieren",
     "signedInAs": "Angemeldet als {name}",
+    "unverified": "Unverifizierte App · Weiterleitung an",
     "wantsAccess": "{client} möchte auf dein Barynt-Konto zugreifen.",
     "scopesIntro": "Das erlaubt Folgendes:",
     "allow": "Erlauben",

@@ -18,6 +18,7 @@ import {
   toOptions,
 } from "@/lib/custom-fields";
 import { db } from "@/lib/db";
+import { publicIssueWhere } from "@/lib/issue-share";
 import { toDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";
 import { resolveAvatarUrl } from "@/lib/storage";
@@ -225,7 +226,7 @@ export async function getIssueByShareToken(
   } as const;
 
   const issue = await db.issue.findUnique({
-    where: { shareToken: token },
+    where: { shareToken: token, ...publicIssueWhere },
     select: {
       id: true,
       projectId: true,

@@ -188,6 +188,8 @@ export function IssueDetailPageView({
             ? {
                 issueId: issue.id,
                 shareUrl: issue.shareUrl,
+                publicBlocked:
+                  !project?.allowsPublicLinks || !!issue.archivedAt,
                 members: data.members,
                 me: data.me,
               }

@@ -6,6 +6,29 @@ const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          // Observe first: editors embed external content and object storage
+          // origins are configurable per installation.
+          {
+            key: "Content-Security-Policy-Report-Only",
+            value:
+              "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src 'self' https:",
+          },
+        ],
+      },
+    ];
+  },
   // Lets modules `@use "breakpoints"` (styles/breakpoints.scss) without
   // relative-path chains.
   sassOptions: { loadPaths: [path.join(process.cwd(), "styles")] },

@@ -147,7 +147,16 @@ describe("enableIssueShare()", () => {
     expect(result.ok).toBe(true);
     expect(result.url).toContain("/share/");
     expect(mockIssueUpdate).toHaveBeenCalledWith({
-      where: { id: ID },
+      where: {
+        id: ID,
+        projectId: "p1",
+        archivedAt: null,
+        project: {
+          visibility: "public",
+          archivedAt: null,
+          workspace: { suspended: false },
+        },
+      },
       data: {
         shareToken: expect.any(String),
         shareTokenCreatedAt: expect.any(Date),
@@ -324,6 +333,15 @@ describe("getIssueByShareToken()", () => {
   it("returns null for an unknown token", async () => {
     mockIssueFindUnique.mockResolvedValue(null);
     expect(await getIssueByShareToken(TOKEN)).toBeNull();
+    expect(mockIssueFindUnique.mock.calls[0][0].where).toEqual({
+      shareToken: TOKEN,
+      archivedAt: null,
+      project: {
+        visibility: "public",
+        archivedAt: null,
+        workspace: { suspended: false },
+      },
+    });
   });
 
   it("returns null for an empty token", async () => {

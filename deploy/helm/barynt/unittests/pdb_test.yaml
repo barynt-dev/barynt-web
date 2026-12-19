@@ -4,7 +4,9 @@ release:
 templates:
   - templates/pdb.yaml
 tests:
-  - it: keeps one replica during a drain by default
+  - it: keeps one replica during a drain with two replicas
+    set:
+      replicaCount: 2
     asserts:
       - isKind:
           of: PodDisruptionBudget
@@ -16,8 +18,6 @@ tests:
           value: app
 
   - it: is left out for a single replica, which it would block forever
-    set:
-      replicaCount: 1
     asserts:
       - hasDocuments:
           count: 0
@@ -32,6 +32,7 @@ tests:
 
   - it: takes maxUnavailable instead
     set:
+      replicaCount: 2
       podDisruptionBudget.maxUnavailable: 25%
     asserts:
       - equal:
@@ -42,6 +43,7 @@ tests:
 
   - it: can be switched off
     set:
+      replicaCount: 2
       podDisruptionBudget.enabled: false
     asserts:
       - hasDocuments:

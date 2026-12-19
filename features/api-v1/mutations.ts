@@ -284,6 +284,11 @@ export async function createIssueForUser(
     }),
   };
   if (!(await can(userId, "issue.create", { projectId }))) return fail(404);
+  if (
+    input.assignee != null &&
+    !(await can(userId, "issue.assign", { projectId }))
+  )
+    return fail(404);
 
   const title = input.title?.trim();
   if (!title) return fail(422);

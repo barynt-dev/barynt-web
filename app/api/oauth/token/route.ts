@@ -1,3 +1,4 @@
+import { allowAuthRequest } from "@/lib/api/rateLimit";
 import {
   exchangeAuthorizationCode,
   refreshAccessToken,
@@ -9,6 +10,15 @@ import {
 // consent → here) and `refresh_token` (silent renewal once the short-lived
 // access token expires, `lib/oauth/exchange.ts` rotates it every time).
 export async function POST(request: Request): Promise<Response> {
+  if (!(await allowAuthRequest("token", request.headers))) {
+    return Response.json(
+      { error: "temporarily_unavailable" },
+      {
+        status: 429,
+        headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+      },
+    );
+  }
   let form: URLSearchParams;
   try {
     const contentType = request.headers.get("content-type") ?? "";

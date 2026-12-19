@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { PrismaAdapter } from "@auth/prisma-adapter";
+import { headers } from "next/headers";
 import NextAuth from "next-auth";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
 import Credentials from "next-auth/providers/credentials";
@@ -12,11 +13,13 @@ import {
   passkeyRegistrationEnabled,
   registrationEnabled,
 } from "@/auth.config";
+import { allowAuthRequest } from "@/lib/api/rateLimit";
 import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
 import { redeemLoginLink } from "@/lib/login-link";
+import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import { touchLastSeen } from "@/lib/presence";
@@ -76,6 +79,15 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
   const base = PrismaAdapter(db);
   return {
     ...base,
+    createVerificationToken: replaceMagicCode,
+    async useVerificationToken({ identifier, token }) {
+      if (
+        !identifier?.includes("@") ||
+        !(await allowAuthRequest("verify", await headers(), identifier))
+      )
+        return null;
+      return consumeMagicCode(identifier, token);
+    },
     async createUser({ id: _id, ...data }: AdapterUser) {
       const isSentinelEmail = data.email?.endsWith(NO_EMAIL_SENTINEL_DOMAIN);
       const email = isSentinelEmail ? null : (data.email ?? null);
@@ -150,7 +162,14 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
      * separate `authorize` branch anymore that would catch deactivated
      * accounts somewhere else.
      */
-    async signIn({ user, account }) {
+    async signIn({ user, account, email }) {
+      // Auth.js calls this before dispatch for both the form and direct POSTs.
+      if (
+        email?.verificationRequest &&
+        (!user.email ||
+          !(await allowAuthRequest("send", await headers(), user.email)))
+      )
+        return false;
       // An invitation creates a shadow account with a fixed email address
       // (`inviteOneWorkspaceMember`/`inviteOneProjectMember`) — without its
       // own password, without a passkey, without a connected provider.

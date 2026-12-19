@@ -10,6 +10,7 @@ import {
 import { AuthCard } from "@/features/auth/components/AuthCard/AuthCard";
 import { LoginForm } from "@/features/auth/components/LoginForm/LoginForm";
 import { db } from "@/lib/db";
+import { loginCallback } from "@/lib/login-callback";
 import { isMailConfigured } from "@/lib/mail/send";
 import { getSession } from "@/lib/session";
 
@@ -18,7 +19,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ callbackUrl?: string; error?: string }>;
 }) {
-  const { callbackUrl, error } = await searchParams;
+  const { callbackUrl: raw, error } = await searchParams;
+  const callbackUrl = loginCallback(raw);
 
   // Already signed in? Then away from the login page to the target page.
   // Without the session check, a redirect loop with the proxy would result.

@@ -1,3 +1,4 @@
+import { memberEmail } from "@/lib/member-email";
 import "server-only";
 import { cache } from "react";
 import {
@@ -331,6 +332,7 @@ async function toWorkspaceProjectRows(
             const { avatarKey, ...user } = m.user;
             return {
               ...user,
+              email: memberEmail(access, userId, user),
               image:
                 (await resolveAvatarUrl(avatarKey)) ?? user.image ?? undefined,
             };
@@ -636,7 +638,7 @@ export const getWorkspaceTeamsView = cache(
             id: team.lead.id,
             firstName: team.lead.firstName,
             lastName: team.lead.lastName,
-            email: team.lead.email,
+            email: memberEmail(access, actorId, team.lead),
             color: team.lead.color,
             ...(leadImage ? { image: leadImage } : {}),
           },
@@ -748,7 +750,7 @@ export const getWorkspaceMembersView = cache(
             firstName: m.user.firstName,
             lastName: m.user.lastName,
             handle: m.user.handle,
-            email: m.user.email,
+            email: memberEmail(access, actorId, m.user),
             color: m.user.color,
             ...(image ? { image } : {}),
             role: m.role.key,

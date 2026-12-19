@@ -131,6 +131,20 @@ describe("Writing", () => {
 });
 
 describe("Reading", () => {
+  it("keeps email snapshots out of issue timelines and personal feeds", async () => {
+    const actorLabel = "Ada Lovelace (ada@example.com)";
+    mockAuditFindMany.mockResolvedValue([
+      { actorLabel },
+      { actorLabel: "ada@example.com" },
+    ]);
+    for (const filter of [{ targetId: "i1" }, { selfOnly: "u1" }]) {
+      const entries = await listAudit(filter);
+      expect(entries[0].actorLabel).toBe("Ada Lovelace");
+      expect(JSON.stringify(entries)).not.toContain("ada@example.com");
+    }
+    expect((await listAudit())[0].actorLabel).toBe(actorLabel);
+  });
+
   it("caps the amount even when someone asks for more", async () => {
     await listAudit({ limit: 10_000 });
     expect(mockAuditFindMany.mock.calls[0][0].take).toBe(500);

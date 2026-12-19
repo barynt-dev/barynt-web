@@ -9,6 +9,8 @@ Barynt has a built-in **MCP server**. MCP, the _Model Context Protocol_, is the 
 
 ![The MCP page in your personal settings](../../assets/en/mcp-settings.webp)
 
+An OAuth client that requests no recognized scopes gets read-only access. It must request write scopes explicitly to make changes. Check the redirect destination before granting access. Registered apps choose their own names.
+
 ## What it is good for
 
 You ask, the assistant does it in Barynt:

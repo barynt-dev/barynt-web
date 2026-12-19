@@ -5,6 +5,11 @@ looks like it does.
 As of: August 6, 2026, commit `90bfceb`, clean working directory. It is a snapshot: files named
 below may have moved since, and a few of the links were turned into plain text for that reason.
 
+**1.1.4 update (BARY-257)** — Issue creation checks assignment permission
+in the UI, API and MCP. Guests no longer receive other members’ email
+addresses. Login callbacks accept local paths only. The GET logout route
+was removed. Stale sessions use the existing POST logout action.
+
 Complements [permissions.md](permissions.md): that document describes how the model is
 meant to work, this one describes what actually made it into the code.
 
@@ -275,7 +280,7 @@ to check everything themselves.
 | ------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`app/api/issues/[id]/route.ts` `GET`](../../app/api/issues/[id]/route.ts#L14)     | checks itself | `currentUserId()` → 401, then `project.view` → **404** (not 403 — the response doesn't reveal that the issue exists). Only `GET` exists, so no unprotected method                  |
 | [`app/api/auth/[...nextauth]/route.ts`](../../app/api/auth/[...nextauth]/route.ts) | n/a           | Auth.js handler, CSRF handled by `@auth/core`                                                                                                                                      |
-| [`app/api/logout/route.ts`](../../app/api/logout/route.ts#L6)                      | n/a           | no permission relevance, but a state-changing `GET` with no method restriction → [finding 15](#15-apilogout-is-a-state-changing-get-low)                                           |
+| `app/api/logout/route.ts`                      | n/a           | no permission relevance, but a state-changing `GET` with no method restriction → [finding 15](#15-apilogout-is-a-state-changing-get-low)                                           |
 | [`proxy.ts` `PUBLIC_PATHS`](../../proxy.ts#L11)                                    | n/a           | `/login`, `/register`, `/invite`; the locale prefix is stripped beforehand via [`i18n/routing.ts`](../../i18n/routing.ts). Prefix match — future subpaths become public automatically |
 | [`proxy.ts` middleware](../../proxy.ts#L16)                                        | partial       | only session (JWT), no key and no DB check — a deleted account's token passes until it expires                                                                                     |
 | [`proxy.ts` `config.matcher`](../../proxy.ts#L47)                                  | partial       | `/((?!api\|_next\|_vercel\|.*\..*).*)` — paths with a dot are excluded                                                                                                             |
@@ -735,7 +740,7 @@ No RBAC bypass, no cookie leak — phishing on a trustworthy-looking URL.
 
 ### 15. `/api/logout` is a state-changing GET (low)
 
-[`app/api/logout/route.ts`](../../app/api/logout/route.ts) doesn't restrict
+`app/api/logout/route.ts` doesn't restrict
 the method, and `next-auth` calls `signOut()` internally with
 `skipCSRFCheck`. A foreign `<img src="/api/logout">` logs the user out.
 An annoyance, not a permission problem.

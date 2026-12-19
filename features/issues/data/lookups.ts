@@ -2,8 +2,10 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import {
   currentUserCanEnterWorkspace,
+  currentUserId,
   visibleProjectIds,
 } from "@/lib/permissions";
+import { WORKSPACE_GUEST_ROLE_KEY } from "@/lib/rbac/roles";
 import { resolveAvatarUrl } from "@/lib/storage";
 import type {
   IssueType,
@@ -83,6 +85,7 @@ export const getProjects = cache(
         color: p.color,
         avatarUrl: await resolveAvatarUrl(p.avatarKey),
         hiddenDetailFields: p.hiddenDetailFields,
+        allowsPublicLinks: p.visibility === "public" && !p.archivedAt,
       })),
     );
   },
@@ -100,6 +103,10 @@ export const getMembers = cache(
       include: { user: true, role: { select: { key: true, rank: true } } },
       orderBy: [{ user: { firstName: "asc" } }, { user: { lastName: "asc" } }],
     });
+    const actorId = await currentUserId();
+    const actor = rows.find((m) => m.user.id === actorId);
+    const hideEmails =
+      !actor || actor.pending || actor.role.key === WORKSPACE_GUEST_ROLE_KEY;
     return Promise.all(
       rows.map(async (m) => {
         const image =
@@ -109,7 +116,7 @@ export const getMembers = cache(
           firstName: m.user.firstName,
           lastName: m.user.lastName,
           handle: m.user.handle,
-          email: m.user.email,
+          email: hideEmails && actorId !== m.user.id ? null : m.user.email,
           color: m.user.color,
           ...(image ? { image } : {}),
           role: m.role.key,

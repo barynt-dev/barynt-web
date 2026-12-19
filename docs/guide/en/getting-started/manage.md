@@ -70,7 +70,7 @@ Back to releases only:
 barynt channel stable
 ```
 
-From then on `barynt upgrade` waits for the next release above your beta and replaces it then. To go back to the older release right away, restore the backup from before the beta (`barynt upgrade` made it): `barynt restore <archive>`.
+From then on `barynt upgrade` waits for the next release above your beta and replaces it then. To revert immediately, follow the steps below.
 
 > [!NOTE]
 > If `barynt channel` is an unknown command, your `barynt` is older than this page — `barynt upgrade` brings the new one.
@@ -91,6 +91,14 @@ A backup holds the database, the uploaded files (read straight from their volume
 - **Off this machine:** a backup on the same disk doesn't survive that disk. Copy the archives somewhere else, e.g. with a nightly `barynt backup --output /mnt/nas/barynt`.
 
 `barynt restore` checks the archive first and shows what's in it. Incomplete archives are rejected. `--dry-run` shows the steps without changing anything. It replaces the database and the uploaded files. The current `.env` stays: if the backup's differs, it's saved next to it as `.env.from-backup`.
+
+### Return to the previous version
+
+`barynt restore` keeps the selected image. Schedule downtime and back up the current state first. Restoring replaces changes made since the selected backup.
+
+1. Check the pre-upgrade backup with `barynt restore <archive> --dry-run` and read the version in its manifest.
+2. **Before restoring**, edit the installation’s `.env`. Set `BARYNT_VERSION` to that version (e.g. `1.1.3`) and `BARYNT_IMAGE` to its repository (`ghcr.io/barynt-dev/barynt` for stable releases). Check that the image is available.
+3. Run `barynt restore <archive>`. This starts the app with the selected image. Check the version and logs afterward.
 
 ### Starting over on a new server
 

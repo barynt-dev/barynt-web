@@ -1,5 +1,10 @@
 import "server-only";
-import type { AuditAction, AuditEntry, AuditTarget } from "@/lib/audit/actions";
+import {
+  type AuditAction,
+  type AuditEntry,
+  type AuditTarget,
+  actorDisplayName,
+} from "@/lib/audit/actions";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { resolveAvatarUrl } from "@/lib/storage";
@@ -253,6 +258,12 @@ export async function listAudit(
   // `withCurrentColor` does for a missing `actorColor`.
   const withPlaceholder: AuditEntry[] = entries.map((entry) => ({
     ...entry,
+    // Issue timelines and personal activity feeds are visible to guests.
+    // Keep the original snapshot only in the privileged audit log.
+    actorLabel:
+      filter.targetId || filter.selfOnly
+        ? publicActorName(entry.actorLabel)
+        : entry.actorLabel,
     actorAvatarUrl: null,
     projectRef: null,
     workspaceRef: null,
@@ -261,6 +272,11 @@ export async function listAudit(
   const withAvatar = await withActorAvatar(withColor);
   const withProject = await withProjectRef(withAvatar);
   return withWorkspaceRef(withProject);
+}
+
+function publicActorName(label: string) {
+  const name = actorDisplayName(label);
+  return !name || name.includes("@") ? UNKNOWN_ACTOR : name;
 }
 
 /**

@@ -11,6 +11,8 @@ interface ConsentScreenProps {
   title: string;
   signedInAsLabel: string;
   wantsAccessLabel: string;
+  warning: string;
+  redirectOrigin: string;
   scopesIntroLabel: string;
   allowLabel: string;
   denyLabel: string;
@@ -31,6 +33,8 @@ export function ConsentScreen({
   title,
   signedInAsLabel,
   wantsAccessLabel,
+  warning,
+  redirectOrigin,
   scopesIntroLabel,
   allowLabel,
   denyLabel,
@@ -48,6 +52,11 @@ export function ConsentScreen({
 
         <h1 className={styles.title}>{title}</h1>
         <p className={styles.wants}>{wantsAccessLabel}</p>
+        <p className={styles.wants}>
+          <strong>{warning}</strong>
+          <br />
+          <bdi style={{ overflowWrap: "anywhere" }}>{redirectOrigin}</bdi>
+        </p>
         <p className={styles.signedInAs}>{signedInAsLabel}</p>
 
         {scopeDescriptions.length > 0 && (

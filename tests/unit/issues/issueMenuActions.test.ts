@@ -199,7 +199,15 @@ describe("moveIssueToProject()", () => {
     });
     expect(issueUpdate.mock.calls[0][0]).toMatchObject({
       where: { id: "i1" },
-      data: { projectId: "p2", key: 4, labels: ["l-shared"] },
+      data: {
+        projectId: "p2",
+        key: 4,
+        labels: ["l-shared"],
+        shareToken: null,
+        shareTokenCreatedAt: null,
+        shareTokenCreatedById: null,
+        shareTokenExpiresAt: null,
+      },
     });
     // Values of the old project's own fields don't travel along.
     expect(fieldValueDeleteMany.mock.calls[0][0]).toEqual({

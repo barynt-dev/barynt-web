@@ -1439,6 +1439,7 @@
     "peopleTitle": "Share with people",
     "peopleAction": "Share with people…",
     "publicToggle": "Public access",
+    "publicBlocked": "Public links are available only for active issues in public, unarchived projects.",
     "publicActive": "Read-only for anyone with the link.",
     "externalHint": "Turn on the link to share externally.",
     "socialChannels": "Share on social platforms and by email",
@@ -2168,6 +2169,7 @@
   "oauth": {
     "title": "Authorize access",
     "signedInAs": "Signed in as {name}",
+    "unverified": "Unverified app · Redirects to",
     "wantsAccess": "{client} wants to access your Barynt account.",
     "scopesIntro": "This will allow it to:",
     "allow": "Allow",

@@ -9,6 +9,8 @@ Barynt hat einen eingebauten **MCP-Server**. MCP, das _Model Context Protocol_, 
 
 ![Die MCP-Seite in deinen persönlichen Einstellungen](../../assets/de/mcp-settings.webp)
 
+Fordert ein OAuth-Client keine bekannten Berechtigungen an, erhält er nur Leserechte. Für Änderungen muss er die passenden Schreibrechte ausdrücklich anfordern. Prüfe vor der Zustimmung die angezeigte Zieladresse. Registrierte Apps wählen ihren Namen selbst.
+
 ## Wofür er gut ist
 
 Du fragst, der Assistent erledigt es in Barynt:

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { VerifyCodeForm } from "@/features/auth/components/VerifyCodeForm/VerifyCodeForm";
 import { db } from "@/lib/db";
+import { loginCallback } from "@/lib/login-callback";
 import { isMailConfigured } from "@/lib/mail/send";
 import { getSession } from "@/lib/session";
 
@@ -9,7 +10,8 @@ export default async function VerifyCodePage({
 }: {
   searchParams: Promise<{ email?: string; callbackUrl?: string }>;
 }) {
-  const { email, callbackUrl } = await searchParams;
+  const { email, callbackUrl: raw } = await searchParams;
+  const callbackUrl = loginCallback(raw);
   const session = await getSession();
 
   if (session) {

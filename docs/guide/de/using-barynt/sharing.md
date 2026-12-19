@@ -9,6 +9,8 @@ Manchmal gehört die Person, die eine Aufgabe sehen muss, nicht zu deinem Worksp
 
 ## Ein öffentlicher Link
 
+Öffentliche Links funktionieren nur in öffentlichen Projekten. Bei einer Workspace-Sperre oder Archivierung der Aufgabe oder des Projekts ist der Link gesperrt. Ein Projektwechsel widerruft ihn dauerhaft.
+
 Öffne die Aufgabe, klicke auf **Teilen** (das Teilen-Symbol in ihrer Topbar) und schalte unter **Öffentlicher Link** den **Öffentlichen Zugriff** ein. Barynt gibt dir eine Adresse, die jeder im Browser öffnen kann, **ohne sich anzumelden**.
 
 ![Der Teilen-Dialog einer Aufgabe](../../assets/de/share-modal.webp)
