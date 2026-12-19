@@ -31,7 +31,13 @@ import { systemRoleId } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function isValidEmail(email: string) {
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email)) return false;
+  // Require a dot with at least one domain character on each side.
+  const dot = email.indexOf(".", email.indexOf("@") + 2);
+  return dot !== -1 && dot < email.length - 1;
+}
+
 // What auth.ts stores for an account without an email (NO_EMAIL_SENTINEL_DOMAIN):
 // never an address one could sign in as — it would make a new account each time.
 const RESERVED_DOMAIN = "@no-email.invalid";
@@ -62,11 +68,7 @@ export async function POST(request: Request) {
   }
   const email =
     typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (
-    !EMAIL.test(email) ||
-    email.length > 254 ||
-    email.endsWith(RESERVED_DOMAIN)
-  ) {
+  if (!isValidEmail(email) || email.endsWith(RESERVED_DOMAIN)) {
     return NextResponse.json(
       { error: "Not an email address" },
       { status: 400 },

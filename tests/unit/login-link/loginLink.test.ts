@@ -418,6 +418,21 @@ describe("POST /api/internal/login-link", () => {
     expect((await POST(request("{not json"))).status).toBe(400);
   });
 
+  it("checks the domain and address length before creating an account", async () => {
+    for (const email of [
+      "a@local",
+      "a@.com",
+      "a@example.",
+      "a@b@c.de",
+      `a@${"a.".repeat(125)}com`,
+    ]) {
+      expect((await POST(request({ email }))).status).toBe(400);
+    }
+    expect(users).toHaveLength(0);
+    const email = `a@${"a.".repeat(125)}de`;
+    expect((await POST(request({ email }))).status).toBe(200);
+  });
+
   it("refuses the placeholder address of accounts without an email", async () => {
     const res = await POST(request({ email: "x@no-email.invalid" }));
     expect(res.status).toBe(400);
