@@ -50,7 +50,28 @@ export default auth((request) => {
 
   // next-intl takes over locale routing (e.g. /login → /de/login) and sets
   // the locale headers needed by the downstream Server Components.
-  return handleI18nRouting(request);
+  // next-intl forwards these request headers to Next's renderer, which
+  // attaches the per-response nonce to its bootstrap and hydration scripts.
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const dev = process.env.NODE_ENV === "development";
+  const policy = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'self'",
+    `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ""}`,
+    // React uses style attributes for layout. Turbopack injects style tags.
+    "style-src-attr 'unsafe-inline'",
+    dev ? "style-src-elem 'self' 'unsafe-inline'" : "style-src-elem 'self'",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https:",
+    "frame-src 'self' https:",
+  ].join("; ");
+  const header = "Content-Security-Policy-Report-Only";
+  request.headers.set(header, policy);
+  const response = handleI18nRouting(request);
+  response.headers.set(header, policy);
+  return response;
 });
 
 export const config = {

@@ -517,12 +517,15 @@ export function Board({
     const card = target?.closest<HTMLElement>("[data-issue-id]");
     if (card?.dataset.issueId && cell.el.contains(card))
       board.overCard(card.dataset.issueId, card.getBoundingClientRect(), y);
+    else board.clearOverCard();
   };
 
-  const cardDrop = (x: number, target: Element | null) => {
+  const cardDrop = (x: number, y: number, target: Element | null) => {
     const cell = cellAt(x, target);
-    if (cell) board.dropOn(cell.groupId, cell.laneId);
-    else board.onDragEnd();
+    if (cell) {
+      cardMove(x, y, target);
+      board.dropOn(cell.groupId, cell.laneId);
+    } else board.onDragEnd();
   };
 
   // A drag outlives the render it started in, and `pointerDrag.ts` keeps the
@@ -570,7 +573,7 @@ export function Board({
           board.begin(issue, fromGroupId, fromLaneId);
         },
         onMove: (x, y, t) => live.current.cardMove(x, y, t),
-        onDrop: (x, _y, t) => live.current.cardDrop(x, t),
+        onDrop: (x, y, t) => live.current.cardDrop(x, y, t),
         onCancel: () => board.onDragEnd(),
       });
     };

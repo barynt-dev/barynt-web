@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useNav } from "@/components/ui/layout/AppShell/ShellFrame";
 import { ShortcutsHelpModal } from "@/features/account/components/AccountShortcuts/ShortcutsHelpModal";
-import { logout } from "@/features/auth/actions";
+import { useLogout } from "@/features/auth/useLogout";
 import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
 import type { IssueComposerData } from "@/features/issues/types";
 import { useOpenCreateProject } from "@/features/projects/useOpenCreateProject";
@@ -47,6 +47,7 @@ export function CommandPaletteTriggerClient({
   canCreateProject,
   canCreateWorkspace,
 }: CommandPaletteTriggerClientProps) {
+  const logout = useLogout();
   const t = useTranslations();
   // Open, and whether straight in "go to view" (key V).
   const [open, setOpen] = useState<false | "all" | "views">(false);

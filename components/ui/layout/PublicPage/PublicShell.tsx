@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import buttonStyles from "@/components/ui/atoms/Button/button.module.scss";
 import { Logo } from "@/components/ui/atoms/Logo/Logo";
-import { logout } from "@/features/auth/actions";
+import { useLogout } from "@/features/auth/useLogout";
 import { Link, usePathname } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { fullName } from "@/lib/utils/string";
@@ -151,6 +151,7 @@ export function LanguageLinks() {
 }
 
 function AccountMenu({ viewer }: { viewer: NonNullable<PublicViewer> }) {
+  const logout = useLogout();
   const t = useTranslations();
   const ref = useRef<HTMLDetailsElement>(null);
   const name = fullName(viewer.person) || `@${viewer.person.handle}`;
@@ -195,12 +196,10 @@ function AccountMenu({ viewer }: { viewer: NonNullable<PublicViewer> }) {
             {t("nav.account")}
           </Link>
         )}
-        <form action={logout}>
-          <button type="submit">
-            <Icon icon="lucide:log-out" width={16} />
-            {t("nav.signOut")}
-          </button>
-        </form>
+        <button type="button" onClick={logout}>
+          <Icon icon="lucide:log-out" width={16} />
+          {t("nav.signOut")}
+        </button>
       </div>
     </details>
   );

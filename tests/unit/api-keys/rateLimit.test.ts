@@ -99,3 +99,46 @@ describe("authentication budgets", () => {
     }
   });
 });
+
+describe("authentication rate-limit boundaries", () => {
+  for (const [action, limit] of [
+    ["send", 10],
+    ["verify", 30],
+    ["register", 10],
+    ["token", 120],
+  ] as const) {
+    it(`allows exactly ${limit} ${action} requests per IP per minute`, async () => {
+      const headers = new Headers({ "x-forwarded-for": "2001:db8::1" });
+      mockEval.mockReset();
+      for (const count of [limit - 1, limit, limit + 1]) {
+        mockEval.mockResolvedValueOnce(count);
+        expect(await allowAuthRequest(action, headers)).toBe(count <= limit);
+      }
+      expect(mockEval.mock.calls[0].slice(1)).toEqual([
+        1,
+        `ratelimit:auth:${action}:ip:2001:db8::1`,
+        60,
+      ]);
+    });
+  }
+
+  for (const [action, limit] of [
+    ["send", 3],
+    ["verify", 10],
+  ] as const) {
+    it(`enforces the independent ${action} address budget`, async () => {
+      mockEval.mockReset();
+      for (const count of [limit - 1, limit, limit + 1]) {
+        mockEval.mockResolvedValueOnce(1).mockResolvedValueOnce(count);
+        expect(
+          await allowAuthRequest(action, new Headers(), "qa@example.org"),
+        ).toBe(count <= limit);
+      }
+      mockEval.mockResolvedValueOnce(999);
+      expect(
+        await allowAuthRequest(action, new Headers(), "qa@example.org"),
+      ).toBe(false);
+      expect(mockEval).toHaveBeenCalledTimes(7);
+    });
+  }
+});
