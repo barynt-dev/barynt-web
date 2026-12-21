@@ -87,7 +87,7 @@ const SEGMENTS: string[][] = [
   ],
   // Release automation (scripts/release) and the published docs (docs/guide):
   // pure functions and file checks, no mocks.
-  ["tests/unit/release", "tests/unit/docs"],
+  ["tests/unit/release", "tests/unit/docs", "tests/unit/security"],
   ["tests/unit/account"],
   // Mocks `@/lib/db`, `@/lib/permissions` and `@/lib/audit` — own process,
   // like the other action tests that replace `@/lib/permissions`.

@@ -33,6 +33,7 @@ barynt config SMTP_HOST=smtp.example.com UPDATE_CHECK=false
 | `POSTGRES_PASSWORD` | Das Passwort der mitgelieferten Datenbank. Es wird beim ersten Start gesetzt und lässt sich danach nicht mehr ändern. |
 | `WEBHOOK_ALLOWED_ORIGINS` | Alle Webhooks benötigen HTTPS und eine öffentliche Zieladresse. Für interne Ziele erlaubt `WEBHOOK_ALLOWED_ORIGINS` eine kommagetrennte Liste exakter HTTPS-Ursprünge wie `https://hooks.internal:8443`. Alle Webhook-Autoren können dort jeden Pfad ansprechen. Ersetzt die bisherige Freigabe über `WEBHOOK_ALLOW_PRIVATE_NETWORKS`. |
 | `UPDATE_CHECK` | `false` hält Barynt davon ab, bei GitHub nachzufragen, ob es eine neuere Version gibt. Es ist der einzige Aufruf, den Barynt von sich aus macht. |
+| `SECURITY_CONTACT` | Eine E-Mail-Adresse oder `https://`-Seite für Sicherheitsprobleme mit dieser Installation. Barynt liefert `/.well-known/security.txt` ([RFC 9116](https://www.rfc-editor.org/rfc/rfc9116)) mit dem Meldeformular von Barynt aus; dieser Kontakt steht davor. Alles außer einer E-Mail-Adresse oder einer gültigen `https:`-/`mailto:`-/`tel:`-URI wird ignoriert. Ihre eigene Adresse (`Canonical`) nennt die Datei nur, wenn `AUTH_URL` mit `https://` beginnt. |
 | `LINK_PREVIEW` | `false` hält Barynts Server davon ab, Symbol und Titel verlinkter Seiten abzurufen. Jede ausgehende Verbindung steht unter [Ausgehende Verbindungen](../administration/connections.md). |
 
 ## Anmeldung

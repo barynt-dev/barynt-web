@@ -51,7 +51,8 @@ The demo data is a company called Nimbus with a few projects, issues and people,
 2. Make the change. If you touch `prisma/schema.prisma`, add a migration (`bun prisma migrate dev --name what-it-does`) and check that the seed still runs.
 3. Run `bun run lint`, `bun run format` and `bun run test`.
 4. Use **Conventional Commits** for your messages: `fix(board): keep the card order after a refresh`. The type (`fix`, `feat`, `docs`, …) decides how the next version number is chosen and what appears in the release notes.
-5. Open a pull request and describe what changed and why.
+5. **Sign off** every commit with `git commit -s`. It adds a `Signed-off-by:` line confirming that you may contribute the change under the MIT license ([Developer Certificate of Origin](https://developercertificate.org)). A check on the pull request fails without it; `git rebase --signoff main` fixes a branch after the fact.
+6. Open a pull request and describe what changed and why.
 
 ## Writing the docs
 

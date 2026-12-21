@@ -5,10 +5,27 @@ looks like it does.
 As of: August 6, 2026, commit `90bfceb`, clean working directory. It is a snapshot: files named
 below may have moved since, and a few of the links were turned into plain text for that reason.
 
-**1.1.4 update (BARY-257)** — Issue creation checks assignment permission
-in the UI, API and MCP. Guests no longer receive other members’ email
-addresses. Login callbacks accept local paths only. The GET logout route
-was removed. Stale sessions use the existing POST logout action.
+> [!WARNING]
+> **Snapshot from 08/2026, partly outdated.** The inventory, the counts and the line links below
+> describe commit `90bfceb`. Several findings have been fixed since, and the permission model
+> itself changed (DENY is gone, see `RolePermission` in `prisma/schema.prisma`). Read this as
+> history and as a checklist, not as the current state. For how permissions work today, see
+> [permissions.md](permissions.md).
+
+Status of the [findings](#8-findings), last checked 12/2026 (release 1.1.5, BARY-263). Only the
+rows marked fixed, obsolete or open were re-checked against the code; "not re-checked" means
+nobody has looked since the snapshot.
+
+| Finding | Status |
+| ------- | ------ |
+| [1. `createIssue` bypasses the assign gate](#1-createissue-bypasses-the-assign-gate-high) | **fixed** in 1.1.4 (BARY-257): `createIssue` requires `issue.assign` when it sets an assignee |
+| [3. `setRoleGrant` deletes a DENY unchecked](#3-setrolegrant-deletes-a-deny-unchecked-high) | **obsolete**: grants are plain on/off now, there is no DENY left to delete |
+| [5. `projectRoleKeyFor` grants `manager` role management](#5-projectrolekeyfor-grants-manager-role-management-within-the-project-high) | **open**: custom roles no longer derive `project_admin` from `member.invite`, but `manager` now maps to `project_admin` explicitly (`defaultProjectRoleKey` in `lib/rbac/roles.ts`) and so still holds `role.manage` in projects it's added to — against its description ("No role management") |
+| [9. Project guests read the full member list](#9-project-guests-read-the-full-member-list-medium) | **partly fixed** in 1.1.4 (BARY-257): guests no longer get other members' email addresses |
+| [14. Open redirect via `callbackUrl`](#14-open-redirect-via-callbackurl-low) | **fixed** in 1.1.4 (BARY-257): login callbacks accept local paths only |
+| [15. `/api/logout` is a state-changing GET](#15-apilogout-is-a-state-changing-get-low) | **fixed** in 1.1.4 (BARY-257): the GET route is gone, stale sessions use the POST logout action |
+| [18. No error boundary](#18-no-error-boundary-every-permissionerror-becomes-a-500-low) | **open**: still no `error.tsx` under `app/` |
+| 2, 4, 6–8, 10–13, 16, 17 | not re-checked |
 
 Complements [permissions.md](permissions.md): that document describes how the model is
 meant to work, this one describes what actually made it into the code.

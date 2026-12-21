@@ -96,6 +96,11 @@ const nextConfig: NextConfig = {
         source: "/.well-known/oauth-authorization-server",
         destination: "/api/oauth/well-known/authorization-server",
       },
+      // RFC 9116, same reason (BARY-262).
+      {
+        source: "/.well-known/security.txt",
+        destination: "/api/security-txt",
+      },
     ];
   },
 };

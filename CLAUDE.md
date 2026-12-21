@@ -25,7 +25,10 @@ pick ticket → in_progress → work → in_review → (user OK) → done
   `<type>/bary-<n>-<short-slug>` (`feat/`, `fix/`, `refactor/`, `chore/`),
   e.g. `feat/bary-128-plugin-system`. All changes for the ticket go there.
   Never commit ticket work directly to `main`.
-- Commits follow the existing style: `type(scope): summary`.
+- Commits follow the existing style: `type(scope): summary`, and are
+  **signed off** (`git commit -s`): the DCO check (`.github/workflows/dco.yml`)
+  fails a PR with an unsigned commit. Exempt: this repo's `release/*` → `main`
+  PRs and PRs opened by a bot (Dependabot).
 - **Sub-tickets** get their own branch, cut from the **parent ticket's
   branch** (not `main`), same naming with the sub-ticket's number. Their PRs
   target the parent branch; only the parent branch gets a PR into `main`.
@@ -333,6 +336,12 @@ Templates, as of today:
 | `weeklyDigest.ts`      | Weekly summary                                | **not wired up yet** (no job, no query)                               |
 | `issueUpdate.ts`       | Batched mail for title/priority/labels        | **not wired up yet** (no `NotificationEvent` for it)                  |
 
+The five unwired templates are kept on purpose (BARY-259): they're ready for
+their send points, an admin can already edit them in the mail template
+editor, and the catalog marks them `wired: false`
+(`features/mail-templates/catalog.ts`), so the editor shows them as "not
+sent". Wiring one up means: call it, and flip `wired` to `true`.
+
 Three active callers:
 
 - **Invitations** (`inviteWorkspaceMember`/`inviteProjectMember` in the
@@ -528,81 +537,36 @@ Button/
 
 ## Testing
 
-- **Vitest** as the test runner (no Jest)
-- Config: `vitest.config.ts` at the root
-- Setup file: `tests/setup.ts` (mocks `server-only` globally)
-- All tests live under `tests/unit/`, split by domain
+- **Bun's own test runner** (`bun:test`), not Vitest or Jest. Its API looks
+  like Vitest's (`describe`, `it`/`test`, `expect`, `mock`), but the import is
+  `from "bun:test"` and module mocks are `mock.module(…)`, not `vi.mock`.
+- No `vitest.config.ts`: `bunfig.toml` preloads `tests/setup.ts` (mocks
+  `server-only` and `next/headers` cookies, clears every `SMTP_*`/`S3_*`
+  variable, stubs `*.module.scss`).
+- `bun run test` runs `scripts/run-tests.ts`, which splits the suite into
+  separate `bun test` processes (segments, see below).
+- All tests live under `tests/unit/`, one folder per domain (`auth`,
+  `issues`, `permissions`, `mail`, `webhooks`, …). The full guide is
+  [`docs/dev/testing.md`](docs/dev/testing.md).
 
 ### Commands
 
-- `bun test` — run all tests once
-- `bun run test:watch` — tests in watch mode
-- `bun run test:coverage` — tests with a coverage report
-
-### Structure
-
-```
-tests/
-  setup.ts                        ← Global mocks (server-only)
-  unit/
-    auth/
-      login.test.ts               ← login() Server Action
-      register.test.ts            ← register() Server Action
-      logout.test.ts              ← logout() Server Action
-      acceptInvitation.test.ts    ← accepting an invitation (pending → false)
-    middleware/
-      middleware.test.ts          ← auth middleware (JWT, routing)
-    session/
-      session.test.ts             ← createSession / getSession / clearSession
-    invitations/
-      invitations.test.ts         ← lib/invitations (token, deadline, validity)
-    workspace/
-      createWorkspace.test.ts     ← createWorkspace() Server Action
-      inviteWorkspaceMember.test.ts ← invite a member (account or link)
-      workspaceSettings.test.ts   ← updateWorkspace / deleteWorkspace
-      teams.test.ts               ← create, change, delete teams
-    projects/
-      createProject.test.ts       ← createProject() Server Action
-      projectMembers.test.ts      ← manage project roles
-      projectMembership.test.ts   ← lib/project-membership (joining & leaving)
-      projectSettings.test.ts     ← updateProject / deleteProject, visibility
-    issues/
-      createLabel.test.ts         ← createLabel() Server Action
-      getLabels.test.ts           ← label query (replaces `react` with a stub!)
-      composerData.test.ts        ← creatableProjectIds (where creation is allowed)
-      rank.test.ts                ← sort key for drag & drop
-    permissions/
-      resolver.test.ts            ← lib/permissions (own process, see below)
-      rbac.test.ts                ← registry from lib/rbac
-      roleActions.test.ts         ← role management
-    table/
-      tableDnd.test.tsx           ← Table with `dnd` (components/ui/layout/Table)
-    ui/
-      issueCreateButtons.test.tsx ← permission-dependent triggers ("New issue")
-      permissionMatrix.test.tsx   ← role matrix (features/roles)
-    richtext/
-      richText.test.tsx           ← PM-JSON renderer (components/ui/atoms/RichText)
-      fromMarkdown.test.ts        ← Markdown → PM-JSON (migration + seed)
-      text.test.ts                ← toPlainText / toPreview / isEmptyDoc
-    notifications/
-      notify.test.ts              ← lib/notify (also mocks `@/lib/mail`, own process)
-      queries.test.ts             ← inbox query
-      actions.test.ts             ← markNotificationRead / markAllNotificationsRead
-    mail/
-      config.test.ts              ← lib/mail/config (SMTP from the environment)
-      send.test.ts                ← lib/mail/send (transport, errors swallowed)
-      templates.test.ts           ← lib/mail/templates (escaping, subject/text)
-```
+- `bun run test` — the whole suite, segment by segment (the gate)
+- `bun run test:watch` — `bun test --watch tests/` while you work
+- `bun run test:coverage` — the suite with a coverage report
+- `bun test path/to/file.test.ts` — a single file while developing (never
+  the whole suite this way, see below)
 
 ### Mocking conventions
 
 - Always mock `@/lib/db` — no real DB access in unit tests
 - Mock `@/lib/session` when testing something that consumes the session
-- `server-only` is mocked globally in `tests/setup.ts`
-- `next/headers` (`cookies`) and `jose` are mocked per file
+- `server-only` and `next/headers` cookies are mocked globally in
+  `tests/setup.ts`; `jose`, `@/lib/mail` & co. are mocked per file
 - SCSS modules (`*.module.scss`) are intercepted by a Bun plugin in
   `tests/setup.ts` — component tests don't need a bundler for that
-- `vi.clearAllMocks()` in `beforeEach` — no state carries over between tests
+- `beforeEach(() => mock.clearAllMocks())` (or `mockReset()` on the mocks
+  you use) — no state carries over between tests
 
 ### Important: always use `bun run test`, not `bun test`
 
@@ -722,4 +686,4 @@ bun test
 ### CI
 
 GitHub Actions workflow: `.github/workflows/tests.yml`
-Runs on every push and PR to `main`.
+Runs on every push (any branch) and on every PR to `main`.

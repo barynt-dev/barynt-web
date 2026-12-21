@@ -1,0 +1,70 @@
+name: DCO
+
+# Developer Certificate of Origin (BARY-262): every commit in a pull request
+# carries a `Signed-off-by:` line for its author's email, the line
+# `git commit -s` writes. See docs/dev/contributing.md#sign-off-dco.
+#
+# Merge commits are skipped. So are
+# - release branches of this repository into `main` (`release/*` → `main`):
+#   they only collect pull requests that passed this check on their own. A
+#   fork's branch called `release/…` is checked like any other.
+# - pull requests opened by a bot (Dependabot): their commits are signed off
+#   with a different address than their author's. `user.type` comes from
+#   GitHub, not from the commits, so it can't be forged by a contributor.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    name: Sign-off
+    if: >-
+      ${{
+        github.event.pull_request.user.type != 'Bot' &&
+        !(
+          startsWith(github.head_ref, 'release/') &&
+          github.base_ref == 'main' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        )
+      }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check every commit for Signed-off-by
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Listed first, on its own: inside `for … in $(…)` a failing
+          # rev-list would leave an empty loop and a green check.
+          if ! commits=$(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); then
+            echo "::error::Could not list the commits of this pull request ($BASE_SHA..$HEAD_SHA)."
+            exit 1
+          fi
+          missing=0
+          for sha in $commits; do
+            email=$(git show -s --format='%ae' "$sha" | tr '[:upper:]' '[:lower:]')
+            if ! git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$sha" \
+              | tr '[:upper:]' '[:lower:]' | grep -qF "<$email>"; then
+              echo "::error::$(git show -s --format='%h %s' "$sha"): no Signed-off-by for <$email>"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo
+            echo "Add the sign-off to every commit, for example:"
+            echo "  git rebase --signoff $BASE_SHA && git push --force-with-lease"
+            echo "From now on: git commit -s (see docs/dev/contributing.md#sign-off-dco)."
+            exit 1
+          fi
+          echo "Every commit is signed off."
