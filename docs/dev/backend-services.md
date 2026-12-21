@@ -36,7 +36,9 @@ local Mailpit setting would otherwise make `isMailConfigured()` true mid-test.
 
 Active callers: invitations and removals call the senders directly; everything else
 goes through `notify()`. Some templates (`welcome`, `emailVerification`,
-`passwordReset`, `weeklyDigest`, `issueUpdate`) exist but are **not wired up yet**.
+`passwordReset`, `weeklyDigest`, `issueUpdate`) exist but are **not wired up yet**;
+they're kept on purpose and marked `wired: false` in
+`features/mail-templates/catalog.ts`, so the admin editor shows them as not sent.
 The authoritative table is in [`CLAUDE.md`](../../CLAUDE.md#email-libmail).
 
 **Adding a template:** write a function in `lib/mail/templates/` that uses

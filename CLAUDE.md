@@ -333,6 +333,12 @@ Templates, as of today:
 | `weeklyDigest.ts`      | Weekly summary                                | **not wired up yet** (no job, no query)                               |
 | `issueUpdate.ts`       | Batched mail for title/priority/labels        | **not wired up yet** (no `NotificationEvent` for it)                  |
 
+The five unwired templates are kept on purpose (BARY-259): they're ready for
+their send points, an admin can already edit them in the mail template
+editor, and the catalog marks them `wired: false`
+(`features/mail-templates/catalog.ts`), so the editor shows them as "not
+sent". Wiring one up means: call it, and flip `wired` to `true`.
+
 Three active callers:
 
 - **Invitations** (`inviteWorkspaceMember`/`inviteProjectMember` in the

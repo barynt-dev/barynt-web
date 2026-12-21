@@ -1,8 +1,8 @@
 // ─── Account creation: domain auto-join ────────────────────────────────────
 //
 // What happens the moment an account exists for the first time —
-// regardless of which path (password before, magic link/OIDC/passkey/LDAP
-// going forward). If the address's domain matches a workspace claimed via
+// regardless of which path (password before, magic link/OIDC/passkey/SAML
+// today). If the address's domain matches a workspace claimed via
 // `addWorkspaceDomain()`, the account joins it immediately, with no invite
 // link and no `pending` — the same rule as before in `register()`, now in
 // one place instead of one per sign-in method.
