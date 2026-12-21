@@ -207,6 +207,9 @@ model User {
   oauthRefreshTokens      OAuthRefreshToken[]
   issueLayouts            IssueLayoutSetting[]
   issueWatches            IssueWatch[]
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([platformRoleId])
 }
 
 /// Ein persönlicher API-Key ("bry_…"-Token) für die öffentliche REST-API
@@ -313,6 +316,9 @@ model OAuthAccessToken {
   refreshToken OAuthRefreshToken?
 
   @@index([userId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([clientId])
 }
 
 /// Rotierender Refresh Token (OAuth-2.1-Pflicht für Public Clients) — jede
@@ -336,6 +342,9 @@ model OAuthRefreshToken {
   accessToken OAuthAccessToken? @relation(fields: [accessTokenId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([clientId])
 }
 
 /// Ein Webhook-Endpunkt eines Workspace — schickt eine signierte HTTP-POST-
@@ -405,6 +414,9 @@ model Webhook {
 
   @@index([workspaceId])
   @@index([ownerId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([createdById])
 }
 
 /// Ein Projekt, aus dem ein Webhook Ereignisse bekommt (BARY-265). Wird das
@@ -647,6 +659,9 @@ model CustomWidget {
 
   @@index([workspaceId, userId])
   @@index([workspaceId, shared])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([userId])
 }
 
 /// Der Text eines Notiz-Widgets — immer privat (BARY-169). Das Widget kann in
@@ -885,6 +900,9 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([userId])
 }
 
 model Session {
@@ -894,6 +912,9 @@ model Session {
   expires      DateTime
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([userId])
 }
 
 model VerificationToken {
@@ -941,6 +962,9 @@ model WorkspaceMember {
 
   @@id([workspaceId, userId])
   @@index([roleId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([userId])
 }
 
 // ─── Projects ────────────────────────────────────────────────────────────────
@@ -1014,6 +1038,9 @@ model Project {
 
   @@unique([workspaceId, prefix])
   @@unique([workspaceId, slug])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([createdById])
 }
 
 // ─── Project membership (wer im Projekt ist, mit welcher Rolle) ───────────────
@@ -1107,6 +1134,10 @@ model Invitation {
 
   @@index([userId, workspaceId])
   @@index([workspaceId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([invitedById])
+  @@index([projectId])
 }
 
 /// Ein teilbarer Einladungslink: eine feste Rolle, unbegrenzt viele
@@ -1138,6 +1169,10 @@ model InviteLink {
 
   @@index([workspaceId])
   @@index([projectId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([createdById])
+  @@index([roleId])
 }
 
 // ─── Global config (shared across workspaces via join tables) ─────────────────
@@ -1196,6 +1231,9 @@ model WorkspaceStatus {
   status    Status    @relation(fields: [statusId], references: [id], onDelete: Cascade)
 
   @@id([workspaceId, statusId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([statusId])
 }
 
 model Priority {
@@ -1216,6 +1254,9 @@ model WorkspacePriority {
   priority  Priority  @relation(fields: [priorityId], references: [id], onDelete: Cascade)
 
   @@id([workspaceId, priorityId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([priorityId])
 }
 
 model IssueType {
@@ -1235,6 +1276,9 @@ model WorkspaceIssueType {
   issueType IssueType @relation(fields: [issueTypeId], references: [id], onDelete: Cascade)
 
   @@id([workspaceId, issueTypeId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([issueTypeId])
 }
 
 // ─── Rollen & Permissions (RBAC) ──────────────────────────────────────────────
@@ -1288,6 +1332,9 @@ model Role {
 
   @@index([scope, workspaceId])
   @@index([projectId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([workspaceId])
 }
 
 // Permission-Keys sind hardcoded im Code (lib/rbac/permissions.ts). Die Tabelle
@@ -1661,6 +1708,10 @@ model Issue {
   @@index([projectId, dueDate])
   @@index([projectId, archivedAt])
   @@index([searchVector], type: Gin)
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([reporterId])
+  @@index([shareTokenCreatedById])
 }
 
 /// „Beobachten" aus dem Mehr-Menü eines Issues: Benachrichtigungen zu
@@ -1743,6 +1794,11 @@ model Comment {
   reactions CommentReaction[]
 
   @@index([searchVector], type: Gin)
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([authorId])
+  @@index([issueId])
+  @@index([parentId])
 }
 
 /// Eine Zeile je Person, Kommentar und Emoji — `@@unique` verhindert doppelte
@@ -1763,6 +1819,9 @@ model CommentReaction {
   user    User    @relation(fields: [userId], references: [id])
 
   @@unique([commentId, userId, emoji])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([userId])
 }
 
 // ─── Anhänge ─────────────────────────────────────────────────────────────────
@@ -1792,6 +1851,10 @@ model Attachment {
 
   issue  Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
   author User  @relation(fields: [authorId], references: [id])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([authorId])
+  @@index([issueId])
 }
 
 // ─── Benachrichtigungen ─────────────────────────────────────────────────────
@@ -1834,6 +1897,12 @@ model Notification {
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, projectId, createdAt(sort: Desc)])
   @@index([userId, readAt])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([actorId])
+  @@index([issueId])
+  @@index([projectId])
+  @@index([workspaceId])
 }
 
 // ─── Teams ───────────────────────────────────────────────────────────────────
@@ -1857,6 +1926,9 @@ model Team {
   grantedMembers ProjectMember[]
 
   @@unique([workspaceId, key])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([leadId])
 }
 
 model TeamMember {
@@ -1867,6 +1939,9 @@ model TeamMember {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([teamId, userId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([userId])
 }
 
 /// Verknüpft ein Team mit einem Projekt — zur Gruppierung (offene Aufgaben in
@@ -1891,6 +1966,9 @@ model TeamProject {
 
   @@id([teamId, projectId])
   @@index([roleId])
+
+  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@index([projectId])
 }
 
 // ─── Audit-Log ────────────────────────────────────────────────────────────────
