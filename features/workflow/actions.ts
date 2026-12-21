@@ -223,28 +223,88 @@ export interface StatusInput extends CommonInput {
 
 /**
  * Whether `scope` still offers a `completed` and an open status once
- * `change` is applied (`category` null: the status is gone or hidden) —
+ * `changes` are applied (`category` null: the status is gone or hidden) —
  * without one, issues could no longer be finished, or no longer be started.
+ * A workspace change counts in every project that hides some of the
+ * workspace's statuses too: such a project may lean on the one that changes.
  */
 async function categoriesLeft(
   tx: Tx,
   scope: Scope,
-  change: { id: string; category: StatusCategory | null },
+  changes:
+    | { id: string; category: StatusCategory | null }
+    | { id: string; category: StatusCategory | null }[],
 ): Promise<WorkflowError | null> {
-  const rows = await tx.status.findMany({
-    where: offeredWhere(scope),
-    select: { id: true, category: true },
-  });
-  const after = rows.flatMap((r) =>
-    r.id === change.id
-      ? change.category
-        ? [change.category]
-        : []
-      : [r.category],
+  const next = new Map(
+    (Array.isArray(changes) ? changes : [changes]).map((c) => [
+      c.id,
+      c.category,
+    ]),
   );
-  if (!rows.some((r) => r.id === change.id) && change.category)
-    after.push(change.category);
-  return categoryError(after);
+  const check = async (where: Scope) => {
+    const rows = await tx.status.findMany({
+      where: offeredWhere(where),
+      select: { id: true, category: true },
+    });
+    const after = rows.flatMap((r) => {
+      if (!next.has(r.id)) return [r.category];
+      const category = next.get(r.id);
+      return category ? [category] : [];
+    });
+    // A new status is offered everywhere its scope reaches.
+    for (const [id, category] of next)
+      if (category && !rows.some((r) => r.id === id)) after.push(category);
+    return categoryError(after);
+  };
+  const own = await check(scope);
+  if (own || scope.projectId) return own;
+  for (const projectId of await projectsHiding(tx, "status", scope)) {
+    const left = await check({ workspaceId: scope.workspaceId, projectId });
+    if (left) return left;
+  }
+  return null;
+}
+
+/** The projects of `scope`'s workspace that hide some of its `kind`s. */
+async function projectsHiding(
+  tx: Tx,
+  kind: "status" | "type",
+  scope: Scope,
+): Promise<string[]> {
+  const where = { workspaceId: scope.workspaceId };
+  const rows =
+    kind === "status"
+      ? await tx.projectHiddenStatus.findMany({
+          where: { status: where },
+          select: { projectId: true },
+          distinct: ["projectId"],
+        })
+      : await tx.projectHiddenIssueType.findMany({
+          where: { issueType: where },
+          select: { projectId: true },
+          distinct: ["projectId"],
+        });
+  return rows.map((r) => r.projectId);
+}
+
+/** Whether every project `scope` reaches keeps another type than `id`. */
+async function typesLeft(tx: Tx, scope: Scope, id: string): Promise<boolean> {
+  const scopes = scope.projectId
+    ? [scope]
+    : [
+        scope,
+        ...(await projectsHiding(tx, "type", scope)).map((projectId) => ({
+          workspaceId: scope.workspaceId,
+          projectId,
+        })),
+      ];
+  for (const each of scopes) {
+    const others = await tx.issueType.count({
+      where: { ...offeredWhere(each), id: { not: id } },
+    });
+    if (others === 0) return false;
+  }
+  return true;
 }
 
 function categoryError(categories: StatusCategory[]): WorkflowError | null {
@@ -473,21 +533,9 @@ export async function reorderStatuses(
       !rows.every((r) => ids.has(r.id))
     )
       return fail("not_found");
-    // In a project, the workspace's statuses it offers count too.
-    const inherited = scope.projectId
-      ? await tx.status.findMany({
-          where: {
-            workspaceId: scope.workspaceId,
-            projectId: null,
-            hiddenIn: { none: { projectId: scope.projectId } },
-          },
-          select: { category: true },
-        })
-      : [];
-    const left = categoryError([
-      ...inherited.map((r) => r.category),
-      ...order.map((o) => o.category),
-    ]);
+    // In a project, the workspace's statuses it offers count too; in the
+    // workspace, so do the projects that hide some of them.
+    const left = await categoriesLeft(tx, scope, order);
     if (left) return fail(left);
 
     for (const [position, { id, category }] of order.entries()) {
@@ -887,10 +935,7 @@ export async function deleteIssueType(
   const result = await locked(scope.workspaceId, async (tx) => {
     const row = await tx.issueType.findUnique({ where: { id } });
     if (!row) return fail("not_found");
-    const others = await tx.issueType.count({
-      where: { ...offeredWhere(scope), id: { not: id } },
-    });
-    if (others === 0) return fail("last_type");
+    if (!(await typesLeft(tx, scope, id))) return fail("last_type");
 
     const target = replacement
       ? await tx.issueType.findFirst({
@@ -934,6 +979,15 @@ export async function setWorkflowValueHidden(
   projectId: string,
   hidden: boolean,
 ): Promise<WorkflowResult> {
+  // Called from the client: check what TypeScript can't promise.
+  if (
+    !["status", "priority", "type"].includes(kind) ||
+    typeof id !== "string" ||
+    typeof projectId !== "string" ||
+    !projectId ||
+    typeof hidden !== "boolean"
+  )
+    return fail("not_found");
   const row =
     kind === "status"
       ? await db.status.findUnique({ where: { id } })
@@ -952,12 +1006,8 @@ export async function setWorkflowValueHidden(
       const left = await categoriesLeft(tx, scope, { id, category: null });
       if (left) return fail(left);
     }
-    if (hidden && kind === "type") {
-      const others = await tx.issueType.count({
-        where: { ...offeredWhere(scope), id: { not: id } },
-      });
-      if (others === 0) return fail("last_type");
-    }
+    if (hidden && kind === "type" && !(await typesLeft(tx, scope, id)))
+      return fail("last_type");
     const key = { projectId, ...hiddenKey(kind, id) };
     if (kind === "status") {
       if (hidden)

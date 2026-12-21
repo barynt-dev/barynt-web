@@ -28,7 +28,12 @@ import {
 import type { StatusCategory } from "@/lib/status-category";
 import { STATUS_ORDER } from "@/lib/statuses";
 import type { MutationResult } from "./mutations";
-import { visibleWorkflowRows } from "./options";
+import {
+  type ApiWorkflowScope,
+  visibleWorkflowRows,
+  workflowScope,
+  workflowScopeSelect,
+} from "./options";
 import {
   type ApiIssue,
   type ApiProjectRef,
@@ -273,7 +278,7 @@ export async function listViewIssuesForUser(
 
 // ─── Statuses ────────────────────────────────────────────────────────────────
 
-export interface ApiStatus {
+export interface ApiStatus extends ApiWorkflowScope {
   id: string;
   name: string;
   short: string;
@@ -302,10 +307,15 @@ export async function listStatusesForUser(
       category: true,
       isColumn: true,
       position: true,
+      ...(await workflowScopeSelect(userId, workspaceId)),
     },
   });
   // `id` is the key — what `Issue.status` stores (BARY-280).
-  return rows.map(({ key, ...s }) => ({ id: key, ...s }));
+  return rows.map(({ key, projectId, hiddenIn, ...s }) => ({
+    id: key,
+    ...s,
+    ...workflowScope({ projectId, hiddenIn }),
+  }));
 }
 
 // ─── Writing ─────────────────────────────────────────────────────────────────

@@ -46,7 +46,7 @@ Drei Seiten, **Status**, **Prioritäten** und **Issue-Typen**, zeigen, was Aufga
 - **Neuer Status** (und so weiter) legt einen Wert an, den es **nur in diesem Projekt** gibt. Er funktioniert wie ein Workspace-Wert: bearbeiten, in die Reihenfolge ziehen, löschen mit **Verschieben nach**. Auf dem Board steht ein eigener Status des Projekts in seiner Kategorie hinter denen des Workspace.
 - Ein Projekt behält immer einen offenen und einen Done-Status und mindestens einen Typ; den letzten davon kannst du nicht ausschalten. **No priority** lässt sich nicht ausschalten.
 
-Projektübergreifende Ansichten wie _Meine Aufgaben_ zeigen die eigenen Werte eines anderen Projekts nur dort, wo Aufgaben sie verwenden.
+Projektübergreifende Ansichten wie das Workspace-Board zeigen die eigenen Werte eines anderen Projekts nur dort, wo Aufgaben sie verwenden, mit dem Projektnamen neben dem Wert („Security Review · Platform“). Eine Aufgabe, die in ein Projekt verschoben wird, das ihre Werte nicht anbietet, bekommt neue, siehe [Aufgaben](../using-barynt/issues.md).
 
 ## Labels
 

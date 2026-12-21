@@ -96,3 +96,40 @@ describe("grouping by values a project doesn't offer", () => {
     ]);
   });
 });
+
+describe("another project's own values across projects", () => {
+  it("name their project", () => {
+    const defs = groupDefs(
+      "status",
+      {
+        statuses: [
+          {
+            id: "review",
+            name: "Review",
+            color: "#888888",
+            category: "started",
+            isColumn: true,
+            projectId: "p1",
+            hiddenIn: [],
+          },
+          {
+            id: "todo",
+            name: "Todo",
+            color: "#888888",
+            category: "unstarted",
+            isColumn: true,
+            projectId: null,
+            hiddenIn: [],
+          },
+        ],
+        priorities: [],
+        issueTypes: [],
+        members: [],
+        projects,
+      } as unknown as Parameters<typeof groupDefs>[1],
+      labels,
+      [],
+    );
+    expect(defs.map((d) => d.label)).toEqual(["Review · Mobile", "Todo"]);
+  });
+});

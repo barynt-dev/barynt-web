@@ -20,6 +20,12 @@ const fieldValueFindMany = mock(
   async (_args: { where: { issueId: string } }): Promise<unknown[]> => [],
 );
 const fieldValueCreateMany = mock();
+/** The workspace's types; `task` is offered everywhere unless a test hides it. */
+const TYPES = [
+  { key: "task", projectId: null, hiddenIn: [] as { projectId: string }[] },
+  { key: "bug", projectId: null, hiddenIn: [] as { projectId: string }[] },
+];
+const issueTypeFindMany = mock(async () => TYPES);
 const transaction = mock(async (ops: unknown[]) => Promise.all(ops));
 
 mock.module("@/lib/db", () => ({
@@ -43,7 +49,22 @@ mock.module("@/lib/db", () => ({
     $transaction: transaction,
     project: { update: projectUpdate, findUnique: projectFindUnique },
     label: { findMany: labelFindMany },
-    status: { findMany: mock(async () => []), findUnique: mock() },
+    status: {
+      findMany: mock(async () => []),
+      findUnique: mock(),
+      findFirst: mock(async () => ({ id: "s" })),
+    },
+    issueType: {
+      findMany: issueTypeFindMany,
+      findFirst: mock(async () => ({ id: "t" })),
+    },
+    priority: {
+      findMany: mock(async () => [
+        { level: 0, projectId: null, hiddenIn: [] },
+        { level: 2, projectId: null, hiddenIn: [] },
+      ]),
+      findFirst: mock(async () => ({ id: "pr" })),
+    },
     issueStatusEvent: { create: mock() },
     auditLog: { create: mock() },
     user: { findUnique: mock(async () => null) },
@@ -216,6 +237,26 @@ describe("moveIssueToProject()", () => {
         field: { projectId: { not: null, notIn: ["p2"] } },
       },
     });
+  });
+
+  it("replaces a type the target project doesn't offer", async () => {
+    projectFindUnique.mockResolvedValue({ workspaceId: "ws1" });
+    projectUpdate.mockResolvedValue({ lastIssueKey: 4, prefix: "MOB" });
+    issueTypeFindMany.mockImplementation(async () => [
+      { ...TYPES[0], hiddenIn: [{ projectId: "p2" }] },
+      TYPES[1],
+    ]);
+
+    await moveIssueToProject("i1", "p2");
+    expect(issueUpdate.mock.calls[0][0].data.type).toBe("bug");
+    // Priority 2 is offered there, so it isn't touched.
+    expect(issueUpdate.mock.calls[0][0].data).not.toHaveProperty("priority");
+
+    issueUpdate.mockReset();
+    issueFindUnique.mockResolvedValueOnce(issueRow());
+    await moveIssueToProject("i1", "p2", { type: "feature" });
+    expect(issueUpdate.mock.calls[0][0].data.type).toBe("feature");
+    issueTypeFindMany.mockImplementation(async () => TYPES);
   });
 
   it("refuses a project of another workspace", async () => {

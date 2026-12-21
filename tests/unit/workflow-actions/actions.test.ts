@@ -29,9 +29,17 @@ const store = {
   },
   issueType: { findUnique: mock(), count: mock(), delete: mock() },
   project: { findUnique: mock() },
-  projectHiddenStatus: { upsert: mock(), deleteMany: mock() },
+  projectHiddenStatus: {
+    upsert: mock(),
+    deleteMany: mock(),
+    findMany: mock(async () => []),
+  },
   projectHiddenPriority: { upsert: mock(), deleteMany: mock() },
-  projectHiddenIssueType: { upsert: mock(), deleteMany: mock() },
+  projectHiddenIssueType: {
+    upsert: mock(),
+    deleteMany: mock(),
+    findMany: mock(async () => []),
+  },
   issue: {
     count: mock(),
     findMany: mock(async () => []),
@@ -134,6 +142,8 @@ beforeEach(() => {
   m(store.status.findMany).mockImplementation(async () => STATUSES);
   m(store.issue.findMany).mockImplementation(async () => []);
   m(store.savedView.findMany).mockImplementation(async () => []);
+  m(store.projectHiddenStatus.findMany).mockImplementation(async () => []);
+  m(store.projectHiddenIssueType.findMany).mockImplementation(async () => []);
 });
 
 describe("permissions", () => {
@@ -604,5 +614,56 @@ describe("project scope", () => {
     expect(await setWorkflowValueHidden("type", "t1", "P", true)).toEqual({
       error: "last_type",
     });
+  });
+});
+
+// A workspace change must not leave a project that hides some workspace
+// values without a done status or a type (BARY-283 review).
+describe("projects that hide workspace values", () => {
+  it("won't delete the done status a project leans on", async () => {
+    // The workspace has two done statuses; project P hides the other one.
+    const rows = [
+      ...STATUSES,
+      { id: "s6", key: "shipped", category: "completed", position: 5 },
+    ];
+    m(store.status.findMany).mockImplementation(
+      async ({ where }: { where: { OR?: unknown } }) =>
+        where.OR ? rows.filter((r) => r.id !== "s6") : rows,
+    );
+    m(store.projectHiddenStatus.findMany).mockImplementation(async () => [
+      { projectId: "P" },
+    ]);
+    m(store.status.findUnique).mockImplementation(async () =>
+      status({ id: "s4", key: "done", category: "completed" }),
+    );
+    m(store.issue.count).mockImplementation(async () => 0);
+    expect(await deleteStatus("s4")).toEqual({ error: "last_completed" });
+    expect(store.status.delete).not.toHaveBeenCalled();
+  });
+
+  it("won't delete the only type a project still offers", async () => {
+    m(store.issueType.findUnique).mockImplementation(async () => ({
+      id: "t1",
+      workspaceId: "ws",
+      projectId: null,
+      key: "task",
+      name: "Task",
+    }));
+    m(store.projectHiddenIssueType.findMany).mockImplementation(async () => [
+      { projectId: "P" },
+    ]);
+    m(store.issueType.count).mockImplementation(
+      async ({ where }: { where: { OR?: unknown } }) => (where.OR ? 0 : 3),
+    );
+    expect(await deleteIssueType("t1")).toEqual({ error: "last_type" });
+  });
+
+  it("refuses a malformed hide call", async () => {
+    expect(
+      await setWorkflowValueHidden("label" as never, "t1", "P", true),
+    ).toEqual({ error: "not_found" });
+    expect(
+      await setWorkflowValueHidden("type", "t1", "P", "yes" as never),
+    ).toEqual({ error: "not_found" });
   });
 });

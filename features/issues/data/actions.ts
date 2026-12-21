@@ -59,6 +59,7 @@ import { slugify } from "@/lib/slug";
 import {
   changedWorkflowValues,
   isClosedStatus,
+  moveFallbackValues,
   unofferedWorkflowValue,
 } from "@/lib/statuses";
 import {
@@ -72,6 +73,7 @@ import { uid } from "@/lib/utils/id";
 import { isValidEmail } from "@/lib/utils/parse-emails";
 import { fireWebhookEvent } from "@/lib/webhooks/deliver";
 import { involvedBeforeDelete } from "@/lib/webhooks/personal";
+import type { WorkflowValues } from "@/lib/workflow-values";
 import type {
   EstimateUnit,
   IssueAttachment,
@@ -1292,6 +1294,18 @@ async function createCopy(
     where: { issueId: sourceId },
     select: { fieldId: true, value: true, title: true },
   });
+  // A copy is a new issue: it only gets values its project offers today
+  // (BARY-283), the source may keep one hidden since.
+  const values = {
+    status: source.status,
+    type: source.type,
+    priority: source.priority,
+    ...(await moveFallbackValues(source.projectId, source)),
+  };
+  const closed =
+    values.status === source.status
+      ? !!source.closedAt
+      : await isClosedStatus(values.status, { projectId: source.projectId });
   const create = db.issue.create({
     data: {
       id,
@@ -1301,10 +1315,10 @@ async function createCopy(
         description,
       ) as unknown as Prisma.InputJsonValue,
       descriptionText: toPlainText(description),
-      status: source.status,
-      closedAt: source.closedAt ? new Date() : null,
-      priority: source.priority,
-      type: source.type,
+      status: values.status,
+      closedAt: closed ? new Date() : null,
+      priority: values.priority,
+      type: values.type,
       labels: await labelsForProject(source.labels, {
         workspaceId,
         projectId: source.projectId,
@@ -1333,7 +1347,7 @@ async function createCopy(
       }),
     );
   await db.$transaction(writes);
-  await recordStatusEvent(id, null, source.status);
+  await recordStatusEvent(id, null, values.status);
   if (assigneeId && assigneeId !== actorId)
     await notify({
       userId: assigneeId,
@@ -1479,12 +1493,14 @@ export async function cloneIssue(
  * the next key there — its reference changes — and keeps everything else,
  * comments, attachments, relations, parent and sub-issues included. Labels
  * and custom field values that belong to the old project only are dropped —
- * the new project's people would otherwise read fields that aren't theirs;
- * statuses and types are the workspace's, so they hold.
+ * the new project's people would otherwise read fields that aren't theirs.
+ * A status, type or priority the new project doesn't offer is replaced
+ * (BARY-283): by the one `values` names, else by `moveFallbackValues`.
  */
 export async function moveIssueToProject(
   id: string,
   projectId: string,
+  values: Partial<WorkflowValues> = {},
 ): Promise<{ ref: string } | { error: string }> {
   const issue = await issueContext(id);
   if (projectId === issue.projectId) return { ref: issueRef(issue) };
@@ -1496,6 +1512,18 @@ export async function moveIssueToProject(
   });
   if (!target || target.workspaceId !== issue.project.workspaceId)
     return { error: "That project could not be found." };
+
+  // Only the values the new project doesn't offer change.
+  const fallback = await moveFallbackValues(projectId, issue);
+  const next: Partial<WorkflowValues> = {};
+  if (fallback.status !== undefined)
+    next.status = values.status ?? fallback.status;
+  if (fallback.type !== undefined) next.type = values.type ?? fallback.type;
+  if (fallback.priority !== undefined)
+    next.priority = values.priority ?? fallback.priority;
+  if (await unofferedWorkflowValue(projectId, next))
+    return { error: "That project doesn't offer that value." };
+  const closed = await closedPatch(issue, next.status);
 
   const kept = await db.label.findMany({
     where: {
@@ -1523,6 +1551,8 @@ export async function moveIssueToProject(
         key: lastIssueKey,
         labels: issue.labels.filter((label) => keptIds.has(label)),
         rank: Date.now(),
+        ...next,
+        ...closed,
       },
     }),
     db.issueFieldValue.deleteMany({
@@ -1537,10 +1567,26 @@ export async function moveIssueToProject(
   const moved = {
     key: lastIssueKey,
     projectId,
+    title: issue.title,
     project: { workspaceId: target.workspaceId, prefix },
   };
   const ref = issueRef(moved);
   await recordIssueAudit("issue.moved", id, moved, actorId, `${from} → ${ref}`);
+  if (next.status !== undefined && next.status !== issue.status) {
+    await recordStatusChangeAudit(
+      id,
+      moved,
+      actorId,
+      issue.status,
+      next.status,
+    );
+    await notifyStatusChange(
+      id,
+      { ...issue, projectId, project: moved.project },
+      actorId,
+      next.status,
+    );
+  }
 
   fireWebhookEvent(
     target.workspaceId,

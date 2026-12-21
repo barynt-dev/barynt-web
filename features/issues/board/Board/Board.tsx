@@ -34,6 +34,7 @@ import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { startPointerDrag } from "@/lib/utils/pointerDrag";
 import { useShiftScroll } from "@/lib/utils/useShiftScroll";
+import { patchOffered } from "@/lib/workflow-values";
 import type { IssueDetail, Status } from "@/types";
 import styles from "./board.module.scss";
 import { useBoardDnd } from "./useBoardDnd";
@@ -139,6 +140,12 @@ export function Board({
     groupKey,
     laneKey,
     composer.customFields,
+    (issue, patch) =>
+      patchOffered(issue, patch, {
+        statuses,
+        issueTypes: composer.issueTypes,
+        priorities: composer.priorities,
+      }),
   );
   // Shift + wheel scrolls the columns horizontally, no matter where the pointer is.
   const scrollSetter = useShiftScroll();
@@ -784,7 +791,7 @@ export function Board({
         onCardOpenInNewTab={(issue) =>
           issueOpen.openPageInNewTab(identifier(issue))
         }
-        moveTargets={groups}
+        moveTargets={groups.filter((g) => !g.unoffered)}
         onCardMoveTo={moveCard}
         columnDrag={
           canMoveColumns && variant !== "cell"

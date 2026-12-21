@@ -43,8 +43,13 @@ describe("getLabels()", () => {
       },
       orderBy: { name: "asc" },
       // Where a label is hidden comes along too — the picker on the issue
-      // only knows this one list.
-      include: { hiddenIn: { select: { projectId: true } } },
+      // only knows this one list. Only visible projects (BARY-283).
+      include: {
+        hiddenIn: {
+          where: { projectId: { in: ["p-1"] } },
+          select: { projectId: true },
+        },
+      },
     });
   });
 

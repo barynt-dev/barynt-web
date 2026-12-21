@@ -143,7 +143,7 @@ export const getLabels = cache(
       // Where a workspace label is hidden belongs to the label — the
       // picker on an issue knows only this one list and needs to be able
       // to tell from it what applies in its own project.
-      include: { hiddenIn: { select: { projectId: true } } },
+      include: hiddenIn(visible),
     });
     return rows.map((l) => ({
       id: l.id,
@@ -162,6 +162,17 @@ export const getLabels = cache(
 // to one project with `hiddenIn`/`projectId`. `id` is the key issues store,
 // not the row id.
 
+/** Which of `projectIds` hide a value — never the ids of projects the
+ *  person can't see (BARY-283). */
+function hiddenIn(projectIds: Iterable<string>) {
+  return {
+    hiddenIn: {
+      where: { projectId: { in: [...projectIds] } },
+      select: { projectId: true },
+    },
+  };
+}
+
 /** Workspace-wide rows plus those of `projectIds`. */
 function ownedBy(workspaceId: string, projectIds: Iterable<string>) {
   return {
@@ -177,7 +188,7 @@ async function loadStatuses(
   const rows = await db.status.findMany({
     where: ownedBy(workspaceId, projectIds),
     orderBy: STATUS_ORDER,
-    include: { hiddenIn: { select: { projectId: true } } },
+    include: hiddenIn(projectIds),
   });
   return rows.map((s) => ({
     id: s.key,
@@ -200,7 +211,7 @@ async function loadPriorities(
   const rows = await db.priority.findMany({
     where: ownedBy(workspaceId, projectIds),
     orderBy: { level: "asc" },
-    include: { hiddenIn: { select: { projectId: true } } },
+    include: hiddenIn(projectIds),
   });
   return rows.map((p) => ({
     id: p.level,
@@ -221,7 +232,7 @@ async function loadIssueTypes(
   const rows = await db.issueType.findMany({
     where: ownedBy(workspaceId, projectIds),
     orderBy: TYPE_ORDER,
-    include: { hiddenIn: { select: { projectId: true } } },
+    include: hiddenIn(projectIds),
   });
   return rows.map((t) => ({
     id: t.key,

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { Input } from "@/components/ui/atoms/Input/Input";
+import { NativeSelect } from "@/components/ui/atoms/NativeSelect/NativeSelect";
 import { SelectEmpty } from "@/components/ui/atoms/SelectMenu/atoms/SelectAction";
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { Switch } from "@/components/ui/atoms/Switch/Switch";
@@ -17,6 +18,7 @@ import {
   type IssueLayoutTemplate,
   listIssueLayoutTemplates,
 } from "@/features/issues/widgets/issue-layout-actions";
+import type { WorkflowValues } from "@/lib/workflow-values";
 import type { Project } from "@/types";
 import styles from "./issueMenuDialogs.module.scss";
 
@@ -116,6 +118,97 @@ export function CloneIssueDialog({
         </Button>
         <Button type="submit" form={formId} variant="primary">
           {t("cloneConfirm")}
+        </Button>
+      </ModalFooter>
+    </Modal>
+  );
+}
+
+/** One value the target project doesn't offer, with what it can become. */
+export interface MoveMapping {
+  field: keyof WorkflowValues;
+  /** The field's name ("Status"). */
+  label: string;
+  /** The value's name in the old project. */
+  from: string;
+  options: { value: string; label: string }[];
+  /** The suggestion (`moveFallbacks`). */
+  value: string;
+}
+
+/**
+ * "Move to another project…" when the target project doesn't offer the
+ * issue's status, type or priority (BARY-283): one choice per value, each
+ * set to a suggestion. Without such a value the plain confirm is enough.
+ */
+export function MoveIssueDialog({
+  title,
+  text,
+  mappings,
+  close,
+  onMove,
+}: {
+  title: string;
+  text: string;
+  mappings: MoveMapping[];
+  close: () => void;
+  onMove: (values: Partial<WorkflowValues>) => void;
+}) {
+  const t = useTranslations("issueMenu");
+  const formId = useId();
+  const [chosen, setChosen] = useState<Record<string, string>>(() =>
+    Object.fromEntries(mappings.map((m) => [m.field, m.value])),
+  );
+
+  return (
+    <Modal width={460}>
+      <ModalHeader title={title} onClose={close} closeLabel={t("cancel")} />
+      <ModalBody>
+        <form
+          id={formId}
+          className={styles.body}
+          onSubmit={(event) => {
+            event.preventDefault();
+            close();
+            onMove({
+              ...(chosen.status !== undefined && { status: chosen.status }),
+              ...(chosen.type !== undefined && { type: chosen.type }),
+              ...(chosen.priority !== undefined && {
+                priority: Number(chosen.priority),
+              }),
+            });
+          }}
+        >
+          <p className={styles.note}>{text}</p>
+          <div className={styles.options}>
+            <span className={styles.optionsTitle}>{t("moveMapTitle")}</span>
+            <p className={styles.note}>{t("moveMapText")}</p>
+            {mappings.map((m) => (
+              <div key={m.field} className={styles.mapRow}>
+                <span className={styles.mapFrom}>
+                  <span className={styles.mapField}>{m.label}</span>
+                  {m.from}
+                </span>
+                <Icon icon="lucide:arrow-right" width={14} aria-hidden="true" />
+                <NativeSelect
+                  label={t("moveMapTo", { field: m.label, value: m.from })}
+                  items={m.options}
+                  value={chosen[m.field]}
+                  onChange={(value) =>
+                    setChosen((current) => ({ ...current, [m.field]: value }))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        </form>
+      </ModalBody>
+      <ModalFooter>
+        <Button type="button" variant="ghost" onClick={close}>
+          {t("cancel")}
+        </Button>
+        <Button type="submit" form={formId} variant="primary">
+          {t("moveConfirm")}
         </Button>
       </ModalFooter>
     </Modal>

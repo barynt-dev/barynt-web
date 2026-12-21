@@ -174,24 +174,24 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
         name: "list_statuses",
         scope: "workspaces:read",
         desc: {
-          en: "A workspace's statuses in board order, each with its category (backlog, unstarted, started, completed, canceled).",
-          de: "Die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie (backlog, unstarted, started, completed, canceled).",
+          en: "A workspace's statuses in board order, each with its category (backlog, unstarted, started, completed, canceled). A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.",
+          de: "Die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie (backlog, unstarted, started, completed, canceled). Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.",
         },
       },
       {
         name: "list_priorities",
         scope: "workspaces:read",
         desc: {
-          en: "A workspace's priorities in order. Use an `id` as `priority` in create_issue / update_issue.",
-          de: "Die Prioritäten eines Workspace in Reihenfolge. Eine `id` dient als `priority` in create_issue / update_issue.",
+          en: "A workspace's priorities in order. Use an `id` as `priority` in create_issue / update_issue. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.",
+          de: "Die Prioritäten eines Workspace in Reihenfolge. Eine `id` dient als `priority` in create_issue / update_issue. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.",
         },
       },
       {
         name: "list_issue_types",
         scope: "workspaces:read",
         desc: {
-          en: "A workspace's issue types in order. Use an `id` as `type` in create_issue / update_issue.",
-          de: "Die Issue-Typen eines Workspace in Reihenfolge. Eine `id` dient als `type` in create_issue / update_issue.",
+          en: "A workspace's issue types in order. Use an `id` as `type` in create_issue / update_issue. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.",
+          de: "Die Issue-Typen eines Workspace in Reihenfolge. Eine `id` dient als `type` in create_issue / update_issue. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.",
         },
       },
     ],

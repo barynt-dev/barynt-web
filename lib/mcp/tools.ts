@@ -515,7 +515,7 @@ export function registerBaryntTools(server: McpServer): void {
     {
       title: "List statuses",
       description:
-        "List a workspace's statuses in board order, each with its category: backlog, unstarted, started, completed or canceled.",
+        "List a workspace's statuses in board order, each with its category: backlog, unstarted, started, completed or canceled. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer it.",
       inputSchema: z.object({ workspaceId: z.string() }),
     },
     async ({ workspaceId }, ctx) => {
@@ -531,7 +531,7 @@ export function registerBaryntTools(server: McpServer): void {
     {
       title: "List priorities",
       description:
-        "List a workspace's priorities in order. Use an `id` from here as `priority` in create_issue / update_issue.",
+        "List a workspace's priorities in order. Use an `id` from here as `priority` in create_issue / update_issue. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer it.",
       inputSchema: z.object({ workspaceId: z.string() }),
     },
     async ({ workspaceId }, ctx) => {
@@ -550,7 +550,7 @@ export function registerBaryntTools(server: McpServer): void {
     {
       title: "List issue types",
       description:
-        "List a workspace's issue types in order. Use an `id` from here as `type` in create_issue / update_issue.",
+        "List a workspace's issue types in order. Use an `id` from here as `type` in create_issue / update_issue. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer it.",
       inputSchema: z.object({ workspaceId: z.string() }),
     },
     async ({ workspaceId }, ctx) => {

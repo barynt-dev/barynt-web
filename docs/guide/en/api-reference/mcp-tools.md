@@ -221,7 +221,7 @@ Remove a relation by its own id (from an issue's relations). Works from either i
 
 Scope: `workspaces:read`
 
-A workspace's statuses in board order, each with its category (backlog, unstarted, started, completed, canceled).
+A workspace's statuses in board order, each with its category (backlog, unstarted, started, completed, canceled). A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.
 
 | Name | Type | Description |
 | --- | --- | --- |
@@ -231,7 +231,7 @@ A workspace's statuses in board order, each with its category (backlog, unstarte
 
 Scope: `workspaces:read`
 
-A workspace's priorities in order. Use an `id` as `priority` in create_issue / update_issue.
+A workspace's priorities in order. Use an `id` as `priority` in create_issue / update_issue. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.
 
 | Name | Type | Description |
 | --- | --- | --- |
@@ -241,7 +241,7 @@ A workspace's priorities in order. Use an `id` as `priority` in create_issue / u
 
 Scope: `workspaces:read`
 
-A workspace's issue types in order. Use an `id` as `type` in create_issue / update_issue.
+A workspace's issue types in order. Use an `id` as `type` in create_issue / update_issue. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.
 
 | Name | Type | Description |
 | --- | --- | --- |

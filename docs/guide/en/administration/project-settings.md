@@ -46,7 +46,7 @@ Three pages, **Statuses**, **Priorities** and **Issue types**, list what issues 
 - **New status** (and so on) creates a value that exists **only in this project**. It works like a workspace value: edit, drag into order, delete with **Move to**. On the board a project's own status sits within its category, after the workspace's.
 - A project always keeps one open and one Done status and at least one type, so you can't switch off the last of them. **No priority** can't be switched off.
 
-Views across projects, like _My issues_, show another project's own values only where issues use them.
+Views across projects, like the workspace board, show another project's own values only where issues use them, with the project's name next to the value ("Security Review · Platform"). An issue moved into a project that doesn't offer its values gets new ones, see [Issues](../using-barynt/issues.md).
 
 ## Labels
 

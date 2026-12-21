@@ -857,8 +857,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: "/api/v1/workspaces/{id}/statuses",
         scope: "workspaces:read",
         desc: {
-          en: "List a workspace's statuses in board order, each with its category — backlog, unstarted, started, completed or canceled. Categories are the same in every workspace; status ids and names are not.",
-          de: "Listet die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie — backlog, unstarted, started, completed oder canceled. Die Kategorien sind in jedem Workspace gleich, Status-IDs und -Namen nicht.",
+          en: "List a workspace's statuses in board order, each with its category — backlog, unstarted, started, completed or canceled. Categories are the same in every workspace; status ids and names are not. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.",
+          de: "Listet die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie — backlog, unstarted, started, completed oder canceled. Die Kategorien sind in jedem Workspace gleich, Status-IDs und -Namen nicht. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.",
         },
         pathParams: [idParam("workspace")],
         response: `{
@@ -870,7 +870,9 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
       "color": "#b8bcc4",
       "category": "unstarted",
       "isColumn": true,
-      "position": 1
+      "position": 1,
+      "projectId": null,
+      "hiddenIn": []
     },
     {
       "id": "in_progress",
@@ -879,7 +881,9 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
       "color": "#e0992b",
       "category": "started",
       "isColumn": true,
-      "position": 2
+      "position": 2,
+      "projectId": null,
+      "hiddenIn": ["p_7h2k9d"]
     }
   ]
 }`,
@@ -889,14 +893,14 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: "/api/v1/workspaces/{id}/priorities",
         scope: "workspaces:read",
         desc: {
-          en: "List a workspace's priorities in order. The `id` is the number `priority` takes when you create or update an issue.",
-          de: "Listet die Prioritäten eines Workspace in Reihenfolge. Die `id` ist die Zahl, die `priority` beim Anlegen oder Ändern eines Issues erwartet.",
+          en: "List a workspace's priorities in order. The `id` is the number `priority` takes when you create or update an issue. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.",
+          de: "Listet die Prioritäten eines Workspace in Reihenfolge. Die `id` ist die Zahl, die `priority` beim Anlegen oder Ändern eines Issues erwartet. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.",
         },
         pathParams: [idParam("workspace")],
         response: `{
   "data": [
-    { "id": 0, "key": "none", "name": "No priority", "color": "#b8bcc4", "position": 0 },
-    { "id": 3, "key": "high", "name": "High", "color": "#e0992b", "position": 3 }
+    { "id": 0, "key": "none", "name": "No priority", "color": "#b8bcc4", "position": 0, "projectId": null, "hiddenIn": [] },
+    { "id": 3, "key": "high", "name": "High", "color": "#e0992b", "position": 3, "projectId": null, "hiddenIn": [] }
   ]
 }`,
       },
@@ -905,14 +909,14 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: "/api/v1/workspaces/{id}/issue-types",
         scope: "workspaces:read",
         desc: {
-          en: "List a workspace's issue types in order. The `id` is what `type` takes when you create or update an issue.",
-          de: "Listet die Issue-Typen eines Workspace in Reihenfolge. Die `id` ist das, was `type` beim Anlegen oder Ändern eines Issues erwartet.",
+          en: "List a workspace's issue types in order. The `id` is what `type` takes when you create or update an issue. A value with a `projectId` exists only in that project; `hiddenIn` lists the projects that don't offer a workspace value.",
+          de: "Listet die Issue-Typen eines Workspace in Reihenfolge. Die `id` ist das, was `type` beim Anlegen oder Ändern eines Issues erwartet. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.",
         },
         pathParams: [idParam("workspace")],
         response: `{
   "data": [
-    { "id": "feature", "name": "Feature", "color": "#4a9d6f", "position": 1 },
-    { "id": "bug", "name": "Bug", "color": "#d1495b", "position": 2 }
+    { "id": "feature", "name": "Feature", "color": "#4a9d6f", "position": 1, "projectId": null, "hiddenIn": [] },
+    { "id": "spike", "name": "Spike", "color": "#d1495b", "position": 0, "projectId": "p_7h2k9d", "hiddenIn": [] }
   ]
 }`,
       },

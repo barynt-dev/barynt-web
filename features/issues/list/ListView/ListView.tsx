@@ -74,6 +74,7 @@ import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { patchOffered } from "@/lib/workflow-values";
 import type { IssueDetail } from "@/types";
 import { ColumnPicker } from "./components/ColumnPicker";
 import { ColumnTools } from "./components/ColumnTools";
@@ -419,6 +420,8 @@ export function ListView({
       groupId,
       groupFieldDef,
     );
+    if (!patchOffered(issue, patch, { statuses, issueTypes, priorities }))
+      return;
     toast(t("issues.movedTo", { group: target.label ?? "" }));
     startTransition(async () => {
       applyPatch(optimisticMove(issue, patch, rank));
@@ -829,6 +832,8 @@ export function ListView({
         groupId,
         groupFieldDef,
       );
+      if (!patchOffered(row, patch, { statuses, issueTypes, priorities }))
+        return;
       startTransition(async () => {
         applyPatch(optimisticMove(row, patch, rank));
         await reorderIssue(row.id, patch.status ?? row.status, rank);
@@ -879,7 +884,7 @@ export function ListView({
             linkProps={issueOpen.linkProps(identifier(issue))}
             compact={isCompact}
             members={members}
-            moveTargets={shownDefs}
+            moveTargets={shownDefs.filter((d) => !d.unoffered)}
             currentGroupId={rowGroupOf(issue) ?? groupIdOf(issue, groupKey)}
             onMoveTo={(groupId) => moveRow(issue, groupId)}
             onOpen={() => issueOpen.open(identifier(issue))}

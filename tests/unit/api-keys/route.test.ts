@@ -1663,6 +1663,8 @@ describe("GET /api/v1/workspaces/:id/statuses", () => {
       category,
       isColumn: true,
       position,
+      projectId: null,
+      hiddenIn: [],
     });
     mockWorkspaceStatusFindMany.mockResolvedValue([
       status("todo", "unstarted", 1),
@@ -1686,6 +1688,9 @@ describe("GET /api/v1/workspaces/:id/statuses", () => {
     ]);
     expect(data.map((s: { id: string }) => s.id)).toEqual(["todo", "done"]);
     expect(data[0].category).toBe("unstarted");
+    // Where each applies (BARY-283), cut to the caller's projects.
+    expect(data[0]).toMatchObject({ projectId: null, hiddenIn: [] });
+    expect(args.select.hiddenIn.where).toEqual({ projectId: { in: [] } });
   });
 
   it("404s outside the workspace", async () => {
@@ -1707,6 +1712,8 @@ describe("GET /api/v1/workspaces/:id/priorities and /issue-types", () => {
       key,
       name: key,
       color: "#888888",
+      projectId: null,
+      hiddenIn: [],
     });
     mockWorkspacePriorityFindMany.mockResolvedValue([
       row(1, "low"),
@@ -1732,6 +1739,8 @@ describe("GET /api/v1/workspaces/:id/priorities and /issue-types", () => {
       name: key,
       color: "#888888",
       position,
+      projectId: key === "bug" ? "p-1" : null,
+      hiddenIn: key === "feature" ? [{ projectId: "p-2" }] : [],
     });
     mockWorkspaceIssueTypeFindMany.mockResolvedValue([
       row("feature", 1),
@@ -1740,6 +1749,8 @@ describe("GET /api/v1/workspaces/:id/priorities and /issue-types", () => {
     const res = await getIssueTypes(req(), params("ws-1"));
     const { data } = await res.json();
     expect(data.map((t: { id: string }) => t.id)).toEqual(["feature", "bug"]);
+    expect(data[0]).toMatchObject({ projectId: null, hiddenIn: ["p-2"] });
+    expect(data[1]).toMatchObject({ projectId: "p-1", hiddenIn: [] });
   });
 
   it("404s both outside the workspace", async () => {

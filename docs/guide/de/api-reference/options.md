@@ -13,7 +13,7 @@ Nur lesbare Listen. Hier findest du die IDs, die du in Issues und Filtern verwen
 
 Scope: `workspaces:read`
 
-Listet die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie — backlog, unstarted, started, completed oder canceled. Die Kategorien sind in jedem Workspace gleich, Status-IDs und -Namen nicht.
+Listet die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie — backlog, unstarted, started, completed oder canceled. Die Kategorien sind in jedem Workspace gleich, Status-IDs und -Namen nicht. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.
 
 **Pfad-Parameter**
 
@@ -40,7 +40,9 @@ curl "$BARYNT_URL/api/v1/workspaces/$WORKSPACE_ID/statuses" \
       "color": "#b8bcc4",
       "category": "unstarted",
       "isColumn": true,
-      "position": 1
+      "position": 1,
+      "projectId": null,
+      "hiddenIn": []
     },
     {
       "id": "in_progress",
@@ -49,7 +51,9 @@ curl "$BARYNT_URL/api/v1/workspaces/$WORKSPACE_ID/statuses" \
       "color": "#e0992b",
       "category": "started",
       "isColumn": true,
-      "position": 2
+      "position": 2,
+      "projectId": null,
+      "hiddenIn": ["p_7h2k9d"]
     }
   ]
 }
@@ -59,7 +63,7 @@ curl "$BARYNT_URL/api/v1/workspaces/$WORKSPACE_ID/statuses" \
 
 Scope: `workspaces:read`
 
-Listet die Prioritäten eines Workspace in Reihenfolge. Die `id` ist die Zahl, die `priority` beim Anlegen oder Ändern eines Issues erwartet.
+Listet die Prioritäten eines Workspace in Reihenfolge. Die `id` ist die Zahl, die `priority` beim Anlegen oder Ändern eines Issues erwartet. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.
 
 **Pfad-Parameter**
 
@@ -79,8 +83,8 @@ curl "$BARYNT_URL/api/v1/workspaces/$WORKSPACE_ID/priorities" \
 ```json
 {
   "data": [
-    { "id": 0, "key": "none", "name": "No priority", "color": "#b8bcc4", "position": 0 },
-    { "id": 3, "key": "high", "name": "High", "color": "#e0992b", "position": 3 }
+    { "id": 0, "key": "none", "name": "No priority", "color": "#b8bcc4", "position": 0, "projectId": null, "hiddenIn": [] },
+    { "id": 3, "key": "high", "name": "High", "color": "#e0992b", "position": 3, "projectId": null, "hiddenIn": [] }
   ]
 }
 ```
@@ -89,7 +93,7 @@ curl "$BARYNT_URL/api/v1/workspaces/$WORKSPACE_ID/priorities" \
 
 Scope: `workspaces:read`
 
-Listet die Issue-Typen eines Workspace in Reihenfolge. Die `id` ist das, was `type` beim Anlegen oder Ändern eines Issues erwartet.
+Listet die Issue-Typen eines Workspace in Reihenfolge. Die `id` ist das, was `type` beim Anlegen oder Ändern eines Issues erwartet. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.
 
 **Pfad-Parameter**
 
@@ -109,8 +113,8 @@ curl "$BARYNT_URL/api/v1/workspaces/$WORKSPACE_ID/issue-types" \
 ```json
 {
   "data": [
-    { "id": "feature", "name": "Feature", "color": "#4a9d6f", "position": 1 },
-    { "id": "bug", "name": "Bug", "color": "#d1495b", "position": 2 }
+    { "id": "feature", "name": "Feature", "color": "#4a9d6f", "position": 1, "projectId": null, "hiddenIn": [] },
+    { "id": "spike", "name": "Spike", "color": "#d1495b", "position": 0, "projectId": "p_7h2k9d", "hiddenIn": [] }
   ]
 }
 ```

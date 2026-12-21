@@ -220,12 +220,19 @@ export function groupDefs(
     offeredIn(value, projectId)
       ? {}
       : ({ alwaysShow: false, unoffered: true } as const);
+  // Another project's own value names its project: across projects two of
+  // them can share a name ("Review" in Web and in Mobile, BARY-283).
+  const labelOf = (value: { name: string; projectId?: string | null }) => {
+    if (!value.projectId || value.projectId === projectId) return value.name;
+    const project = projects.find((p) => p.id === value.projectId);
+    return project ? `${value.name} · ${project.name}` : value.name;
+  };
   switch (key) {
     case "status":
       return statuses.map((s) => ({
         key,
         id: s.id,
-        label: s.name,
+        label: labelOf(s),
         color: s.color,
         alwaysShow: s.isColumn,
         ...offered(s),
@@ -236,7 +243,7 @@ export function groupDefs(
         .map((p) => ({
           key,
           id: String(p.id),
-          label: p.name,
+          label: labelOf(p),
           color: p.color,
           alwaysShow: true,
           ...offered(p),
@@ -245,7 +252,7 @@ export function groupDefs(
       return issueTypes.map((t) => ({
         key,
         id: t.id,
-        label: t.name,
+        label: labelOf(t),
         color: t.color,
         alwaysShow: true,
         ...offered(t),

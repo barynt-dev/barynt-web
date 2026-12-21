@@ -221,7 +221,7 @@ Entfernt eine Beziehung über ihre eigene ID (aus den relations eines Issues). G
 
 Scope: `workspaces:read`
 
-Die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie (backlog, unstarted, started, completed, canceled).
+Die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie (backlog, unstarted, started, completed, canceled). Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.
 
 | Name | Typ | Beschreibung |
 | --- | --- | --- |
@@ -231,7 +231,7 @@ Die Status eines Workspace in Board-Reihenfolge, jeweils mit Kategorie (backlog,
 
 Scope: `workspaces:read`
 
-Die Prioritäten eines Workspace in Reihenfolge. Eine `id` dient als `priority` in create_issue / update_issue.
+Die Prioritäten eines Workspace in Reihenfolge. Eine `id` dient als `priority` in create_issue / update_issue. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.
 
 | Name | Typ | Beschreibung |
 | --- | --- | --- |
@@ -241,7 +241,7 @@ Die Prioritäten eines Workspace in Reihenfolge. Eine `id` dient als `priority` 
 
 Scope: `workspaces:read`
 
-Die Issue-Typen eines Workspace in Reihenfolge. Eine `id` dient als `type` in create_issue / update_issue.
+Die Issue-Typen eines Workspace in Reihenfolge. Eine `id` dient als `type` in create_issue / update_issue. Ein Wert mit `projectId` gibt es nur in diesem Projekt; `hiddenIn` nennt die Projekte, die einen Workspace-Wert nicht anbieten.
 
 | Name | Typ | Beschreibung |
 | --- | --- | --- |
