@@ -9,7 +9,7 @@ Every workspace starts with the usual statuses (Backlog, Todo, In Progress, In R
 
 ![The workflow settings](../../assets/en/workflow.webp)
 
-The changes apply to every project of the workspace right away. Open boards and lists pick them up without a reload.
+The changes apply to every project of the workspace right away. Anyone who has a board or list open meanwhile gets a note to load the new state.
 
 ## Statuses
 
@@ -41,11 +41,13 @@ Types have a name, a colour and an icon. Drag them into the order the pickers sh
 
 ## Keys
 
-Each value gets a **key** from its name when it is created, such as `in_qa` for "In QA". The key never changes, even when you rename the value. The [API](../integrations/api.md) and [MCP](../integrations/mcp.md) use it, so scripts keep working after a rename.
+Each value gets a **key** from its name when it is created, such as `in_qa` for "In QA". The key never changes, even when you rename the value. The [API](../integrations/api.md) and [MCP](../integrations/mcp.md) name statuses and types by their key, so scripts keep working after a rename.
+
+Priorities are named by their **level** instead (the number shown next to the key when you edit one; 0 is "No priority"). Reordering priorities changes their levels, so a script that uses a fixed number should look up the current levels first (`list_priorities`, or the workspace's priorities in the API).
 
 ## Deleting a value
 
 Click the bin on a row. A value no issue uses is deleted after a confirmation. If issues use it, choose under **Move to** where they go instead: those issues, and every saved view, dashboard widget and issue layout rule that names the value, move to your choice. Issues of a deleted priority move to **No priority** unless you pick another one.
 
 > [!NOTE]
-> Deleting can't be undone. The [audit log](audit.md) records who created, changed or deleted which value.
+> Deleting can't be undone. The [audit log](audit.md) records who created, changed, reordered or deleted values.

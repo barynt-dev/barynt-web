@@ -182,7 +182,13 @@ export function WorkflowValueModal(props: WorkflowValueModalProps) {
 
           {row && (
             <p className={styles.key}>
-              {t("key")} <code>{"level" in row ? row.level : row.key}</code>
+              {t("key")} <code>{row.key}</code>
+              {"level" in row && (
+                <>
+                  {" · "}
+                  {t("level")} <code>{row.level}</code>
+                </>
+              )}
             </p>
           )}
 

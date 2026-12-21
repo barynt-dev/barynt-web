@@ -5,38 +5,47 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 // value. Runs in its own process: it mocks `@/lib/permissions` and
 // `@/lib/audit` entirely.
 
-const tx = {
+// One object for `db` and the transaction: the actions read and write
+// through the transaction once they hold the workspace's workflow lock.
+const store = {
   status: {
+    count: mock(),
+    findUnique: mock(),
+    findMany: mock(),
     create: mock(),
     update: mock(),
     updateMany: mock(),
     delete: mock(),
   },
-  priority: { update: mock(), delete: mock() },
-  issueType: { delete: mock() },
-  issue: { updateMany: mock() },
+  priority: {
+    count: mock(),
+    findUnique: mock(),
+    findFirst: mock(),
+    findMany: mock(),
+    create: mock(),
+    update: mock(),
+    delete: mock(),
+  },
+  issueType: { findUnique: mock(), count: mock(), delete: mock() },
+  issue: {
+    count: mock(),
+    findMany: mock(async () => []),
+    updateMany: mock(),
+  },
+  issueStatusEvent: { createMany: mock() },
   savedView: { findMany: mock(async () => []), update: mock() },
   dashboardLayout: { findMany: mock(async () => []), update: mock() },
   customWidget: { findMany: mock(async () => []), update: mock() },
   issueLayoutSetting: { findMany: mock(async () => []), update: mock() },
+  issueViewPreference: { findMany: mock(async () => []), update: mock() },
+  myIssuesViewPreference: { findMany: mock(async () => []), update: mock() },
+  savedViewUserState: { findMany: mock(async () => []), update: mock() },
+  $executeRaw: mock(async () => 0),
   $executeRawUnsafe: mock(),
+  $transaction: mock(async (fn: (t: unknown) => unknown) => fn(store)),
 };
 
-mock.module("@/lib/db", () => ({
-  db: {
-    status: {
-      count: mock(),
-      findUnique: mock(),
-      findMany: mock(),
-    },
-    priority: { findUnique: mock(), findMany: mock() },
-    issueType: { findUnique: mock(), count: mock() },
-    issue: { count: mock() },
-    $transaction: mock(async (arg: unknown) =>
-      typeof arg === "function" ? (arg as (t: typeof tx) => unknown)(tx) : arg,
-    ),
-  },
-}));
+mock.module("@/lib/db", () => ({ db: store }));
 
 class PermissionError extends Error {}
 mock.module("@/lib/permissions", () => ({
@@ -57,7 +66,6 @@ import {
   updateStatus,
 } from "@/features/workflow/actions";
 import { recordAudit } from "@/lib/audit";
-import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/permissions";
 
 // biome-ignore lint/suspicious/noExplicitAny: mocks are loosely typed
@@ -78,6 +86,7 @@ const status = (over: Record<string, unknown> = {}) => ({
   key: "in_progress",
   name: "In Progress",
   category: "started",
+  position: 2,
   ...over,
 });
 
@@ -90,10 +99,24 @@ const input = {
   isDefault: false,
 };
 
+/** The positions written by `status.update`, as `[id, position]`. */
+const positions = () =>
+  m(store.status.update)
+    .mock.calls.filter(
+      (c: [{ data: { position?: number } }]) =>
+        c[0].data.position !== undefined,
+    )
+    .map((c: [{ where: { id: string }; data: { position: number } }]) => [
+      c[0].where.id,
+      c[0].data.position,
+    ]);
+
 beforeEach(() => {
   mock.clearAllMocks();
   m(requirePermission).mockImplementation(async () => "u1");
-  m(db.status.findMany).mockImplementation(async () => STATUSES);
+  m(store.status.findMany).mockImplementation(async () => STATUSES);
+  m(store.issue.findMany).mockImplementation(async () => []);
+  m(store.savedView.findMany).mockImplementation(async () => []);
 });
 
 describe("permissions", () => {
@@ -105,34 +128,62 @@ describe("permissions", () => {
     expect(requirePermission).toHaveBeenCalledWith("config.manage", {
       workspaceId: "ws",
     });
-    expect(tx.status.create).not.toHaveBeenCalled();
+    expect(store.status.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("the workflow lock", () => {
+  it("takes the workspace's lock before reading", async () => {
+    m(store.status.count).mockImplementation(async () => 5);
+    m(store.status.findUnique).mockImplementation(async () => null);
+    await createStatus("ws", input);
+    const [strings, key] = m(store.$executeRaw).mock.calls[0];
+    expect(strings.join("?")).toContain("pg_advisory_xact_lock");
+    expect(key).toBe("workflow:ws");
   });
 });
 
 describe("createStatus", () => {
   beforeEach(() => {
-    m(db.status.count).mockImplementation(async () => STATUSES.length);
-    m(db.status.findUnique).mockImplementation(async () => null);
+    m(store.status.count).mockImplementation(async () => STATUSES.length);
+    m(store.status.findUnique).mockImplementation(async () => null);
   });
 
-  it("goes after the last status of its category and makes room", async () => {
+  it("goes after the last status of its category", async () => {
+    const created = () => m(store.status.create).mock.calls[0][0].data.id;
+    m(store.status.findMany).mockImplementation(async () => [
+      ...STATUSES,
+      { id: created(), category: "started", position: 5 },
+    ]);
     expect(await createStatus("ws", input)).toEqual({ ok: true });
-    expect(tx.status.updateMany).toHaveBeenCalledWith({
-      where: { workspaceId: "ws", projectId: null, position: { gte: 3 } },
-      data: { position: { increment: 1 } },
+    expect(m(store.status.create).mock.calls[0][0].data).toMatchObject({
+      key: "qa",
+      short: "QA",
     });
-    const data = m(tx.status.create).mock.calls[0][0].data;
-    expect(data).toMatchObject({ key: "qa", position: 3, short: "QA" });
+    expect(positions()).toEqual([
+      [created(), 3],
+      ["s4", 4],
+      ["s5", 5],
+    ]);
     expect(recordAudit).toHaveBeenCalled();
   });
 
   it("derives a free key from the name", async () => {
-    m(db.status.findUnique).mockImplementation(
+    m(store.status.findUnique).mockImplementation(
       async ({ where }: { where: { workspaceId_key: { key: string } } }) =>
         where.workspaceId_key.key === "qa" ? { id: "x" } : null,
     );
     await createStatus("ws", input);
-    expect(m(tx.status.create).mock.calls[0][0].data.key).toBe("qa_2");
+    expect(m(store.status.create).mock.calls[0][0].data.key).toBe("qa_2");
+  });
+
+  it("only clears the default of workspace-wide statuses", async () => {
+    await createStatus("ws", { ...input, isDefault: true });
+    expect(m(store.status.updateMany).mock.calls[0][0].where).toMatchObject({
+      workspaceId: "ws",
+      projectId: null,
+      isDefault: true,
+    });
   });
 
   it("refuses bad input", async () => {
@@ -151,7 +202,7 @@ describe("createStatus", () => {
   });
 
   it("stops at the limit", async () => {
-    m(db.status.count).mockImplementation(async () => 50);
+    m(store.status.count).mockImplementation(async () => 50);
     expect(await createStatus("ws", input)).toEqual({
       error: "limit_reached",
     });
@@ -160,17 +211,17 @@ describe("createStatus", () => {
 
 describe("keeping a done and an open status", () => {
   it("won't move the last completed status out of its category", async () => {
-    m(db.status.findUnique).mockImplementation(async () =>
+    m(store.status.findUnique).mockImplementation(async () =>
       status({ id: "s4", key: "done", category: "completed" }),
     );
     expect(
       await updateStatus("s4", { ...input, name: "Done", category: "started" }),
     ).toEqual({ error: "last_completed" });
-    expect(tx.status.update).not.toHaveBeenCalled();
+    expect(store.status.update).not.toHaveBeenCalled();
   });
 
   it("won't delete the last completed status", async () => {
-    m(db.status.findUnique).mockImplementation(async () =>
+    m(store.status.findUnique).mockImplementation(async () =>
       status({ id: "s4", key: "done", category: "completed" }),
     );
     expect(await deleteStatus("s4", "todo")).toEqual({
@@ -186,71 +237,119 @@ describe("keeping a done and an open status", () => {
     expect(await reorderStatuses("ws", order)).toEqual({ error: "last_open" });
   });
 
-  it("closes the issues of a status moved into a closed category", async () => {
-    m(db.status.findUnique).mockImplementation(async () => status());
+  it("refuses an order with a status twice", async () => {
+    const order = [
+      ...STATUSES.map((s) => ({ id: s.id, category: s.category as never })),
+      { id: "s4", category: "started" as const },
+    ];
+    expect(await reorderStatuses("ws", order)).toEqual({ error: "not_found" });
+    expect(store.status.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("changing a status's category", () => {
+  beforeEach(() => {
+    m(store.status.findUnique).mockImplementation(async () => status());
+    m(store.issue.findMany).mockImplementation(async () => [{ id: "i1" }]);
+  });
+
+  it("closes its issues and notes the move", async () => {
     await updateStatus("s3", {
       ...input,
       name: "In Progress",
       category: "canceled",
     });
-    expect(tx.issue.updateMany).toHaveBeenCalledWith({
-      where: {
-        project: { workspaceId: "ws" },
-        status: "in_progress",
-        closedAt: null,
-      },
+    expect(store.issue.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["i1"] }, closedAt: null },
       data: { closedAt: expect.any(Date) },
     });
+    expect(store.issueStatusEvent.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          issueId: "i1",
+          fromStatus: "in_progress",
+          toStatus: "in_progress",
+          fromCategory: "started",
+          toCategory: "canceled",
+        },
+      ],
+    });
+  });
+
+  it("moves it to the end of its new category on the board", async () => {
+    m(store.status.findMany).mockImplementation(async () =>
+      STATUSES.map((s) => (s.id === "s3" ? { ...s, category: "canceled" } : s)),
+    );
+    await updateStatus("s3", {
+      ...input,
+      name: "In Progress",
+      category: "canceled",
+    });
+    expect(positions()).toEqual([
+      ["s4", 2],
+      ["s5", 3],
+      ["s3", 4],
+    ]);
   });
 });
 
 describe("deleteStatus", () => {
   it("needs a replacement while issues use it", async () => {
-    m(db.status.findUnique).mockImplementation(async () => status());
-    m(db.issue.count).mockImplementation(async () => 2);
+    m(store.status.findUnique).mockImplementation(async () => status());
+    m(store.issue.count).mockImplementation(async () => 2);
     expect(await deleteStatus("s3")).toEqual({ error: "replacement_invalid" });
-    expect(tx.status.delete).not.toHaveBeenCalled();
+    expect(store.status.delete).not.toHaveBeenCalled();
   });
 
-  it("moves issues and filters to the replacement", async () => {
+  it("moves issues, their history and filters to the replacement", async () => {
     const todo = status({ id: "s2", key: "todo", category: "unstarted" });
-    m(db.status.findUnique).mockImplementation(
+    m(store.status.findUnique).mockImplementation(
       async ({ where }: { where: { id?: string } }) =>
         where.id ? status() : todo,
     );
-    m(db.issue.count).mockImplementation(async () => 2);
-    m(tx.savedView.findMany).mockImplementation(async () => [
+    m(store.issue.count).mockImplementation(async () => 1);
+    m(store.issue.findMany).mockImplementation(async () => [{ id: "i1" }]);
+    m(store.savedView.findMany).mockImplementation(async () => [
       {
         id: "v1",
         filter: { rules: [{ field: "status", value: ["in_progress"] }] },
-        display: {},
+        display: { hiddenGroups: ["status:in_progress"] },
       },
     ]);
 
     expect(await deleteStatus("s3", "todo")).toEqual({ ok: true });
-    expect(tx.issue.updateMany).toHaveBeenCalledWith({
+    expect(store.issue.updateMany).toHaveBeenCalledWith({
       where: {
         project: { workspaceId: "ws" },
         status: { in: ["in_progress"] },
       },
       data: { status: "todo" },
     });
-    expect(tx.savedView.update).toHaveBeenCalledWith({
+    expect(m(store.issueStatusEvent.createMany).mock.calls[0][0].data).toEqual([
+      {
+        issueId: "i1",
+        fromStatus: "in_progress",
+        toStatus: "todo",
+        fromCategory: "started",
+        toCategory: "unstarted",
+      },
+    ]);
+    expect(store.savedView.update).toHaveBeenCalledWith({
       where: { id: "v1" },
       data: {
         filter: { rules: [{ field: "status", value: ["todo"] }] },
-        display: {},
+        display: { hiddenGroups: ["status:todo"] },
       },
     });
-    expect(tx.status.delete).toHaveBeenCalledWith({ where: { id: "s3" } });
+    expect(store.status.delete).toHaveBeenCalledWith({ where: { id: "s3" } });
   });
 
-  it("refuses a project's own status as the replacement", async () => {
-    m(db.status.findUnique).mockImplementation(
+  it("refuses a project's own status as the replacement, even unused", async () => {
+    m(store.status.findUnique).mockImplementation(
       async ({ where }: { where: { id?: string } }) =>
         where.id ? status() : status({ id: "p1", key: "p", projectId: "P" }),
     );
-    m(db.issue.count).mockImplementation(async () => 1);
+    m(store.issue.count).mockImplementation(async () => 0);
     expect(await deleteStatus("s3", "p")).toEqual({
       error: "replacement_invalid",
     });
@@ -259,19 +358,19 @@ describe("deleteStatus", () => {
 
 describe("priorities", () => {
   const PRIORITIES = [
-    { id: "p0", level: 0 },
-    { id: "p1", level: 1 },
-    { id: "p2", level: 2 },
-    { id: "p3", level: 3 },
+    { id: "p0", level: 0, projectId: null },
+    { id: "p1", level: 1, projectId: null },
+    { id: "p2", level: 2, projectId: null },
+    { id: "p3", level: 3, projectId: null },
   ];
 
   it("swaps levels and moves issues with one CASE update", async () => {
-    m(db.priority.findMany).mockImplementation(async () => PRIORITIES);
+    m(store.priority.findMany).mockImplementation(async () => PRIORITIES);
     expect(await reorderPriorities("ws", ["p1", "p3", "p2"])).toEqual({
       ok: true,
     });
     // The final levels: p3 takes 2, p2 takes 3.
-    const final = m(tx.priority.update)
+    const final = m(store.priority.update)
       .mock.calls.slice(3)
       .map((c: [{ where: { id: string }; data: { level: number } }]) => [
         c[0].where.id,
@@ -282,24 +381,39 @@ describe("priorities", () => {
       ["p2", 3],
       ["p3", 2],
     ]);
-    const [sql, ...params] = m(tx.$executeRawUnsafe).mock.calls[0];
+    const [sql, ...params] = m(store.$executeRawUnsafe).mock.calls[0];
     expect(sql).toContain("CASE");
     expect(params).toEqual(["ws", 2, 3, 3, 2, 2, 3]);
+    expect(recordAudit).toHaveBeenCalled();
   });
 
-  it("only reorders the workspace-wide priorities", async () => {
-    m(db.priority.findMany).mockImplementation(async () => PRIORITIES);
-    await reorderPriorities("ws", ["p1", "p2", "p3"]);
-    expect(m(db.priority.findMany).mock.calls[0][0].where).toEqual({
-      workspaceId: "ws",
-      projectId: null,
+  it("leaves a project's own priorities and parks below every level", async () => {
+    m(store.priority.findMany).mockImplementation(async () => [
+      ...PRIORITIES,
+      { id: "px", level: -1001, projectId: "P" },
+    ]);
+    await reorderPriorities("ws", ["p2", "p1", "p3"]);
+    const parked = m(store.priority.update)
+      .mock.calls.slice(0, 3)
+      .map((c: [{ data: { level: number } }]) => c[0].data.level);
+    expect(parked.every((level: number) => level < -1001)).toBe(true);
+    expect(
+      m(store.priority.update).mock.calls.some(
+        (c: [{ where: { id: string } }]) => c[0].where.id === "px",
+      ),
+    ).toBe(false);
+  });
+
+  it("writes nothing when the order didn't change", async () => {
+    m(store.priority.findMany).mockImplementation(async () => PRIORITIES);
+    expect(await reorderPriorities("ws", ["p1", "p2", "p3"])).toEqual({
+      ok: true,
     });
-    // Same order: nothing to write.
-    expect(tx.priority.update).not.toHaveBeenCalled();
+    expect(store.priority.update).not.toHaveBeenCalled();
   });
 
   it("refuses an incomplete order", async () => {
-    m(db.priority.findMany).mockImplementation(async () => PRIORITIES);
+    m(store.priority.findMany).mockImplementation(async () => PRIORITIES);
     expect(await reorderPriorities("ws", ["p1", "p2"])).toEqual({
       error: "not_found",
     });
@@ -309,7 +423,7 @@ describe("priorities", () => {
   });
 
   it("keeps 'no priority'", async () => {
-    m(db.priority.findUnique).mockImplementation(async () => ({
+    m(store.priority.findUnique).mockImplementation(async () => ({
       id: "p0",
       level: 0,
       projectId: null,
@@ -321,29 +435,55 @@ describe("priorities", () => {
   });
 
   it("moves issues to 'no priority' by default", async () => {
-    m(db.priority.findUnique).mockImplementation(
-      async ({ where }: { where: { id?: string } }) =>
-        where.id
-          ? { id: "p3", level: 3, projectId: null, workspaceId: "ws" }
-          : { id: "p0", level: 0, projectId: null, workspaceId: "ws" },
-    );
+    m(store.priority.findUnique).mockImplementation(async () => ({
+      id: "p3",
+      level: 3,
+      projectId: null,
+      workspaceId: "ws",
+    }));
     expect(await deletePriority("p3")).toEqual({ ok: true });
-    expect(tx.issue.updateMany).toHaveBeenCalledWith({
+    expect(store.issue.updateMany).toHaveBeenCalledWith({
       where: { project: { workspaceId: "ws" }, priority: { in: [3] } },
       data: { priority: 0 },
+    });
+  });
+
+  it("takes the replacement by row id, at its current level", async () => {
+    m(store.priority.findUnique).mockImplementation(
+      async ({ where }: { where: { id: string } }) =>
+        where.id === "p3"
+          ? { id: "p3", level: 3, projectId: null, workspaceId: "ws" }
+          : { id: "p1", level: 1, projectId: null, workspaceId: "ws" },
+    );
+    await deletePriority("p3", "p1");
+    expect(store.issue.updateMany).toHaveBeenCalledWith({
+      where: { project: { workspaceId: "ws" }, priority: { in: [3] } },
+      data: { priority: 1 },
+    });
+  });
+
+  it("refuses a replacement from another workspace", async () => {
+    m(store.priority.findUnique).mockImplementation(
+      async ({ where }: { where: { id: string } }) =>
+        where.id === "p3"
+          ? { id: "p3", level: 3, projectId: null, workspaceId: "ws" }
+          : { id: "o1", level: 1, projectId: null, workspaceId: "other" },
+    );
+    expect(await deletePriority("p3", "o1")).toEqual({
+      error: "replacement_invalid",
     });
   });
 });
 
 describe("deleteIssueType", () => {
   it("keeps the last type", async () => {
-    m(db.issueType.findUnique).mockImplementation(async () => ({
+    m(store.issueType.findUnique).mockImplementation(async () => ({
       id: "t1",
       key: "bug",
       workspaceId: "ws",
       projectId: null,
     }));
-    m(db.issueType.count).mockImplementation(async () => 0);
+    m(store.issueType.count).mockImplementation(async () => 0);
     expect(await deleteIssueType("t1", "feature")).toEqual({
       error: "last_type",
     });

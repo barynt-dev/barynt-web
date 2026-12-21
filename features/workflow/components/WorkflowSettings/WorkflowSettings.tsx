@@ -82,9 +82,15 @@ export function WorkflowSettings({
   const run = (optimistic: () => void, task: () => Promise<WorkflowResult>) =>
     startTransition(async () => {
       optimistic();
-      const result = await task();
-      if ("error" in result) setError(t(`errors.${result.error}`));
-      else setError("");
+      try {
+        const result = await task();
+        if ("error" in result) setError(t(`errors.${result.error}`));
+        else setError("");
+      } catch {
+        // A lost permission or a failed write: say so and show what the
+        // server has now, instead of the optimistic order.
+        setError(t("errors.failed"));
+      }
       router.refresh();
     });
 
@@ -219,6 +225,8 @@ export function WorkflowSettings({
   const statusDnd = useTableDnd<WorkflowStatusRow>({
     groups: statusGroups,
     getRowKey: (row) => row.id,
+    // One reorder at a time: the next drop builds on the saved order.
+    canDrag: () => !isPending,
     rowLabel: (row) => t("reorder", { name: row.name }),
     onDrop: dropStatus,
   });
@@ -302,7 +310,7 @@ export function WorkflowSettings({
   const priorityDnd = useTableDnd<WorkflowPriorityRow>({
     rows: shownPriorities,
     getRowKey: (row) => row.id,
-    canDrag: (row) => !isNoPriority(row.level),
+    canDrag: (row) => !isPending && !isNoPriority(row.level),
     rowLabel: (row) => t("reorder", { name: row.name }),
     onDrop: dropPriority,
   });
@@ -367,12 +375,8 @@ export function WorkflowSettings({
                   row,
                   shownPriorities
                     .filter((p) => p.id !== row.id)
-                    .map((p) => ({ value: String(p.level), label: p.name })),
-                  (target) =>
-                    deletePriority(
-                      row.id,
-                      target === undefined ? undefined : Number(target),
-                    ),
+                    .map((p) => ({ value: p.id, label: p.name })),
+                  (target) => deletePriority(row.id, target),
                 ),
         ),
     },
@@ -399,6 +403,7 @@ export function WorkflowSettings({
   const typeDnd = useTableDnd<WorkflowTypeRow>({
     rows: shownTypes,
     getRowKey: (row) => row.id,
+    canDrag: () => !isPending,
     rowLabel: (row) => t("reorder", { name: row.name }),
     onDrop: dropType,
   });

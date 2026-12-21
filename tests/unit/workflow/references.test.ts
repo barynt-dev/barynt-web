@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { remapRules } from "@/features/workflow/references";
+import { remapGroupEntries, remapRules } from "@/features/workflow/references";
 
 // Stored filters name statuses and types by key and priorities by level
 // (BARY-282): deleting or reordering a value rewrites them.
@@ -58,5 +58,48 @@ describe("remapRules", () => {
     expect(
       remapRules({ field: "priority", value: [4, 1] }, "priority", swap),
     ).toEqual({ field: "priority", value: [3, 1] });
+  });
+
+  it("rewrites an issue layout notice rule's values, priorities as strings", () => {
+    const swap = new Map<string | number, string | number>([
+      [3, 4],
+      [4, 3],
+    ]);
+    expect(
+      remapRules(
+        { rules: [{ field: "priority", values: ["4", "1"] }] },
+        "priority",
+        swap,
+      ),
+    ).toEqual({ rules: [{ field: "priority", values: ["3", "1"] }] });
+  });
+
+  it("rewrites group entries inside a view's display", () => {
+    expect(
+      remapRules(
+        { hiddenGroups: ["status:qa", "+status:qa", "type:qa"] },
+        "status",
+        map,
+      ),
+    ).toEqual({ hiddenGroups: ["status:done", "+status:done", "type:qa"] });
+  });
+});
+
+describe("remapGroupEntries", () => {
+  it("merges entries that now name the same group", () => {
+    expect(
+      remapGroupEntries(
+        ["priority:3", "priority:4", "status:3"],
+        "priority",
+        new Map([[3, 4]]),
+      ),
+    ).toEqual(["priority:4", "status:3"]);
+  });
+
+  it("returns the same list when nothing changed", () => {
+    const list = ["status:todo"];
+    expect(remapGroupEntries(list, "status", new Map([["qa", "done"]]))).toBe(
+      list,
+    );
   });
 });

@@ -120,6 +120,7 @@ export const AUDIT_ACTIONS = {
   "workflow.created": "Workflow value created",
   "workflow.updated": "Workflow value changed",
   "workflow.deleted": "Workflow value deleted",
+  "workflow.reordered": "Workflow values reordered",
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

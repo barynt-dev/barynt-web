@@ -5,7 +5,11 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 // the issues themselves, and every stored filter rule (saved views, their
 // dashboard widgets, dashboard layouts, custom widgets, issue layouts' show
 // rules). A filter rule is `{ field, is, value }`, with `value` the key
-// (status, type) or level (priority), alone or in a list (BARY-282).
+// (status, type) or level (priority), alone or in a list; an issue layout's
+// notice rule is `{ field, values }` with the same ids as strings. Grouped
+// views also remember groups by `"<groupKey>:<groupId>"` entries (hidden,
+// reordered, collapsed groups and lanes), optionally with a `+` in front
+// (BARY-282).
 
 /** The filter field each kind of value is referenced by. */
 export type WorkflowKind = "status" | "priority" | "type";
@@ -40,12 +44,54 @@ export function remapRules(
   const out: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(record)) {
     let next = remapRules(child, field, map);
-    if (key === "value" && record.field === field)
-      next = remapValue(child, map);
+    if (record.field === field) {
+      if (key === "value") next = remapValue(child, map);
+      if (key === "values") next = remapValue(child, asStrings(map));
+    }
+    if (GROUP_LISTS.has(key)) next = remapGroupEntries(child, field, map);
     if (next !== child) changed = true;
     out[key] = next;
   }
   return changed ? out : json;
+}
+
+/** Keys of the `"<groupKey>:<groupId>"` lists inside a view's display. */
+const GROUP_LISTS = new Set([
+  "hiddenGroups",
+  "groupOrder",
+  "collapsedGroups",
+  "collapsedLanes",
+]);
+
+/** The same map, with ids as strings (notice rules, group entries). */
+function asStrings(map: ReadonlyMap<Value, Value>): Map<Value, Value> {
+  return new Map([...map].map(([from, to]) => [String(from), String(to)]));
+}
+
+/**
+ * Rewrite `"<groupKey>:<groupId>"` entries (each maybe with a `+` in front)
+ * whose group key is `field`. Returns the same list when nothing changed.
+ */
+export function remapGroupEntries(
+  list: unknown,
+  field: WorkflowKind,
+  map: ReadonlyMap<Value, Value>,
+): unknown {
+  if (!Array.isArray(list)) return list;
+  const strings = asStrings(map);
+  let changed = false;
+  const mapped = list.map((entry) => {
+    if (typeof entry !== "string") return entry;
+    const plus = entry.startsWith("+") ? "+" : "";
+    const body = entry.slice(plus.length);
+    const colon = body.indexOf(":");
+    if (colon < 0 || body.slice(0, colon) !== field) return entry;
+    const id = body.slice(colon + 1);
+    if (!strings.has(id)) return entry;
+    changed = true;
+    return `${plus}${field}:${strings.get(id)}`;
+  });
+  return changed ? [...new Set(mapped)] : list;
 }
 
 function remapValue(value: unknown, map: ReadonlyMap<Value, Value>): unknown {
@@ -100,6 +146,14 @@ export async function remapReferences(
 
   await remapIssues(tx, workspaceId, kind, effective);
 
+  // Lock the stored documents before reading them, so a save that lands
+  // meanwhile waits for this transaction instead of being overwritten by
+  // the copy read here.
+  await tx.$executeRaw`SELECT 1 FROM "SavedView" WHERE "workspaceId" = ${workspaceId} FOR UPDATE`;
+  await tx.$executeRaw`SELECT 1 FROM "DashboardLayout" WHERE "workspaceId" = ${workspaceId} FOR UPDATE`;
+  await tx.$executeRaw`SELECT 1 FROM "CustomWidget" WHERE "workspaceId" = ${workspaceId} FOR UPDATE`;
+  await tx.$executeRaw`SELECT 1 FROM "IssueLayoutSetting" WHERE "workspaceId" = ${workspaceId} FOR UPDATE`;
+
   const [views, layouts, widgets, issueLayouts] = await Promise.all([
     tx.savedView.findMany({
       where: { workspaceId },
@@ -126,7 +180,10 @@ export async function remapReferences(
     if (filter !== view.filter || display !== view.display)
       await tx.savedView.update({
         where: { id: view.id },
-        data: { filter: json(filter), display: json(display) },
+        data: {
+          ...(filter !== view.filter && { filter: json(filter) }),
+          ...(display !== view.display && { display: json(display) }),
+        },
       });
   }
   for (const layout of layouts) {
@@ -151,6 +208,99 @@ export async function remapReferences(
       await tx.issueLayoutSetting.update({
         where: { key: setting.key },
         data: { layout: json(next) },
+      });
+  }
+
+  await remapPreferences(tx, workspaceId, kind, effective);
+}
+
+/** A list of group entries, as a list of strings when it changed. */
+function entries(
+  list: string[],
+  kind: WorkflowKind,
+  map: ReadonlyMap<Value, Value>,
+): string[] | undefined {
+  const next = remapGroupEntries(list, kind, map);
+  return next === list ? undefined : (next as string[]);
+}
+
+/** Each person's own hidden, reordered and collapsed groups and lanes. */
+async function remapPreferences(
+  tx: Tx,
+  workspaceId: string,
+  kind: WorkflowKind,
+  map: ReadonlyMap<Value, Value>,
+): Promise<void> {
+  const groupLists = {
+    hiddenGroups: true,
+    groupOrder: true,
+    collapsedLanes: true,
+  } as const;
+  const [projectPrefs, myPrefs, viewStates] = await Promise.all([
+    tx.issueViewPreference.findMany({
+      where: { project: { workspaceId } },
+      select: { userId: true, projectId: true, view: true, ...groupLists },
+    }),
+    tx.myIssuesViewPreference.findMany({
+      where: { workspaceId },
+      select: { userId: true, workspaceId: true, view: true, ...groupLists },
+    }),
+    tx.savedViewUserState.findMany({
+      where: {
+        view: { workspaceId },
+        NOT: { collapsedGroups: { isEmpty: true } },
+      },
+      select: { userId: true, viewId: true, collapsedGroups: true },
+    }),
+  ]);
+
+  const changes = (row: {
+    hiddenGroups: string[];
+    groupOrder: string[];
+    collapsedLanes: string[];
+  }) => {
+    const data = {
+      hiddenGroups: entries(row.hiddenGroups, kind, map),
+      groupOrder: entries(row.groupOrder, kind, map),
+      collapsedLanes: entries(row.collapsedLanes, kind, map),
+    };
+    return Object.values(data).some(Boolean) ? data : null;
+  };
+
+  for (const row of projectPrefs) {
+    const data = changes(row);
+    if (data)
+      await tx.issueViewPreference.update({
+        where: {
+          userId_projectId_view: {
+            userId: row.userId,
+            projectId: row.projectId,
+            view: row.view,
+          },
+        },
+        data,
+      });
+  }
+  for (const row of myPrefs) {
+    const data = changes(row);
+    if (data)
+      await tx.myIssuesViewPreference.update({
+        where: {
+          userId_workspaceId_view: {
+            userId: row.userId,
+            workspaceId: row.workspaceId,
+            view: row.view,
+          },
+        },
+        data,
+      });
+  }
+  for (const row of viewStates) {
+    const collapsedGroups = entries(row.collapsedGroups, kind, map);
+    if (collapsedGroups)
+      await tx.savedViewUserState.update({
+        where: { userId_viewId: { userId: row.userId, viewId: row.viewId } },
+        data: { collapsedGroups },
       });
   }
 }

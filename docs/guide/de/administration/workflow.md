@@ -9,7 +9,7 @@ Jeder Workspace startet mit den üblichen Status (Backlog, Todo, In Progress, In
 
 ![Die Workflow-Einstellungen](../../assets/de/workflow.webp)
 
-Änderungen gelten sofort in allen Projekten des Workspace. Offene Boards und Listen übernehmen sie ohne Neuladen.
+Änderungen gelten sofort in allen Projekten des Workspace. Wer gerade ein Board oder eine Liste offen hat, bekommt einen Hinweis, den neuen Stand zu laden.
 
 ## Status
 
@@ -41,11 +41,13 @@ Typen haben einen Namen, eine Farbe und ein Icon. Zieh sie in die Reihenfolge, i
 
 ## Schlüssel
 
-Jeder Wert bekommt beim Anlegen einen **Schlüssel** aus seinem Namen, etwa `in_qa` für „In QA“. Der Schlüssel ändert sich nie, auch nicht beim Umbenennen. Die [API](../integrations/api.md) und [MCP](../integrations/mcp.md) verwenden ihn, so laufen Skripte nach einer Umbenennung weiter.
+Jeder Wert bekommt beim Anlegen einen **Schlüssel** aus seinem Namen, etwa `in_qa` für „In QA“. Der Schlüssel ändert sich nie, auch nicht beim Umbenennen. Die [API](../integrations/api.md) und [MCP](../integrations/mcp.md) nennen Status und Typen über ihren Schlüssel, so laufen Skripte nach einer Umbenennung weiter.
+
+Prioritäten werden dagegen über ihre **Stufe** genannt (die Zahl neben dem Schlüssel, wenn du eine bearbeitest; 0 ist „No priority“). Umsortieren ändert die Stufen. Ein Skript mit einer festen Zahl sollte die aktuellen Stufen daher erst abfragen (`list_priorities` oder die Prioritäten des Workspace in der API).
 
 ## Einen Wert löschen
 
 Klick auf den Mülleimer einer Zeile. Ein Wert, den kein Issue verwendet, wird nach einer Rückfrage gelöscht. Verwenden Issues ihn, wählst du unter **Verschieben nach**, wohin sie wechseln: Diese Issues und alle gespeicherten Views, Dashboard-Widgets und Regeln in Issue-Layouts, die den Wert nennen, wechseln zu deiner Wahl. Issues einer gelöschten Priorität wechseln zu **No priority**, außer du wählst eine andere.
 
 > [!NOTE]
-> Löschen lässt sich nicht rückgängig machen. Das [Audit-Log](audit.md) hält fest, wer welchen Wert angelegt, geändert oder gelöscht hat.
+> Löschen lässt sich nicht rückgängig machen. Das [Audit-Log](audit.md) hält fest, wer Werte angelegt, geändert, umsortiert oder gelöscht hat.

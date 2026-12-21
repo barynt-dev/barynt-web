@@ -2403,7 +2403,8 @@
       "issueFieldChanged": "Custom Feld geändert",
       "workflowCreated": "Workflow-Wert angelegt",
       "workflowUpdated": "Workflow-Wert geändert",
-      "workflowDeleted": "Workflow-Wert gelöscht"
+      "workflowDeleted": "Workflow-Wert gelöscht",
+      "workflowReordered": "Workflow-Werte umsortiert"
     }
   },
   "dashboard": {
@@ -3353,6 +3354,7 @@
     "short": "Kurzname",
     "shortPlaceholder": "Für enge Stellen",
     "key": "Schlüssel:",
+    "level": "Stufe:",
     "category": "Kategorie",
     "color": "Farbe",
     "pickColor": "Farbe {color}",
