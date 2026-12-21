@@ -5,9 +5,9 @@ sidebar:
   order: 2
 ---
 
-Every workspace starts with the usual statuses (Backlog, Todo, In Progress, In Review, Done, Canceled), priorities (No priority, Low, Medium, High, Urgent) and issue types (Feature, Bug, Improvement, Task, Chore). You can change all of them under **Workspace Settings › Workflow**. This needs _Manage statuses, priorities, and issue types_, which owners, admins and managers have, see [Roles and permissions](roles.md).
+Every workspace starts with the usual statuses (Backlog, Todo, In Progress, In Review, Done, Canceled), priorities (No priority, Low, Medium, High, Urgent) and issue types (Feature, Bug, Improvement, Task, Chore). Each has its own page under **Workspace Settings**: **Statuses**, **Priorities** and **Issue types**, next to Labels. This needs _Manage statuses, priorities, and issue types_, which owners, admins and managers have, see [Roles and permissions](roles.md).
 
-![The workflow settings](../../assets/en/workflow.webp)
+![The statuses settings page](../../assets/en/workflow.webp)
 
 The changes apply to every project of the workspace right away. Anyone who has a board or list open meanwhile gets a note to load the new state.
 

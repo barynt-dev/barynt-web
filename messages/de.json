@@ -35,6 +35,9 @@
     "adminSettings": "Admin Einstellungen",
     "general": "Allgemein",
     "roles": "Rollen & Rechte",
+    "statuses": "Status",
+    "priorities": "Prioritäten",
+    "issueTypes": "Issue-Typen",
     "labels": "Labels",
     "fields": "Felder",
     "backToWorkspace": "Zurück zum Workspace",
@@ -63,8 +66,7 @@
     "noWorkspacesDescLocked": "Du gehörst noch keinem Workspace an. Bitte einen Admin, dich einzuladen.",
     "navigation": "Navigation",
     "views": "Views",
-    "customFields": "Custom Felder",
-    "workflow": "Workflow"
+    "customFields": "Custom Felder"
   },
   "actions": {
     "addLabel": "Label hinzufügen",
@@ -276,9 +278,11 @@
         "invitations": "einladen, Einladungslink, E-Mail",
         "teams": "Team, Gruppen",
         "roles": "Rechte, Berechtigungen, Rolle, Admin, Manager",
+        "statuses": "Status, Workflow, Kategorien, Board-Spalten, Standardstatus",
+        "priorities": "Priorität, dringend, Workflow, Stufen",
+        "issueTypes": "Issue-Typ, Typen, Bug, Feature, Workflow",
         "labels": "Label, Tags, Schlagwörter",
-        "customFields": "eigene Felder, benutzerdefiniert, Feld",
-        "workflow": "Status, Priorität, Prioritäten, Issue-Typ, Typen, Kategorien, Board-Spalten"
+        "customFields": "eigene Felder, benutzerdefiniert, Feld"
       }
     }
   },
@@ -3309,8 +3313,6 @@
     "noMatches": "Nichts gefunden für „{query}“"
   },
   "workflow": {
-    "title": "Workflow",
-    "subtitle": "Die Status, Prioritäten und Issue-Typen, die jedes Projekt in diesem Workspace verwendet.",
     "statuses": "Status",
     "statusesDesc": "Gruppiert nach ihrer Bedeutung. Die Kategorie entscheidet, ob ein Issue als offen oder erledigt gilt. Zum Umsortieren ziehen, auch in eine andere Kategorie.",
     "priorities": "Prioritäten",

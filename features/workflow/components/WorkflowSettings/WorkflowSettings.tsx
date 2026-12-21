@@ -40,6 +40,8 @@ import styles from "./workflowSettings.module.scss";
 
 interface Props extends WorkflowSettingsView {
   workspaceId: string;
+  /** Which of the three settings pages this is. */
+  kind: "status" | "priority" | "type";
 }
 
 /** Insert `row` at `index` of `list` (which doesn't contain it). */
@@ -48,15 +50,17 @@ function insertAt<T>(list: T[], index: number, row: T): T[] {
 }
 
 /**
- * The workspace's statuses, priorities and issue types (BARY-282): create,
- * edit, reorder by dragging, delete. A value issues still use is deleted by
- * moving them to another first.
+ * One of the workspace's settings pages for statuses, priorities or issue
+ * types (BARY-282), laid out like the labels page: create, edit, reorder by
+ * dragging, delete. A value issues still use is deleted by moving them to
+ * another first.
  *
  * The order is optimistic: a drop shows at once, the server writes it, and
  * the refreshed page takes over.
  */
 export function WorkflowSettings({
   workspaceId,
+  kind,
   statuses,
   priorities,
   types,
@@ -173,8 +177,7 @@ export function WorkflowSettings({
 
   const newButton = (label: string, onClick: () => void) => (
     <Button
-      variant="outline"
-      size="sm"
+      variant="primary"
       icon={<Icon icon="lucide:plus" width={15} />}
       onClick={onClick}
     >
@@ -453,30 +456,71 @@ export function WorkflowSettings({
     },
   ];
 
-  const section = (
-    title: string,
-    desc: string,
-    action: ReactNode,
-    table: ReactNode,
-  ) => (
-    <section className={styles.section}>
-      <header className={styles.sectionHeader}>
-        <div>
-          <h2 className={styles.sectionTitle}>{title}</h2>
-          <p className={styles.sectionDesc}>{desc}</p>
-        </div>
-        {action}
-      </header>
-      {table}
-    </section>
-  );
+  const page = {
+    status: {
+      title: t("statuses"),
+      desc: t("statusesDesc"),
+      count: shownStatuses.length,
+      action: newButton(t("newStatus"), () =>
+        modals.openValue({ kind: "status", onDone: done }),
+      ),
+      table: (
+        <Table
+          variant="card"
+          label={t("statuses")}
+          columns={statusColumns}
+          groups={statusGroups}
+          getRowKey={(row) => row.id}
+          dnd={statusDnd}
+        />
+      ),
+    },
+    priority: {
+      title: t("priorities"),
+      desc: t("prioritiesDesc"),
+      count: shownPriorities.length,
+      action: newButton(t("newPriority"), () =>
+        modals.openValue({ kind: "priority", onDone: done }),
+      ),
+      table: (
+        <Table
+          variant="card"
+          label={t("priorities")}
+          columns={priorityColumns}
+          rows={shownPriorities}
+          getRowKey={(row) => row.id}
+          dnd={priorityDnd}
+        />
+      ),
+    },
+    type: {
+      title: t("types"),
+      desc: t("typesDesc"),
+      count: shownTypes.length,
+      action: newButton(t("newType"), () =>
+        modals.openValue({ kind: "type", onDone: done }),
+      ),
+      table: (
+        <Table
+          variant="card"
+          label={t("types")}
+          columns={typeColumns}
+          rows={shownTypes}
+          getRowKey={(row) => row.id}
+          dnd={typeDnd}
+        />
+      ),
+    },
+  }[kind];
 
   return (
     <>
       <PageHeader
         divider={false}
-        title={t("title")}
-        description={t("subtitle")}
+        title={page.title}
+        count={page.count}
+        description={page.desc}
+        actions={page.action}
       />
       <div className={styles.content}>
         {error && (
@@ -485,54 +529,7 @@ export function WorkflowSettings({
             {error}
           </p>
         )}
-
-        {section(
-          t("statuses"),
-          t("statusesDesc"),
-          newButton(t("newStatus"), () =>
-            modals.openValue({ kind: "status", onDone: done }),
-          ),
-          <Table
-            variant="card"
-            label={t("statuses")}
-            columns={statusColumns}
-            groups={statusGroups}
-            getRowKey={(row) => row.id}
-            dnd={statusDnd}
-          />,
-        )}
-
-        {section(
-          t("priorities"),
-          t("prioritiesDesc"),
-          newButton(t("newPriority"), () =>
-            modals.openValue({ kind: "priority", onDone: done }),
-          ),
-          <Table
-            variant="card"
-            label={t("priorities")}
-            columns={priorityColumns}
-            rows={shownPriorities}
-            getRowKey={(row) => row.id}
-            dnd={priorityDnd}
-          />,
-        )}
-
-        {section(
-          t("types"),
-          t("typesDesc"),
-          newButton(t("newType"), () =>
-            modals.openValue({ kind: "type", onDone: done }),
-          ),
-          <Table
-            variant="card"
-            label={t("types")}
-            columns={typeColumns}
-            rows={shownTypes}
-            getRowKey={(row) => row.id}
-            dnd={typeDnd}
-          />,
-        )}
+        {page.table}
       </div>
     </>
   );

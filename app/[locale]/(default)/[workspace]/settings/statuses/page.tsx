@@ -5,8 +5,8 @@ import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 
 export const dynamic = "force-dynamic";
 
-/** The workspace's statuses, priorities and issue types (BARY-282). */
-export default async function WorkspaceWorkflowPage({
+/** The workspace's statuses — like its labels, one page per kind (BARY-282). */
+export default async function WorkspaceStatusesPage({
   params,
 }: {
   params: Promise<{ workspace: string }>;
@@ -17,5 +17,5 @@ export default async function WorkspaceWorkflowPage({
   const view = await getWorkflowSettingsView(workspace);
   if (!view) notFound();
 
-  return <WorkflowSettings {...view} workspaceId={workspace} />;
+  return <WorkflowSettings {...view} kind="status" workspaceId={workspace} />;
 }

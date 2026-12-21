@@ -26,7 +26,9 @@ export type NavLabelKey =
   | "labels"
   | "fields"
   | "customFields"
-  | "workflow"
+  | "statuses"
+  | "priorities"
+  | "issueTypes"
   | "workspaces"
   | "account"
   | "navigation"
@@ -471,9 +473,23 @@ export const WORKSPACE_SETTINGS_NAV: NavEntry[] = [
   },
   // What an issue carries, everywhere in the workspace.
   {
-    section: "workflow",
-    icon: "lucide:workflow",
-    labelKey: "workflow",
+    section: "statuses",
+    icon: "lucide:circle-dot",
+    labelKey: "statuses",
+    permission: "config.manage",
+    group: "issues",
+  },
+  {
+    section: "priorities",
+    icon: "lucide:signal-high",
+    labelKey: "priorities",
+    permission: "config.manage",
+    group: "issues",
+  },
+  {
+    section: "issue-types",
+    icon: "lucide:shapes",
+    labelKey: "issueTypes",
     permission: "config.manage",
     group: "issues",
   },

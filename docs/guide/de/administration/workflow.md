@@ -5,9 +5,9 @@ sidebar:
   order: 2
 ---
 
-Jeder Workspace startet mit den üblichen Status (Backlog, Todo, In Progress, In Review, Done, Canceled), Prioritäten (No priority, Low, Medium, High, Urgent) und Issue-Typen (Feature, Bug, Improvement, Task, Chore). Alle lassen sich unter **Workspace Einstellungen › Workflow** ändern. Dafür braucht es _Status, Prioritäten und Issue-Typen verwalten_, was Owner, Admins und Manager haben, siehe [Rollen und Berechtigungen](roles.md).
+Jeder Workspace startet mit den üblichen Status (Backlog, Todo, In Progress, In Review, Done, Canceled), Prioritäten (No priority, Low, Medium, High, Urgent) und Issue-Typen (Feature, Bug, Improvement, Task, Chore). Jede Art hat ihre eigene Seite unter **Workspace Einstellungen**: **Status**, **Prioritäten** und **Issue-Typen**, gleich neben Labels. Dafür braucht es _Status, Prioritäten und Issue-Typen verwalten_, was Owner, Admins und Manager haben, siehe [Rollen und Berechtigungen](roles.md).
 
-![Die Workflow-Einstellungen](../../assets/de/workflow.webp)
+![Die Seite mit den Status](../../assets/de/workflow.webp)
 
 Änderungen gelten sofort in allen Projekten des Workspace. Wer gerade ein Board oder eine Liste offen hat, bekommt einen Hinweis, den neuen Stand zu laden.
 

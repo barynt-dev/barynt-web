@@ -35,6 +35,9 @@
     "adminSettings": "Admin Settings",
     "general": "General",
     "roles": "Roles & Permissions",
+    "statuses": "Statuses",
+    "priorities": "Priorities",
+    "issueTypes": "Issue types",
     "labels": "Labels",
     "fields": "Fields",
     "backToWorkspace": "Back to workspace",
@@ -63,8 +66,7 @@
     "noWorkspacesDescLocked": "You don't belong to a workspace yet. Ask an admin to invite you.",
     "navigation": "Navigation",
     "views": "Views",
-    "customFields": "Custom Fields",
-    "workflow": "Workflow"
+    "customFields": "Custom Fields"
   },
   "actions": {
     "addLabel": "Add label",
@@ -276,9 +278,11 @@
         "invitations": "invite, invite link, email",
         "teams": "team, groups",
         "roles": "permissions, access, role, admin, manager",
+        "statuses": "status, workflow, categories, board columns, default status",
+        "priorities": "priority, urgent, workflow, levels",
+        "issueTypes": "issue type, types, bug, feature, workflow",
         "labels": "label, tags",
-        "customFields": "own fields, custom, field",
-        "workflow": "status, statuses, priority, priorities, issue type, types, categories, board columns"
+        "customFields": "own fields, custom, field"
       }
     }
   },
@@ -3309,8 +3313,6 @@
     "noMatches": "Nothing found for “{query}”"
   },
   "workflow": {
-    "title": "Workflow",
-    "subtitle": "The statuses, priorities and issue types every project in this workspace uses.",
     "statuses": "Statuses",
     "statusesDesc": "Grouped by what they mean. The category decides whether an issue counts as open or done. Drag to reorder, or into another category.",
     "priorities": "Priorities",
