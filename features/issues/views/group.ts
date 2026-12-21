@@ -3,6 +3,7 @@
 import { STORY_POINTS_OPTIONS } from "@/features/issues/fields/story-points";
 import type { IssuePatch } from "@/features/issues/types";
 import type { FieldDefinition } from "@/lib/custom-fields";
+import { offeredIn } from "@/lib/workflow-values";
 import type { Issue, IssueType, Priority, Status, User } from "@/types";
 
 export const GROUP_KEYS = [
@@ -111,6 +112,13 @@ export interface GroupLookups {
   customFields?: FieldDefinition[];
   /** Given only across projects (V8) — where grouping by project exists. */
   projects?: { id: string; name: string; color: string }[];
+  /**
+   * The project the view shows, if one (BARY-283): its statuses, priorities
+   * and types are columns. Without one, the workspace's are. Others — one
+   * the project hides, another project's own — show only while issues carry
+   * them.
+   */
+  projectId?: string | null;
 }
 
 export interface GroupLabels {
@@ -132,6 +140,9 @@ export interface GroupDef {
   member?: User;
   /** Shown even when empty (a workflow status, a priority) — the rest only with issues. */
   alwaysShow: boolean;
+  /** A workflow value the view's project doesn't offer: shown only while
+   *  issues carry it, never offered as a group to show (BARY-283). */
+  unoffered?: true;
 }
 
 const NONE = "none";
@@ -178,6 +189,7 @@ export function groupDefs(
     members,
     projects = [],
     customFields,
+    projectId,
   }: GroupLookups,
   labels: GroupLabels,
   issues: Issue[],
@@ -201,14 +213,29 @@ export function groupDefs(
       })),
     ];
   }
+  const offered = (value: {
+    projectId?: string | null;
+    hiddenIn?: string[];
+  }) =>
+    offeredIn(value, projectId)
+      ? {}
+      : ({ alwaysShow: false, unoffered: true } as const);
+  // Another project's own value names its project: across projects two of
+  // them can share a name ("Review" in Web and in Mobile, BARY-283).
+  const labelOf = (value: { name: string; projectId?: string | null }) => {
+    if (!value.projectId || value.projectId === projectId) return value.name;
+    const project = projects.find((p) => p.id === value.projectId);
+    return project ? `${value.name} · ${project.name}` : value.name;
+  };
   switch (key) {
     case "status":
       return statuses.map((s) => ({
         key,
         id: s.id,
-        label: s.name,
+        label: labelOf(s),
         color: s.color,
         alwaysShow: s.isColumn,
+        ...offered(s),
       }));
     case "priority":
       return [...priorities]
@@ -216,17 +243,19 @@ export function groupDefs(
         .map((p) => ({
           key,
           id: String(p.id),
-          label: p.name,
+          label: labelOf(p),
           color: p.color,
           alwaysShow: true,
+          ...offered(p),
         }));
     case "type":
       return issueTypes.map((t) => ({
         key,
         id: t.id,
-        label: t.name,
+        label: labelOf(t),
         color: t.color,
         alwaysShow: true,
+        ...offered(t),
       }));
     case "assignee":
       return [

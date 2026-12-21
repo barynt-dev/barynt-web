@@ -37,7 +37,14 @@ export type GroupView = "board" | "list";
  * group on is stored as `"+<entry>"`, the opposite of a hidden one.
  */
 function hiddenByDefault(group: GroupDef, view: GroupView): boolean {
-  return view === "board" && group.key === "status" && !group.alwaysShow;
+  // A status the project no longer offers still shows while issues are in
+  // it (BARY-283), so they can be moved on.
+  return (
+    view === "board" &&
+    group.key === "status" &&
+    !group.alwaysShow &&
+    !group.unoffered
+  );
 }
 
 /** Whether this person doesn't see `group` in `view` — their choice, or the default. */

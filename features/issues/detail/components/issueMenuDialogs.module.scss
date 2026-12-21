@@ -53,3 +53,24 @@
     }
   }
 }
+
+.mapRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--on-surface-variant);
+}
+
+.mapFrom {
+  display: grid;
+  min-width: 0;
+  color: var(--on-surface);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.mapField {
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+}

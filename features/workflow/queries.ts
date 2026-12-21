@@ -1,40 +1,69 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { hasPermission } from "@/lib/permissions";
+import { STATUS_ORDER, TYPE_ORDER } from "@/lib/statuses";
 import { issueCounts } from "./references";
 import type { WorkflowSettingsView } from "./types";
 
 /**
- * The workspace-wide statuses, priorities and issue types for the workflow
- * settings, each with how many issues use it. `null` without
- * `config.manage`. Project-only values are managed in the project's own
- * settings (BARY-283).
+ * The statuses, priorities and issue types for the settings pages, each
+ * with how many issues use it. For the workspace: its own values. For a
+ * project (BARY-283): the workspace's, each marked hidden or not there,
+ * plus the project's own; counts are the project's issues. `null` without
+ * `config.manage` in that scope.
  */
 export async function getWorkflowSettingsView(
   workspaceId: string,
+  projectId?: string,
 ): Promise<WorkflowSettingsView | null> {
-  if (!(await hasPermission("config.manage", { workspaceId }))) return null;
+  if (projectId) {
+    const project = await db.project.findUnique({
+      where: { id: projectId },
+      select: { workspaceId: true },
+    });
+    if (project?.workspaceId !== workspaceId) return null;
+    if (!(await hasPermission("config.manage", { projectId }))) return null;
+  } else if (!(await hasPermission("config.manage", { workspaceId })))
+    return null;
 
-  const scope = { workspaceId, projectId: null };
+  const scope = projectId
+    ? { workspaceId, OR: [{ projectId: null }, { projectId }] }
+    : { workspaceId, projectId: null };
+  // Whether the project hides a workspace value (none to look at without
+  // a project: no row has an empty project id).
+  const hiddenIn = {
+    hiddenIn: {
+      where: { projectId: projectId ?? "" },
+      select: { projectId: true },
+    },
+  };
   const [statuses, priorities, types, statusUse, priorityUse, typeUse] =
     await Promise.all([
       db.status.findMany({
         where: scope,
-        orderBy: [{ position: "asc" }, { key: "asc" }],
+        orderBy: STATUS_ORDER,
+        include: hiddenIn,
       }),
-      db.priority.findMany({ where: scope, orderBy: { level: "asc" } }),
+      db.priority.findMany({
+        where: scope,
+        orderBy: { level: "asc" },
+        include: hiddenIn,
+      }),
       db.issueType.findMany({
         where: scope,
-        orderBy: [{ position: "asc" }, { key: "asc" }],
+        orderBy: TYPE_ORDER,
+        include: hiddenIn,
       }),
-      issueCounts(db, workspaceId, "status"),
-      issueCounts(db, workspaceId, "priority"),
-      issueCounts(db, workspaceId, "type"),
+      issueCounts(db, workspaceId, "status", projectId),
+      issueCounts(db, workspaceId, "priority", projectId),
+      issueCounts(db, workspaceId, "type", projectId),
     ]);
 
   return {
     statuses: statuses.map((s) => ({
       id: s.id,
+      projectId: s.projectId,
+      hidden: s.hiddenIn.length > 0,
       key: s.key,
       name: s.name,
       short: s.short,
@@ -48,6 +77,8 @@ export async function getWorkflowSettingsView(
     })),
     priorities: priorities.map((p) => ({
       id: p.id,
+      projectId: p.projectId,
+      hidden: p.hiddenIn.length > 0,
       key: p.key,
       level: p.level,
       name: p.name,
@@ -58,6 +89,8 @@ export async function getWorkflowSettingsView(
     })),
     types: types.map((t) => ({
       id: t.id,
+      projectId: t.projectId,
+      hidden: t.hiddenIn.length > 0,
       key: t.key,
       name: t.name,
       color: t.color,

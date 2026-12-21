@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useOptimistic, useState, useTransition } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
+import { Switch } from "@/components/ui/atoms/Switch/Switch";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { PageHeader } from "@/components/ui/layout/PageHeader/PageHeader";
 import { Table, type TableColumn } from "@/components/ui/layout/Table/Table";
@@ -20,6 +21,7 @@ import {
   reorderIssueTypes,
   reorderPriorities,
   reorderStatuses,
+  setWorkflowValueHidden,
 } from "@/features/workflow/actions";
 import type {
   WorkflowPriorityRow,
@@ -42,6 +44,9 @@ interface Props extends WorkflowSettingsView {
   workspaceId: string;
   /** Which of the three settings pages this is. */
   kind: "status" | "priority" | "type";
+  /** A project's settings (BARY-283): the workspace's values can be
+   *  switched off here, the project's own are edited. */
+  projectId?: string;
 }
 
 /** Insert `row` at `index` of `list` (which doesn't contain it). */
@@ -61,6 +66,7 @@ function insertAt<T>(list: T[], index: number, row: T): T[] {
 export function WorkflowSettings({
   workspaceId,
   kind,
+  projectId,
   statuses,
   priorities,
   types,
@@ -69,13 +75,26 @@ export function WorkflowSettings({
   const tActions = useTranslations("actions");
   const router = useRouter();
   const confirm = useConfirm();
-  const modals = useWorkflowModals(workspaceId);
+  const modals = useWorkflowModals(workspaceId, projectId);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState("");
 
   const [shownStatuses, setShownStatuses] = useOptimistic(statuses);
   const [shownPriorities, setShownPriorities] = useOptimistic(priorities);
   const [shownTypes, setShownTypes] = useOptimistic(types);
+
+  /** A value this page edits: in a project, the project's own. */
+  const isOwn = (row: { projectId: string | null }) =>
+    row.projectId === (projectId ?? null);
+  /** What issues here can get, so what a deleted value's issues can move to. */
+  const targetsFor = <T extends { id: string; name: string; hidden: boolean }>(
+    rows: T[],
+    row: T,
+    value: (r: T) => string,
+  ) =>
+    rows
+      .filter((r) => r.id !== row.id && !r.hidden)
+      .map((r) => ({ value: value(r), label: r.name }));
 
   const done = () => {
     setError("");
@@ -131,13 +150,43 @@ export function WorkflowSettings({
 
   // ── Cells shared by the three tables ──────────────────────────────────────
 
-  const nameCell = (icon: ReactNode, name: string, sub: string) => (
-    <div className={styles.name}>
+  const nameCell = (
+    icon: ReactNode,
+    name: string,
+    sub: string,
+    row?: { projectId: string | null; hidden: boolean },
+  ) => (
+    <div className={styles.name} data-hidden={row?.hidden || undefined}>
       {icon}
       <span className={styles.nameText}>{name}</span>
       <span className={styles.key}>{sub}</span>
+      {projectId && row && !row.projectId && (
+        <span className={styles.badgeMuted}>{t("badgeWorkspace")}</span>
+      )}
     </div>
   );
+
+  /** In a project: whether it offers a workspace value. */
+  const offerSwitch = (
+    valueKind: "status" | "priority" | "type",
+    row: { id: string; name: string; hidden: boolean },
+  ) =>
+    projectId ? (
+      <div className={styles.rowActions}>
+        <Switch
+          checked={!row.hidden}
+          labelHidden
+          label={t("useInProject", { name: row.name })}
+          disabled={isPending}
+          onChange={(on) =>
+            run(
+              () => {},
+              () => setWorkflowValueHidden(valueKind, row.id, projectId, !on),
+            )
+          }
+        />
+      </div>
+    ) : null;
 
   const usageCell = (count: number) =>
     count === 0 ? (
@@ -220,7 +269,8 @@ export function WorkflowSettings({
       () =>
         reorderStatuses(
           workspaceId,
-          order.map((s) => ({ id: s.id, category: s.category })),
+          order.filter(isOwn).map((s) => ({ id: s.id, category: s.category })),
+          projectId,
         ),
     );
   };
@@ -229,7 +279,7 @@ export function WorkflowSettings({
     groups: statusGroups,
     getRowKey: (row) => row.id,
     // One reorder at a time: the next drop builds on the saved order.
-    canDrag: () => !isPending,
+    canDrag: (row) => !isPending && isOwn(row),
     rowLabel: (row) => t("reorder", { name: row.name }),
     onDrop: dropStatus,
   });
@@ -249,6 +299,7 @@ export function WorkflowSettings({
           />,
           row.name,
           row.key,
+          row,
         ),
     },
     {
@@ -278,18 +329,18 @@ export function WorkflowSettings({
       width: "88px",
       align: "end",
       cell: (row) =>
-        actionsCell(
-          row.name,
-          () => modals.openValue({ kind: "status", row, onDone: done }),
-          () =>
-            remove(
-              row,
-              shownStatuses
-                .filter((s) => s.id !== row.id)
-                .map((s) => ({ value: s.key, label: s.name })),
-              (target) => deleteStatus(row.id, target),
+        !isOwn(row)
+          ? offerSwitch("status", row)
+          : actionsCell(
+              row.name,
+              () => modals.openValue({ kind: "status", row, onDone: done }),
+              () =>
+                remove(
+                  row,
+                  targetsFor(shownStatuses, row, (s) => s.key),
+                  (target) => deleteStatus(row.id, target),
+                ),
             ),
-        ),
     },
   ];
 
@@ -299,13 +350,19 @@ export function WorkflowSettings({
     const rest = shownPriorities.filter((p) => p.id !== row.id);
     // "No priority" stays first, whatever lands above it.
     const placed = insertAt(rest, Math.max(index, 1), row);
-    const order = placed.map((p, i) => ({ ...p, level: i }));
+    // In a project, only its own priorities trade levels among themselves.
+    const order = projectId
+      ? placed
+      : placed.map((p, i) => ({ ...p, level: i }));
     run(
       () => setShownPriorities(order),
       () =>
         reorderPriorities(
           workspaceId,
-          placed.filter((p) => !isNoPriority(p.level)).map((p) => p.id),
+          placed
+            .filter((p) => isOwn(p) && !isNoPriority(p.level))
+            .map((p) => p.id),
+          projectId,
         ),
     );
   };
@@ -313,7 +370,7 @@ export function WorkflowSettings({
   const priorityDnd = useTableDnd<WorkflowPriorityRow>({
     rows: shownPriorities,
     getRowKey: (row) => row.id,
-    canDrag: (row) => !isPending && !isNoPriority(row.level),
+    canDrag: (row) => !isPending && isOwn(row) && !isNoPriority(row.level),
     rowLabel: (row) => t("reorder", { name: row.name }),
     onDrop: dropPriority,
   });
@@ -339,6 +396,7 @@ export function WorkflowSettings({
           />,
           row.name,
           row.key,
+          row,
         ),
     },
     {
@@ -368,20 +426,22 @@ export function WorkflowSettings({
       width: "88px",
       align: "end",
       cell: (row) =>
-        actionsCell(
-          row.name,
-          () => modals.openValue({ kind: "priority", row, onDone: done }),
-          isNoPriority(row.level)
+        !isOwn(row)
+          ? isNoPriority(row.level)
             ? null
-            : () =>
-                remove(
-                  row,
-                  shownPriorities
-                    .filter((p) => p.id !== row.id)
-                    .map((p) => ({ value: p.id, label: p.name })),
-                  (target) => deletePriority(row.id, target),
-                ),
-        ),
+            : offerSwitch("priority", row)
+          : actionsCell(
+              row.name,
+              () => modals.openValue({ kind: "priority", row, onDone: done }),
+              isNoPriority(row.level)
+                ? null
+                : () =>
+                    remove(
+                      row,
+                      targetsFor(shownPriorities, row, (p) => p.id),
+                      (target) => deletePriority(row.id, target),
+                    ),
+            ),
     },
   ];
 
@@ -398,7 +458,8 @@ export function WorkflowSettings({
       () =>
         reorderIssueTypes(
           workspaceId,
-          order.map((x) => x.id),
+          order.filter(isOwn).map((x) => x.id),
+          projectId,
         ),
     );
   };
@@ -406,7 +467,7 @@ export function WorkflowSettings({
   const typeDnd = useTableDnd<WorkflowTypeRow>({
     rows: shownTypes,
     getRowKey: (row) => row.id,
-    canDrag: () => !isPending,
+    canDrag: (row) => !isPending && isOwn(row),
     rowLabel: (row) => t("reorder", { name: row.name }),
     onDrop: dropType,
   });
@@ -426,6 +487,7 @@ export function WorkflowSettings({
           />,
           row.name,
           row.key,
+          row,
         ),
     },
     {
@@ -439,20 +501,20 @@ export function WorkflowSettings({
       width: "88px",
       align: "end",
       cell: (row) =>
-        actionsCell(
-          row.name,
-          () => modals.openValue({ kind: "type", row, onDone: done }),
-          shownTypes.length > 1
-            ? () =>
-                remove(
-                  row,
-                  shownTypes
-                    .filter((x) => x.id !== row.id)
-                    .map((x) => ({ value: x.key, label: x.name })),
-                  (target) => deleteIssueType(row.id, target),
-                )
-            : null,
-        ),
+        !isOwn(row)
+          ? offerSwitch("type", row)
+          : actionsCell(
+              row.name,
+              () => modals.openValue({ kind: "type", row, onDone: done }),
+              shownTypes.filter((x) => !x.hidden).length > 1
+                ? () =>
+                    remove(
+                      row,
+                      targetsFor(shownTypes, row, (x) => x.key),
+                      (target) => deleteIssueType(row.id, target),
+                    )
+                : null,
+            ),
     },
   ];
 
@@ -529,6 +591,7 @@ export function WorkflowSettings({
             {error}
           </p>
         )}
+        {projectId && <p className={styles.hint}>{t("projectHint")}</p>}
         {page.table}
       </div>
     </>

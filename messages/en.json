@@ -265,6 +265,9 @@
         "members": "people, team, role, remove",
         "invitations": "invite, invite link, email",
         "roles": "permissions, access, role, admin",
+        "statuses": "status, workflow, categories, board columns, hide",
+        "priorities": "priority, urgent, workflow, hide",
+        "issueTypes": "issue type, types, bug, feature, hide",
         "labels": "label, tags",
         "fields": "fields, status, priority, type, columns",
         "customFields": "own fields, custom, field"
@@ -959,6 +962,9 @@
     "moveTitle": "Move {ref} to “{project}”?",
     "moveText": "It gets a new number with {prefix} there; old links to it stop working. Comments, attachments, relations and sub-issues come along; labels that belong to the old project only are dropped.",
     "moveConfirm": "Move",
+    "moveMapTitle": "Values in the new project",
+    "moveMapText": "The new project doesn't offer these. Pick what the issue gets there instead.",
+    "moveMapTo": "{field} instead of “{value}”",
     "moved": "Moved – now {ref}",
     "print": "Print…",
     "archive": "Archive",
@@ -3402,6 +3408,9 @@
       "no_priority_locked": "“No priority” can be renamed, but not moved or deleted.",
       "replacement_invalid": "Choose where its issues go.",
       "failed": "That didn't work. Try again."
-    }
+    },
+    "useInProject": "Use “{name}” in this project",
+    "badgeWorkspace": "Workspace",
+    "projectHint": "The workspace’s values apply in every project. Switch one off to hide it here: it is no longer offered, and issues that already have it keep it. What you add here exists in this project only."
   }
 }

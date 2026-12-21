@@ -129,8 +129,10 @@ export function BoardColumn({
   // column grouped by project names one.
   const createProjectId =
     projectId ?? (group.key === "project" ? group.id : undefined);
+  // Nor in a column of a value the project no longer offers (BARY-283).
   const canCreate =
     createProjectId !== undefined &&
+    !group.unoffered &&
     composer.creatableProjectIds.includes(createProjectId);
   // A new issue starts in the column it's created in — a priority column
   // presets the priority. Without a status column it starts in the

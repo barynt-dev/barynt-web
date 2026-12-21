@@ -41,6 +41,25 @@ export function offeredIn(
   return !projectId || !value.hiddenIn?.includes(projectId);
 }
 
+/**
+ * The values a picker for an issue in `projectId` lists: those the project
+ * offers, plus `current` — an issue keeps a value its project has hidden
+ * since, and still shows it as chosen (BARY-283).
+ */
+export function pickable<
+  T extends {
+    id: string | number;
+    projectId?: string | null;
+    hiddenIn?: string[];
+  },
+>(
+  values: readonly T[],
+  projectId: string | null | undefined,
+  current?: T["id"],
+): T[] {
+  return values.filter((v) => v.id === current || offeredIn(v, projectId));
+}
+
 /** Order in which a new issue looks for its first status. */
 const START_CATEGORIES: StatusCategory[] = ["backlog", "unstarted"];
 
@@ -58,13 +77,100 @@ export function defaultStatusId(
   projectId?: string | null,
 ): string | undefined {
   const offered = statuses.filter((s) => offeredIn(s, projectId));
-  const marked = offered.find((s) => s.isDefault);
+  // A project's own default wins over the workspace's.
+  const marked =
+    offered.find((s) => s.isDefault && s.projectId) ??
+    offered.find((s) => s.isDefault);
   if (marked) return marked.id;
   for (const category of START_CATEGORIES) {
     const found = offered.find((s) => s.category === category);
     if (found) return found.id;
   }
   return offered[0]?.id;
+}
+
+/** The workflow values an issue carries. */
+export interface WorkflowValues {
+  status: string;
+  type: string;
+  priority: number;
+}
+
+/**
+ * What an issue moving into `projectId` gets in place of the values that
+ * project doesn't offer (BARY-283): the first status of the same category,
+ * else the project's start status; the first type; no priority. Only the
+ * fields that have to change are in the result. Lists come in board order.
+ */
+export function moveFallbacks(
+  current: WorkflowValues,
+  projectId: string,
+  values: {
+    statuses: readonly StatusLike[];
+    issueTypes: readonly {
+      id: string;
+      projectId?: string | null;
+      hiddenIn?: string[];
+    }[];
+    priorities: readonly PriorityLike[];
+  },
+): Partial<WorkflowValues> {
+  const result: Partial<WorkflowValues> = {};
+  const offered = <T extends { id: string | number }>(
+    list: readonly (T & { projectId?: string | null; hiddenIn?: string[] })[],
+    id: T["id"],
+  ) => list.some((v) => v.id === id && offeredIn(v, projectId));
+  if (!offered(values.statuses, current.status)) {
+    const category = values.statuses.find(
+      (s) => s.id === current.status,
+    )?.category;
+    const status =
+      (category && firstStatusIn(values.statuses, category, projectId)) ??
+      defaultStatusId(values.statuses, projectId);
+    if (status) result.status = status;
+  }
+  if (!offered(values.issueTypes, current.type)) {
+    const type = values.issueTypes.find((t) => offeredIn(t, projectId))?.id;
+    if (type) result.type = type;
+  }
+  if (!offered(values.priorities, current.priority))
+    result.priority = NO_PRIORITY;
+  return result;
+}
+
+/**
+ * Whether `patch` gives the issue only workflow values its project offers
+ * (or keeps the ones it has) — for a drag or a "Move to" that would else
+ * fail on the server (BARY-283). A value missing from the lists is left to
+ * the server.
+ */
+export function patchOffered(
+  issue: { project: string } & WorkflowValues,
+  patch: Partial<WorkflowValues>,
+  values: {
+    statuses: readonly StatusLike[];
+    issueTypes: readonly {
+      id: string;
+      projectId?: string | null;
+      hiddenIn?: string[];
+    }[];
+    priorities: readonly PriorityLike[];
+  },
+): boolean {
+  const ok = <T extends { id: string | number }>(
+    list: readonly (T & { projectId?: string | null; hiddenIn?: string[] })[],
+    next: T["id"] | undefined,
+    current: T["id"],
+  ) => {
+    if (next === undefined || next === current) return true;
+    const value = list.find((v) => v.id === next);
+    return !value || offeredIn(value, issue.project);
+  };
+  return (
+    ok(values.statuses, patch.status, issue.status) &&
+    ok(values.issueTypes, patch.type, issue.type) &&
+    ok(values.priorities, patch.priority, issue.priority)
+  );
 }
 
 /**

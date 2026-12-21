@@ -9,7 +9,7 @@ Jeder Workspace startet mit den üblichen Status (Backlog, Todo, In Progress, In
 
 ![Die Seite mit den Status](../../assets/de/workflow.webp)
 
-Änderungen gelten sofort in allen Projekten des Workspace. Wer gerade ein Board oder eine Liste offen hat, bekommt einen Hinweis, den neuen Stand zu laden.
+Änderungen gelten sofort in allen Projekten des Workspace, die den Wert verwenden. Ein Projekt kann außerdem Workspace-Werte ausschalten, die es nicht braucht, und eigene Werte anlegen, siehe [Projekteinstellungen](project-settings.md#status-prioritäten-und-typen). Wer gerade ein Board oder eine Liste offen hat, bekommt einen Hinweis, den neuen Stand zu laden.
 
 ## Status
 

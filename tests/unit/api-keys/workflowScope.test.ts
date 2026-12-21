@@ -76,8 +76,22 @@ describe("visible workflow values", () => {
 
   it("keeps a priority's position at its level", async () => {
     mockPriorityFindMany.mockResolvedValue([
-      { level: 0, key: "none", name: "None", color: "#999" },
-      { level: 3, key: "high", name: "High", color: "#f80" },
+      {
+        level: 0,
+        key: "none",
+        name: "None",
+        color: "#999",
+        projectId: null,
+        hiddenIn: [],
+      },
+      {
+        level: 3,
+        key: "high",
+        name: "High",
+        color: "#f80",
+        projectId: null,
+        hiddenIn: [],
+      },
     ]);
     const list = await listPrioritiesForUser("u1", "ws1");
     expect(list?.map((p) => [p.id, p.position])).toEqual([

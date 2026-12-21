@@ -128,9 +128,12 @@ export const PERMISSIONS = {
     desc: "Delete the workspace irrevocably",
     scopes: ["PLATFORM", "WORKSPACE"],
   },
+  // On a workspace role: the values every project offers. On a project role:
+  // that project's own values, and which workspace values it hides
+  // (BARY-283) — like `customfield.manage`.
   "config.manage": {
     desc: "Manage statuses, priorities, and issue types",
-    scopes: WORKSPACE_ONLY,
+    scopes: WORKSPACE_AND_PROJECT,
   },
   "webhook.manage": {
     desc: "Create, edit, and delete the workspace's webhooks",
@@ -294,7 +297,7 @@ export const PERMISSIONS = {
   // An issue always lives in a project — there's no workspace-wide issue.
   // Setting status and priority is covered by `issue.update.*`; which
   // statuses and priorities exist at all is governed by `config.manage` in
-  // the workspace.
+  // the workspace, or in the project for its own values (BARY-283).
   "issue.create": { desc: "Create an issue", scopes: PROJECT_ONLY },
   "issue.update.any": {
     desc: "Edit any issue (status, priority, labels, text)",

@@ -456,6 +456,7 @@ export function TopbarClient({
                 issueTypes,
                 members,
                 customFields,
+                projectId: views?.projectId,
                 // Across projects, grouping by project exists (V8).
                 ...(area === "my" ? { projects } : {}),
               }}

@@ -136,6 +136,12 @@ export function FilterEditor({
     return def ? customFilterAnswers(def, lookups.members, t) : [];
   };
 
+  /** A project's own value names its project: two can share a name. */
+  const ownerOf = (value: { projectId?: string | null }) =>
+    value.projectId
+      ? lookups.projects.find((p) => p.id === value.projectId)?.name
+      : undefined;
+
   const options = (field: RuleField): ISelectItem[] => {
     if (isCustomFilterField(field)) return customOptions(field);
     switch (field) {
@@ -143,6 +149,7 @@ export function FilterEditor({
         return lookups.statuses.map((s) => ({
           value: s.id,
           label: s.name,
+          hint: ownerOf(s),
           icon: <StatusIcon status={s.id} size={15} color={s.color} />,
         }));
       case "priority":
@@ -151,12 +158,14 @@ export function FilterEditor({
           .map((p) => ({
             value: p.id,
             label: p.name,
+            hint: ownerOf(p),
             icon: <PriorityIcon priority={p.id} size={15} />,
           }));
       case "type":
         return lookups.issueTypes.map((x) => ({
           value: x.id,
           label: x.name,
+          hint: ownerOf(x),
           icon: <TypeIcon type={x.id} size={15} color={x.color} />,
         }));
       case "assignee":

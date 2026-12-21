@@ -15,6 +15,7 @@ import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import { useHasOpenModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { fullName } from "@/lib/utils/string";
+import { pickable } from "@/lib/workflow-values";
 import type { IssueDetail } from "@/types";
 import styles from "../issueDetail.module.scss";
 import type { IssueDetailLayout } from "../types";
@@ -195,11 +196,13 @@ export function IssueProperties({
             >
               {(close) => (
                 <SelectMenu
-                  items={issueTypes.map((x) => ({
-                    value: x.id,
-                    label: x.name,
-                    icon: <TypeIcon type={x.id} size={15} color={x.color} />,
-                  }))}
+                  items={pickable(issueTypes, issue.project, issue.type).map(
+                    (x) => ({
+                      value: x.id,
+                      label: x.name,
+                      icon: <TypeIcon type={x.id} size={15} color={x.color} />,
+                    }),
+                  )}
                   value={issue.type}
                   onPick={(value) => {
                     onPatch({ type: value as string });
@@ -247,13 +250,15 @@ export function IssueProperties({
             >
               {(close) => (
                 <SelectMenu
-                  items={statuses.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                    icon: (
-                      <StatusIcon status={s.id} size={15} color={s.color} />
-                    ),
-                  }))}
+                  items={pickable(statuses, issue.project, issue.status).map(
+                    (s) => ({
+                      value: s.id,
+                      label: s.name,
+                      icon: (
+                        <StatusIcon status={s.id} size={15} color={s.color} />
+                      ),
+                    }),
+                  )}
                   value={issue.status}
                   onPick={(value) => {
                     onPatch({ status: value as string });
@@ -303,7 +308,11 @@ export function IssueProperties({
             >
               {(close) => (
                 <SelectMenu
-                  items={priorities.map((p) => ({
+                  items={pickable(
+                    priorities,
+                    issue.project,
+                    issue.priority,
+                  ).map((p) => ({
                     value: p.id,
                     label: p.name,
                     icon: <PriorityIcon priority={p.id} size={15} />,

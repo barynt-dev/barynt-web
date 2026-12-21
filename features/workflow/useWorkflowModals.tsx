@@ -15,7 +15,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
  * Opens the workflow windows: a bottom sheet on a phone, a dialog from a
  * tablet up — the same choice `useOpenCustomFieldModal` makes.
  */
-export function useWorkflowModals(workspaceId: string) {
+export function useWorkflowModals(workspaceId: string, projectId?: string) {
   const { openModal } = useModal();
   const isPhone = useMediaQuery(PHONE_QUERY);
   const placement = isPhone ? ({ placement: "bottom" } as const) : undefined;
@@ -27,6 +27,7 @@ export function useWorkflowModals(workspaceId: string) {
           <WorkflowValueModal
             {...target}
             workspaceId={workspaceId}
+            projectId={projectId}
             close={close}
             sheet={isPhone}
           />

@@ -36,11 +36,18 @@ import { issuePath } from "@/lib/nav";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import { isEmptyDoc } from "@/lib/richtext/doc";
 import { useUI } from "@/lib/ui-store";
-import { defaultStatusId } from "@/lib/workflow-values";
+import {
+  defaultStatusId,
+  moveFallbacks,
+  offeredIn,
+  type WorkflowValues,
+} from "@/lib/workflow-values";
 import type { IssueDetail } from "@/types";
 import {
   ApplyLayoutMenu,
   CloneIssueDialog,
+  MoveIssueDialog,
+  type MoveMapping,
   SaveLayoutTemplateDialog,
 } from "./components/IssueMenuDialogs";
 import { toItems } from "./components/IssueRelations";
@@ -445,6 +452,55 @@ export function useIssueMenu({
     );
   };
 
+  /** The issue's values `projectId` doesn't offer, each with the choices
+   *  there and a suggestion (BARY-283). */
+  const moveMappings = (projectId: string): MoveMapping[] => {
+    const fallback = moveFallbacks(issue, projectId, data);
+    const offered = <
+      T extends {
+        id: string | number;
+        name: string;
+        projectId?: string | null;
+        hiddenIn?: string[];
+      },
+    >(
+      list: readonly T[],
+    ) =>
+      list
+        .filter((v) => offeredIn(v, projectId))
+        .map((v) => ({ value: String(v.id), label: v.name }));
+    const nameOf = (
+      list: readonly { id: string | number; name: string }[],
+      id: string | number,
+    ) => list.find((v) => v.id === id)?.name ?? String(id);
+    const result: MoveMapping[] = [];
+    if (fallback.status !== undefined)
+      result.push({
+        field: "status",
+        label: tr("fields.status"),
+        from: nameOf(data.statuses, issue.status),
+        options: offered(data.statuses),
+        value: fallback.status,
+      });
+    if (fallback.type !== undefined)
+      result.push({
+        field: "type",
+        label: tr("fields.type"),
+        from: nameOf(data.issueTypes, issue.type),
+        options: offered(data.issueTypes),
+        value: fallback.type,
+      });
+    if (fallback.priority !== undefined)
+      result.push({
+        field: "priority",
+        label: tr("fields.priority"),
+        from: nameOf(data.priorities, issue.priority),
+        options: offered([...data.priorities].sort((a, b) => b.id - a.id)),
+        value: String(fallback.priority),
+      });
+    return result;
+  };
+
   const moveMenu: IssueSubMenu = (done) => (
     <SelectMenu
       searchable={targets.length > 6}
@@ -467,18 +523,35 @@ export function useIssueMenu({
         done();
         const target = targets.find((p) => p.id === value);
         if (!target) return;
+        const title = t("moveTitle", { ref, project: target.name });
+        const text = t("moveText", { prefix: target.prefix });
+        const move = async (values?: Partial<WorkflowValues>) => {
+          const result = await moveIssueToProject(issue.id, target.id, values);
+          if (failed(result) || !("ref" in result)) return;
+          toast(t("moved", { ref: result.ref }));
+          router.refresh();
+          show(result.ref);
+        };
+        const mappings = moveMappings(target.id);
+        if (mappings.length > 0) {
+          openModal(({ close }) => (
+            <MoveIssueDialog
+              title={title}
+              text={text}
+              mappings={mappings}
+              close={close}
+              onMove={(values) => void move(values)}
+            />
+          ));
+          return;
+        }
         const yes = await confirm({
-          title: t("moveTitle", { ref, project: target.name }),
-          description: t("moveText", { prefix: target.prefix }),
+          title,
+          description: text,
           confirmLabel: t("moveConfirm"),
           cancelLabel: t("cancel"),
         });
-        if (!yes) return;
-        const result = await moveIssueToProject(issue.id, target.id);
-        if (failed(result) || !("ref" in result)) return;
-        toast(t("moved", { ref: result.ref }));
-        router.refresh();
-        show(result.ref);
+        if (yes) await move();
       }}
       onClose={done}
       emptyState={() => <SelectEmpty>{t("noMatches")}</SelectEmpty>}

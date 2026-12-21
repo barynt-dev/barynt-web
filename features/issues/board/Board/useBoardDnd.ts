@@ -49,6 +49,9 @@ export function useBoardDnd<T extends Issue>(
   /** The custom fields a grouping (columns or lanes) can be by — needed to
    *  move between a field's values. */
   customFields: FieldDefinition[] = [],
+  /** Whether the issue may take the patch's values — its project may not
+   *  offer a column's status (BARY-283). Refused, the card goes back. */
+  canTake: (issue: T, patch: IssuePatch) => boolean = () => true,
 ) {
   const [, startTransition] = useTransition();
 
@@ -269,6 +272,7 @@ export function useBoardDnd<T extends Issue>(
           }
         : {}),
     };
+    if (!canTake(issue, patch)) return;
 
     // No `router.refresh()` after the `await` — `reorderIssue` already
     // revalidates server-side (`revalidate()` in actions.ts), and Next

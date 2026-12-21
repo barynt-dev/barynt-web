@@ -9,7 +9,7 @@ Every workspace starts with the usual statuses (Backlog, Todo, In Progress, In R
 
 ![The statuses settings page](../../assets/en/workflow.webp)
 
-The changes apply to every project of the workspace right away. Anyone who has a board or list open meanwhile gets a note to load the new state.
+The changes apply right away to every project of the workspace that uses the value. A project can also switch off workspace values it doesn't need and add values of its own, see [Project settings](project-settings.md#statuses-priorities-and-types). Anyone who has a board or list open meanwhile gets a note to load the new state.
 
 ## Statuses
 

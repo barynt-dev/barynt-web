@@ -34,6 +34,7 @@ import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { startPointerDrag } from "@/lib/utils/pointerDrag";
 import { useShiftScroll } from "@/lib/utils/useShiftScroll";
+import { patchOffered } from "@/lib/workflow-values";
 import type { IssueDetail, Status } from "@/types";
 import styles from "./board.module.scss";
 import { useBoardDnd } from "./useBoardDnd";
@@ -139,6 +140,12 @@ export function Board({
     groupKey,
     laneKey,
     composer.customFields,
+    (issue, patch) =>
+      patchOffered(issue, patch, {
+        statuses,
+        issueTypes: composer.issueTypes,
+        priorities: composer.priorities,
+      }),
   );
   // Shift + wheel scrolls the columns horizontally, no matter where the pointer is.
   const scrollSetter = useShiftScroll();
@@ -180,6 +187,7 @@ export function Board({
       members: composer.members,
       customFields: composer.customFields,
       projects: composer.projects,
+      projectId,
     },
     {
       unassigned: t("fields.unassigned"),
@@ -212,8 +220,14 @@ export function Board({
   // Every grouping adds a column per value in use; statuses list all of them,
   // but a status that isn't a workflow column (Canceled) is hidden here until
   // someone turns it on in the display settings (`isGroupHidden`).
+  // A status the project doesn't offer (hidden there, another project's
+  // own) only while issues are in it (BARY-283).
   const allGroups =
-    groupKey === "status" ? orderedDefs : visibleGroups(orderedDefs, issues);
+    groupKey === "status"
+      ? orderedDefs.filter(
+          (g) => !g.unoffered || board.getColumnIssues(g.id).length > 0,
+        )
+      : visibleGroups(orderedDefs, issues);
   // Columns hidden in the display settings — one by one, or every empty one
   // (BARY-47) — are gone for everything below: drop targets, "Move to…", the
   // keyboard cursor. So nothing can land in one; the issues in them stay
@@ -247,6 +261,7 @@ export function Board({
           members: composer.members,
           projects: composer.projects,
           customFields: composer.customFields,
+          projectId,
         },
         {
           unassigned: t("fields.unassigned"),
@@ -776,7 +791,7 @@ export function Board({
         onCardOpenInNewTab={(issue) =>
           issueOpen.openPageInNewTab(identifier(issue))
         }
-        moveTargets={groups}
+        moveTargets={groups.filter((g) => !g.unoffered)}
         onCardMoveTo={moveCard}
         columnDrag={
           canMoveColumns && variant !== "cell"

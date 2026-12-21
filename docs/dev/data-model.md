@@ -46,7 +46,7 @@ others gives it a rank between theirs (`features/issues/board/rank.ts`). No renu
 **Each workspace owns its statuses.** `Status`, `Priority` and `IssueType` rows
 belong to a workspace, and optionally to one of its projects (like `Label`: a
 row without `projectId` applies everywhere, a project can hide it through
-`ProjectHiddenStatus` and so on). A new workspace gets a copy of the defaults in
+`ProjectHiddenStatus` and so on; managed on the project's settings pages under `config.manage` in the project, BARY-283). Keys and priority levels stay unique across the whole workspace, project rows included, so a project's own priority takes the next free level. Lists sort by `STATUS_ORDER`/`TYPE_ORDER` (`lib/statuses.ts`): workspace rows before a project's own. A new workspace gets a copy of the defaults in
 `lib/workspace-defaults.ts` (`provisionWorkflowValues`). Issues refer to them by
 **key**, not by row id: `Issue.status` holds `Status.key`, `Issue.type` holds
 `IssueType.key`, `Issue.priority` holds `Priority.level` (higher is more

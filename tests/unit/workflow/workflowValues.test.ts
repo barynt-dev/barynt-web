@@ -4,8 +4,11 @@ import {
   defaultStatusId,
   firstStatusIn,
   isNoPriority,
+  moveFallbacks,
   offeredIn,
   PRIORITY_ICONS,
+  patchOffered,
+  pickable,
   priorityIcon,
   priorityTone,
   reviewStatusId,
@@ -172,5 +175,94 @@ describe("icons", () => {
     expect(priorityTone(0)).toBe("none");
     expect(priorityTone(4, { id: 4, urgent: true })).toBe("urgent");
     expect(priorityTone(3, { id: 3 })).toBe("level");
+  });
+});
+
+// BARY-283: pickers offer what the issue's project offers, plus the
+// value the issue already has (it keeps a hidden one).
+describe("pickable", () => {
+  const values = [
+    { id: "ws", projectId: null, hiddenIn: [] },
+    { id: "hidden", projectId: null, hiddenIn: ["P"] },
+    { id: "own", projectId: "P", hiddenIn: [] },
+    { id: "other", projectId: "Q", hiddenIn: [] },
+  ];
+
+  it("offers the project's values and keeps the current one", () => {
+    expect(pickable(values, "P").map((v) => v.id)).toEqual(["ws", "own"]);
+    expect(pickable(values, "P", "hidden").map((v) => v.id)).toEqual([
+      "ws",
+      "hidden",
+      "own",
+    ]);
+  });
+
+  it("offers only workspace values without a project", () => {
+    expect(pickable(values, null).map((v) => v.id)).toEqual(["ws", "hidden"]);
+  });
+});
+
+// BARY-283: an issue moving into a project that doesn't offer its values.
+describe("moveFallbacks / patchOffered", () => {
+  const values = {
+    statuses: [
+      {
+        id: "todo",
+        category: "unstarted" as const,
+        projectId: null,
+        hiddenIn: [],
+      },
+      {
+        id: "review",
+        category: "started" as const,
+        projectId: "A",
+        hiddenIn: [],
+      },
+      {
+        id: "doing",
+        category: "started" as const,
+        projectId: null,
+        hiddenIn: [],
+      },
+      { id: "qa", category: "started" as const, projectId: "B", hiddenIn: [] },
+    ],
+    issueTypes: [
+      { id: "task", projectId: null, hiddenIn: ["B"] },
+      { id: "bug", projectId: null, hiddenIn: [] },
+    ],
+    priorities: [
+      { id: 0, projectId: null, hiddenIn: [] },
+      { id: 5, projectId: "A", hiddenIn: [] },
+    ],
+  };
+  const issue = { status: "review", type: "task", priority: 5 };
+
+  it("keeps what the target offers and replaces the rest", () => {
+    // A status of the same category first; the first type; no priority.
+    expect(moveFallbacks(issue, "B", values)).toEqual({
+      status: "doing",
+      type: "bug",
+      priority: 0,
+    });
+    expect(
+      moveFallbacks(
+        { ...issue, status: "todo", type: "bug", priority: 0 },
+        "B",
+        values,
+      ),
+    ).toEqual({});
+  });
+
+  it("refuses a patch with a value the issue's project doesn't offer", () => {
+    const own = { ...issue, status: "todo", project: "B" };
+    expect(patchOffered(own, { status: "review" }, values)).toBe(false);
+    expect(patchOffered(own, { status: "qa" }, values)).toBe(true);
+    // Keeping a value the project hides since is fine.
+    expect(patchOffered(own, { type: "task" }, values)).toBe(true);
+    expect(
+      patchOffered({ ...own, type: "bug" }, { type: "task" }, values),
+    ).toBe(false);
+    // Unknown values are left to the server.
+    expect(patchOffered(own, { status: "gone" }, values)).toBe(true);
   });
 });

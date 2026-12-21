@@ -115,7 +115,6 @@ describe("Permission registry (lib/rbac/permissions.ts)", () => {
   it("keeps workspace-only permissions out of the project scope", () => {
     for (const key of [
       "workspace.update",
-      "config.manage",
       "project.create",
       "project.view.all",
       "team.create",
@@ -123,6 +122,12 @@ describe("Permission registry (lib/rbac/permissions.ts)", () => {
       expect(isPermissionAllowedIn(key, "WORKSPACE")).toBe(true);
       expect(isPermissionAllowedIn(key, "PROJECT")).toBe(false);
     }
+  });
+
+  // A project manages its own statuses, priorities and types (BARY-283).
+  it("grants `config.manage` in workspace and project", () => {
+    expect(isPermissionAllowedIn("config.manage", "WORKSPACE")).toBe(true);
+    expect(isPermissionAllowedIn("config.manage", "PROJECT")).toBe(true);
   });
 
   // `audit.view` now applies in all three scopes — the same key, three

@@ -7,7 +7,11 @@ import {
   isClosedCategory,
   type StatusCategory,
 } from "@/lib/status-category";
-import { defaultStatusId } from "@/lib/workflow-values";
+import {
+  defaultStatusId,
+  moveFallbacks,
+  type WorkflowValues,
+} from "@/lib/workflow-values";
 
 /**
  * Where a status lookup applies. Statuses belong to a workspace (BARY-280),
@@ -15,6 +19,26 @@ import { defaultStatusId } from "@/lib/workflow-values";
  * lookup without one would mix them up. A project stands for its workspace.
  */
 export type StatusScope = { workspaceId: string } | { projectId: string };
+
+/**
+ * Board order of statuses (BARY-283): by category, then the workspace's
+ * own before a project's, then their position. A project's statuses so
+ * stand after the workspace's in the same category, whatever the workspace
+ * does to its order.
+ */
+export const STATUS_ORDER = [
+  { category: "asc" },
+  { projectId: { sort: "asc", nulls: "first" } },
+  { position: "asc" },
+  { key: "asc" },
+] satisfies Prisma.StatusOrderByWithRelationInput[];
+
+/** Order of issue types: the workspace's, then a project's, by position. */
+export const TYPE_ORDER = [
+  { projectId: { sort: "asc", nulls: "first" } },
+  { position: "asc" },
+  { key: "asc" },
+] satisfies Prisma.IssueTypeOrderByWithRelationInput[];
 
 function inScope(scope: StatusScope): Prisma.StatusWhereInput {
   return "workspaceId" in scope
@@ -94,7 +118,7 @@ export async function defaultStatusKey(
       ...inScope({ projectId }),
       OR: [{ projectId: null }, { projectId }],
     },
-    orderBy: [{ position: "asc" }, { key: "asc" }],
+    orderBy: STATUS_ORDER,
     select: {
       key: true,
       category: true,
@@ -124,7 +148,7 @@ export async function defaultIssueTypeKey(
 ): Promise<string | undefined> {
   const rows = await db.issueType.findMany({
     where: offeredWhere(projectId),
-    orderBy: [{ position: "asc" }, { key: "asc" }],
+    orderBy: TYPE_ORDER,
     select: { key: true },
     take: 1,
   });
@@ -192,4 +216,60 @@ export function changedWorkflowValues(
     ...(patch.priority !== undefined &&
       patch.priority !== current.priority && { priority: patch.priority }),
   };
+}
+
+/**
+ * What an issue moving into `projectId` gets in place of the values that
+ * project doesn't offer (`moveFallbacks`, BARY-283) — for a move that
+ * names no replacement, such as one through the API.
+ */
+export async function moveFallbackValues(
+  projectId: string,
+  current: WorkflowValues,
+): Promise<Partial<WorkflowValues>> {
+  const where = { workspace: { projects: { some: { id: projectId } } } };
+  const hidden = { hiddenIn: { select: { projectId: true } } } as const;
+  const [statuses, issueTypes, priorities] = await Promise.all([
+    db.status.findMany({
+      where,
+      orderBy: STATUS_ORDER,
+      select: {
+        key: true,
+        category: true,
+        isDefault: true,
+        projectId: true,
+        ...hidden,
+      },
+    }),
+    db.issueType.findMany({
+      where,
+      orderBy: TYPE_ORDER,
+      select: { key: true, projectId: true, ...hidden },
+    }),
+    db.priority.findMany({
+      where,
+      select: { level: true, projectId: true, ...hidden },
+    }),
+  ]);
+  const hiddenIn = (row: { hiddenIn: { projectId: string }[] }) =>
+    row.hiddenIn.map((h) => h.projectId);
+  return moveFallbacks(current, projectId, {
+    statuses: statuses.map((s) => ({
+      id: s.key,
+      category: s.category,
+      isDefault: s.isDefault,
+      projectId: s.projectId,
+      hiddenIn: hiddenIn(s),
+    })),
+    issueTypes: issueTypes.map((t) => ({
+      id: t.key,
+      projectId: t.projectId,
+      hiddenIn: hiddenIn(t),
+    })),
+    priorities: priorities.map((p) => ({
+      id: p.level,
+      projectId: p.projectId,
+      hiddenIn: hiddenIn(p),
+    })),
+  });
 }

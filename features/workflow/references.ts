@@ -106,15 +106,17 @@ function remapValue(value: unknown, map: ReadonlyMap<Value, Value>): unknown {
   return [...new Set(mapped)];
 }
 
-/** How many issues of the workspace hold each value of `kind`. */
+/** How many issues of the workspace (or of `projectId` alone) hold each
+ *  value of `kind`. */
 export async function issueCounts(
   tx: Pick<Tx, "issue">,
   workspaceId: string,
   kind: WorkflowKind,
+  projectId?: string | null,
 ): Promise<Map<Value, number>> {
   const rows = await tx.issue.groupBy({
     by: [kind],
-    where: { project: { workspaceId } },
+    where: projectId ? { projectId } : { project: { workspaceId } },
     _count: { _all: true },
   });
   return new Map(

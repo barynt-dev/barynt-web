@@ -1,11 +1,11 @@
 ---
 title: "Project settings"
-description: "Everything you can adjust for one project: its details and visibility, who is in, labels, which fields issues have, and its activity log."
+description: "Everything you can adjust for one project: its details and visibility, who is in, its statuses, priorities, types and labels, which fields issues have, and its activity log."
 sidebar:
   order: 6
 ---
 
-Open a project and click **Settings** (or the _Project_ tab at the top of any settings page). The left-hand menu has seven entries. Most need the **Project Admin** role, see [Roles and permissions](roles.md).
+Open a project and click **Settings** (or the _Project_ tab at the top of any settings page). The left-hand menu has ten entries. Most need the **Project Admin** role, see [Roles and permissions](roles.md).
 
 ![The general project settings](../../assets/en/project-settings.webp)
 
@@ -35,6 +35,18 @@ Open invitations to this project, and the project's **invite link**: pick a role
 ## Roles and permissions
 
 The roles that exist **only in this project**, next to the shared defaults and the workspace's project roles. Use it to create a role for a special case. How roles work is in [Roles and permissions](roles.md).
+
+## Statuses, priorities and types
+
+Three pages, **Statuses**, **Priorities** and **Issue types**, list what issues in this project can get. They need _Manage statuses, priorities, and issue types_ in the project, which the Project Admin role has.
+
+![A project's statuses](../../assets/en/project-workflow.webp)
+
+- Values marked **Workspace** come from the workspace and are changed there, see [Statuses, priorities and types](workflow.md). The switch on their row decides whether this project **uses** the value. A value it doesn't use is no longer offered in the pickers. Issues that already have it keep it, and the board shows its column only as long as such issues are left.
+- **New status** (and so on) creates a value that exists **only in this project**. It works like a workspace value: edit, drag into order, delete with **Move to**. On the board a project's own status sits within its category, after the workspace's.
+- A project always keeps one open and one Done status and at least one type, so you can't switch off the last of them. **No priority** can't be switched off.
+
+Views across projects, like the workspace board, show another project's own values only where issues use them, with the project's name next to the value ("Security Review · Platform"). An issue moved into a project that doesn't offer its values gets new ones, see [Issues](../using-barynt/issues.md).
 
 ## Labels
 
