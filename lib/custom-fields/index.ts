@@ -206,8 +206,7 @@ export function toOptions(json: unknown): FieldOption[] {
 }
 
 export type ValidateResult =
-  | { ok: true; value: FieldValue | null }
-  | { ok: false; error: string };
+  { ok: true; value: FieldValue | null } | { ok: false; error: string };
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

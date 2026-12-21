@@ -137,8 +137,7 @@ export async function updateProfile(data: {
 }
 
 type UploadUrlResult =
-  | { ok: true; key: string; uploadUrl: string }
-  | { error: string };
+  { ok: true; key: string; uploadUrl: string } | { error: string };
 
 /**
  * First step of the avatar upload: issues a presigned PUT URL that the client

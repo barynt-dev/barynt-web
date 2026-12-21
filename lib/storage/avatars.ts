@@ -16,8 +16,7 @@ import { AVATAR_MAX_BYTES, avatarExtensionFor } from "@/lib/storage/validation";
 export type { AvatarKind };
 
 export type RequestAvatarUploadResult =
-  | { ok: true; key: string; uploadUrl: string }
-  | { error: string };
+  { ok: true; key: string; uploadUrl: string } | { error: string };
 
 /**
  * Checks MIME type/size and issues a presigned PUT URL. RBAC (own session

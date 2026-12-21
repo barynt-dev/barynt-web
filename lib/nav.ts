@@ -72,11 +72,7 @@ export interface NavEntry {
 
 /** The headings the settings navs sort their sections under. */
 export type SettingsGroupKey =
-  | "general"
-  | "preferences"
-  | "developer"
-  | "access"
-  | "issues";
+  "general" | "preferences" | "developer" | "access" | "issues";
 
 /** May a nav entry be offered? No permission required = always yes. */
 export function navEntryAllowed(

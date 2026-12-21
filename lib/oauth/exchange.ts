@@ -21,10 +21,7 @@ export interface TokenIssueResult {
 }
 
 export type TokenError =
-  | "invalid_grant"
-  | "invalid_client"
-  | "invalid_target"
-  | "invalid_request";
+  "invalid_grant" | "invalid_client" | "invalid_target" | "invalid_request";
 
 function issued(
   accessToken: string,

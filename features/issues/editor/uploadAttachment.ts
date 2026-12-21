@@ -5,8 +5,7 @@ import {
 import type { IssueAttachment } from "@/types";
 
 export type UploadAttachmentResult =
-  | { ok: true; attachment: IssueAttachment }
-  | { error: string };
+  { ok: true; attachment: IssueAttachment } | { error: string };
 
 /**
  * Uploads a file directly to S3 (browser → S3, not through the server) and

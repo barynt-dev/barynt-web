@@ -16,8 +16,7 @@ import {
 import { ATTACHMENT_MAX_BYTES } from "@/lib/storage/validation";
 
 export type RequestAttachmentUploadResult =
-  | { ok: true; key: string; uploadUrl: string }
-  | { error: string };
+  { ok: true; key: string; uploadUrl: string } | { error: string };
 
 /**
  * Like `requestAvatarUpload`, just without a MIME allowlist — every file
@@ -49,8 +48,7 @@ export async function requestAttachmentUpload(input: {
 }
 
 export type FinalizeAttachmentUploadResult =
-  | { ok: true; size: number }
-  | { error: string };
+  { ok: true; size: number } | { error: string };
 
 /**
  * Confirms an upload after the direct PUT against S3 — checks ownership of
@@ -99,8 +97,7 @@ export async function resolveAttachmentUrl(
 }
 
 export type StoreAttachmentResult =
-  | { ok: true; key: string; size: number }
-  | { error: string };
+  { ok: true; key: string; size: number } | { error: string };
 
 /**
  * Stores a file the server already holds in memory (the public API's inline

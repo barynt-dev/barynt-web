@@ -61,11 +61,7 @@ type Explained = (typeof EXPLAINED)[number];
 /** The message key (`webhooks.http.<key>`) that explains a status: the code
  *  itself where it has its own text, else its class. */
 export type StatusExplanation =
-  | `c${Explained}`
-  | "c2xx"
-  | "c3xx"
-  | "c4xx"
-  | "c5xx";
+  `c${Explained}` | "c2xx" | "c3xx" | "c4xx" | "c5xx";
 
 export function statusExplanation(status: number): StatusExplanation {
   if ((EXPLAINED as readonly number[]).includes(status))

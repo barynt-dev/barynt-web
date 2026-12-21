@@ -17,8 +17,7 @@ import { accessibleProjectIds, canEnterWorkspace } from "@/lib/permissions";
 
 /** The projects a webhook gets events from. */
 export type WebhookScope =
-  | { all: true }
-  | { all: false; projects: ReadonlySet<string> };
+  { all: true } | { all: false; projects: ReadonlySet<string> };
 
 export function scopeOf(hook: {
   allProjects: boolean;

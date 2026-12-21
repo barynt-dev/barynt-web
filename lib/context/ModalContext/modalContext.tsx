@@ -69,8 +69,7 @@ interface CloseOptions {
 }
 
 type ModalContent =
-  | React.ReactNode
-  | ((props: ModalRenderProps) => React.ReactNode);
+  React.ReactNode | ((props: ModalRenderProps) => React.ReactNode);
 
 interface ModalEntry {
   id: string;

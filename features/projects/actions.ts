@@ -371,8 +371,7 @@ export async function setProjectFieldVisibility(
 type AvatarResult = { ok: true } | { error: string };
 
 type UploadUrlResult =
-  | { ok: true; key: string; uploadUrl: string }
-  | { error: string };
+  { ok: true; key: string; uploadUrl: string } | { error: string };
 
 /** First step of the project avatar upload: presigned PUT URL, directly
  *  against S3, following the same pattern as `requestWorkspaceAvatarUploadUrl`. */
@@ -515,9 +514,7 @@ interface MemberGuard {
  * the same rule.
  */
 type MemberPermission =
-  | "member.invite"
-  | "member.remove"
-  | "member.role.update";
+  "member.invite" | "member.remove" | "member.role.update";
 
 async function requireMemberManage(
   projectId: string,
@@ -824,8 +821,7 @@ const MAX_BULK_PROJECT_INVITES = 50;
 
 type BulkProjectInviteRow = { email: string; result: ProjectResult };
 type BulkProjectInviteResult =
-  | { rows: BulkProjectInviteRow[] }
-  | { error: string };
+  { rows: BulkProjectInviteRow[] } | { error: string };
 
 /**
  * Invites someone into the project by email. Thin wrapper around

@@ -56,8 +56,7 @@ export type CustomFieldError =
   | "not_found";
 
 export type CustomFieldResult<T extends object = object> =
-  | ({ ok: true } & T)
-  | { error: CustomFieldError };
+  ({ ok: true } & T) | { error: CustomFieldError };
 
 export interface OptionInput {
   id?: string;

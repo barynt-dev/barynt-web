@@ -24,10 +24,7 @@ export interface TabGroup extends NavLinkProps {
 
 /** What a row's hover button can do (V7). */
 export type NavAction =
-  | "unpinView"
-  | "unfavoriteView"
-  | "favoriteProject"
-  | "unfavoriteProject";
+  "unpinView" | "unfavoriteView" | "favoriteProject" | "unfavoriteProject";
 
 /** Runs a row's hover action, then refreshes the server-drawn sidebar. */
 export function useNavAction() {
