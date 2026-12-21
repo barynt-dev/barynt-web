@@ -144,7 +144,9 @@ function reset() {
   // Names for the status/priority/type/label rows — looked up by key (or
   // level) within the issue's own workspace (BARY-280); another workspace's
   // values don't count.
-  type ByKey = { where: { workspaceId_key: { workspaceId: string; key: string } } };
+  type ByKey = {
+    where: { workspaceId_key: { workspaceId: string; key: string } };
+  };
   mockStatusFindUnique.mockImplementation(async ({ where }: ByKey) =>
     where.workspaceId_key.workspaceId === "ws1"
       ? (STATUSES[where.workspaceId_key.key] ?? null)

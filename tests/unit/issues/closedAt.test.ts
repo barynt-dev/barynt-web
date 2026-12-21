@@ -29,11 +29,7 @@ mock.module("@/lib/db", () => ({
         return category ? { category } : null;
       }),
       findUnique: mock(
-        async ({
-          where,
-        }: {
-          where: { workspaceId_key: { key: string } };
-        }) => {
+        async ({ where }: { where: { workspaceId_key: { key: string } } }) => {
           const key = where.workspaceId_key.key;
           return STATUS_CATEGORY[key] ? { name: key, color: "#000" } : null;
         },

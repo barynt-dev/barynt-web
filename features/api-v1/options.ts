@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { canEnterWorkspace } from "@/lib/permissions";
+import { accessibleProjectIds, canEnterWorkspace } from "@/lib/permissions";
 
 /**
  * The choices an issue field takes, as the workspace has defined them
@@ -9,6 +9,19 @@ import { canEnterWorkspace } from "@/lib/permissions";
  * `listStatusesForUser` (`features/api-v1/views.ts`): sorted by `position`,
  * `null` when the caller isn't a member.
  */
+
+/**
+ * The rows of a workflow catalog (statuses, priorities, types) the caller may
+ * see: workspace-wide ones, plus those of projects they can open. A project
+ * they can't see doesn't reveal its own values — same rule as labels.
+ */
+export async function visibleWorkflowRows(userId: string, workspaceId: string) {
+  const visible = await accessibleProjectIds(userId, workspaceId);
+  return {
+    workspaceId,
+    OR: [{ projectId: null }, { projectId: { in: [...visible] } }],
+  };
+}
 
 export interface ApiPriority {
   /** What `priority` takes when writing an issue. */
@@ -33,18 +46,19 @@ export async function listPrioritiesForUser(
 ): Promise<ApiPriority[] | null> {
   if (!(await canEnterWorkspace(userId, workspaceId))) return null;
   const rows = await db.priority.findMany({
-    where: { workspaceId },
+    where: await visibleWorkflowRows(userId, workspaceId),
     orderBy: { level: "asc" },
     select: { level: true, key: true, name: true, color: true },
   });
-  // `id` is the level — what `Issue.priority` stores; `position` its place
-  // in that order (the two were the same number before BARY-280).
-  return rows.map((r, position) => ({
+  // `id` is the level — what `Issue.priority` stores. `position` stays the
+  // level too, as it was before BARY-280, so existing clients keep sorting
+  // the same way.
+  return rows.map((r) => ({
     id: r.level,
     key: r.key,
     name: r.name,
     color: r.color,
-    position,
+    position: r.level,
   }));
 }
 
@@ -54,7 +68,7 @@ export async function listIssueTypesForUser(
 ): Promise<ApiIssueTypeOption[] | null> {
   if (!(await canEnterWorkspace(userId, workspaceId))) return null;
   const rows = await db.issueType.findMany({
-    where: { workspaceId },
+    where: await visibleWorkflowRows(userId, workspaceId),
     orderBy: [{ position: "asc" }, { key: "asc" }],
     select: { key: true, name: true, color: true, position: true },
   });

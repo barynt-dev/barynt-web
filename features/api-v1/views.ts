@@ -27,6 +27,7 @@ import {
 } from "@/lib/permissions";
 import type { StatusCategory } from "@/lib/status-category";
 import type { MutationResult } from "./mutations";
+import { visibleWorkflowRows } from "./options";
 import {
   type ApiIssue,
   type ApiProjectRef,
@@ -290,7 +291,7 @@ export async function listStatusesForUser(
 ): Promise<ApiStatus[] | null> {
   if (!(await canEnterWorkspace(userId, workspaceId))) return null;
   const rows = await db.status.findMany({
-    where: { workspaceId },
+    where: await visibleWorkflowRows(userId, workspaceId),
     orderBy: [{ position: "asc" }, { key: "asc" }],
     select: {
       key: true,

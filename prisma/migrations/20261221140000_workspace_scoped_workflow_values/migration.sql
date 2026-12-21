@@ -125,18 +125,59 @@ WHERE EXISTS (SELECT 1 FROM "WorkspaceIssueType" l WHERE l."workspaceId" = w."id
    OR NOT EXISTS (SELECT 1 FROM "WorkspaceIssueType" l WHERE l."workspaceId" = w."id");
 
 -- ─── Values issues use that their workspace lacks ──────────────────────────
+--
+-- First the ones that exist as global rows (a workspace linked to only some
+-- of them): copied with their name, color and category. Then placeholders
+-- for values no row describes at all.
 
 INSERT INTO "Status" ("id", "workspaceId", "key", "name", "short", "color", "isColumn", "position", "category")
-SELECT 'st' || gen_random_uuid()::text, u."workspaceId", u."status", u."status", u."status", '#8a9099', true,
-       1000 + row_number() OVER (PARTITION BY u."workspaceId" ORDER BY u."status"), 'unstarted'
+SELECT 'st' || gen_random_uuid()::text, u."workspaceId", s."id", s."name", s."short", s."color", s."isColumn", s."position", s."category"
 FROM (
   SELECT DISTINCT p."workspaceId", i."status"
   FROM "Issue" i JOIN "Project" p ON p."id" = i."projectId"
-  WHERE NOT EXISTS (SELECT 1 FROM "Status" s WHERE s."workspaceId" = p."workspaceId" AND s."key" = i."status")
-) u;
+) u
+JOIN "Status_legacy" s ON s."id" = u."status"
+WHERE NOT EXISTS (SELECT 1 FROM "Status" x WHERE x."workspaceId" = u."workspaceId" AND x."key" = u."status");
 
 INSERT INTO "Priority" ("id", "workspaceId", "key", "level", "name", "color", "urgent")
-SELECT 'pr' || gen_random_uuid()::text, u."workspaceId", 'level-' || u."priority", u."priority", 'Priority ' || u."priority", '#8a9099', u."priority" >= 4
+SELECT 'pr' || gen_random_uuid()::text, u."workspaceId", r."key", r."id", r."name", r."color", r."id" >= 4
+FROM (
+  SELECT DISTINCT p."workspaceId", i."priority"
+  FROM "Issue" i JOIN "Project" p ON p."id" = i."projectId"
+) u
+JOIN "Priority_legacy" r ON r."id" = u."priority"
+WHERE NOT EXISTS (SELECT 1 FROM "Priority" x WHERE x."workspaceId" = u."workspaceId" AND x."level" = u."priority");
+
+INSERT INTO "IssueType" ("id", "workspaceId", "key", "name", "color", "position")
+SELECT 'it' || gen_random_uuid()::text, u."workspaceId", t."id", t."name", t."color", t."position"
+FROM (
+  SELECT DISTINCT p."workspaceId", i."type"
+  FROM "Issue" i JOIN "Project" p ON p."id" = i."projectId"
+) u
+JOIN "IssueType_legacy" t ON t."id" = u."type"
+WHERE NOT EXISTS (SELECT 1 FROM "IssueType" x WHERE x."workspaceId" = u."workspaceId" AND x."key" = u."type");
+
+-- A status nobody describes: closed if any issue in it is closed, so the
+-- category agrees with `closedAt`.
+INSERT INTO "Status" ("id", "workspaceId", "key", "name", "short", "color", "isColumn", "position", "category")
+SELECT 'st' || gen_random_uuid()::text, u."workspaceId", u."status", u."status", u."status", '#8a9099', true,
+       1000 + row_number() OVER (PARTITION BY u."workspaceId" ORDER BY u."status"),
+       CASE WHEN u."closed" THEN 'completed'::"StatusCategory" ELSE 'unstarted'::"StatusCategory" END
+FROM (
+  SELECT p."workspaceId", i."status", bool_or(i."closedAt" IS NOT NULL) AS "closed"
+  FROM "Issue" i JOIN "Project" p ON p."id" = i."projectId"
+  WHERE NOT EXISTS (SELECT 1 FROM "Status" s WHERE s."workspaceId" = p."workspaceId" AND s."key" = i."status")
+  GROUP BY p."workspaceId", i."status"
+) u;
+
+-- The placeholder key `level-<n>` gets a suffix if the workspace already
+-- uses it for another priority.
+INSERT INTO "Priority" ("id", "workspaceId", "key", "level", "name", "color", "urgent")
+SELECT 'pr' || gen_random_uuid()::text, u."workspaceId",
+       CASE WHEN EXISTS (SELECT 1 FROM "Priority" x WHERE x."workspaceId" = u."workspaceId" AND x."key" = 'level-' || u."priority")
+            THEN 'level-' || u."priority" || '-' || left(gen_random_uuid()::text, 8)
+            ELSE 'level-' || u."priority" END,
+       u."priority", 'Priority ' || u."priority", '#8a9099', u."priority" >= 4
 FROM (
   SELECT DISTINCT p."workspaceId", i."priority"
   FROM "Issue" i JOIN "Project" p ON p."id" = i."projectId"

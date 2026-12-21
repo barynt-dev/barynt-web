@@ -1631,7 +1631,11 @@ describe("GET /api/v1/workspaces/:id/statuses", () => {
     // The workspace's own statuses in board order; `id` is the key issues
     // store (BARY-280).
     const args = mockWorkspaceStatusFindMany.mock.calls[0][0];
-    expect(args.where).toEqual({ workspaceId: "ws-1" });
+    // Workspace-wide rows plus those of projects the caller can open.
+    expect(args.where).toEqual({
+      workspaceId: "ws-1",
+      OR: [{ projectId: null }, { projectId: { in: [] } }],
+    });
     expect(args.orderBy).toEqual([{ position: "asc" }, { key: "asc" }]);
     expect(data.map((s: { id: string }) => s.id)).toEqual(["todo", "done"]);
     expect(data[0].category).toBe("unstarted");
@@ -1665,11 +1669,11 @@ describe("GET /api/v1/workspaces/:id/priorities and /issue-types", () => {
     const { data } = await res.json();
     // Ordered by level; `id` is the level `priority` takes (BARY-280).
     expect(mockWorkspacePriorityFindMany.mock.calls[0][0]).toMatchObject({
-      where: { workspaceId: "ws-1" },
+      where: { workspaceId: "ws-1", OR: expect.any(Array) },
       orderBy: { level: "asc" },
     });
     expect(data.map((p: { id: number }) => p.id)).toEqual([1, 3]);
-    expect(data.map((p: { position: number }) => p.position)).toEqual([0, 1]);
+    expect(data.map((p: { position: number }) => p.position)).toEqual([1, 3]);
     expect(data[0].key).toBe("low");
   });
 

@@ -132,8 +132,10 @@ RUN rm -rf node_modules/@types
 # reuse, the whole Next.js build) into the previous migrate image.
 COPY prisma.config.ts tsconfig.json ./
 COPY prisma ./prisma
-COPY lib/rbac-provision.ts lib/workspace-defaults.ts ./lib/
+COPY lib/rbac-provision.ts lib/workspace-defaults.ts lib/workflow-provision.ts ./lib/
 COPY lib/rbac ./lib/rbac
+COPY lib/utils/id.ts ./lib/utils/
+# status-category.ts is imported for its type only, which Bun strips.
 
 # Same build-time-only placeholder as the `builder` stage above — `prisma
 # generate` reads the schema, not a live database.

@@ -22,7 +22,7 @@ import { publicIssueWhere } from "@/lib/issue-share";
 import { toDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";
 import { resolveAvatarUrl } from "@/lib/storage";
-import { getIssueTypes, getPriorities, getStatuses } from "./lookups";
+import { projectWorkflowValues } from "./lookups";
 
 /** A minimal, deliberately incomplete projection for the public issue page
  *  — no `access`, no internal ids in the response except the ones the
@@ -290,10 +290,8 @@ export async function getIssueByShareToken(
     PUBLIC_PARTS.map((part) => [part, on(part)]),
   ) as PublicIssueParts;
 
-  const [statuses, priorities, types, labelRows] = await Promise.all([
-    getStatuses(issue.project.workspaceId),
-    getPriorities(issue.project.workspaceId),
-    getIssueTypes(issue.project.workspaceId),
+  const [{ statuses, priorities, types }, labelRows] = await Promise.all([
+    projectWorkflowValues(issue.project.workspaceId, issue.projectId),
     on("labels") && issue.labels.length > 0
       ? db.label.findMany({
           where: { id: { in: issue.labels } },

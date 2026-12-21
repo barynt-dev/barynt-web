@@ -24,7 +24,7 @@ import { ensureWorkflowValues } from "../lib/workflow-provision";
  */
 export async function bootstrapSystemData(db: PrismaClient): Promise<void> {
   await db.$transaction((tx) => provisionSystemRbac(tx));
-  const filled = await ensureWorkflowValues(db);
+  const filled = await db.$transaction((tx) => ensureWorkflowValues(tx));
   if (filled > 0)
     console.log(`✓ Default statuses etc. for ${filled} workspace(s)`);
 }
