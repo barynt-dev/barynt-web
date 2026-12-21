@@ -20,7 +20,7 @@ nobody has looked since the snapshot.
 | ------- | ------ |
 | [1. `createIssue` bypasses the assign gate](#1-createissue-bypasses-the-assign-gate-high) | **fixed** in 1.1.4 (BARY-257): `createIssue` requires `issue.assign` when it sets an assignee |
 | [3. `setRoleGrant` deletes a DENY unchecked](#3-setrolegrant-deletes-a-deny-unchecked-high) | **obsolete**: grants are plain on/off now, there is no DENY left to delete |
-| [5. `projectRoleKeyFor` grants `manager` role management](#5-projectrolekeyfor-grants-manager-role-management-within-the-project-high) | **fixed**: system roles map to their project role explicitly (`defaultProjectRoleKey`); custom roles no longer derive `project_admin` from `member.invite` |
+| [5. `projectRoleKeyFor` grants `manager` role management](#5-projectrolekeyfor-grants-manager-role-management-within-the-project-high) | **open**: custom roles no longer derive `project_admin` from `member.invite`, but `manager` now maps to `project_admin` explicitly (`defaultProjectRoleKey` in `lib/rbac/roles.ts`) and so still holds `role.manage` in projects it's added to — against its description ("No role management") |
 | [9. Project guests read the full member list](#9-project-guests-read-the-full-member-list-medium) | **partly fixed** in 1.1.4 (BARY-257): guests no longer get other members' email addresses |
 | [14. Open redirect via `callbackUrl`](#14-open-redirect-via-callbackurl-low) | **fixed** in 1.1.4 (BARY-257): login callbacks accept local paths only |
 | [15. `/api/logout` is a state-changing GET](#15-apilogout-is-a-state-changing-get-low) | **fixed** in 1.1.4 (BARY-257): the GET route is gone, stale sessions use the POST logout action |

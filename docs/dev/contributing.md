@@ -45,8 +45,10 @@ wrote the change, or otherwise have the right to submit it under the project's M
 commit's author.
 
 The **DCO** check (`.github/workflows/dco.yml`) looks at every commit of a pull request and fails
-if one lacks the line. Merge commits are skipped, and so are `release/*` branches, which only collect
-pull requests that already passed. To fix a branch after the fact:
+if one lacks the line. Merge commits are skipped. So are this repository's own `release/*` branches
+into `main`, which only collect pull requests that already passed (a fork's branch of that name is
+checked like any other), and pull requests opened by a bot such as Dependabot. If the check can't
+list the commits at all, it fails rather than passing empty. To fix a branch after the fact:
 
 ```bash
 git rebase --signoff main        # or the branch your pull request targets

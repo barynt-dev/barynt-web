@@ -86,7 +86,7 @@ All in [`.github/workflows/`](../../.github/workflows/).
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | `tests.yml` | every push, PRs to `main` | Lint and typecheck, then `bun run test` and the summary. |
-| `dco.yml` | every PR (not from `release/*`) | Fails if a commit lacks `Signed-off-by:` for its author, see [Sign-off (DCO)](contributing.md#sign-off-dco). |
+| `dco.yml` | every PR (not this repo's `release/*` → `main`, not bot PRs) | Fails if a commit lacks `Signed-off-by:` for its author, see [Sign-off (DCO)](contributing.md#sign-off-dco). |
 | `security.yml` | `main`, PRs, every Monday | CodeQL, dependency review, Gitleaks, a Trivy filesystem scan, OpenSSF Scorecard. |
 | `installer.yml` | changes to the installer | `shellcheck`, the shell tests under `dash` and `bash`, and a real install in CI. |
 | `helm-lint.yml` | changes to the chart | `helm lint` and rendering checks. |
