@@ -2,7 +2,7 @@
 title: "E-Mail"
 description: "Verbinde einen Mailserver, damit Barynt Einladungen und Benachrichtigungen verschicken kann. Ohne funktioniert in der App trotzdem alles."
 sidebar:
-  order: 7
+  order: 8
 ---
 
 Barynt kann E-Mails verschicken: Einladungen, Benachrichtigungen darüber, was an deinen Aufgaben passiert, und einen Hinweis, wenn jemand entfernt wird. Alles braucht eines: einen **Mailserver** (SMTP), über den Barynt senden darf. Diese Seite ist für die Person, die den Server betreibt.

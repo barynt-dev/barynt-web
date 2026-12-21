@@ -36,7 +36,9 @@ const SEGMENTS: string[][] = [
     "tests/unit/audit",
     "tests/unit/i18n",
     "tests/unit/dashboard",
-    "tests/unit/workflow",
+    // Trailing slash: Bun matches these as prefixes, and
+    // `tests/unit/workflow-actions` has a process of its own.
+    "tests/unit/workflow/",
     "tests/unit/permissions/rbac.test.ts",
     "tests/unit/permissions/roleActions.test.ts",
     "tests/unit/permissions/roleManagerView.test.ts",
@@ -126,6 +128,9 @@ const SEGMENTS: string[][] = [
   // Mocks `@/lib/db` and `@/lib/permissions` to check workspace-scoped
   // statuses/priorities (BARY-280).
   ["tests/unit/api-keys/workflowScope.test.ts"],
+  // Workflow settings actions (BARY-282): mocks `@/lib/permissions`,
+  // `@/lib/audit` and `@/lib/realtime/store` entirely.
+  ["tests/unit/workflow-actions"],
   // Tests `@/lib/system-settings` for real; `workspace/createWorkspace.test.ts`
   // mocks that module away entirely, and the mock would otherwise win the
   // module-cache race for the rest of segment 0 — see CLAUDE.md.

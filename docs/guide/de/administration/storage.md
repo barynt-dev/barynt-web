@@ -2,7 +2,7 @@
 title: "Objektspeicher"
 description: "Wo Avatare und Anhänge liegen: mit dem Installer mitgeliefert oder in jedem S3-kompatiblen Speicher, den du schon hast."
 sidebar:
-  order: 8
+  order: 9
 ---
 
 Bilder und Anhänge liegen nicht in der Datenbank. Sie kommen in einen **Objektspeicher**, eine Art Dateiserver mit S3-Schnittstelle. Diese Seite ist für die Person, die den Server betreibt.

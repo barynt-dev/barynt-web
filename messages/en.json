@@ -63,7 +63,8 @@
     "noWorkspacesDescLocked": "You don't belong to a workspace yet. Ask an admin to invite you.",
     "navigation": "Navigation",
     "views": "Views",
-    "customFields": "Custom Fields"
+    "customFields": "Custom Fields",
+    "workflow": "Workflow"
   },
   "actions": {
     "addLabel": "Add label",
@@ -276,7 +277,8 @@
         "teams": "team, groups",
         "roles": "permissions, access, role, admin, manager",
         "labels": "label, tags",
-        "customFields": "own fields, custom, field"
+        "customFields": "own fields, custom, field",
+        "workflow": "status, statuses, priority, priorities, issue type, types, categories, board columns"
       }
     }
   },
@@ -2398,7 +2400,10 @@
       "customFieldArchived": "Custom field archived",
       "customFieldRestored": "Custom field restored",
       "customFieldDeleted": "Custom field deleted",
-      "issueFieldChanged": "Custom field changed"
+      "issueFieldChanged": "Custom field changed",
+      "workflowCreated": "Workflow value created",
+      "workflowUpdated": "Workflow value changed",
+      "workflowDeleted": "Workflow value deleted"
     }
   },
   "dashboard": {
@@ -3301,5 +3306,98 @@
     "selectGroup": "{group}: select all",
     "count": "{picked} of {total} selected",
     "noMatches": "Nothing found for “{query}”"
+  },
+  "workflow": {
+    "title": "Workflow",
+    "subtitle": "The statuses, priorities and issue types every project in this workspace uses.",
+    "statuses": "Statuses",
+    "statusesDesc": "Grouped by what they mean. The category decides whether an issue counts as open or done. Drag to reorder, or into another category.",
+    "priorities": "Priorities",
+    "prioritiesDesc": "From lowest to highest. Drag to reorder: issues and saved filters keep their priority.",
+    "types": "Issue types",
+    "typesDesc": "The kinds of work an issue can be. New issues get the first one.",
+    "newStatus": "New status",
+    "newPriority": "New priority",
+    "newType": "New type",
+    "colName": "Name",
+    "colUsage": "Usage",
+    "usage": "{count, plural, one {# issue} other {# issues}}",
+    "unused": "Not in use",
+    "badgeDefault": "Default",
+    "badgeDefaultHint": "New issues start here",
+    "badgeHidden": "Not on board",
+    "badgeUrgent": "Urgent",
+    "badgeNone": "Fixed",
+    "badgeNoneHint": "Issues without a priority. It can be renamed, but not moved or deleted.",
+    "categories": {
+      "backlog": "Backlog",
+      "unstarted": "Not started",
+      "started": "In progress",
+      "completed": "Done",
+      "canceled": "Canceled"
+    },
+    "categoryHints": {
+      "backlog": "Open, not planned yet. New issues start in the first backlog status unless one is marked as default.",
+      "unstarted": "Open and planned, but not started.",
+      "started": "Open and being worked on. With two or more, the last one counts as “In review” on dashboards.",
+      "completed": "Done. Moving an issue here closes it.",
+      "canceled": "Closed without being done. Doesn't count as finished work."
+    },
+    "emptyCategory": "No status in this category.",
+    "name": "Name",
+    "namePlaceholder": {
+      "status": "e.g. In QA",
+      "priority": "e.g. Critical",
+      "type": "e.g. Story"
+    },
+    "short": "Short name",
+    "shortPlaceholder": "Shown in narrow places",
+    "key": "Key:",
+    "category": "Category",
+    "color": "Colour",
+    "pickColor": "Colour {color}",
+    "icon": "Icon",
+    "iconAuto": "Automatic",
+    "iconHint": {
+      "status": "Automatic picks the icon of the category.",
+      "priority": "Automatic picks signal bars by rank, and a warning sign when urgent.",
+      "type": "Automatic picks a simple shape."
+    },
+    "isColumn": "Show as a column on the board",
+    "isDefault": "Default for new issues",
+    "urgent": "Urgent",
+    "urgentHint": "Urgent issues stand out, count on the “Urgent” dashboard number, and need attention when nobody is assigned.",
+    "preview": "Preview",
+    "newTitle": {
+      "status": "New status",
+      "priority": "New priority",
+      "type": "New issue type"
+    },
+    "editTitle": {
+      "status": "Edit status",
+      "priority": "Edit priority",
+      "type": "Edit issue type"
+    },
+    "deleteTitle": "Delete “{name}”?",
+    "deleteUnused": "No issue uses it. Saved filters that name it will no longer match it.",
+    "deleteMoveDesc": "{count, plural, one {# issue uses} other {# issues use}} “{name}”. They move to the value you choose, and so do saved views and dashboard filters that name it.",
+    "moveTo": "Move to",
+    "deleteAndMove": "Move and delete",
+    "reorder": "Reorder {name}",
+    "errors": {
+      "not_found": "This value no longer exists. Reload the page.",
+      "name_invalid": "Give it a name of up to 40 characters.",
+      "short_invalid": "The short name can have up to 12 characters.",
+      "color_invalid": "Choose a colour.",
+      "icon_invalid": "That icon isn't in the list.",
+      "category_invalid": "Choose a category.",
+      "limit_reached": "A workspace can have up to 50 of each.",
+      "last_completed": "The workspace needs at least one status in “Done”.",
+      "last_open": "The workspace needs at least one open status (backlog, not started or in progress).",
+      "last_type": "The workspace needs at least one issue type.",
+      "no_priority_locked": "“No priority” can be renamed, but not moved or deleted.",
+      "replacement_invalid": "Choose where its issues go.",
+      "failed": "That didn't work. Try again."
+    }
   }
 }

@@ -26,6 +26,7 @@ export type NavLabelKey =
   | "labels"
   | "fields"
   | "customFields"
+  | "workflow"
   | "workspaces"
   | "account"
   | "navigation"
@@ -469,6 +470,13 @@ export const WORKSPACE_SETTINGS_NAV: NavEntry[] = [
     group: "access",
   },
   // What an issue carries, everywhere in the workspace.
+  {
+    section: "workflow",
+    icon: "lucide:workflow",
+    labelKey: "workflow",
+    permission: "config.manage",
+    group: "issues",
+  },
   {
     section: "labels",
     icon: "lucide:tag",

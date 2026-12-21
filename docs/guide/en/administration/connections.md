@@ -2,7 +2,7 @@
 title: "Outgoing connections"
 description: "Every connection your Barynt server and its users' browsers make to other machines, when it happens and how to switch it off."
 sidebar:
-  order: 12
+  order: 13
 ---
 
 Barynt sends **no telemetry**: no usage statistics, no crash reports, nothing about your people or your issues goes to us. This page lists every connection that does leave your server, so you can check that claim and close each one. It is for the person who runs the server.

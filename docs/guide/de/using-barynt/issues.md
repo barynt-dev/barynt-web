@@ -47,6 +47,8 @@ Die Seite hat zwei Teile:
 | **Labels** | Beliebig viele Schlagwörter, aus dem Projekt oder dem Workspace. |
 | **Projekt, Ersteller, Daten** | Wo sie liegt, wer sie geschrieben hat, wann sie erstellt und zuletzt geändert wurde. |
 
+Status, Prioritäten und Typen lassen sich unter [Workspace Einstellungen › Workflow](../administration/workflow.md) ändern.
+
 Klicke auf eine Eigenschaft, um sie zu ändern, oder fahre über die Aufgabe und nutze die Einzeltasten: `S` Status, `P` Priorität, `A` Zuständig, `I` mir zuweisen, `L` Labels.
 
 ### Planungsfelder

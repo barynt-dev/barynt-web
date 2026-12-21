@@ -2,7 +2,7 @@
 title: "Ausgehende Verbindungen"
 description: "Jede Verbindung, die dein Barynt-Server und die Browser seiner Nutzer zu anderen Rechnern aufbauen, wann sie entsteht und wie du sie abschaltest."
 sidebar:
-  order: 12
+  order: 13
 ---
 
 Barynt sendet **keine Telemetrie**: keine Nutzungsstatistik, keine Absturzberichte, nichts über deine Leute oder eure Issues geht an uns. Diese Seite listet jede Verbindung, die deinen Server doch verlässt, damit du das nachprüfen und jede einzelne schließen kannst. Sie ist für die Person, die den Server betreibt.

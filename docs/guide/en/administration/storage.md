@@ -2,7 +2,7 @@
 title: "Object storage"
 description: "Where avatars and attachments are kept: bundled with the installer, or any S3-compatible storage you already have."
 sidebar:
-  order: 8
+  order: 9
 ---
 
 Pictures and attachments are not stored in the database. They go into **object storage**, a kind of file server with an S3 interface. This page is for whoever runs the server.

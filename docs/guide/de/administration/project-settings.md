@@ -2,7 +2,7 @@
 title: "Projekteinstellungen"
 description: "Alles, was du für ein Projekt einstellen kannst: Details und Sichtbarkeit, wer dabei ist, Labels, welche Felder Aufgaben haben und das Aktivitätsprotokoll."
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Öffne ein Projekt und klicke auf **Einstellungen** (oder auf den Tab _Projekt_ oben auf jeder Einstellungsseite). Das Menü links hat sieben Einträge. Die meisten brauchen die Rolle **Project Admin**, siehe [Rollen und Berechtigungen](roles.md).
