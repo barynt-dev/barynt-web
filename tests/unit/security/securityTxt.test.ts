@@ -57,6 +57,19 @@ describe("buildSecurityTxt()", () => {
   });
 });
 
+describe("Canonical", () => {
+  it("is left out when the app's address isn't https", () => {
+    for (const url of [
+      "http://localhost:3000/.well-known/security.txt",
+      "http://barynt.example.com/.well-known/security.txt",
+    ]) {
+      const txt = buildSecurityTxt({ now, canonicalUrl: url });
+      expect(txt).not.toContain("Canonical:");
+      expect(txt).toContain(`Contact: ${BARYNT_SECURITY_CONTACT}`);
+    }
+  });
+});
+
 describe("normalizeSecurityContact()", () => {
   it("keeps https, mailto and tel URIs", () => {
     expect(normalizeSecurityContact("https://example.com/security")).toBe(
@@ -78,5 +91,14 @@ describe("normalizeSecurityContact()", () => {
     expect(normalizeSecurityContact("http://example.com")).toBeNull();
     expect(normalizeSecurityContact("not a contact")).toBeNull();
     expect(normalizeSecurityContact("Contact: x\nEvil: y")).toBeNull();
+  });
+
+  it("rejects malformed https, mailto and tel URIs", () => {
+    expect(normalizeSecurityContact("https://[")).toBeNull();
+    expect(normalizeSecurityContact("https://")).toBeNull();
+    expect(normalizeSecurityContact("mailto:bad")).toBeNull();
+    expect(normalizeSecurityContact("tel:abc")).toBeNull();
+    expect(normalizeSecurityContact("https://a.example/x\ny")).toBeNull();
+    expect(normalizeSecurityContact("ftp://example.com")).toBeNull();
   });
 });

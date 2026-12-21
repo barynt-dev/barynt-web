@@ -20,25 +20,45 @@ export const BARYNT_SECURITY_POLICY = `${GITHUB_URL}/blob/main/SECURITY.md`;
  *  every request, so it never goes stale while the installation runs. */
 const EXPIRES_IN_DAYS = 180;
 
+const EMAIL = /^[^\s@:/?#]+@[^\s@:/?#]+\.[^\s@:/?#]+$/;
+
 /**
  * Turns `SECURITY_CONTACT` into a `Contact:` value. The RFC wants a URI: a
- * bare address becomes `mailto:`, `https:`/`mailto:`/`tel:` stay as they
- * are, anything else (an `http:` page, a typo) is dropped rather than
- * published.
+ * bare address becomes `mailto:`, a well-formed `https:`/`mailto:`/`tel:`
+ * URI stays as it is, anything else (an `http:` page, a typo, a value with
+ * a line break) is dropped rather than published.
  */
 export function normalizeSecurityContact(
   raw: string | undefined,
 ): string | null {
   const value = raw?.trim();
-  if (!value) return null;
-  if (/^(https:\/\/|mailto:|tel:)\S+$/i.test(value)) return value;
-  if (/^[^\s@:/]+@[^\s@:/]+\.[^\s@:/]+$/.test(value)) return `mailto:${value}`;
+  if (!value || /\s/.test(value)) return null;
+  if (EMAIL.test(value)) return `mailto:${value}`;
+  const scheme = /^([a-z]+):/i.exec(value)?.[1]?.toLowerCase();
+  if (scheme === "mailto") {
+    return EMAIL.test(value.slice("mailto:".length)) ? value : null;
+  }
+  if (scheme === "tel")
+    return /^tel:\+?\d[\d\-.()]*$/i.test(value) ? value : null;
+  if (scheme === "https") return isHttpsUrl(value) ? value : null;
   return null;
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname !== "";
+  } catch {
+    return false;
+  }
 }
 
 export interface SecurityTxtInput {
   now: Date;
-  /** Absolute URL this file is served at, for `Canonical:`. */
+  /** Absolute URL this file is served at, for `Canonical:`. Left out unless
+   *  it's `https:` — the RFC only allows the file over HTTPS, and an `http:`
+   *  value (the `localhost` fallback included) means no public HTTPS
+   *  address is configured. */
   canonicalUrl: string;
   /** Raw `SECURITY_CONTACT` value, if any. */
   operatorContact?: string;
@@ -61,7 +81,7 @@ export function buildSecurityTxt({
     `Expires: ${expires.toISOString().replace(".000Z", "Z")}`,
     `Policy: ${BARYNT_SECURITY_POLICY}`,
     `Preferred-Languages: en, de`,
-    `Canonical: ${canonicalUrl}`,
+    ...(isHttpsUrl(canonicalUrl) ? [`Canonical: ${canonicalUrl}`] : []),
   ];
   return `${lines.join("\n")}\n`;
 }
