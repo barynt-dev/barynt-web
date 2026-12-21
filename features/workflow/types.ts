@@ -7,6 +7,10 @@ import type { StatusCategory } from "@/lib/status-category";
 
 export interface WorkflowStatusRow {
   id: string;
+  /** `null` for a workspace value, else the project it belongs to. */
+  projectId: string | null;
+  /** In a project's settings: a workspace value that project hides. */
+  hidden: boolean;
   key: string;
   name: string;
   short: string;
@@ -22,6 +26,10 @@ export interface WorkflowStatusRow {
 
 export interface WorkflowPriorityRow {
   id: string;
+  /** `null` for a workspace value, else the project it belongs to. */
+  projectId: string | null;
+  /** In a project's settings: a workspace value that project hides. */
+  hidden: boolean;
   key: string;
   /** What `Issue.priority` stores; higher is more important, 0 is none. */
   level: number;
@@ -34,6 +42,10 @@ export interface WorkflowPriorityRow {
 
 export interface WorkflowTypeRow {
   id: string;
+  /** `null` for a workspace value, else the project it belongs to. */
+  projectId: string | null;
+  /** In a project's settings: a workspace value that project hides. */
+  hidden: boolean;
   key: string;
   name: string;
   color: string;
@@ -57,7 +69,7 @@ export type WorkflowError =
   | "icon_invalid"
   | "category_invalid"
   | "limit_reached"
-  /** The workspace would be left without a `completed` status. */
+  /** The workspace (or project) would be left without a `completed` status. */
   | "last_completed"
   /** …or without an open one (backlog, unstarted or started). */
   | "last_open"

@@ -1,11 +1,11 @@
 ---
 title: "Projekteinstellungen"
-description: "Alles, was du für ein Projekt einstellen kannst: Details und Sichtbarkeit, wer dabei ist, Labels, welche Felder Aufgaben haben und das Aktivitätsprotokoll."
+description: "Alles, was du für ein Projekt einstellen kannst: Details und Sichtbarkeit, wer dabei ist, Status, Prioritäten, Typen und Labels, welche Felder Aufgaben haben und das Aktivitätsprotokoll."
 sidebar:
   order: 6
 ---
 
-Öffne ein Projekt und klicke auf **Einstellungen** (oder auf den Tab _Projekt_ oben auf jeder Einstellungsseite). Das Menü links hat sieben Einträge. Die meisten brauchen die Rolle **Project Admin**, siehe [Rollen und Berechtigungen](roles.md).
+Öffne ein Projekt und klicke auf **Einstellungen** (oder auf den Tab _Projekt_ oben auf jeder Einstellungsseite). Das Menü links hat zehn Einträge. Die meisten brauchen die Rolle **Project Admin**, siehe [Rollen und Berechtigungen](roles.md).
 
 ![Die allgemeinen Projekteinstellungen](../../assets/de/project-settings.webp)
 
@@ -35,6 +35,18 @@ Offene Einladungen in dieses Projekt und der **Einladungslink** des Projekts: W�
 ## Rollen & Rechte
 
 Die Rollen, die **nur in diesem Projekt** existieren, neben den geteilten Standardrollen und den Projektrollen des Workspace. Nutze das, um eine Rolle für einen Sonderfall anzulegen. Wie Rollen funktionieren, steht unter [Rollen und Berechtigungen](roles.md).
+
+## Status, Prioritäten und Typen
+
+Drei Seiten, **Status**, **Prioritäten** und **Issue-Typen**, zeigen, was Aufgaben in diesem Projekt bekommen können. Dafür braucht es _Status, Prioritäten und Issue-Typen verwalten_ im Projekt, was die Rolle Project Admin hat.
+
+![Die Status eines Projekts](../../assets/de/project-workflow.webp)
+
+- Werte mit dem Abzeichen **Workspace** kommen aus dem Workspace und werden dort geändert, siehe [Status, Prioritäten und Typen](workflow.md). Der Schalter in ihrer Zeile entscheidet, ob dieses Projekt den Wert **verwendet**. Ein Wert, den es nicht verwendet, wird in den Auswahlen nicht mehr angeboten. Aufgaben, die ihn schon haben, behalten ihn, und das Board zeigt seine Spalte nur, solange noch solche Aufgaben da sind.
+- **Neuer Status** (und so weiter) legt einen Wert an, den es **nur in diesem Projekt** gibt. Er funktioniert wie ein Workspace-Wert: bearbeiten, in die Reihenfolge ziehen, löschen mit **Verschieben nach**. Auf dem Board steht ein eigener Status des Projekts in seiner Kategorie hinter denen des Workspace.
+- Ein Projekt behält immer einen offenen und einen Done-Status und mindestens einen Typ; den letzten davon kannst du nicht ausschalten. **No priority** lässt sich nicht ausschalten.
+
+Projektübergreifende Ansichten wie _Meine Aufgaben_ zeigen die eigenen Werte eines anderen Projekts nur dort, wo Aufgaben sie verwenden.
 
 ## Labels
 

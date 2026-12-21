@@ -150,6 +150,7 @@ export const PROJECT_SETTINGS_PERMISSIONS: Permission[] = [
   "role.manage",
   "label.create",
   "customfield.manage",
+  "config.manage",
   "project.update",
 ];
 
@@ -383,6 +384,27 @@ export const PROJECT_SETTINGS_NAV: NavEntry[] = [
     group: "access",
   },
   // What an issue carries.
+  {
+    section: "statuses",
+    icon: "lucide:circle-dot",
+    labelKey: "statuses",
+    permission: "config.manage",
+    group: "issues",
+  },
+  {
+    section: "priorities",
+    icon: "lucide:signal-high",
+    labelKey: "priorities",
+    permission: "config.manage",
+    group: "issues",
+  },
+  {
+    section: "issue-types",
+    icon: "lucide:shapes",
+    labelKey: "issueTypes",
+    permission: "config.manage",
+    group: "issues",
+  },
   {
     section: "labels",
     icon: "lucide:tag",

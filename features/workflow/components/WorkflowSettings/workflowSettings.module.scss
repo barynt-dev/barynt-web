@@ -142,3 +142,16 @@
   font-size: var(--text-sm);
   color: var(--error);
 }
+
+/* A workspace value the project has switched off: still listed, so it can
+   be switched on again, but quieter. */
+.name[data-hidden] {
+  opacity: 0.5;
+}
+
+.hint {
+  margin: 0;
+  max-width: 70ch;
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}

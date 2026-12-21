@@ -16,6 +16,26 @@ import { defaultStatusId } from "@/lib/workflow-values";
  */
 export type StatusScope = { workspaceId: string } | { projectId: string };
 
+/**
+ * Board order of statuses (BARY-283): by category, then the workspace's
+ * own before a project's, then their position. A project's statuses so
+ * stand after the workspace's in the same category, whatever the workspace
+ * does to its order.
+ */
+export const STATUS_ORDER = [
+  { category: "asc" },
+  { projectId: { sort: "asc", nulls: "first" } },
+  { position: "asc" },
+  { key: "asc" },
+] satisfies Prisma.StatusOrderByWithRelationInput[];
+
+/** Order of issue types: the workspace's, then a project's, by position. */
+export const TYPE_ORDER = [
+  { projectId: { sort: "asc", nulls: "first" } },
+  { position: "asc" },
+  { key: "asc" },
+] satisfies Prisma.IssueTypeOrderByWithRelationInput[];
+
 function inScope(scope: StatusScope): Prisma.StatusWhereInput {
   return "workspaceId" in scope
     ? { workspaceId: scope.workspaceId }
@@ -94,7 +114,7 @@ export async function defaultStatusKey(
       ...inScope({ projectId }),
       OR: [{ projectId: null }, { projectId }],
     },
-    orderBy: [{ position: "asc" }, { key: "asc" }],
+    orderBy: STATUS_ORDER,
     select: {
       key: true,
       category: true,
@@ -124,7 +144,7 @@ export async function defaultIssueTypeKey(
 ): Promise<string | undefined> {
   const rows = await db.issueType.findMany({
     where: offeredWhere(projectId),
-    orderBy: [{ position: "asc" }, { key: "asc" }],
+    orderBy: TYPE_ORDER,
     select: { key: true },
     take: 1,
   });

@@ -44,6 +44,8 @@ export type WorkflowValueTarget =
 
 export type WorkflowValueModalProps = WorkflowValueTarget & {
   workspaceId: string;
+  /** Creates the value in this project only (BARY-283). */
+  projectId?: string;
   onDone: () => void;
   close: () => void;
   /** A bottom sheet (phone) instead of a dialog. */
@@ -57,7 +59,7 @@ export type WorkflowValueModalProps = WorkflowValueTarget & {
  * fixed once the value exists, so it's only shown.
  */
 export function WorkflowValueModal(props: WorkflowValueModalProps) {
-  const { kind, workspaceId, onDone, close, sheet } = props;
+  const { kind, workspaceId, projectId, onDone, close, sheet } = props;
   const t = useTranslations("workflow");
   const tActions = useTranslations("actions");
   const [isPending, startTransition] = useTransition();
@@ -96,17 +98,17 @@ export function WorkflowValueModal(props: WorkflowValueModalProps) {
       const input = { ...common, short, category, isColumn, isDefault };
       return row
         ? updateStatus(row.id, input)
-        : createStatus(workspaceId, input);
+        : createStatus(workspaceId, input, projectId);
     }
     if (kind === "priority") {
       const input = { ...common, urgent };
       return row
         ? updatePriority(row.id, input)
-        : createPriority(workspaceId, input);
+        : createPriority(workspaceId, input, projectId);
     }
     return row
       ? updateIssueType(row.id, common)
-      : createIssueType(workspaceId, common);
+      : createIssueType(workspaceId, common, projectId);
   };
 
   const submit = () => {

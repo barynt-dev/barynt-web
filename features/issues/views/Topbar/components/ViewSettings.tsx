@@ -747,7 +747,7 @@ export function DisplayPanel({
         noValue: t("customFields.noValue"),
       },
       [],
-    ),
+    ).filter((g) => !g.unoffered),
     state.groupOrder,
   );
   const isHidden = (group: GroupDef) =>

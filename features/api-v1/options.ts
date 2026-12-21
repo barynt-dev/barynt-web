@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { accessibleProjectIds, canEnterWorkspace } from "@/lib/permissions";
+import { TYPE_ORDER } from "@/lib/statuses";
 
 /**
  * The choices an issue field takes, as the workspace has defined them
@@ -69,7 +70,7 @@ export async function listIssueTypesForUser(
   if (!(await canEnterWorkspace(userId, workspaceId))) return null;
   const rows = await db.issueType.findMany({
     where: await visibleWorkflowRows(userId, workspaceId),
-    orderBy: [{ position: "asc" }, { key: "asc" }],
+    orderBy: TYPE_ORDER,
     select: { key: true, name: true, color: true, position: true },
   });
   return rows.map(({ key, ...t }) => ({ id: key, ...t }));

@@ -41,6 +41,25 @@ export function offeredIn(
   return !projectId || !value.hiddenIn?.includes(projectId);
 }
 
+/**
+ * The values a picker for an issue in `projectId` lists: those the project
+ * offers, plus `current` — an issue keeps a value its project has hidden
+ * since, and still shows it as chosen (BARY-283).
+ */
+export function pickable<
+  T extends {
+    id: string | number;
+    projectId?: string | null;
+    hiddenIn?: string[];
+  },
+>(
+  values: readonly T[],
+  projectId: string | null | undefined,
+  current?: T["id"],
+): T[] {
+  return values.filter((v) => v.id === current || offeredIn(v, projectId));
+}
+
 /** Order in which a new issue looks for its first status. */
 const START_CATEGORIES: StatusCategory[] = ["backlog", "unstarted"];
 
@@ -58,7 +77,10 @@ export function defaultStatusId(
   projectId?: string | null,
 ): string | undefined {
   const offered = statuses.filter((s) => offeredIn(s, projectId));
-  const marked = offered.find((s) => s.isDefault);
+  // A project's own default wins over the workspace's.
+  const marked =
+    offered.find((s) => s.isDefault && s.projectId) ??
+    offered.find((s) => s.isDefault);
   if (marked) return marked.id;
   for (const category of START_CATEGORIES) {
     const found = offered.find((s) => s.category === category);

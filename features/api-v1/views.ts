@@ -26,6 +26,7 @@ import {
   canEnterWorkspace,
 } from "@/lib/permissions";
 import type { StatusCategory } from "@/lib/status-category";
+import { STATUS_ORDER } from "@/lib/statuses";
 import type { MutationResult } from "./mutations";
 import { visibleWorkflowRows } from "./options";
 import {
@@ -292,7 +293,7 @@ export async function listStatusesForUser(
   if (!(await canEnterWorkspace(userId, workspaceId))) return null;
   const rows = await db.status.findMany({
     where: await visibleWorkflowRows(userId, workspaceId),
-    orderBy: [{ position: "asc" }, { key: "asc" }],
+    orderBy: STATUS_ORDER,
     select: {
       key: true,
       name: true,

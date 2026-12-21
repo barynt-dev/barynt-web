@@ -43,3 +43,56 @@ describe("grouping by project (V8)", () => {
     expect(groupPatch("project", "p1")).toEqual({});
   });
 });
+
+// BARY-283: a project's board shows only the values it offers; one it
+// hides or another project's own shows up only while issues use it.
+describe("grouping by values a project doesn't offer", () => {
+  const status = (
+    id: string,
+    projectId: string | null,
+    hiddenIn: string[] = [],
+  ) => ({
+    id,
+    key: id,
+    name: id,
+    color: "#888888",
+    category: "started",
+    isColumn: true,
+    projectId,
+    hiddenIn,
+  });
+  const statuses = [
+    status("todo", null),
+    status("hidden", null, ["p1"]),
+    status("review", "p1"),
+    status("qa", "p2"),
+  ];
+
+  it("marks them unoffered and shows them only with issues", () => {
+    const defs = groupDefs(
+      "status",
+      {
+        statuses,
+        priorities: [],
+        issueTypes: [],
+        members: [],
+        projects,
+        projectId: "p1",
+      } as unknown as Parameters<typeof groupDefs>[1],
+      labels,
+      [],
+    );
+    expect(defs.filter((d) => d.unoffered).map((d) => d.id)).toEqual([
+      "hidden",
+      "qa",
+    ]);
+    const used = [
+      { id: "a", project: "p1", status: "hidden" } as unknown as Issue,
+    ];
+    expect(visibleGroups(defs, used).map((d) => d.id)).toEqual([
+      "todo",
+      "hidden",
+      "review",
+    ]);
+  });
+});

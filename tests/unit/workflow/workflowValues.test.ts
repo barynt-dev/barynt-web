@@ -6,6 +6,7 @@ import {
   isNoPriority,
   offeredIn,
   PRIORITY_ICONS,
+  pickable,
   priorityIcon,
   priorityTone,
   reviewStatusId,
@@ -172,5 +173,29 @@ describe("icons", () => {
     expect(priorityTone(0)).toBe("none");
     expect(priorityTone(4, { id: 4, urgent: true })).toBe("urgent");
     expect(priorityTone(3, { id: 3 })).toBe("level");
+  });
+});
+
+// BARY-283: pickers offer what the issue's project offers, plus the
+// value the issue already has (it keeps a hidden one).
+describe("pickable", () => {
+  const values = [
+    { id: "ws", projectId: null, hiddenIn: [] },
+    { id: "hidden", projectId: null, hiddenIn: ["P"] },
+    { id: "own", projectId: "P", hiddenIn: [] },
+    { id: "other", projectId: "Q", hiddenIn: [] },
+  ];
+
+  it("offers the project's values and keeps the current one", () => {
+    expect(pickable(values, "P").map((v) => v.id)).toEqual(["ws", "own"]);
+    expect(pickable(values, "P", "hidden").map((v) => v.id)).toEqual([
+      "ws",
+      "hidden",
+      "own",
+    ]);
+  });
+
+  it("offers only workspace values without a project", () => {
+    expect(pickable(values, null).map((v) => v.id)).toEqual(["ws", "hidden"]);
   });
 });

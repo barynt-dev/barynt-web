@@ -265,6 +265,9 @@
         "members": "Personen, Team, Rolle, entfernen",
         "invitations": "einladen, Einladungslink, E-Mail",
         "roles": "Rechte, Berechtigungen, Rolle, Admin",
+        "statuses": "Status, Workflow, Kategorien, Board-Spalten, ausblenden",
+        "priorities": "Priorität, dringend, Workflow, ausblenden",
+        "issueTypes": "Issue-Typ, Typen, Bug, Feature, ausblenden",
         "labels": "Label, Tags, Schlagwörter",
         "fields": "Felder, Status, Priorität, Typ, Spalten",
         "customFields": "eigene Felder, benutzerdefiniert, Feld"
@@ -3402,6 +3405,9 @@
       "no_priority_locked": "„Keine Priorität“ lässt sich umbenennen, aber nicht verschieben oder löschen.",
       "replacement_invalid": "Wähle, wohin die Issues wechseln.",
       "failed": "Das hat nicht geklappt. Versuch es noch einmal."
-    }
+    },
+    "useInProject": "„{name}“ in diesem Projekt verwenden",
+    "badgeWorkspace": "Workspace",
+    "projectHint": "Die Werte des Workspace gelten in jedem Projekt. Schalte einen aus, um ihn hier auszublenden: Er steht nicht mehr zur Auswahl, Issues, die ihn schon haben, behalten ihn. Was du hier anlegst, gibt es nur in diesem Projekt."
   }
 }

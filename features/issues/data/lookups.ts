@@ -6,6 +6,7 @@ import {
   visibleProjectIds,
 } from "@/lib/permissions";
 import { WORKSPACE_GUEST_ROLE_KEY } from "@/lib/rbac/roles";
+import { STATUS_ORDER, TYPE_ORDER } from "@/lib/statuses";
 import { resolveAvatarUrl } from "@/lib/storage";
 import type {
   IssueType,
@@ -175,7 +176,7 @@ async function loadStatuses(
 ): Promise<Status[]> {
   const rows = await db.status.findMany({
     where: ownedBy(workspaceId, projectIds),
-    orderBy: [{ position: "asc" }, { key: "asc" }],
+    orderBy: STATUS_ORDER,
     include: { hiddenIn: { select: { projectId: true } } },
   });
   return rows.map((s) => ({
@@ -219,7 +220,7 @@ async function loadIssueTypes(
 ): Promise<IssueType[]> {
   const rows = await db.issueType.findMany({
     where: ownedBy(workspaceId, projectIds),
-    orderBy: [{ position: "asc" }, { key: "asc" }],
+    orderBy: TYPE_ORDER,
     include: { hiddenIn: { select: { projectId: true } } },
   });
   return rows.map((t) => ({

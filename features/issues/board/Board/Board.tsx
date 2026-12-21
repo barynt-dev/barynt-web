@@ -180,6 +180,7 @@ export function Board({
       members: composer.members,
       customFields: composer.customFields,
       projects: composer.projects,
+      projectId,
     },
     {
       unassigned: t("fields.unassigned"),
@@ -212,8 +213,14 @@ export function Board({
   // Every grouping adds a column per value in use; statuses list all of them,
   // but a status that isn't a workflow column (Canceled) is hidden here until
   // someone turns it on in the display settings (`isGroupHidden`).
+  // A status the project doesn't offer (hidden there, another project's
+  // own) only while issues are in it (BARY-283).
   const allGroups =
-    groupKey === "status" ? orderedDefs : visibleGroups(orderedDefs, issues);
+    groupKey === "status"
+      ? orderedDefs.filter(
+          (g) => !g.unoffered || board.getColumnIssues(g.id).length > 0,
+        )
+      : visibleGroups(orderedDefs, issues);
   // Columns hidden in the display settings — one by one, or every empty one
   // (BARY-47) — are gone for everything below: drop targets, "Move to…", the
   // keyboard cursor. So nothing can land in one; the issues in them stay
@@ -247,6 +254,7 @@ export function Board({
           members: composer.members,
           projects: composer.projects,
           customFields: composer.customFields,
+          projectId,
         },
         {
           unassigned: t("fields.unassigned"),

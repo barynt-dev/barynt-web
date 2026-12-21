@@ -24,6 +24,7 @@ import {
   TypeIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
+import { pickable } from "@/lib/workflow-values";
 import type {
   Issue,
   IssueDetail,
@@ -81,11 +82,13 @@ export function PriorityCell({
     >
       {(close) => (
         <SelectMenu
-          items={priorities.map((p) => ({
-            value: p.id,
-            label: p.name,
-            icon: <PriorityIcon priority={p.id} size={15} />,
-          }))}
+          items={pickable(priorities, issue.project, issue.priority).map(
+            (p) => ({
+              value: p.id,
+              label: p.name,
+              icon: <PriorityIcon priority={p.id} size={15} />,
+            }),
+          )}
           value={issue.priority}
           onPick={(value) => {
             patch({ priority: value as number });
@@ -134,7 +137,7 @@ export function StatusCell({
     >
       {(close) => (
         <SelectMenu
-          items={statuses.map((s) => ({
+          items={pickable(statuses, issue.project, issue.status).map((s) => ({
             value: s.id,
             label: s.name,
             icon: <StatusIcon status={s.id} size={15} color={s.color} />,

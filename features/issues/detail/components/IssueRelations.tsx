@@ -32,7 +32,7 @@ import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { isClosedCategory } from "@/lib/status-category";
 import { useUI } from "@/lib/ui-store";
 import { fullName } from "@/lib/utils/string";
-import { defaultStatusId } from "@/lib/workflow-values";
+import { defaultStatusId, pickable } from "@/lib/workflow-values";
 import type {
   IssueDetail,
   IssueRelationKind,
@@ -208,7 +208,7 @@ function LinkedStatusCell({
     >
       {(close) => (
         <SelectMenu
-          items={statuses.map((s) => ({
+          items={pickable(statuses, issue.project, issue.status).map((s) => ({
             value: s.id,
             label: s.name,
             icon: <StatusIcon status={s.id} size={15} color={s.color} />,

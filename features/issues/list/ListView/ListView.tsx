@@ -284,6 +284,7 @@ export function ListView({
       members,
       projects,
       customFields: composer.customFields,
+      projectId,
     },
     {
       unassigned: t("fields.unassigned"),

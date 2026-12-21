@@ -19,9 +19,10 @@ import { NO_PRIORITY } from "@/lib/workflow-values";
 import { remapReferences, type WorkflowKind } from "./references";
 import type { WorkflowError, WorkflowResult } from "./types";
 
-// A workspace's own statuses, priorities and issue types (BARY-282). Every
-// action needs `config.manage` in the workspace and works on its
-// workspace-wide values; project-only values come with BARY-283.
+// A workspace's own statuses, priorities and issue types (BARY-282), and a
+// project's (BARY-283). A value belongs to a scope: the workspace (every
+// project offers it, unless a project hides it) or one project. Changing
+// one needs `config.manage` in its scope.
 //
 // Keys are derived from the name when a value is created and never change:
 // statuses and types are referred to by them. Priorities are referred to by
@@ -37,9 +38,58 @@ type Tx = Prisma.TransactionClient;
 const fail = (error: WorkflowError): WorkflowResult => ({ error });
 const ok: WorkflowResult = { ok: true };
 
-async function allow(workspaceId: string): Promise<string> {
-  return requirePermission("config.manage", { workspaceId });
+/** Where a value lives: the workspace (`projectId` null) or one project. */
+interface Scope {
+  workspaceId: string;
+  projectId: string | null;
 }
+
+async function allow(scope: Scope): Promise<string> {
+  return scope.projectId
+    ? requirePermission("config.manage", { projectId: scope.projectId })
+    : requirePermission("config.manage", { workspaceId: scope.workspaceId });
+}
+
+/** The scope a new value goes in. A project's workspace comes from the
+ *  project, never from the caller. */
+async function scopeFor(
+  workspaceId: string,
+  projectId?: string | null,
+): Promise<Scope | null> {
+  if (!projectId) return { workspaceId, projectId: null };
+  const project = await db.project.findUnique({
+    where: { id: projectId },
+    select: { workspaceId: true },
+  });
+  return project ? { workspaceId: project.workspaceId, projectId } : null;
+}
+
+const scopeOf = (row: { workspaceId: string; projectId: string | null }) => ({
+  workspaceId: row.workspaceId,
+  projectId: row.projectId,
+});
+
+/** The rows that belong to `scope` itself. */
+const ownWhere = (scope: Scope) => ({
+  workspaceId: scope.workspaceId,
+  projectId: scope.projectId,
+});
+
+/** The rows `scope` offers: in a project, the workspace's it doesn't hide
+ *  plus its own. */
+const offeredWhere = (scope: Scope) =>
+  scope.projectId
+    ? {
+        workspaceId: scope.workspaceId,
+        OR: [
+          {
+            projectId: null,
+            hiddenIn: { none: { projectId: scope.projectId } },
+          },
+          { projectId: scope.projectId },
+        ],
+      }
+    : ownWhere(scope);
 
 /**
  * Run `body` in a transaction holding the workspace's workflow lock: changes
@@ -172,17 +222,17 @@ export interface StatusInput extends CommonInput {
 }
 
 /**
- * Whether the workspace still has a `completed` and an open status once
- * `change` is applied — without one, issues could no longer be finished, or
- * no longer be started.
+ * Whether `scope` still offers a `completed` and an open status once
+ * `change` is applied (`category` null: the status is gone or hidden) —
+ * without one, issues could no longer be finished, or no longer be started.
  */
 async function categoriesLeft(
   tx: Tx,
-  workspaceId: string,
+  scope: Scope,
   change: { id: string; category: StatusCategory | null },
 ): Promise<WorkflowError | null> {
   const rows = await tx.status.findMany({
-    where: { workspaceId, projectId: null },
+    where: offeredWhere(scope),
     select: { id: true, category: true },
   });
   const after = rows.flatMap((r) =>
@@ -192,6 +242,8 @@ async function categoriesLeft(
         : []
       : [r.category],
   );
+  if (!rows.some((r) => r.id === change.id) && change.category)
+    after.push(change.category);
   return categoryError(after);
 }
 
@@ -201,32 +253,28 @@ function categoryError(categories: StatusCategory[]): WorkflowError | null {
   return null;
 }
 
-/** Only one workspace-wide status is the default for new issues. */
-async function clearDefault(tx: Tx, workspaceId: string, except: string) {
+/** Only one status per scope is the default for new issues. */
+async function clearDefault(tx: Tx, scope: Scope, except: string) {
   await tx.status.updateMany({
-    where: {
-      workspaceId,
-      projectId: null,
-      isDefault: true,
-      id: { not: except },
-    },
+    where: { ...ownWhere(scope), isDefault: true, id: { not: except } },
     data: { isDefault: false },
   });
 }
 
 /**
- * Put status `id` at the end of `category` on the board — after the last
- * status of the same or an earlier category — and number the workspace's
- * statuses from 0 again.
+ * Put status `id` at the end of `category` among its scope's statuses —
+ * after the last one of the same or an earlier category — and number them
+ * from 0 again. (The board sorts by category first, so a project's
+ * statuses only need an order among themselves.)
  */
 async function placeStatus(
   tx: Tx,
-  workspaceId: string,
+  scope: Scope,
   id: string,
   category: StatusCategory,
 ) {
   const rows = await tx.status.findMany({
-    where: { workspaceId, projectId: null },
+    where: ownWhere(scope),
     orderBy: { position: "asc" },
     select: { id: true, category: true, position: true },
   });
@@ -283,11 +331,15 @@ async function moveIssues(
     });
 }
 
+/** A new status in the workspace, or in `projectId` only. */
 export async function createStatus(
   workspaceId: string,
   input: StatusInput,
+  projectId?: string | null,
 ): Promise<WorkflowResult> {
-  const actorId = await allow(workspaceId);
+  const scope = await scopeFor(workspaceId, projectId);
+  if (!scope) return fail("not_found");
+  const actorId = await allow(scope);
   const common = clean(input);
   if (!common.ok) return fail(common.error);
   const short = cleanShort(input.short, common.name);
@@ -295,13 +347,15 @@ export async function createStatus(
   if (!isCategory(input.category)) return fail("category_invalid");
 
   const id = uid("st");
-  const result = await locked(workspaceId, async (tx) => {
-    const count = await tx.status.count({ where: { workspaceId } });
+  const result = await locked(scope.workspaceId, async (tx) => {
+    const count = await tx.status.count({ where: ownWhere(scope) });
     if (count >= LIMITS.perKind) return fail("limit_reached");
     const key = await uniqueKey(
       async (k) =>
         !!(await tx.status.findUnique({
-          where: { workspaceId_key: { workspaceId, key: k } },
+          where: {
+            workspaceId_key: { workspaceId: scope.workspaceId, key: k },
+          },
           select: { id: true },
         })),
       common.name,
@@ -310,7 +364,7 @@ export async function createStatus(
     await tx.status.create({
       data: {
         id,
-        workspaceId,
+        ...ownWhere(scope),
         key,
         name: common.name,
         short,
@@ -322,16 +376,16 @@ export async function createStatus(
         position: count,
       },
     });
-    await placeStatus(tx, workspaceId, id, input.category);
-    if (input.isDefault) await clearDefault(tx, workspaceId, id);
+    await placeStatus(tx, scope, id, input.category);
+    if (input.isDefault) await clearDefault(tx, scope, id);
     return ok;
   });
   if ("error" in result) return result;
-  await audit("workflow.created", actorId, workspaceId, "status", {
+  await audit("workflow.created", actorId, scope.workspaceId, "status", {
     id,
     name: common.name,
   });
-  refresh(workspaceId, actorId);
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
@@ -340,21 +394,21 @@ export async function updateStatus(
   input: StatusInput,
 ): Promise<WorkflowResult> {
   const found = await db.status.findUnique({ where: { id } });
-  if (!found || found.projectId) return fail("not_found");
-  const workspaceId = found.workspaceId;
-  const actorId = await allow(workspaceId);
+  if (!found) return fail("not_found");
+  const scope = scopeOf(found);
+  const actorId = await allow(scope);
   const common = clean(input);
   if (!common.ok) return fail(common.error);
   const short = cleanShort(input.short, common.name);
   if (short === null) return fail("short_invalid");
   if (!isCategory(input.category)) return fail("category_invalid");
 
-  const result = await locked(workspaceId, async (tx) => {
+  const result = await locked(scope.workspaceId, async (tx) => {
     const row = await tx.status.findUnique({ where: { id } });
     if (!row) return fail("not_found");
     const moved = input.category !== row.category;
     if (moved) {
-      const left = await categoriesLeft(tx, workspaceId, {
+      const left = await categoriesLeft(tx, scope, {
         id,
         category: input.category,
       });
@@ -372,10 +426,10 @@ export async function updateStatus(
         isDefault: input.isDefault === true,
       },
     });
-    if (input.isDefault) await clearDefault(tx, workspaceId, id);
+    if (input.isDefault) await clearDefault(tx, scope, id);
     if (moved) {
-      await placeStatus(tx, workspaceId, id, input.category);
-      await moveIssues(tx, workspaceId, row, {
+      await placeStatus(tx, scope, id, input.category);
+      await moveIssues(tx, scope.workspaceId, row, {
         key: row.key,
         category: input.category,
       });
@@ -383,29 +437,33 @@ export async function updateStatus(
     return ok;
   });
   if ("error" in result) return result;
-  await audit("workflow.updated", actorId, workspaceId, "status", {
+  await audit("workflow.updated", actorId, scope.workspaceId, "status", {
     id,
     name: common.name,
   });
-  refresh(workspaceId, actorId);
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
 /**
- * The statuses in their new board order, each with its category — dragging
- * a status into another category's group moves it there.
+ * The statuses of the workspace (or of `projectId` alone) in their new
+ * order, each with its category — dragging a status into another
+ * category's group moves it there.
  */
 export async function reorderStatuses(
   workspaceId: string,
   order: { id: string; category: StatusCategory }[],
+  projectId?: string | null,
 ): Promise<WorkflowResult> {
-  const actorId = await allow(workspaceId);
+  const scope = await scopeFor(workspaceId, projectId);
+  if (!scope) return fail("not_found");
+  const actorId = await allow(scope);
   if (!Array.isArray(order) || !order.every((o) => isCategory(o?.category)))
     return fail("not_found");
 
-  const result = await locked(workspaceId, async (tx) => {
+  const result = await locked(scope.workspaceId, async (tx) => {
     const rows = await tx.status.findMany({
-      where: { workspaceId, projectId: null },
+      where: ownWhere(scope),
       select: { id: true, key: true, category: true, position: true },
     });
     const ids = new Set(order.map((o) => o.id));
@@ -415,7 +473,21 @@ export async function reorderStatuses(
       !rows.every((r) => ids.has(r.id))
     )
       return fail("not_found");
-    const left = categoryError(order.map((o) => o.category));
+    // In a project, the workspace's statuses it offers count too.
+    const inherited = scope.projectId
+      ? await tx.status.findMany({
+          where: {
+            workspaceId: scope.workspaceId,
+            projectId: null,
+            hiddenIn: { none: { projectId: scope.projectId } },
+          },
+          select: { category: true },
+        })
+      : [];
+    const left = categoryError([
+      ...inherited.map((r) => r.category),
+      ...order.map((o) => o.category),
+    ]);
     if (left) return fail(left);
 
     for (const [position, { id, category }] of order.entries()) {
@@ -425,7 +497,7 @@ export async function reorderStatuses(
         continue;
       await tx.status.update({ where: { id }, data: { position, category } });
       if (before.category !== category)
-        await moveIssues(tx, workspaceId, before, {
+        await moveIssues(tx, scope.workspaceId, before, {
           key: before.key,
           category,
         });
@@ -433,51 +505,48 @@ export async function reorderStatuses(
     return ok;
   });
   if ("error" in result) return result;
-  await auditReorder(actorId, workspaceId, "status");
-  refresh(workspaceId, actorId);
+  await auditReorder(actorId, scope.workspaceId, "status");
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
 /**
  * Delete a status. Issues in it — and filters naming it — move to
- * `replacement` (a key); without issues, none is needed.
+ * `replacement` (a key the status's scope offers); without issues, none is
+ * needed.
  */
 export async function deleteStatus(
   id: string,
   replacement?: string,
 ): Promise<WorkflowResult> {
   const found = await db.status.findUnique({ where: { id } });
-  if (!found || found.projectId) return fail("not_found");
-  const workspaceId = found.workspaceId;
-  const actorId = await allow(workspaceId);
+  if (!found) return fail("not_found");
+  const scope = scopeOf(found);
+  const actorId = await allow(scope);
 
-  const result = await locked(workspaceId, async (tx) => {
+  const result = await locked(scope.workspaceId, async (tx) => {
     const row = await tx.status.findUnique({ where: { id } });
     if (!row) return fail("not_found");
-    const left = await categoriesLeft(tx, workspaceId, {
-      id,
-      category: null,
-    });
+    const left = await categoriesLeft(tx, scope, { id, category: null });
     if (left) return fail(left);
 
     const target = replacement
-      ? await tx.status.findUnique({
-          where: { workspaceId_key: { workspaceId, key: replacement } },
+      ? await tx.status.findFirst({
+          where: { ...offeredWhere(scope), key: replacement },
         })
       : null;
-    // A replacement, when given, has to be another workspace-wide status.
-    if (replacement && (!target || target.id === id || target.projectId))
+    if (replacement && (!target || target.id === id))
       return fail("replacement_invalid");
     const inUse = await tx.issue.count({
-      where: { project: { workspaceId }, status: row.key },
+      where: { project: { workspaceId: scope.workspaceId }, status: row.key },
     });
     if (inUse > 0 && !target) return fail("replacement_invalid");
 
     if (target) {
-      await moveIssues(tx, workspaceId, row, target);
+      await moveIssues(tx, scope.workspaceId, row, target);
       await remapReferences(
         tx,
-        workspaceId,
+        scope.workspaceId,
         "status",
         new Map([[row.key, target.key]]),
       );
@@ -486,8 +555,8 @@ export async function deleteStatus(
     return ok;
   });
   if ("error" in result) return result;
-  await audit("workflow.deleted", actorId, workspaceId, "status", found);
-  refresh(workspaceId, actorId);
+  await audit("workflow.deleted", actorId, scope.workspaceId, "status", found);
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
@@ -497,37 +566,43 @@ export interface PriorityInput extends CommonInput {
   urgent: boolean;
 }
 
-/** A new priority goes on top: the next level up. */
+/** A new priority goes on top: the next level up in the workspace. */
 export async function createPriority(
   workspaceId: string,
   input: PriorityInput,
+  projectId?: string | null,
 ): Promise<WorkflowResult> {
-  const actorId = await allow(workspaceId);
+  const scope = await scopeFor(workspaceId, projectId);
+  if (!scope) return fail("not_found");
+  const actorId = await allow(scope);
   const common = clean(input);
   if (!common.ok) return fail(common.error);
 
   const id = uid("pr");
-  const result = await locked(workspaceId, async (tx) => {
-    const count = await tx.priority.count({ where: { workspaceId } });
+  const result = await locked(scope.workspaceId, async (tx) => {
+    const count = await tx.priority.count({ where: ownWhere(scope) });
     if (count >= LIMITS.perKind) return fail("limit_reached");
     const key = await uniqueKey(
       async (k) =>
         !!(await tx.priority.findUnique({
-          where: { workspaceId_key: { workspaceId, key: k } },
+          where: {
+            workspaceId_key: { workspaceId: scope.workspaceId, key: k },
+          },
           select: { id: true },
         })),
       common.name,
       "priority",
     );
+    // Levels are unique across the workspace, its projects' included.
     const top = await tx.priority.findFirst({
-      where: { workspaceId },
+      where: { workspaceId: scope.workspaceId },
       orderBy: { level: "desc" },
       select: { level: true },
     });
     await tx.priority.create({
       data: {
         id,
-        workspaceId,
+        ...ownWhere(scope),
         key,
         level: Math.max(top?.level ?? NO_PRIORITY, NO_PRIORITY) + 1,
         name: common.name,
@@ -539,11 +614,11 @@ export async function createPriority(
     return ok;
   });
   if ("error" in result) return result;
-  await audit("workflow.created", actorId, workspaceId, "priority", {
+  await audit("workflow.created", actorId, scope.workspaceId, "priority", {
     id,
     name: common.name,
   });
-  refresh(workspaceId, actorId);
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
@@ -552,8 +627,9 @@ export async function updatePriority(
   input: PriorityInput,
 ): Promise<WorkflowResult> {
   const row = await db.priority.findUnique({ where: { id } });
-  if (!row || row.projectId) return fail("not_found");
-  const actorId = await allow(row.workspaceId);
+  if (!row) return fail("not_found");
+  const scope = scopeOf(row);
+  const actorId = await allow(scope);
   const common = clean(input);
   if (!common.ok) return fail(common.error);
   // "No priority" is never urgent.
@@ -568,34 +644,37 @@ export async function updatePriority(
       urgent,
     },
   });
-  await audit("workflow.updated", actorId, row.workspaceId, "priority", {
+  await audit("workflow.updated", actorId, scope.workspaceId, "priority", {
     id,
     name: common.name,
   });
-  refresh(row.workspaceId, actorId);
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
 /**
- * The workspace-wide priorities from lowest to highest, without "no
- * priority", which stays at level 0. They trade the levels they already hold
- * among themselves (so a project's own priorities keep theirs), and issues
- * and filters move with them.
+ * The scope's own priorities from lowest to highest, without "no priority",
+ * which stays at level 0. They trade the levels they already hold among
+ * themselves (so other scopes keep theirs), and issues and filters move
+ * with them.
  */
 export async function reorderPriorities(
   workspaceId: string,
   ids: string[],
+  projectId?: string | null,
 ): Promise<WorkflowResult> {
-  const actorId = await allow(workspaceId);
+  const scope = await scopeFor(workspaceId, projectId);
+  if (!scope) return fail("not_found");
+  const actorId = await allow(scope);
   if (!Array.isArray(ids)) return fail("not_found");
 
-  const result = await locked(workspaceId, async (tx) => {
+  const result = await locked(scope.workspaceId, async (tx) => {
     const all = await tx.priority.findMany({
-      where: { workspaceId },
+      where: { workspaceId: scope.workspaceId },
       select: { id: true, level: true, projectId: true },
     });
     const movable = all.filter(
-      (r) => r.projectId === null && r.level !== NO_PRIORITY,
+      (r) => r.projectId === scope.projectId && r.level !== NO_PRIORITY,
     );
     const unique = new Set(ids);
     if (
@@ -625,52 +704,46 @@ export async function reorderPriorities(
         where: { id: r.id },
         data: { level: levelOf.get(r.id) ?? r.level },
       });
-    await remapReferences(tx, workspaceId, "priority", map);
+    await remapReferences(tx, scope.workspaceId, "priority", map);
     return { ok: true };
   });
   if ("error" in result) return result;
   if (result.ok) {
-    await auditReorder(actorId, workspaceId, "priority");
-    refresh(workspaceId, actorId);
+    await auditReorder(actorId, scope.workspaceId, "priority");
+    refresh(scope.workspaceId, actorId);
   }
   return ok;
 }
 
 /**
  * Delete a priority; issues with it move to `replacementId` (a priority's
- * row id, which — unlike its level — a reorder meanwhile doesn't change),
- * or to "no priority" without one.
+ * row id, which — unlike its level — a reorder meanwhile doesn't change,
+ * offered in the priority's scope), or to "no priority" without one.
  */
 export async function deletePriority(
   id: string,
   replacementId?: string,
 ): Promise<WorkflowResult> {
   const found = await db.priority.findUnique({ where: { id } });
-  if (!found || found.projectId) return fail("not_found");
+  if (!found) return fail("not_found");
   if (found.level === NO_PRIORITY) return fail("no_priority_locked");
-  const workspaceId = found.workspaceId;
-  const actorId = await allow(workspaceId);
+  const scope = scopeOf(found);
+  const actorId = await allow(scope);
 
-  const result = await locked(workspaceId, async (tx) => {
+  const result = await locked(scope.workspaceId, async (tx) => {
     const row = await tx.priority.findUnique({ where: { id } });
     if (!row) return fail("not_found");
     let to = NO_PRIORITY;
     if (replacementId) {
-      const target = await tx.priority.findUnique({
-        where: { id: replacementId },
+      const target = await tx.priority.findFirst({
+        where: { ...offeredWhere(scope), id: replacementId },
       });
-      if (
-        !target ||
-        target.id === id ||
-        target.workspaceId !== workspaceId ||
-        target.projectId
-      )
-        return fail("replacement_invalid");
+      if (!target || target.id === id) return fail("replacement_invalid");
       to = target.level;
     }
     await remapReferences(
       tx,
-      workspaceId,
+      scope.workspaceId,
       "priority",
       new Map([[row.level, to]]),
     );
@@ -678,8 +751,14 @@ export async function deletePriority(
     return ok;
   });
   if ("error" in result) return result;
-  await audit("workflow.deleted", actorId, workspaceId, "priority", found);
-  refresh(workspaceId, actorId);
+  await audit(
+    "workflow.deleted",
+    actorId,
+    scope.workspaceId,
+    "priority",
+    found,
+  );
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
@@ -688,33 +767,38 @@ export async function deletePriority(
 export async function createIssueType(
   workspaceId: string,
   input: CommonInput,
+  projectId?: string | null,
 ): Promise<WorkflowResult> {
-  const actorId = await allow(workspaceId);
+  const scope = await scopeFor(workspaceId, projectId);
+  if (!scope) return fail("not_found");
+  const actorId = await allow(scope);
   const common = clean(input);
   if (!common.ok) return fail(common.error);
 
   const id = uid("it");
-  const result = await locked(workspaceId, async (tx) => {
-    const count = await tx.issueType.count({ where: { workspaceId } });
+  const result = await locked(scope.workspaceId, async (tx) => {
+    const count = await tx.issueType.count({ where: ownWhere(scope) });
     if (count >= LIMITS.perKind) return fail("limit_reached");
     const key = await uniqueKey(
       async (k) =>
         !!(await tx.issueType.findUnique({
-          where: { workspaceId_key: { workspaceId, key: k } },
+          where: {
+            workspaceId_key: { workspaceId: scope.workspaceId, key: k },
+          },
           select: { id: true },
         })),
       common.name,
       "type",
     );
     const last = await tx.issueType.findFirst({
-      where: { workspaceId, projectId: null },
+      where: ownWhere(scope),
       orderBy: { position: "desc" },
       select: { position: true },
     });
     await tx.issueType.create({
       data: {
         id,
-        workspaceId,
+        ...ownWhere(scope),
         key,
         name: common.name,
         color: common.color,
@@ -725,11 +809,11 @@ export async function createIssueType(
     return ok;
   });
   if ("error" in result) return result;
-  await audit("workflow.created", actorId, workspaceId, "type", {
+  await audit("workflow.created", actorId, scope.workspaceId, "type", {
     id,
     name: common.name,
   });
-  refresh(workspaceId, actorId);
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
@@ -738,8 +822,9 @@ export async function updateIssueType(
   input: CommonInput,
 ): Promise<WorkflowResult> {
   const row = await db.issueType.findUnique({ where: { id } });
-  if (!row || row.projectId) return fail("not_found");
-  const actorId = await allow(row.workspaceId);
+  if (!row) return fail("not_found");
+  const scope = scopeOf(row);
+  const actorId = await allow(scope);
   const common = clean(input);
   if (!common.ok) return fail(common.error);
 
@@ -747,24 +832,27 @@ export async function updateIssueType(
     where: { id },
     data: { name: common.name, color: common.color, icon: common.icon },
   });
-  await audit("workflow.updated", actorId, row.workspaceId, "type", {
+  await audit("workflow.updated", actorId, scope.workspaceId, "type", {
     id,
     name: common.name,
   });
-  refresh(row.workspaceId, actorId);
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
 export async function reorderIssueTypes(
   workspaceId: string,
   ids: string[],
+  projectId?: string | null,
 ): Promise<WorkflowResult> {
-  const actorId = await allow(workspaceId);
+  const scope = await scopeFor(workspaceId, projectId);
+  if (!scope) return fail("not_found");
+  const actorId = await allow(scope);
   if (!Array.isArray(ids)) return fail("not_found");
 
-  const result = await locked(workspaceId, async (tx) => {
+  const result = await locked(scope.workspaceId, async (tx) => {
     const rows = await tx.issueType.findMany({
-      where: { workspaceId, projectId: null },
+      where: ownWhere(scope),
       select: { id: true, position: true },
     });
     const unique = new Set(ids);
@@ -780,45 +868,46 @@ export async function reorderIssueTypes(
     return ok;
   });
   if ("error" in result) return result;
-  await auditReorder(actorId, workspaceId, "type");
-  refresh(workspaceId, actorId);
+  await auditReorder(actorId, scope.workspaceId, "type");
+  refresh(scope.workspaceId, actorId);
   return ok;
 }
 
-/** Delete an issue type; issues of it become `replacement` (a key). */
+/** Delete an issue type; issues of it become `replacement` (a key its
+ *  scope offers). */
 export async function deleteIssueType(
   id: string,
   replacement?: string,
 ): Promise<WorkflowResult> {
   const found = await db.issueType.findUnique({ where: { id } });
-  if (!found || found.projectId) return fail("not_found");
-  const workspaceId = found.workspaceId;
-  const actorId = await allow(workspaceId);
+  if (!found) return fail("not_found");
+  const scope = scopeOf(found);
+  const actorId = await allow(scope);
 
-  const result = await locked(workspaceId, async (tx) => {
+  const result = await locked(scope.workspaceId, async (tx) => {
     const row = await tx.issueType.findUnique({ where: { id } });
     if (!row) return fail("not_found");
     const others = await tx.issueType.count({
-      where: { workspaceId, projectId: null, id: { not: id } },
+      where: { ...offeredWhere(scope), id: { not: id } },
     });
     if (others === 0) return fail("last_type");
 
     const target = replacement
-      ? await tx.issueType.findUnique({
-          where: { workspaceId_key: { workspaceId, key: replacement } },
+      ? await tx.issueType.findFirst({
+          where: { ...offeredWhere(scope), key: replacement },
         })
       : null;
-    if (replacement && (!target || target.id === id || target.projectId))
+    if (replacement && (!target || target.id === id))
       return fail("replacement_invalid");
     const inUse = await tx.issue.count({
-      where: { project: { workspaceId }, type: row.key },
+      where: { project: { workspaceId: scope.workspaceId }, type: row.key },
     });
     if (inUse > 0 && !target) return fail("replacement_invalid");
 
     if (target)
       await remapReferences(
         tx,
-        workspaceId,
+        scope.workspaceId,
         "type",
         new Map([[row.key, target.key]]),
       );
@@ -826,7 +915,88 @@ export async function deleteIssueType(
     return ok;
   });
   if ("error" in result) return result;
-  await audit("workflow.deleted", actorId, workspaceId, "type", found);
-  refresh(workspaceId, actorId);
+  await audit("workflow.deleted", actorId, scope.workspaceId, "type", found);
+  refresh(scope.workspaceId, actorId);
   return ok;
+}
+
+// ─── Hiding workspace values in a project ────────────────────────────────────
+
+/**
+ * Whether `projectId` offers the workspace value `id` (BARY-283). Hidden, it
+ * is no longer offered there; issues that carry it keep it, like a hidden
+ * workspace label. The project still has to offer a done and an open
+ * status, and at least one type; "no priority" can't be hidden.
+ */
+export async function setWorkflowValueHidden(
+  kind: WorkflowKind,
+  id: string,
+  projectId: string,
+  hidden: boolean,
+): Promise<WorkflowResult> {
+  const row =
+    kind === "status"
+      ? await db.status.findUnique({ where: { id } })
+      : kind === "priority"
+        ? await db.priority.findUnique({ where: { id } })
+        : await db.issueType.findUnique({ where: { id } });
+  if (!row || row.projectId) return fail("not_found");
+  const scope = await scopeFor(row.workspaceId, projectId);
+  if (!scope || scope.workspaceId !== row.workspaceId) return fail("not_found");
+  const actorId = await allow(scope);
+  if (kind === "priority" && "level" in row && row.level === NO_PRIORITY)
+    return fail("no_priority_locked");
+
+  const result = await locked(scope.workspaceId, async (tx) => {
+    if (hidden && kind === "status") {
+      const left = await categoriesLeft(tx, scope, { id, category: null });
+      if (left) return fail(left);
+    }
+    if (hidden && kind === "type") {
+      const others = await tx.issueType.count({
+        where: { ...offeredWhere(scope), id: { not: id } },
+      });
+      if (others === 0) return fail("last_type");
+    }
+    const key = { projectId, ...hiddenKey(kind, id) };
+    if (kind === "status") {
+      if (hidden)
+        await tx.projectHiddenStatus.upsert({
+          where: { projectId_statusId: { projectId, statusId: id } },
+          create: { projectId, statusId: id },
+          update: {},
+        });
+      else await tx.projectHiddenStatus.deleteMany({ where: key });
+    } else if (kind === "priority") {
+      if (hidden)
+        await tx.projectHiddenPriority.upsert({
+          where: { projectId_priorityId: { projectId, priorityId: id } },
+          create: { projectId, priorityId: id },
+          update: {},
+        });
+      else await tx.projectHiddenPriority.deleteMany({ where: key });
+    } else if (hidden)
+      await tx.projectHiddenIssueType.upsert({
+        where: { projectId_issueTypeId: { projectId, issueTypeId: id } },
+        create: { projectId, issueTypeId: id },
+        update: {},
+      });
+    else await tx.projectHiddenIssueType.deleteMany({ where: key });
+    return ok;
+  });
+  if ("error" in result) return result;
+  await audit("workflow.updated", actorId, scope.workspaceId, kind, {
+    id,
+    name: row.name,
+  });
+  refresh(scope.workspaceId, actorId);
+  return ok;
+}
+
+function hiddenKey(kind: WorkflowKind, id: string) {
+  return kind === "status"
+    ? { statusId: id }
+    : kind === "priority"
+      ? { priorityId: id }
+      : { issueTypeId: id };
 }

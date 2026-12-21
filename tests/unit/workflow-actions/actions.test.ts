@@ -11,6 +11,7 @@ const store = {
   status: {
     count: mock(),
     findUnique: mock(),
+    findFirst: mock(),
     findMany: mock(),
     create: mock(),
     update: mock(),
@@ -27,6 +28,10 @@ const store = {
     delete: mock(),
   },
   issueType: { findUnique: mock(), count: mock(), delete: mock() },
+  project: { findUnique: mock() },
+  projectHiddenStatus: { upsert: mock(), deleteMany: mock() },
+  projectHiddenPriority: { upsert: mock(), deleteMany: mock() },
+  projectHiddenIssueType: { upsert: mock(), deleteMany: mock() },
   issue: {
     count: mock(),
     findMany: mock(async () => []),
@@ -63,6 +68,7 @@ import {
   deleteStatus,
   reorderPriorities,
   reorderStatuses,
+  setWorkflowValueHidden,
   updateStatus,
 } from "@/features/workflow/actions";
 import { recordAudit } from "@/lib/audit";
@@ -98,6 +104,17 @@ const input = {
   isColumn: true,
   isDefault: false,
 };
+
+/** A `findFirst` over `rows` that honours the where's plain fields
+ *  (`workspaceId`, `projectId`, `key`, `id`). */
+const firstOf =
+  (rows: Record<string, unknown>[]) =>
+  async ({ where }: { where: Record<string, unknown> }) =>
+    rows.find((row) =>
+      Object.entries(where).every(([k, v]) =>
+        typeof v === "object" && v !== null ? true : row[k] === v,
+      ),
+    ) ?? null;
 
 /** The positions written by `status.update`, as `[id, position]`. */
 const positions = () =>
@@ -303,10 +320,8 @@ describe("deleteStatus", () => {
 
   it("moves issues, their history and filters to the replacement", async () => {
     const todo = status({ id: "s2", key: "todo", category: "unstarted" });
-    m(store.status.findUnique).mockImplementation(
-      async ({ where }: { where: { id?: string } }) =>
-        where.id ? status() : todo,
-    );
+    m(store.status.findUnique).mockImplementation(async () => status());
+    m(store.status.findFirst).mockImplementation(firstOf([status(), todo]));
     m(store.issue.count).mockImplementation(async () => 1);
     m(store.issue.findMany).mockImplementation(async () => [{ id: "i1" }]);
     m(store.savedView.findMany).mockImplementation(async () => [
@@ -345,9 +360,9 @@ describe("deleteStatus", () => {
   });
 
   it("refuses a project's own status as the replacement, even unused", async () => {
-    m(store.status.findUnique).mockImplementation(
-      async ({ where }: { where: { id?: string } }) =>
-        where.id ? status() : status({ id: "p1", key: "p", projectId: "P" }),
+    m(store.status.findUnique).mockImplementation(async () => status());
+    m(store.status.findFirst).mockImplementation(
+      firstOf([status({ id: "p1", key: "p", projectId: "P" })]),
     );
     m(store.issue.count).mockImplementation(async () => 0);
     expect(await deleteStatus("s3", "p")).toEqual({
@@ -449,12 +464,10 @@ describe("priorities", () => {
   });
 
   it("takes the replacement by row id, at its current level", async () => {
-    m(store.priority.findUnique).mockImplementation(
-      async ({ where }: { where: { id: string } }) =>
-        where.id === "p3"
-          ? { id: "p3", level: 3, projectId: null, workspaceId: "ws" }
-          : { id: "p1", level: 1, projectId: null, workspaceId: "ws" },
-    );
+    const p3 = { id: "p3", level: 3, projectId: null, workspaceId: "ws" };
+    const p1 = { id: "p1", level: 1, projectId: null, workspaceId: "ws" };
+    m(store.priority.findUnique).mockImplementation(async () => p3);
+    m(store.priority.findFirst).mockImplementation(firstOf([p3, p1]));
     await deletePriority("p3", "p1");
     expect(store.issue.updateMany).toHaveBeenCalledWith({
       where: { project: { workspaceId: "ws" }, priority: { in: [3] } },
@@ -463,12 +476,10 @@ describe("priorities", () => {
   });
 
   it("refuses a replacement from another workspace", async () => {
-    m(store.priority.findUnique).mockImplementation(
-      async ({ where }: { where: { id: string } }) =>
-        where.id === "p3"
-          ? { id: "p3", level: 3, projectId: null, workspaceId: "ws" }
-          : { id: "o1", level: 1, projectId: null, workspaceId: "other" },
-    );
+    const p3 = { id: "p3", level: 3, projectId: null, workspaceId: "ws" };
+    const o1 = { id: "o1", level: 1, projectId: null, workspaceId: "other" };
+    m(store.priority.findUnique).mockImplementation(async () => p3);
+    m(store.priority.findFirst).mockImplementation(firstOf([p3, o1]));
     expect(await deletePriority("p3", "o1")).toEqual({
       error: "replacement_invalid",
     });
@@ -485,6 +496,112 @@ describe("deleteIssueType", () => {
     }));
     m(store.issueType.count).mockImplementation(async () => 0);
     expect(await deleteIssueType("t1", "feature")).toEqual({
+      error: "last_type",
+    });
+  });
+});
+
+// BARY-283: a project's own values and the workspace values it hides.
+describe("project scope", () => {
+  beforeEach(() => {
+    m(store.project.findUnique).mockImplementation(
+      async ({ where }: { where: { id: string } }) =>
+        where.id === "P" ? { workspaceId: "ws" } : null,
+    );
+  });
+
+  it("creates a project's status under the project's own permission", async () => {
+    m(store.status.count).mockImplementation(async () => 0);
+    m(store.status.findUnique).mockImplementation(async () => null);
+    expect(await createStatus("ignored", input, "P")).toEqual({ ok: true });
+    expect(requirePermission).toHaveBeenCalledWith("config.manage", {
+      projectId: "P",
+    });
+    const data = m(store.status.create).mock.calls[0][0].data;
+    // The workspace comes from the project, not from the caller.
+    expect(data.workspaceId).toBe("ws");
+    expect(data.projectId).toBe("P");
+    // The limit counts the project's own values only.
+    expect(m(store.status.count).mock.calls[0][0].where).toEqual({
+      workspaceId: "ws",
+      projectId: "P",
+    });
+  });
+
+  it("refuses an unknown project", async () => {
+    expect(await createStatus("ws", input, "nope")).toEqual({
+      error: "not_found",
+    });
+    expect(store.status.create).not.toHaveBeenCalled();
+  });
+
+  it("hides a workspace status in a project", async () => {
+    m(store.status.findUnique).mockImplementation(async () =>
+      status({ id: "s2", key: "todo", category: "unstarted" }),
+    );
+    expect(await setWorkflowValueHidden("status", "s2", "P", true)).toEqual({
+      ok: true,
+    });
+    expect(store.projectHiddenStatus.upsert).toHaveBeenCalledWith({
+      where: { projectId_statusId: { projectId: "P", statusId: "s2" } },
+      create: { projectId: "P", statusId: "s2" },
+      update: {},
+    });
+    expect(await setWorkflowValueHidden("status", "s2", "P", false)).toEqual({
+      ok: true,
+    });
+    expect(store.projectHiddenStatus.deleteMany).toHaveBeenCalledWith({
+      where: { projectId: "P", statusId: "s2" },
+    });
+  });
+
+  it("won't hide a project's last completed status", async () => {
+    m(store.status.findUnique).mockImplementation(async () =>
+      status({ id: "s4", key: "done", category: "completed" }),
+    );
+    expect(await setWorkflowValueHidden("status", "s4", "P", true)).toEqual({
+      error: "last_completed",
+    });
+    expect(store.projectHiddenStatus.upsert).not.toHaveBeenCalled();
+  });
+
+  it("only hides workspace values, never 'no priority'", async () => {
+    m(store.status.findUnique).mockImplementation(async () =>
+      status({ projectId: "P" }),
+    );
+    expect(await setWorkflowValueHidden("status", "s3", "P", true)).toEqual({
+      error: "not_found",
+    });
+    m(store.priority.findUnique).mockImplementation(async () => ({
+      id: "p0",
+      level: 0,
+      projectId: null,
+      workspaceId: "ws",
+    }));
+    expect(await setWorkflowValueHidden("priority", "p0", "P", true)).toEqual({
+      error: "no_priority_locked",
+    });
+  });
+
+  it("won't hide a value in another workspace's project", async () => {
+    m(store.status.findUnique).mockImplementation(async () =>
+      status({ workspaceId: "other" }),
+    );
+    expect(await setWorkflowValueHidden("status", "s3", "P", true)).toEqual({
+      error: "not_found",
+    });
+  });
+
+  it("keeps a project's last offered type", async () => {
+    m(store.issueType.findUnique).mockImplementation(async () => ({
+      id: "t1",
+      workspaceId: "ws",
+      projectId: null,
+      key: "task",
+      name: "Task",
+    }));
+    m(store.issueType.count).mockImplementation(async () => 0);
+    expect(await setWorkflowValueHidden("type", "t1", "P", true)).toEqual({
       error: "last_type",
     });
   });

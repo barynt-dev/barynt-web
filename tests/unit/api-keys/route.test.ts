@@ -1678,7 +1678,12 @@ describe("GET /api/v1/workspaces/:id/statuses", () => {
       workspaceId: "ws-1",
       OR: [{ projectId: null }, { projectId: { in: [] } }],
     });
-    expect(args.orderBy).toEqual([{ position: "asc" }, { key: "asc" }]);
+    expect(args.orderBy).toEqual([
+      { category: "asc" },
+      { projectId: { sort: "asc", nulls: "first" } },
+      { position: "asc" },
+      { key: "asc" },
+    ]);
     expect(data.map((s: { id: string }) => s.id)).toEqual(["todo", "done"]);
     expect(data[0].category).toBe("unstarted");
   });
