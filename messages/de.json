@@ -35,6 +35,9 @@
     "adminSettings": "Admin Einstellungen",
     "general": "Allgemein",
     "roles": "Rollen & Rechte",
+    "statuses": "Status",
+    "priorities": "Prioritäten",
+    "issueTypes": "Issue-Typen",
     "labels": "Labels",
     "fields": "Felder",
     "backToWorkspace": "Zurück zum Workspace",
@@ -275,6 +278,9 @@
         "invitations": "einladen, Einladungslink, E-Mail",
         "teams": "Team, Gruppen",
         "roles": "Rechte, Berechtigungen, Rolle, Admin, Manager",
+        "statuses": "Status, Workflow, Kategorien, Board-Spalten, Standardstatus",
+        "priorities": "Priorität, dringend, Workflow, Stufen",
+        "issueTypes": "Issue-Typ, Typen, Bug, Feature, Workflow",
         "labels": "Label, Tags, Schlagwörter",
         "customFields": "eigene Felder, benutzerdefiniert, Feld"
       }
@@ -2398,7 +2404,11 @@
       "customFieldArchived": "Custom Feld archiviert",
       "customFieldRestored": "Custom Feld wiederhergestellt",
       "customFieldDeleted": "Custom Feld gelöscht",
-      "issueFieldChanged": "Custom Feld geändert"
+      "issueFieldChanged": "Custom Feld geändert",
+      "workflowCreated": "Workflow-Wert angelegt",
+      "workflowUpdated": "Workflow-Wert geändert",
+      "workflowDeleted": "Workflow-Wert gelöscht",
+      "workflowReordered": "Workflow-Werte umsortiert"
     }
   },
   "dashboard": {
@@ -3301,5 +3311,97 @@
     "selectGroup": "{group}: alle auswählen",
     "count": "{picked} von {total} gewählt",
     "noMatches": "Nichts gefunden für „{query}“"
+  },
+  "workflow": {
+    "statuses": "Status",
+    "statusesDesc": "Gruppiert nach ihrer Bedeutung. Die Kategorie entscheidet, ob ein Issue als offen oder erledigt gilt. Zum Umsortieren ziehen, auch in eine andere Kategorie.",
+    "priorities": "Prioritäten",
+    "prioritiesDesc": "Von der niedrigsten zur höchsten. Zum Umsortieren ziehen: Issues und gespeicherte Filter behalten ihre Priorität.",
+    "types": "Issue-Typen",
+    "typesDesc": "Die Arten von Arbeit, die ein Issue sein kann. Neue Issues bekommen den ersten.",
+    "newStatus": "Neuer Status",
+    "newPriority": "Neue Priorität",
+    "newType": "Neuer Typ",
+    "colName": "Name",
+    "colUsage": "Verwendung",
+    "usage": "{count, plural, one {# Issue} other {# Issues}}",
+    "unused": "Nicht verwendet",
+    "badgeDefault": "Standard",
+    "badgeDefaultHint": "Neue Issues starten hier",
+    "badgeHidden": "Nicht im Board",
+    "badgeUrgent": "Dringend",
+    "badgeNone": "Fest",
+    "badgeNoneHint": "Issues ohne Priorität. Lässt sich umbenennen, aber nicht verschieben oder löschen.",
+    "categories": {
+      "backlog": "Backlog",
+      "unstarted": "Nicht begonnen",
+      "started": "In Arbeit",
+      "completed": "Erledigt",
+      "canceled": "Abgebrochen"
+    },
+    "categoryHints": {
+      "backlog": "Offen, noch nicht eingeplant. Neue Issues starten im ersten Backlog-Status, außer einer ist als Standard markiert.",
+      "unstarted": "Offen und eingeplant, aber noch nicht begonnen.",
+      "started": "Offen, es wird daran gearbeitet. Bei zwei oder mehr zählt der letzte im Dashboard als „In Review“.",
+      "completed": "Erledigt. Ein Issue hierhin zu verschieben schließt es.",
+      "canceled": "Geschlossen, ohne erledigt zu sein. Zählt nicht als geschaffte Arbeit."
+    },
+    "emptyCategory": "Kein Status in dieser Kategorie.",
+    "name": "Name",
+    "namePlaceholder": {
+      "status": "z. B. In QA",
+      "priority": "z. B. Kritisch",
+      "type": "z. B. Story"
+    },
+    "short": "Kurzname",
+    "shortPlaceholder": "Für enge Stellen",
+    "key": "Schlüssel:",
+    "level": "Stufe:",
+    "category": "Kategorie",
+    "color": "Farbe",
+    "pickColor": "Farbe {color}",
+    "icon": "Icon",
+    "iconAuto": "Automatisch",
+    "iconHint": {
+      "status": "Automatisch nimmt das Icon der Kategorie.",
+      "priority": "Automatisch nimmt Signalbalken nach Rang, und ein Warnzeichen, wenn dringend.",
+      "type": "Automatisch nimmt eine einfache Form."
+    },
+    "isColumn": "Als Spalte im Board zeigen",
+    "isDefault": "Standard für neue Issues",
+    "urgent": "Dringend",
+    "urgentHint": "Dringende Issues fallen auf, zählen in der Dashboard-Zahl „Dringend“ und brauchen Aufmerksamkeit, wenn niemand zugewiesen ist.",
+    "preview": "Vorschau",
+    "newTitle": {
+      "status": "Neuer Status",
+      "priority": "Neue Priorität",
+      "type": "Neuer Issue-Typ"
+    },
+    "editTitle": {
+      "status": "Status bearbeiten",
+      "priority": "Priorität bearbeiten",
+      "type": "Issue-Typ bearbeiten"
+    },
+    "deleteTitle": "„{name}“ löschen?",
+    "deleteUnused": "Kein Issue verwendet ihn. Gespeicherte Filter, die ihn nennen, finden ihn danach nicht mehr.",
+    "deleteMoveDesc": "{count, plural, one {# Issue verwendet} other {# Issues verwenden}} „{name}“. Sie wechseln zum gewählten Wert, ebenso gespeicherte Views und Dashboard-Filter, die ihn nennen.",
+    "moveTo": "Verschieben nach",
+    "deleteAndMove": "Verschieben und löschen",
+    "reorder": "{name} verschieben",
+    "errors": {
+      "not_found": "Diesen Wert gibt es nicht mehr. Lade die Seite neu.",
+      "name_invalid": "Gib einen Namen mit bis zu 40 Zeichen ein.",
+      "short_invalid": "Der Kurzname darf bis zu 12 Zeichen haben.",
+      "color_invalid": "Wähle eine Farbe.",
+      "icon_invalid": "Dieses Icon steht nicht in der Liste.",
+      "category_invalid": "Wähle eine Kategorie.",
+      "limit_reached": "Ein Workspace kann bis zu 50 von jeder Art haben.",
+      "last_completed": "Der Workspace braucht mindestens einen Status in „Erledigt“.",
+      "last_open": "Der Workspace braucht mindestens einen offenen Status (Backlog, nicht begonnen oder in Arbeit).",
+      "last_type": "Der Workspace braucht mindestens einen Issue-Typ.",
+      "no_priority_locked": "„Keine Priorität“ lässt sich umbenennen, aber nicht verschieben oder löschen.",
+      "replacement_invalid": "Wähle, wohin die Issues wechseln.",
+      "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+    }
   }
 }

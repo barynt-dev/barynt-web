@@ -47,6 +47,8 @@ The page has two parts:
 | **Labels** | Any number of tags, from the project or the workspace. |
 | **Project, creator, dates** | Where it lives, who wrote it, when it was created and last changed. |
 
+Statuses, priorities and types can be changed under [Workspace Settings](../administration/workflow.md).
+
 Click a property to change it, or hover the issue and use the single-key shortcuts: `S` status, `P` priority, `A` assignee, `I` assign to me, `L` labels.
 
 ### Planning fields

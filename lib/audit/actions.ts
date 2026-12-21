@@ -117,6 +117,10 @@ export const AUDIT_ACTIONS = {
   "customfield.restored": "Custom field restored",
   "customfield.deleted": "Custom field deleted",
   "view.deleted": "Shared view deleted",
+  "workflow.created": "Workflow value created",
+  "workflow.updated": "Workflow value changed",
+  "workflow.deleted": "Workflow value deleted",
+  "workflow.reordered": "Workflow values reordered",
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
@@ -153,7 +157,9 @@ export type AuditTargetType =
   | "label"
   | "customField"
   | "view"
-  | "webhook";
+  | "webhook"
+  /** A status, priority or issue type (BARY-282); the label names which. */
+  | "workflowValue";
 
 export interface AuditTarget {
   type: AuditTargetType;

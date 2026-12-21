@@ -2,7 +2,7 @@
 title: "Audit-Log und Aktivität"
 description: "Eine verlässliche Aufzeichnung, wer wann was getan hat: Anmeldungen, Rollenänderungen, Löschungen und alltägliche Änderungen an Aufgaben."
 sidebar:
-  order: 9
+  order: 10
 ---
 
 Wenn etwas schiefgeht oder jemand einfach fragt „Wer hat das geändert?“, hat das Audit-Log die Antwort. Es zeichnet auf, **wer** **was** **wann** getan hat und, wo es passt, **warum**. Einträge lassen sich innerhalb von Barynt nicht bearbeiten.

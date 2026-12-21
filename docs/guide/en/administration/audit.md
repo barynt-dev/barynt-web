@@ -2,7 +2,7 @@
 title: "Audit log and activity"
 description: "A trustworthy record of who did what and when: sign-ins, role changes, deletions and everyday changes to issues."
 sidebar:
-  order: 9
+  order: 10
 ---
 
 When something goes wrong, or someone simply asks "who changed this?", the audit log has the answer. It records **who** did **what**, **when**, and, where it applies, **why**. Entries cannot be edited from within Barynt.

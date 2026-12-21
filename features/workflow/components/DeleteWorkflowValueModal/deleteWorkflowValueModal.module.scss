@@ -1,0 +1,37 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.desc {
+  margin: 0;
+  color: var(--on-surface-variant);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4375rem;
+}
+
+.fieldLabel {
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+.error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--error);
+}
+
+/* Same red as the confirm dialog's destructive button. */
+.danger {
+  background: var(--error);
+  color: var(--on-error);
+
+  &::after {
+    background: var(--on-error);
+  }
+}

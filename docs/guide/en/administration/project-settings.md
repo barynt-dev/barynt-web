@@ -2,7 +2,7 @@
 title: "Project settings"
 description: "Everything you can adjust for one project: its details and visibility, who is in, labels, which fields issues have, and its activity log."
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Open a project and click **Settings** (or the _Project_ tab at the top of any settings page). The left-hand menu has seven entries. Most need the **Project Admin** role, see [Roles and permissions](roles.md).

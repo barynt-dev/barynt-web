@@ -2,7 +2,7 @@
 title: "Troubleshooting"
 description: "Common questions and what to do about them: sign-in, access, email, files and the server itself."
 sidebar:
-  order: 11
+  order: 12
 ---
 
 Most problems have a short answer. Find yours by what you see.

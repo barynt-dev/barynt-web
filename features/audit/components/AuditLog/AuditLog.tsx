@@ -301,6 +301,13 @@ export const AUDIT_ACTION_META = {
     message: "customFieldDeleted",
   },
   "view.deleted": { icon: "lucide:layout-grid", message: "viewDeleted" },
+  "workflow.created": { icon: "lucide:workflow", message: "workflowCreated" },
+  "workflow.updated": { icon: "lucide:workflow", message: "workflowUpdated" },
+  "workflow.deleted": { icon: "lucide:workflow", message: "workflowDeleted" },
+  "workflow.reordered": {
+    icon: "lucide:workflow",
+    message: "workflowReordered",
+  },
 } as const satisfies Record<
   AuditAction,
   { icon: string; message: string; loud?: boolean }
