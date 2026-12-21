@@ -466,11 +466,13 @@ describe("getIssueByShareToken()", () => {
     ]);
     mockStatusFindMany.mockResolvedValue([
       {
-        id: "todo",
+        id: "st-row-1",
+        key: "todo",
         name: "Offen",
         short: "TODO",
         color: "#8a9099",
         position: 0,
+        hiddenIn: [],
       },
     ]);
     mockLabelFindMany.mockResolvedValue([

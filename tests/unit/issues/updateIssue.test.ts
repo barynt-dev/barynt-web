@@ -34,6 +34,8 @@ mock.module("@/lib/db", () => ({
     issueWatch: { findMany: mock(async () => []) },
     status: {
       findUnique: mockStatusFindUnique,
+      // Whether the target status closes the issue (`isClosedStatus`).
+      findFirst: mock(async () => null),
       // The webhook payload's `statusCategory` (BARY-172) and the flow
       // metrics' record (BARY-171); unknown ids just come back empty.
       findMany: mock(async () => []),
@@ -139,24 +141,35 @@ function reset() {
   mockRequirePermission.mockResolvedValue(ACTOR);
   mockIssueFindUnique.mockResolvedValue(issue());
 
-  // Names for the status/priority/type/label rows — the same lookup tables
-  // that `updateIssue` actually queries against (`db.status` & co. are a
-  // shared, workspace-independent catalog).
-  mockStatusFindUnique.mockImplementation(
-    async ({ where }: { where: { id: string } }) => STATUSES[where.id] ?? null,
+  // Names for the status/priority/type/label rows — looked up by key (or
+  // level) within the issue's own workspace (BARY-280); another workspace's
+  // values don't count.
+  type ByKey = { where: { workspaceId_key: { workspaceId: string; key: string } } };
+  mockStatusFindUnique.mockImplementation(async ({ where }: ByKey) =>
+    where.workspaceId_key.workspaceId === "ws1"
+      ? (STATUSES[where.workspaceId_key.key] ?? null)
+      : null,
   );
   mockPriorityFindUnique.mockImplementation(
-    async ({ where }: { where: { id: number } }) => {
-      const name = PRIORITY_NAMES[where.id];
+    async ({
+      where,
+    }: {
+      where: { workspaceId_level: { workspaceId: string; level: number } };
+    }) => {
+      const name =
+        where.workspaceId_level.workspaceId === "ws1"
+          ? PRIORITY_NAMES[where.workspaceId_level.level]
+          : undefined;
       return name ? { name } : null;
     },
   );
-  mockIssueTypeFindUnique.mockImplementation(
-    async ({ where }: { where: { id: string } }) => {
-      const name = TYPE_NAMES[where.id];
-      return name ? { name } : null;
-    },
-  );
+  mockIssueTypeFindUnique.mockImplementation(async ({ where }: ByKey) => {
+    const name =
+      where.workspaceId_key.workspaceId === "ws1"
+        ? TYPE_NAMES[where.workspaceId_key.key]
+        : undefined;
+    return name ? { name } : null;
+  });
   mockLabelFindMany.mockImplementation(
     async ({ where }: { where: { id: { in: string[] } } }) =>
       where.id.in.map((id) => ({

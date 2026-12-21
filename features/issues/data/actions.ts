@@ -280,12 +280,12 @@ async function notifyMentions(
  * unchanged.
  */
 async function closedPatch(
-  before: { status: string; closedAt: Date | null },
+  before: { status: string; closedAt: Date | null; projectId: string },
   next: string | undefined,
 ): Promise<{ closedAt?: Date | null }> {
   if (next === undefined || next === before.status) return {};
 
-  if (await isClosedStatus(next)) {
+  if (await isClosedStatus(next, { projectId: before.projectId })) {
     // Already has a date? Then it stays as-is — see "Done" → "Canceled".
     return before.closedAt ? {} : { closedAt: new Date() };
   }
@@ -519,8 +519,8 @@ export async function updateIssue(id: string, patch: IssuePatch) {
 
   if (patch.priority !== undefined && patch.priority !== issue.priority) {
     const [fromName, toName] = await Promise.all([
-      priorityName(issue.priority),
-      priorityName(patch.priority),
+      priorityName(issue.priority, issue.project.workspaceId),
+      priorityName(patch.priority, issue.project.workspaceId),
     ]);
     await recordIssueAudit(
       "issue.priority.changed",
@@ -534,8 +534,8 @@ export async function updateIssue(id: string, patch: IssuePatch) {
 
   if (patch.type !== undefined && patch.type !== issue.type) {
     const [fromName, toName] = await Promise.all([
-      issueTypeName(issue.type),
-      issueTypeName(patch.type),
+      issueTypeName(issue.type, issue.project.workspaceId),
+      issueTypeName(patch.type, issue.project.workspaceId),
     ]);
     await recordIssueAudit(
       "issue.type.changed",
@@ -854,7 +854,9 @@ export async function createIssue(data: {
       status: data.status,
       // Creating a task as already done — backfilled work — closes it in
       // the same second.
-      ...((await isClosedStatus(data.status)) ? { closedAt: new Date() } : {}),
+      ...((await isClosedStatus(data.status, { projectId: data.projectId }))
+        ? { closedAt: new Date() }
+        : {}),
       priority: data.priority,
       assigneeId: data.assignee,
       labels: await labelsForProject(data.labels, {

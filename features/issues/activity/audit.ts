@@ -126,25 +126,41 @@ export async function recordIssueAudit(
  * like `actorColor`), so `StatusIcon` can show it without querying the
  * catalog again at read time. */
 export async function statusInfo(
-  id: string,
+  key: string,
+  workspaceId: string,
 ): Promise<{ name: string; color: string } | null> {
   return db.status.findUnique({
-    where: { id },
+    where: { workspaceId_key: { workspaceId, key } },
     select: { name: true, color: true },
   });
 }
 
-export async function priorityName(id: number): Promise<string | null> {
+/** A priority's name by its level — what `Issue.priority` stores. */
+export async function priorityName(
+  level: number,
+  workspaceId: string,
+): Promise<string | null> {
   return (
-    (await db.priority.findUnique({ where: { id }, select: { name: true } }))
-      ?.name ?? null
+    (
+      await db.priority.findUnique({
+        where: { workspaceId_level: { workspaceId, level } },
+        select: { name: true },
+      })
+    )?.name ?? null
   );
 }
 
-export async function issueTypeName(id: string): Promise<string | null> {
+export async function issueTypeName(
+  key: string,
+  workspaceId: string,
+): Promise<string | null> {
   return (
-    (await db.issueType.findUnique({ where: { id }, select: { name: true } }))
-      ?.name ?? null
+    (
+      await db.issueType.findUnique({
+        where: { workspaceId_key: { workspaceId, key } },
+        select: { name: true },
+      })
+    )?.name ?? null
   );
 }
 
@@ -158,8 +174,8 @@ export async function recordStatusChangeAudit(
   to: string,
 ) {
   const [fromInfo, toInfo] = await Promise.all([
-    statusInfo(from),
-    statusInfo(to),
+    statusInfo(from, issue.project.workspaceId),
+    statusInfo(to, issue.project.workspaceId),
   ]);
   const meta: StatusChangeMeta = {
     from,

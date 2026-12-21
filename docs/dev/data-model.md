@@ -18,7 +18,7 @@ Components, Server Functions and route handlers, never in a client component.
 | **Membership** | `WorkspaceMember`, `Project`, `ProjectMember`, `Team`, `TeamMember`, `TeamProject`, `Invitation`, `InviteLink` | Who is in which workspace and project, with which role. `ProjectMember` is the access decision for a project: no row, no access. |
 | **Roles** | `Role`, `Permission`, `RolePermission` | The permission registry and role bundles. See [Permissions](permissions.md). |
 | **Work** | `Issue`, `IssueRelation`, `Comment`, `CommentReaction`, `Attachment`, `Label`, `ProjectHiddenLabel` | The issues and what hangs off them. |
-| **Workflow vocabulary** | `Status`, `Priority`, `IssueType` and their `Workspace*` join tables, `IssueStatusEvent` | The statuses, priorities and types, shared across workspaces. |
+| **Workflow vocabulary** | `Status`, `Priority`, `IssueType`, `ProjectHiddenStatus`/`ProjectHiddenPriority`/`ProjectHiddenIssueType`, `IssueStatusEvent` | Each workspace's own statuses, priorities and types, and which of them a project hides. |
 | **Views and personal state** | `SavedView`, `SavedViewUserState`, `IssueViewPreference`, `MyIssuesViewPreference`, `ProjectUserState`, `UserPreferences` | Saved views and how each person arranged the app. |
 | **Dashboards** | `DashboardPreference`, `WorkspaceDashboardPreference`, `DashboardLayout`, `CustomWidget`, `DashboardNote` | Widget layouts and custom widgets. |
 | **Integrations** | `ApiKey`, `OAuthClient`, `OAuthAuthorizationCode`, `OAuthAccessToken`, `OAuthRefreshToken`, `Webhook`, `WebhookProject` | API keys, the OAuth server for MCP, outgoing webhooks (a workspace's, or a member's own with `ownerId`) and the projects each workspace webhook reports on. |
@@ -43,10 +43,19 @@ sync itself, used by the full-text search. Details in [Frontend](frontend.md#ric
 **Ordering is a float.** `Issue.rank` is a `Float`; dragging an issue between two
 others gives it a rank between theirs (`features/issues/board/rank.ts`). No renumbering.
 
-**Statuses are shared vocabulary.** `Status`, `Priority` and `IssueType` rows are
-global and every workspace points at them through join tables
-(`WorkspaceStatus` and so on). That is why a fresh installation must run the
-**bootstrap** (below) before anyone can create a workspace. A status carries a
+**Each workspace owns its statuses.** `Status`, `Priority` and `IssueType` rows
+belong to a workspace, and optionally to one of its projects (like `Label`: a
+row without `projectId` applies everywhere, a project can hide it through
+`ProjectHiddenStatus` and so on). A new workspace gets a copy of the defaults in
+`lib/workspace-defaults.ts` (`provisionWorkflowValues`). Issues refer to them by
+**key**, not by row id: `Issue.status` holds `Status.key`, `Issue.type` holds
+`IssueType.key`, `Issue.priority` holds `Priority.level` (higher is more
+important, 0 is "no priority"). A key is unique within its workspace and never
+changes, so saved filters, `IssueStatusEvent` and the API keep working when a
+value is renamed. The app hands the key out as the value's `id`. Because the
+same key can mean something else in another workspace, every status lookup is
+scoped to one (`lib/statuses.ts`). There is no foreign key behind it, so a value
+in use may only be removed after its issues are moved. A status carries a
 **category** (`backlog`, `unstarted`, `started`, `completed`, `canceled`); whether
 an issue counts as open or closed hangs on the category, never on the status's name.
 
@@ -123,12 +132,12 @@ Always do all three steps. Doing one alone breaks something.
 
 | | `prisma/bootstrap.ts` | `prisma/seed.ts` |
 | --- | --- | --- |
-| Purpose | What every installation needs: the global statuses, priorities and types, the shared permissions and system roles | Demo data for development: the Nimbus workspace, people for every role, projects, issues |
+| Purpose | What every installation needs: the shared permissions and system roles, plus default statuses, priorities and types for any workspace that has none | Demo data for development: the Nimbus workspace, people for every role, projects, issues |
 | Destructive | No, idempotent (upserts and `skipDuplicates`) | **Yes**, deletes every row first |
 | Runs | At every start of the app container, and from `bun run db:up` | `bun run db:dev`, `db:seed`, `db:reset` |
 
 `seed.ts` calls the bootstrap instead of duplicating it, so the two cannot drift.
-If you add global vocabulary or a system role, it goes into the bootstrap path.
+If you add a system role or other shared data, it goes into the bootstrap path.
 
 ## Language of comments
 

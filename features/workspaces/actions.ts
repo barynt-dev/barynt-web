@@ -71,11 +71,7 @@ import {
 import { canCreateWorkspace, getSystemSettings } from "@/lib/system-settings";
 import { generateHandle, pickUserColor } from "@/lib/user-defaults";
 import { uid } from "@/lib/utils/id";
-import {
-  DEFAULT_ISSUE_TYPES,
-  DEFAULT_PRIORITIES,
-  DEFAULT_STATUSES,
-} from "@/lib/workspace-defaults";
+import { provisionWorkflowValues } from "@/lib/workflow-provision";
 import type { Project } from "@/types";
 
 type WorkspaceResult = { redirectTo: string } | { error: string };
@@ -170,25 +166,8 @@ export async function createWorkspace(
       await tx.workspace.create({
         data: { id: finalSlug, slug: finalSlug, name, color },
       });
-
-      await tx.workspaceStatus.createMany({
-        data: DEFAULT_STATUSES.map((s) => ({
-          workspaceId: finalSlug,
-          statusId: s.id,
-        })),
-      });
-      await tx.workspacePriority.createMany({
-        data: DEFAULT_PRIORITIES.map((p) => ({
-          workspaceId: finalSlug,
-          priorityId: p.id,
-        })),
-      });
-      await tx.workspaceIssueType.createMany({
-        data: DEFAULT_ISSUE_TYPES.map((t) => ({
-          workspaceId: finalSlug,
-          issueTypeId: t.id,
-        })),
-      });
+      // Its own copy of the default statuses, priorities and types (BARY-280).
+      await provisionWorkflowValues(tx, finalSlug);
       // RBAC needs nothing more here: the default roles are shared and
       // already exist in the database. The creator automatically becomes Owner.
       await tx.workspaceMember.create({

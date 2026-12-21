@@ -3,8 +3,8 @@ import { db } from "@/lib/db";
 import { canEnterWorkspace } from "@/lib/permissions";
 
 /**
- * The fixed choices an issue field takes, as a workspace has them enabled
- * (`WorkspacePriority`, `WorkspaceIssueType`) — what a caller needs to know
+ * The choices an issue field takes, as the workspace has defined them
+ * (BARY-280: its own `Priority`/`IssueType` rows) — what a caller needs to know
  * before writing `priority`/`type`. Same shape of answer as
  * `listStatusesForUser` (`features/api-v1/views.ts`): sorted by `position`,
  * `null` when the caller isn't a member.
@@ -32,21 +32,20 @@ export async function listPrioritiesForUser(
   workspaceId: string,
 ): Promise<ApiPriority[] | null> {
   if (!(await canEnterWorkspace(userId, workspaceId))) return null;
-  const rows = await db.workspacePriority.findMany({
+  const rows = await db.priority.findMany({
     where: { workspaceId },
-    select: {
-      priority: {
-        select: {
-          id: true,
-          key: true,
-          name: true,
-          color: true,
-          position: true,
-        },
-      },
-    },
+    orderBy: { level: "asc" },
+    select: { level: true, key: true, name: true, color: true },
   });
-  return rows.map((r) => r.priority).sort((a, b) => a.position - b.position);
+  // `id` is the level — what `Issue.priority` stores; `position` its place
+  // in that order (the two were the same number before BARY-280).
+  return rows.map((r, position) => ({
+    id: r.level,
+    key: r.key,
+    name: r.name,
+    color: r.color,
+    position,
+  }));
 }
 
 export async function listIssueTypesForUser(
@@ -54,13 +53,10 @@ export async function listIssueTypesForUser(
   workspaceId: string,
 ): Promise<ApiIssueTypeOption[] | null> {
   if (!(await canEnterWorkspace(userId, workspaceId))) return null;
-  const rows = await db.workspaceIssueType.findMany({
+  const rows = await db.issueType.findMany({
     where: { workspaceId },
-    select: {
-      issueType: {
-        select: { id: true, name: true, color: true, position: true },
-      },
-    },
+    orderBy: [{ position: "asc" }, { key: "asc" }],
+    select: { key: true, name: true, color: true, position: true },
   });
-  return rows.map((r) => r.issueType).sort((a, b) => a.position - b.position);
+  return rows.map(({ key, ...t }) => ({ id: key, ...t }));
 }

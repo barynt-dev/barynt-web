@@ -18,6 +18,11 @@ export type ContentSource = "APP" | "API" | "MCP";
  *  conversion). `null` exactly when `estimateHours` is `null`. */
 export type EstimateUnit = "hours" | "days" | "weeks" | "months" | "years";
 
+/**
+ * A workspace's own status (BARY-280). `id` is the status's key — what
+ * `Issue.status` stores — not the database row's id: unique within the
+ * workspace and never changed, so it's safe to keep in filters and URLs.
+ */
 export interface Status {
   id: string;
   name: string;
@@ -26,13 +31,31 @@ export interface Status {
   isColumn: boolean;
   /** Open or closed hangs off this, not off `id` (BARY-161). */
   category: StatusCategory;
+  /** Optional icon ("lucide:…"); without one the category's circle shows. */
+  icon?: string | null;
+  /** New issues start here (at most one per workspace). */
+  isDefault?: boolean;
+  /** Set: only exists in this project. */
+  projectId?: string | null;
+  /** Projects that don't offer this workspace status (like `Label.hiddenIn`). */
+  hiddenIn?: string[];
 }
 
+/**
+ * A workspace's own priority (BARY-280). `id` is its level — what
+ * `Issue.priority` stores and sorts by: higher is more important, 0 is
+ * "no priority".
+ */
 export interface Priority {
   id: number;
   key: string;
   name: string;
   color: string;
+  icon?: string | null;
+  /** Counts as urgent (instead of a fixed `>= 4`). */
+  urgent?: boolean;
+  projectId?: string | null;
+  hiddenIn?: string[];
 }
 
 export interface Label {
@@ -51,10 +74,15 @@ export interface Label {
   hiddenIn?: string[];
 }
 
+/** A workspace's own issue type (BARY-280); `id` is its key, what
+ *  `Issue.type` stores. */
 export interface IssueType {
   id: string;
   name: string;
   color: string;
+  icon?: string | null;
+  projectId?: string | null;
+  hiddenIn?: string[];
 }
 
 /** A reaction, already grouped by emoji. */

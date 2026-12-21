@@ -18,19 +18,30 @@ mock.module("@/lib/db", () => ({
     issueWatch: { findMany: mock(async () => []) },
     auditLog: { create: mock(async () => ({})) },
     // Whether the target status closes the issue comes from its category
-    // (BARY-161, `lib/statuses.ts`), not from its id. Written out here instead
-    // of importing `DEFAULT_STATUSES`: `@/lib/workspace-defaults` is mocked
-    // by another file that may share this process. The audit trail reads
-    // `name` from the same row and falls back to the raw id.
+    // (BARY-161, `lib/statuses.ts`), not from its key. Written out here
+    // instead of importing `DEFAULT_STATUSES`, so the test states the rule
+    // itself. The audit trail reads `name` from the same row and falls back
+    // to the raw key. Statuses are looked up by key within the issue's
+    // workspace (BARY-280).
     status: {
-      findUnique: mock(async ({ where }: { where: { id: string } }) => {
-        const category = STATUS_CATEGORY[where.id];
-        return category ? { name: where.id, category } : null;
+      findFirst: mock(async ({ where }: { where: { key: string } }) => {
+        const category = STATUS_CATEGORY[where.key];
+        return category ? { category } : null;
       }),
+      findUnique: mock(
+        async ({
+          where,
+        }: {
+          where: { workspaceId_key: { key: string } };
+        }) => {
+          const key = where.workspaceId_key.key;
+          return STATUS_CATEGORY[key] ? { name: key, color: "#000" } : null;
+        },
+      ),
       // The flow metrics' record of every change (BARY-171).
-      findMany: mock(async ({ where }: { where: { id: { in: string[] } } }) =>
-        where.id.in.flatMap((id) =>
-          STATUS_CATEGORY[id] ? [{ id, category: STATUS_CATEGORY[id] }] : [],
+      findMany: mock(async ({ where }: { where: { key: { in: string[] } } }) =>
+        where.key.in.flatMap((key) =>
+          STATUS_CATEGORY[key] ? [{ key, category: STATUS_CATEGORY[key] }] : [],
         ),
       ),
     },

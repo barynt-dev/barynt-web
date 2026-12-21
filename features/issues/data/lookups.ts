@@ -155,19 +155,28 @@ export const getLabels = cache(
   },
 );
 
+// A workspace's own values (BARY-280), project-only ones included — a
+// picker narrows them to one project with `hiddenIn`/`projectId`, the same
+// way it does for labels. `id` is the key issues store, not the row id.
+
 export const getStatuses = cache(
   async (workspaceId: string): Promise<Status[]> => {
     const rows = await db.status.findMany({
-      where: { workspaces: { some: { workspaceId } } },
-      orderBy: { position: "asc" },
+      where: { workspaceId },
+      orderBy: [{ position: "asc" }, { key: "asc" }],
+      include: { hiddenIn: { select: { projectId: true } } },
     });
     return rows.map((s) => ({
-      id: s.id,
+      id: s.key,
       name: s.name,
       short: s.short,
       color: s.color,
       isColumn: s.isColumn,
       category: s.category,
+      icon: s.icon,
+      isDefault: s.isDefault,
+      projectId: s.projectId,
+      hiddenIn: s.hiddenIn.map((h) => h.projectId),
     }));
   },
 );
@@ -175,14 +184,19 @@ export const getStatuses = cache(
 export const getPriorities = cache(
   async (workspaceId: string): Promise<Priority[]> => {
     const rows = await db.priority.findMany({
-      where: { workspaces: { some: { workspaceId } } },
-      orderBy: { position: "asc" },
+      where: { workspaceId },
+      orderBy: { level: "asc" },
+      include: { hiddenIn: { select: { projectId: true } } },
     });
     return rows.map((p) => ({
-      id: p.id,
+      id: p.level,
       key: p.key,
       name: p.name,
       color: p.color,
+      icon: p.icon,
+      urgent: p.urgent,
+      projectId: p.projectId,
+      hiddenIn: p.hiddenIn.map((h) => h.projectId),
     }));
   },
 );
@@ -190,10 +204,18 @@ export const getPriorities = cache(
 export const getIssueTypes = cache(
   async (workspaceId: string): Promise<IssueType[]> => {
     const rows = await db.issueType.findMany({
-      where: { workspaces: { some: { workspaceId } } },
-      orderBy: { position: "asc" },
+      where: { workspaceId },
+      orderBy: [{ position: "asc" }, { key: "asc" }],
+      include: { hiddenIn: { select: { projectId: true } } },
     });
-    return rows.map((t) => ({ id: t.id, name: t.name, color: t.color }));
+    return rows.map((t) => ({
+      id: t.key,
+      name: t.name,
+      color: t.color,
+      icon: t.icon,
+      projectId: t.projectId,
+      hiddenIn: t.hiddenIn.map((h) => h.projectId),
+    }));
   },
 );
 

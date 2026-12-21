@@ -66,7 +66,7 @@ export async function secondNumber(
 ): Promise<{ value: number; href: string | null } | null> {
   const second = elementOf(widget, "second");
   if (!second?.filter?.rules.length) return null;
-  const narrow = await filterWhere(second.filter);
+  const narrow = await filterWhere(second.filter, ctx.resolved.workspaceId);
   const own = widget.config.filter;
   const both: IssueFilter = {
     op: "and",

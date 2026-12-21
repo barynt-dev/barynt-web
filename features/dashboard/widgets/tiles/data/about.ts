@@ -13,11 +13,14 @@ export const aboutFor = cache(
     workspaceId: string,
     projectId: string | null,
   ): Promise<AboutData | null> => {
+    // This workspace's statuses: the same key can mean another category
+    // in another workspace (BARY-280).
     const statuses = await db.status.findMany({
-      select: { id: true, category: true },
+      where: { workspaceId },
+      select: { key: true, category: true },
     });
     const idsIn = (...cats: string[]) =>
-      statuses.filter((s) => cats.includes(s.category)).map((s) => s.id);
+      statuses.filter((s) => cats.includes(s.category)).map((s) => s.key);
     const notClosed = { notIn: idsIn("completed", "canceled") };
     /** Done, started and all-but-canceled within these projects. */
     const progressIn = async (projectIds: string[]) => {
