@@ -3364,8 +3364,8 @@
     "iconAuto": "Automatisch",
     "iconHint": {
       "status": "Automatisch nimmt das Icon der Kategorie.",
-      "priority": "Automatisch nimmt Signalbalken nach Rang, und ein Warnzeichen, wenn dringend.",
-      "type": "Automatisch nimmt eine einfache Form."
+      "priority": "Automatisch nimmt einen Pfeil nach Rang (runter, gleich, hoch) und eine Flamme, wenn dringend.",
+      "type": "Automatisch nimmt ein einfaches Quadrat."
     },
     "isColumn": "Als Spalte im Board zeigen",
     "isDefault": "Standard für neue Issues",

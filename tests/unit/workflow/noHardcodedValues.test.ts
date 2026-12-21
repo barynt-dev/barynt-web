@@ -20,9 +20,6 @@ const ALLOWED = [
   "features/issues/widgets/gallery/sampleIssue.ts",
   "features/mail-templates/preview.ts",
   "features/account/components/AccountApiKeys/",
-  // The geometric glyphs drawn for the five default types are only their
-  // look; any other type falls back to a generic one.
-  "features/issues/fields/IssueIcons/IssueIcons.tsx",
 ];
 
 const STATUS = "(backlog|todo|in_progress|in_review|done|canceled)";
