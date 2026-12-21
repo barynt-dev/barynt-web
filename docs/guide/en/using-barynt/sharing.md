@@ -9,6 +9,8 @@ Sometimes the person who needs to see an issue is not in your workspace: a clien
 
 ## A public link
 
+Public links work only in public projects. Suspending the workspace or archiving the issue or project blocks access. Moving the issue to another project permanently revokes the link.
+
 Open the issue, click **Share** (the share icon in its topbar) and switch on **Public access** under **Public link**. Barynt gives you an address that anyone can open in a browser, **without signing in**.
 
 ![The share dialog of an issue](../../assets/en/share-modal.webp)

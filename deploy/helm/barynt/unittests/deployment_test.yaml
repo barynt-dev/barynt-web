@@ -29,7 +29,9 @@ tests:
           path: spec.template.spec.containers[0].image
           value: ghcr.io/barynt-dev/barynt:9.9.9
 
-  - it: spreads two replicas across nodes by default
+  - it: spreads two replicas across nodes
+    set:
+      replicaCount: 2
     template: templates/deployment.yaml
     asserts:
       - equal:
@@ -41,9 +43,10 @@ tests:
 
   - it: doesn't spread a single replica
     template: templates/deployment.yaml
-    set:
-      replicaCount: 1
     asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
       - notExists:
           path: spec.template.spec.topologySpreadConstraints
 

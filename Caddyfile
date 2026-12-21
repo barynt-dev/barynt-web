@@ -9,6 +9,7 @@
 # "localhost" can never pass public domain validation. Browsers will warn
 # about that certificate; that's expected for local/loopback testing.
 {$DOMAIN:localhost} {
+	header Strict-Transport-Security "max-age=31536000"
 	reverse_proxy app:3000
 }
 

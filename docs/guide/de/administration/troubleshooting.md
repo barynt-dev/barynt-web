@@ -9,6 +9,12 @@ Die meisten Probleme haben eine kurze Antwort. Finde deines danach, was du siehs
 
 ## Anmelden
 
+### Der Anmeldecode funktioniert nicht mehr
+
+Nur der neueste Code gilt. Nach fünf Fehlversuchen brauchst du einen neuen. Pro Minute erlaubt Barynt drei E-Mails und zehn Prüfungen pro Adresse. Warte bei vielen Anfragen eine Minute. Prüfe bei anhaltenden Problemen die Redis-Verbindung.
+
+Bei einem eigenen Reverse Proxy muss dieser `X-Forwarded-For` mit der Client-IP überschreiben. Schütze den App-Port vor direktem Zugriff, damit die IP-Limits greifen.
+
 ### „No sign-in method is configured for this server.“
 Passkeys sind abgeschaltet, und es gibt weder Firmen-Login noch E-Mail. Schalte mindestens einen Weg ein, siehe [Anmeldung und SSO](sso.md). Hast du Passkeys mit `AUTH_PASSKEY_LOGIN_ENABLED=false` abgeschaltet, entferne diese Einstellung.
 
@@ -70,7 +76,7 @@ Führe `barynt doctor` aus. Es prüft Docker, Speicher, Plattenplatz, ob deine D
 Öffne `/api/health` auf deiner Domain. Es antwortet `{"status":"ok","version":"…"}`, wenn App und Datenbank in Ordnung sind. `/api/health/live` sagt nur, dass der App-Prozess läuft, was ein Container-Healthcheck braucht. Zu `barynt status` siehe [Der barynt-Befehl](../getting-started/manage.md).
 
 ### Nach einem Update sieht etwas falsch aus
-Barynt aktualisiert das Datenbankschema beim Start selbst. Schau in `barynt logs app`, was es getan hat. Musst du zurück, holt `barynt restore` das Backup zurück, das `barynt upgrade` zuerst gemacht hat.
+Barynt aktualisiert das Datenbankschema beim Start selbst. Schau in `barynt logs app`, was es getan hat. Wähle vor dem Restore das frühere Image aus. Siehe [Versionswechsel und Backups](../getting-started/manage.md).
 
 ### Ich habe vergessen, ein Backup zu machen
 `barynt backup` macht jetzt eines. Tu es vor jedem Upgrade und lege eine Kopie woanders ab als auf dem Server.

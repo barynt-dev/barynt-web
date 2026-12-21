@@ -1,9 +1,19 @@
+import { allowAuthRequest } from "@/lib/api/rateLimit";
 import { registerOAuthClient } from "@/lib/oauth/clients";
 
 // RFC 7591 Dynamic Client Registration — what lets an MCP client (Claude, ...)
 // start using this server's OAuth flow the first time it connects, with no
 // manual client_id setup on either side (`lib/oauth/clients.ts`).
 export async function POST(request: Request): Promise<Response> {
+  if (!(await allowAuthRequest("register", request.headers))) {
+    return Response.json(
+      { error: "temporarily_unavailable" },
+      {
+        status: 429,
+        headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+      },
+    );
+  }
   let body: unknown;
   try {
     body = await request.json();

@@ -124,6 +124,8 @@ export default async function OAuthAuthorizePage({
       title={t("oauth.title")}
       signedInAsLabel={t("oauth.signedInAs", { name: userLabel })}
       wantsAccessLabel={t("oauth.wantsAccess", { client: client.name })}
+      warning={t("oauth.unverified")}
+      redirectOrigin={new URL(req.redirectUri).origin}
       scopesIntroLabel={t("oauth.scopesIntro")}
       allowLabel={t("oauth.allow")}
       denyLabel={t("oauth.deny")}

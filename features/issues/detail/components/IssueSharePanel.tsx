@@ -60,6 +60,7 @@ const socialChannels = [
 interface IssueSharePanelProps {
   internalUrl: string;
   issueId?: string;
+  publicBlocked?: boolean;
   shareUrl: string | null;
   onShareUrlChange: (url: string | null) => void;
   onPeople?: () => void;
@@ -71,6 +72,7 @@ interface IssueSharePanelProps {
 export function IssueSharePanel({
   internalUrl,
   issueId,
+  publicBlocked,
   shareUrl: initialShareUrl,
   onShareUrlChange,
   onPeople,
@@ -164,17 +166,25 @@ export function IssueSharePanel({
           <div className={styles.access}>
             <div className={styles.section}>
               <h3>{t("share.modalTitle")}</h3>
-              <p>{t(shareUrl ? "share.publicActive" : "share.externalHint")}</p>
+              <p>
+                {t(
+                  publicBlocked
+                    ? "share.publicBlocked"
+                    : shareUrl
+                      ? "share.publicActive"
+                      : "share.externalHint",
+                )}
+              </p>
             </div>
             <Switch
               checked={shareUrl !== null}
               onChange={togglePublicLink}
-              disabled={pending}
+              disabled={pending || (publicBlocked && !shareUrl)}
               label={t("share.publicToggle")}
               labelHidden
             />
           </div>
-          {shareUrl && (
+          {shareUrl && !publicBlocked && (
             <CopyField
               key={shareUrl}
               value={shareUrl}
@@ -194,7 +204,7 @@ export function IssueSharePanel({
                   <span>{label}</span>
                 </>
               );
-              return shareUrl ? (
+              return shareUrl && !publicBlocked ? (
                 <a
                   key={label}
                   href={`${url}?${new URLSearchParams({ [parameter]: shareUrl })}`}
@@ -220,7 +230,7 @@ export function IssueSharePanel({
                 type="button"
                 className={styles.channel}
                 onClick={() => shareUrl && onEmail(shareUrl)}
-                disabled={!shareUrl}
+                disabled={!shareUrl || publicBlocked}
               >
                 <Icon icon="lucide:mail" width={18} aria-hidden="true" />
                 <span>{t("share.emailChannel")}</span>

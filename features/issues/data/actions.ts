@@ -1,10 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import {
-  getCommentUnchecked,
-  getIssueUnchecked,
-} from "@/features/api-v1/queries";
+import { getCommentUnchecked } from "@/features/api-v1/queries";
 import { commentWebhook, issueWebhook } from "@/features/api-v1/webhooks";
 import {
   resolveFieldValues,
@@ -38,6 +35,7 @@ import {
   ISSUE_SHARE_LINK_DAYS,
   issueShareUrl,
   newIssueShareToken,
+  publicIssueWhere,
 } from "@/lib/issue-share";
 import { recordStatusEvent } from "@/lib/issue-status-events";
 import { labelsForProject } from "@/lib/labels";
@@ -295,34 +293,14 @@ async function closedPatch(
 }
 
 export async function moveIssue(id: string, status: string) {
-  const issue = await issueContext(id);
-  const actorId = await requirePermissionOr([
-    {
-      permission: "issue.update.any",
-      ctx: { projectId: issue.projectId },
-    },
-    {
-      permission: "issue.update.own",
-      ctx: { projectId: issue.projectId },
-      ownerIds: [issue.reporterId, issue.assigneeId],
-    },
-  ]);
-  await db.issue.update({
-    where: { id },
-    data: { status, ...(await closedPatch(issue, status)) },
-  });
-  await notifyStatusChange(id, issue, actorId, status);
-  if (status !== issue.status) {
-    await recordStatusChangeAudit(id, issue, actorId, issue.status, status);
-  }
-  await revalidate({
-    workspaceId: issue.project.workspaceId,
-    projectId: issue.projectId,
-    issueId: id,
-  });
+  return changeBoardPosition(id, status);
 }
 
 export async function reorderIssue(id: string, status: string, rank: number) {
+  return changeBoardPosition(id, status, rank);
+}
+
+async function changeBoardPosition(id: string, status: string, rank?: number) {
   const issue = await issueContext(id);
   const actorId = await requirePermissionOr([
     {
@@ -337,8 +315,17 @@ export async function reorderIssue(id: string, status: string, rank: number) {
   ]);
   await db.issue.update({
     where: { id },
-    data: { status, rank, ...(await closedPatch(issue, status)) },
+    data: {
+      status,
+      ...(rank !== undefined && { rank }),
+      ...(await closedPatch(issue, status)),
+    },
   });
+  fireWebhookEvent(
+    issue.project.workspaceId,
+    "issue.updated",
+    issueWebhook(id, issue.projectId),
+  );
   await notifyStatusChange(id, issue, actorId, status);
   if (status !== issue.status) {
     await recordStatusChangeAudit(id, issue, actorId, issue.status, status);
@@ -828,6 +815,9 @@ export async function createIssue(data: {
   const userId = await requirePermission("issue.create", {
     projectId: data.projectId,
   });
+
+  if (data.assignee != null)
+    await requirePermission("issue.assign", { projectId: data.projectId });
 
   // A value that doesn't fit stops the whole creation here, before a key is
   // claimed — otherwise a rejected field would leave an issue without it.
@@ -1498,6 +1488,10 @@ export async function moveIssueToProject(
       where: { id },
       data: {
         projectId,
+        shareToken: null,
+        shareTokenCreatedAt: null,
+        shareTokenExpiresAt: null,
+        shareTokenCreatedById: null,
         key: lastIssueKey,
         labels: issue.labels.filter((label) => keptIds.has(label)),
         rank: Date.now(),
@@ -1614,7 +1608,10 @@ export async function enableIssueShare(
       now.getTime() + ISSUE_SHARE_LINK_DAYS * 24 * 60 * 60 * 1000,
     ),
   };
-  await db.issue.update({ where: { id }, data });
+  await db.issue.update({
+    where: { id, projectId: issue.projectId, ...publicIssueWhere },
+    data,
+  });
 
   await recordIssueAudit("issue.shared", id, issue, actorId);
 
@@ -1701,6 +1698,10 @@ export async function shareIssueByEmail(
 
   if (
     !issue.shareToken ||
+    !(await db.issue.findUnique({
+      where: { id, shareToken: issue.shareToken, ...publicIssueWhere },
+      select: { id: true },
+    })) ||
     (issue.shareTokenExpiresAt && issue.shareTokenExpiresAt <= new Date())
   ) {
     return { error: "public-link-off" };

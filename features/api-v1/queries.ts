@@ -17,7 +17,9 @@ import {
 import { toIssueWhere } from "@/features/issues/filters/filter-where";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { memberEmail } from "@/lib/member-email";
 import {
+  accessFor,
   accessibleProjectIds,
   can,
   canEnterWorkspace,
@@ -922,20 +924,24 @@ const memberUserSelect = {
   handle: true,
 } satisfies Prisma.UserSelect;
 
-function mapApiMember(row: {
-  user: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email: string | null;
-    handle: string;
-  };
-  role: { key: string };
-}): ApiMember {
+function mapApiMember(
+  access: Awaited<ReturnType<typeof accessFor>>,
+  userId: string,
+  row: {
+    user: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      email: string | null;
+      handle: string;
+    };
+    role: { key: string };
+  },
+): ApiMember {
   return {
     id: row.user.id,
     name: fullName(row.user),
-    email: row.user.email,
+    email: memberEmail(access, userId, row.user),
     handle: row.user.handle,
     role: row.role.key,
   };
@@ -957,7 +963,8 @@ export async function listWorkspaceMembersForUser(
     },
     orderBy: [{ user: { firstName: "asc" } }, { user: { lastName: "asc" } }],
   });
-  return rows.map(mapApiMember);
+  const access = await accessFor(userId, { workspaceId });
+  return rows.map((row) => mapApiMember(access, userId, row));
 }
 
 /**
@@ -983,7 +990,8 @@ export async function listProjectMembersForUser(
     },
     orderBy: [{ user: { firstName: "asc" } }, { user: { lastName: "asc" } }],
   });
-  return rows.map(mapApiMember);
+  const access = await accessFor(userId, { projectId });
+  return rows.map((row) => mapApiMember(access, userId, row));
 }
 
 // ─── Custom fields ───────────────────────────────────────────────────────────

@@ -24,6 +24,7 @@ export interface Project {
    *  strings from the database; resolve with `visibleDetailFields()`
    *  (`features/projects/detail-fields.ts`) rather than reading directly. */
   hiddenDetailFields: string[];
+  allowsPublicLinks?: boolean;
 }
 
 export interface Team {

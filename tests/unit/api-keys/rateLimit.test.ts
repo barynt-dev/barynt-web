@@ -2,15 +2,21 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
+const mockEval = mock();
 const mockIncr = mock();
 const mockExpire = mock();
 const mockTtl = mock();
 
 mock.module("@/lib/redis", () => ({
-  redisClient: { incr: mockIncr, expire: mockExpire, ttl: mockTtl },
+  redisClient: {
+    eval: mockEval,
+    incr: mockIncr,
+    expire: mockExpire,
+    ttl: mockTtl,
+  },
 }));
 
-import { checkRateLimit } from "@/lib/api/rateLimit";
+import { allowAuthRequest, checkRateLimit } from "@/lib/api/rateLimit";
 
 function reset() {
   mockIncr.mockReset();
@@ -66,4 +72,73 @@ describe("checkRateLimit()", () => {
     expect(info.resetAt).toBeGreaterThanOrEqual(before + 30_000);
     expect(info.resetAt).toBeLessThanOrEqual(Date.now() + 30_000);
   });
+});
+
+describe("authentication budgets", () => {
+  const headers = new Headers({ "x-forwarded-for": "192.0.2.1, 192.0.2.2" });
+  it("counts normalized addresses independently of IPs without storing emails", async () => {
+    mockEval
+      .mockReset()
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(4)
+      .mockResolvedValue(1);
+    expect(await allowAuthRequest("send", headers, "Alice@Example.com")).toBe(
+      false,
+    );
+    expect(
+      await allowAuthRequest("send", new Headers(), "alice@example.com"),
+    ).toBe(true);
+    expect(mockEval.mock.calls[0][2]).toBe("ratelimit:auth:send:ip:192.0.2.2");
+    expect(mockEval.mock.calls[1][2]).toBe(mockEval.mock.calls[3][2]);
+    expect(mockEval.mock.calls[1][2]).not.toContain("@");
+  });
+  it("limits both OAuth endpoints and code checks", async () => {
+    mockEval.mockReset().mockResolvedValue(121);
+    for (const action of ["register", "token", "verify"] as const) {
+      expect(await allowAuthRequest(action, headers)).toBe(false);
+    }
+  });
+});
+
+describe("authentication rate-limit boundaries", () => {
+  for (const [action, limit] of [
+    ["send", 10],
+    ["verify", 30],
+    ["register", 10],
+    ["token", 120],
+  ] as const) {
+    it(`allows exactly ${limit} ${action} requests per IP per minute`, async () => {
+      const headers = new Headers({ "x-forwarded-for": "2001:db8::1" });
+      mockEval.mockReset();
+      for (const count of [limit - 1, limit, limit + 1]) {
+        mockEval.mockResolvedValueOnce(count);
+        expect(await allowAuthRequest(action, headers)).toBe(count <= limit);
+      }
+      expect(mockEval.mock.calls[0].slice(1)).toEqual([
+        1,
+        `ratelimit:auth:${action}:ip:2001:db8::1`,
+        60,
+      ]);
+    });
+  }
+
+  for (const [action, limit] of [
+    ["send", 3],
+    ["verify", 10],
+  ] as const) {
+    it(`enforces the independent ${action} address budget`, async () => {
+      mockEval.mockReset();
+      for (const count of [limit - 1, limit, limit + 1]) {
+        mockEval.mockResolvedValueOnce(1).mockResolvedValueOnce(count);
+        expect(
+          await allowAuthRequest(action, new Headers(), "qa@example.org"),
+        ).toBe(count <= limit);
+      }
+      mockEval.mockResolvedValueOnce(999);
+      expect(
+        await allowAuthRequest(action, new Headers(), "qa@example.org"),
+      ).toBe(false);
+      expect(mockEval).toHaveBeenCalledTimes(7);
+    });
+  }
 });

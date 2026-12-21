@@ -384,12 +384,7 @@ export const MCP_TOOL_GROUPS: McpToolGroup[] = [
 ];
 
 export type McpClientId =
-  | "claude"
-  | "claude-code"
-  | "chatgpt"
-  | "cursor"
-  | "vscode"
-  | "api-key";
+  "claude" | "claude-code" | "chatgpt" | "cursor" | "vscode" | "api-key";
 
 /** Where a step's link may point — built from this page's own URLs. */
 export interface McpLinkContext {

@@ -897,6 +897,7 @@ model Session {
 }
 
 model VerificationToken {
+  attempts   Int      @default(0)
   identifier String
   token      String
   expires    DateTime

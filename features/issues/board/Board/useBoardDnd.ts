@@ -145,11 +145,15 @@ export function useBoardDnd<T extends Issue>(
   const overCell = (groupId: string, laneId?: string) =>
     setOverCol(cellKey(groupId, laneId));
 
+  const clearOverCard = () => {
+    dragOverCardRef.current = null;
+    setDragOverCard(null);
+  };
+
   /** Off every column: nothing is the target any more. */
   const leaveCells = () => {
     setOverCol(null);
-    setDragOverCard(null);
-    dragOverCardRef.current = null;
+    clearOverCard();
   };
 
   /** Lets go over a column (or cell): the card lands there. */
@@ -164,7 +168,11 @@ export function useBoardDnd<T extends Issue>(
     // the card stays where it is. `dropRank` leaves the dragged card out
     // of its column, so it would read this as "over no card" and move it
     // to the end — no drop indicator shows here either.
-    if (dragOverCardRef.current === issue.id) {
+    if (
+      dragOverCardRef.current === issue.id &&
+      groupId === dragFromRef.current &&
+      (laneId ?? null) === dragFromLaneRef.current
+    ) {
       clearDragState();
       return;
     }
@@ -338,6 +346,7 @@ export function useBoardDnd<T extends Issue>(
     onCardDragOver,
     begin,
     overCard,
+    clearOverCard,
     overCell,
     leaveCells,
     dropOn,

@@ -324,8 +324,7 @@ export async function updateWorkspace(
 }
 
 type UploadUrlResult =
-  | { ok: true; key: string; uploadUrl: string }
-  | { error: string };
+  { ok: true; key: string; uploadUrl: string } | { error: string };
 
 /** First step of the workspace avatar upload: presigned PUT URL, directly
  *  against S3, following the same pattern as `updateWorkspace`. */

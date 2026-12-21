@@ -18,6 +18,7 @@ import {
   toOptions,
 } from "@/lib/custom-fields";
 import { db } from "@/lib/db";
+import { publicIssueWhere } from "@/lib/issue-share";
 import { toDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";
 import { resolveAvatarUrl } from "@/lib/storage";
@@ -205,11 +206,28 @@ function isDetailField(field: string): field is DetailFieldKey {
   return (DETAIL_FIELD_KEYS as readonly string[]).includes(field);
 }
 
-/**
- * Resolves a public issue link. `null` means the same thing in every case:
- * unknown, disabled, expired, or never-activated token — the same
- * restraint as `openInvitation`/`resolveInviteLink`.
- */
+// Keep the full query scoped to accessible issues. On failure, only
+// inspect expiry, never the project, owner or reason for a suspension.
+export async function resolvePublicLink(token: string, now = new Date()) {
+  const issue = await getIssueByShareToken(token, now);
+  if (issue) return { issue, reason: null } as const;
+  const link = token
+    ? await db.issue.findUnique({
+        where: { shareToken: token },
+        select: { shareTokenExpiresAt: true },
+      })
+    : null;
+  if (!link) return { issue: null, reason: "invalid" } as const;
+  // Expiry is permanent even when a temporary restriction is lifted.
+  return {
+    issue: null,
+    reason:
+      link.shareTokenExpiresAt && link.shareTokenExpiresAt <= now
+        ? "expired"
+        : "blocked",
+  } as const;
+}
+
 export async function getIssueByShareToken(
   token: string,
   now: Date = new Date(),
@@ -225,7 +243,7 @@ export async function getIssueByShareToken(
   } as const;
 
   const issue = await db.issue.findUnique({
-    where: { shareToken: token },
+    where: { shareToken: token, ...publicIssueWhere },
     select: {
       id: true,
       projectId: true,

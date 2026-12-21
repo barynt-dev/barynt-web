@@ -17,9 +17,14 @@ mock.module("@/lib/api-auth", () => ({
     auth.scopes.includes(scope),
 }));
 
+const mockAccess = mock(async () => ({
+  roleKey: (scope: string): string | null =>
+    scope === "WORKSPACE" ? "member" : null,
+}));
 const mockCan = mock();
 const mockCanEnterWorkspace = mock();
 mock.module("@/lib/permissions", () => ({
+  accessFor: mockAccess,
   can: mockCan,
   canEnterWorkspace: mockCanEnterWorkspace,
   accessibleProjectIds: mock(async () => new Set()),
@@ -1160,6 +1165,26 @@ describe("GET /api/v1/workspaces/:id/members", () => {
     mockCanEnterWorkspace.mockResolvedValue(false);
     const res = await getWorkspaceMembers(req(), params("ws-1"));
     expect(res.status).toBe(404);
+  });
+
+  it("redacts other members' emails for guests", async () => {
+    mockResolveApiUser.mockResolvedValue(AUTH_FULL);
+    mockCanEnterWorkspace.mockResolvedValue(true);
+    mockAccess.mockResolvedValueOnce({ roleKey: () => "guest" });
+    mockWorkspaceMemberFindMany.mockResolvedValue([
+      {
+        user: {
+          id: "u-2",
+          firstName: "Priya",
+          lastName: "Shah",
+          handle: "priya",
+          email: "priya@example.com",
+        },
+        role: { key: "admin" },
+      },
+    ]);
+    const res = await getWorkspaceMembers(req(), params("ws-1"));
+    expect((await res.json()).data[0].email).toBeNull();
   });
 
   it("200s with the workspace's members when visible", async () => {

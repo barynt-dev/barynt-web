@@ -1,41 +1,5 @@
-/* The card part for the invalid case — same stage as `(auth)/invite/[token]`
-   and `(auth)/join/[token]`, just within `ShareThemeShell` (the visitor's
-   system theme) instead of the app-wide one. */
-.invalidWrap {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-}
-
-.card {
-  width: min(25rem, 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.875rem;
-}
-
-.icon {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--radius);
-  background: var(--surface-container);
-  color: var(--on-surface-variant);
-}
-
-.text {
-  margin: 0;
-  font-size: var(--text-base);
-  line-height: 1.5;
-  color: var(--on-surface-variant);
-}
-
 /* Fills the remaining height under the `nav` (which itself is `flex: none`
-   in `ShareThemeShell`) — `.bottom` floats down within it via
+   in `PublicShell`) — `.bottom` floats down within it via
    `margin-top: auto`, instead of sitting in the middle of the page when
    content is short. */
 .main {
@@ -444,22 +408,4 @@
   align-items: center;
   gap: 0.625rem;
   flex: none;
-}
-
-/* ── Footer ────────────────────────────────────────────────────────────────── */
-
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: var(--text-xs);
-  color: var(--outline);
-}
-
-.footerLinks {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
 }

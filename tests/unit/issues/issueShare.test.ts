@@ -58,7 +58,10 @@ import {
   shareIssueByEmail,
   shareIssueWithMember,
 } from "@/features/issues/data/actions";
-import { getIssueByShareToken } from "@/features/issues/data/queries";
+import {
+  getIssueByShareToken,
+  resolvePublicLink,
+} from "@/features/issues/data/shared-issue";
 import { isEmptyDoc } from "@/lib/richtext";
 
 const ACTOR = "u-actor";
@@ -147,7 +150,16 @@ describe("enableIssueShare()", () => {
     expect(result.ok).toBe(true);
     expect(result.url).toContain("/share/");
     expect(mockIssueUpdate).toHaveBeenCalledWith({
-      where: { id: ID },
+      where: {
+        id: ID,
+        projectId: "p1",
+        archivedAt: null,
+        project: {
+          visibility: "public",
+          archivedAt: null,
+          workspace: { suspended: false },
+        },
+      },
       data: {
         shareToken: expect.any(String),
         shareTokenCreatedAt: expect.any(Date),
@@ -318,12 +330,47 @@ describe("shareIssueByEmail()", () => {
   });
 });
 
+describe("resolvePublicLink()", () => {
+  beforeEach(reset);
+  const now = new Date("2026-12-19T12:00:00Z");
+  it.each([
+    ["invalid", null],
+    ["blocked", { shareTokenExpiresAt: new Date("2027-01-01") }],
+    ["expired", { shareTokenExpiresAt: now }],
+    ["expired", { shareTokenExpiresAt: new Date("2026-12-01") }],
+  ] as const)(
+    "returns only the %s state when access is denied",
+    async (reason, link) => {
+      mockIssueFindUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(link);
+      expect(await resolvePublicLink(TOKEN, now)).toEqual({
+        issue: null,
+        reason,
+      });
+      expect(mockIssueFindUnique.mock.calls[1][0]).toEqual({
+        where: { shareToken: TOKEN },
+        select: { shareTokenExpiresAt: true },
+      });
+    },
+  );
+});
+
 describe("getIssueByShareToken()", () => {
   beforeEach(reset);
 
   it("returns null for an unknown token", async () => {
     mockIssueFindUnique.mockResolvedValue(null);
     expect(await getIssueByShareToken(TOKEN)).toBeNull();
+    expect(mockIssueFindUnique.mock.calls[0][0].where).toEqual({
+      shareToken: TOKEN,
+      archivedAt: null,
+      project: {
+        visibility: "public",
+        archivedAt: null,
+        workspace: { suspended: false },
+      },
+    });
   });
 
   it("returns null for an empty token", async () => {

@@ -33,6 +33,8 @@ beforeEach(() => {
   });
 });
 
+const readScopes = API_SCOPES.filter((s) => s.endsWith(":read"));
+
 describe("resolveRequestedScopes()", () => {
   it("keeps only recognized scopes from a space-separated list", () => {
     expect(
@@ -40,9 +42,9 @@ describe("resolveRequestedScopes()", () => {
     ).toEqual(["issues:read", "issues:write"]);
   });
 
-  it("falls back to every scope when nothing recognized was requested — the same ceiling a manually created API key gets by default", () => {
-    expect(resolveRequestedScopes(undefined)).toHaveLength(API_SCOPES.length);
-    expect(resolveRequestedScopes("nonsense")).toHaveLength(API_SCOPES.length);
+  it("only grants reads when scopes are omitted or unrecognized", () => {
+    expect(resolveRequestedScopes(undefined)).toEqual(readScopes);
+    expect(resolveRequestedScopes("nonsense")).toEqual(readScopes);
   });
 });
 
@@ -95,11 +97,9 @@ describe("createAuthorizationCode()", () => {
     expect(stored.clientId).toBe(baseReq.clientId);
   });
 
-  it("defaults to every scope when the request carries none", async () => {
+  it("defaults to read scopes when the request carries none", async () => {
     mockCodeCreate.mockResolvedValue({});
     await createAuthorizationCode(baseReq, "user-1");
-    expect(mockCodeCreate.mock.calls[0][0].data.scopes).toHaveLength(
-      API_SCOPES.length,
-    );
+    expect(mockCodeCreate.mock.calls[0][0].data.scopes).toEqual(readScopes);
   });
 });

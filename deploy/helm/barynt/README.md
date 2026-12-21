@@ -196,6 +196,7 @@ false`) ist das ohnehin der Fall.
 
 | Wert | Standard | Wofür |
 | --- | --- | --- |
+| `replicaCount` | 1 | Echtzeit-Hinweise bleiben im App-Prozess. Bei mehreren Pods oder HPA erreichen sie nur Nutzer am selben Pod. |
 | `podDisruptionBudget` | an, `minAvailable: 1` | Bei Node-Drain/Cluster-Upgrade bleibt eine App-Replica am Leben. Nur bei mehr als einer Replica oder HPA. |
 | `topologySpreadConstraints` | leer → weich nach Node verteilt | App-Replicas auf verschiedene Nodes (`ScheduleAnyway`); eigene Regeln ersetzen den Standard. |
 | `nodeSelector`, `tolerations`, `priorityClassName` | leer | Gelten für alle Pods des Charts, auch Postgres/Redis/RustFS/Backup. |
@@ -230,6 +231,12 @@ Sicherung. Läuft als Postgres-User unter restricted PSS. Für eine externe
 Datenbank sichert man dort, wo sie läuft; RustFS-Daten (Anhänge) deckt der
 Job nicht ab, die liegen im RustFS-Volume.
 
+Für einen Versionswechsel zurück vor dem Restore das frühere App-Image über
+`image.app.tag` bzw. den passenden `image.app.digest` auswählen. Die App
+dabei auf null Replicas halten und HPA deaktivieren, bis Datenbank und
+separat gesicherte Anhänge wiederhergestellt sind. Ein Helm-Rollback allein
+stellt die Daten nicht wieder her.
+
 Sofort sichern und wiederherstellen:
 
 ```sh
@@ -243,7 +250,7 @@ kubectl exec -n barynt barynt-postgres-0 -- ls -lh /backups
 kubectl scale deploy/barynt -n barynt --replicas=0
 kubectl exec -n barynt barynt-postgres-0 -- \
   pg_restore -U barynt -d barynt --clean --if-exists --no-owner /backups/barynt-20261028-030000.dump
-kubectl scale deploy/barynt -n barynt --replicas=2
+kubectl scale deploy/barynt -n barynt --replicas=1
 ```
 
 ## SSO/OIDC

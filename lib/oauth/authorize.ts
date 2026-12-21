@@ -20,12 +20,12 @@ export interface AuthorizeRequest {
  *  Unrecognized words are silently dropped rather than rejected — an MCP
  *  client has no way to know this server's scope catalog in advance, and
  *  erroring on an unknown scope would just break clients that guess. No
- *  recognized scope at all falls back to every scope: the same ceiling a
- *  manually created API key gets when its own creation form is left at
- *  its default (`features/account/actions.ts`), not broader. */
+ *  recognized scope means read-only access. */
 export function resolveRequestedScopes(scope: string | undefined): ApiScope[] {
   const requested = (scope ?? "").split(/\s+/).filter(isApiScope);
-  return requested.length > 0 ? requested : [...API_SCOPES];
+  return requested.length > 0
+    ? requested
+    : API_SCOPES.filter((scope) => scope.endsWith(":read"));
 }
 
 /** Validates everything about an incoming `/oauth/authorize` request that

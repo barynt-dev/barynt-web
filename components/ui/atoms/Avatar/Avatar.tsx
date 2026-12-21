@@ -19,8 +19,7 @@ export type PersonAvatarData = {
 };
 
 export type AvatarData =
-  | { name: string; color: string; image?: string }
-  | PersonAvatarData;
+  { name: string; color: string; image?: string } | PersonAvatarData;
 
 export type AvatarShape = "circle" | "square";
 

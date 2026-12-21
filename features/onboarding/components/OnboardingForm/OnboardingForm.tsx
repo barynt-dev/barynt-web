@@ -3,8 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Input } from "@/components/ui/atoms/Input/Input";
-import { logout } from "@/features/auth/actions";
 import { AuthCard } from "@/features/auth/components/AuthCard/AuthCard";
+import { useLogout } from "@/features/auth/useLogout";
 import { completeOnboarding } from "@/features/onboarding/actions";
 import { useRouter } from "@/i18n/navigation";
 import styles from "./onboardingForm.module.scss";
@@ -27,6 +27,7 @@ export function OnboardingForm({
   initialFirstName,
   initialLastName,
 }: OnboardingFormProps) {
+  const logout = useLogout();
   const t = useTranslations();
   const router = useRouter();
   const [handle, setHandle] = useState(initialHandle);

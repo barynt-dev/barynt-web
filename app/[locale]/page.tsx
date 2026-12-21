@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMyPreferences } from "@/features/account/queries";
+import { StaleSession } from "@/features/auth/components/StaleSession";
 import { startViewTarget } from "@/features/views/queries";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -21,7 +22,7 @@ export default async function LocaleRootPage({
     where: { id: session.userId },
     select: { id: true, onboardedAt: true },
   });
-  if (!user) redirect(`/api/logout?to=/${locale}/login`);
+  if (!user) return <StaleSession />;
 
   // Just signed up themselves (passkey/magic link/OAuth), no account set up
   // yet — invited accounts already had this done at invitation time

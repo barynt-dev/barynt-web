@@ -23,11 +23,7 @@ export interface ApiFieldChoice {
 }
 
 export type ApiFieldValue =
-  | string
-  | number
-  | boolean
-  | ApiFieldChoice
-  | ApiFieldChoice[];
+  string | number | boolean | ApiFieldChoice | ApiFieldChoice[];
 
 /** A field definition as the API shows it. */
 export interface ApiCustomField {

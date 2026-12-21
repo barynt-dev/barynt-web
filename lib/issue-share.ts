@@ -14,6 +14,15 @@ import { appUrl } from "@/lib/app-url";
  *  its own picker in the UI). */
 export const ISSUE_SHARE_LINK_DAYS = 30;
 
+export const publicIssueWhere = {
+  archivedAt: null,
+  project: {
+    archivedAt: null,
+    visibility: "public",
+    workspace: { suspended: false },
+  },
+} as const;
+
 /** 32 bytes from the OS's random number generator, base64url encoded —
  *  same as `newInvitationToken` in `lib/invitations.ts`. */
 export function newIssueShareToken(): string {

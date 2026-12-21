@@ -14,21 +14,23 @@
 set -e
 
 if [ "${MIGRATE_ON_START:-true}" != "false" ]; then
-  cd /opt/migrate
-  export DATABASE_URL="${MIGRATE_DATABASE_URL:-$DATABASE_URL}"
-  attempt=1
-  # The database may still be coming up (compose, a fresh cluster).
-  until bun prisma migrate deploy; do
-    if [ "$attempt" -ge 10 ]; then
-      echo "[entrypoint] migrations failed after $attempt attempts" >&2
-      exit 1
-    fi
-    echo "[entrypoint] migrate deploy failed, retrying ($attempt/10)" >&2
-    attempt=$((attempt + 1))
-    sleep 3
-  done
-  bun prisma/bootstrap.ts
-  cd /app
+  (
+    cd /opt/migrate
+    export DATABASE_URL="${MIGRATE_DATABASE_URL:-$DATABASE_URL}"
+    attempt=1
+    # The database may still be coming up (compose, a fresh cluster).
+    until bun prisma migrate deploy; do
+      if [ "$attempt" -ge 10 ]; then
+        echo "[entrypoint] migrations failed after $attempt attempts" >&2
+        exit 1
+      fi
+      echo "[entrypoint] migrate deploy failed, retrying ($attempt/10)" >&2
+      attempt=$((attempt + 1))
+      sleep 3
+    done
+    bun prisma/bootstrap.ts
+  )
 fi
+unset MIGRATE_DATABASE_URL
 
 exec "$@"

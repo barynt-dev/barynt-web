@@ -18,6 +18,7 @@ import type {
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { inviteLinkUrl } from "@/lib/invite-links";
+import { memberEmail } from "@/lib/member-email";
 import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import {
   accessFor,
@@ -131,6 +132,7 @@ export const getProjectsOverview = cache(
             const { avatarKey, ...user } = m.user;
             return {
               ...user,
+              email: memberEmail(access, userId, user),
               image:
                 (await resolveAvatarUrl(avatarKey)) ?? user.image ?? undefined,
             };
@@ -257,13 +259,18 @@ type UserRow = {
   avatarKey: string | null;
 };
 
-async function toUser(u: UserRow, pending: boolean): Promise<User> {
+async function toUser(
+  u: UserRow,
+  pending: boolean,
+  access: Awaited<ReturnType<typeof accessFor>>,
+  actorId: string | null,
+): Promise<User> {
   const image = (await resolveAvatarUrl(u.avatarKey)) ?? u.image;
   return {
     id: u.id,
     firstName: u.firstName,
     lastName: u.lastName,
-    email: u.email,
+    email: memberEmail(access, actorId, u),
     color: u.color,
     ...(image ? { image } : {}),
     pending,
@@ -378,7 +385,12 @@ export const getProjectMembersView = cache(
 
     const rows: ProjectMemberRow[] = await Promise.all(
       projectMembers.map(async (pm) => ({
-        user: await toUser(pm.user, pendingOf.get(pm.userId) ?? false),
+        user: await toUser(
+          pm.user,
+          pendingOf.get(pm.userId) ?? false,
+          access,
+          actorId,
+        ),
         role: pm.role.key,
         roleName: pm.role.name,
         roleRank: pm.role.rank,
@@ -407,7 +419,7 @@ export const getProjectMembersView = cache(
     for (const wm of workspaceMembers) {
       if (hasOwnEntry.has(wm.userId)) continue;
 
-      const user = await toUser(wm.user, wm.pending);
+      const user = await toUser(wm.user, wm.pending, access, actorId);
       // Whoever already has full access to every project anyway doesn't need
       // a project entry — it would just be an empty gesture.
       const isPrivileged = privileged.has(wm.userId);

@@ -103,6 +103,7 @@ function OpenPageButton({
 
 /** What the share dialog needs — given only where `issue.access.canShare`. */
 interface ShareOptions {
+  publicBlocked: boolean;
   issueId: string;
   /** Ready-made URL from the server — `null` while sharing is off. */
   shareUrl: string | null;
@@ -649,6 +650,7 @@ export function IssueDetailTopbar({
     <IssueSharePanel
       internalUrl={clipboard.getLink()}
       issueId={share?.issueId}
+      publicBlocked={share?.publicBlocked}
       shareUrl={shareUrl}
       onShareUrlChange={setShareUrl}
       onClose={floating ? close : undefined}

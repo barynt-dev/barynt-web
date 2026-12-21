@@ -10,11 +10,7 @@ import { utcToZonedLocal, zonedLocalToUtc } from "@/lib/custom-fields/datetime";
 // is UTC for an instant. These two functions are the whole translation.
 
 export type InputVariant =
-  | "text"
-  | "number"
-  | "date"
-  | "time"
-  | "datetime-local";
+  "text" | "number" | "date" | "time" | "datetime-local";
 
 export function inputVariant(field: FieldDefinition): InputVariant {
   if (field.type === "NUMBER") return "number";

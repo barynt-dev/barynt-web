@@ -59,9 +59,7 @@ export type { Permission } from "@/lib/rbac";
 
 /** Context of a check — exactly one scope. */
 export type PermissionContext =
-  | { scope: "platform" }
-  | { workspaceId: string }
-  | { projectId: string };
+  { scope: "platform" } | { workspaceId: string } | { projectId: string };
 
 /** The platform context as a constant, so call sites don't need to build a literal. */
 export const PLATFORM = { scope: "platform" } as const;

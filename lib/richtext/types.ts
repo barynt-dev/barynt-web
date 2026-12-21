@@ -34,11 +34,7 @@ export interface PMDoc {
  * and the branch in `RichText`.
  */
 export type ChipNodeType =
-  | "mention"
-  | "issueLink"
-  | "dateChip"
-  | "linkChip"
-  | "emoji";
+  "mention" | "issueLink" | "dateChip" | "linkChip" | "emoji";
 
 /** Attributes of the chips — the display reads them without loading the editor. */
 export interface MentionAttrs {

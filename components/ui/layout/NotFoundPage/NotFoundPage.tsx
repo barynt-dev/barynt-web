@@ -1,7 +1,9 @@
 import { Icon } from "@iconify/react";
 import { getTranslations } from "next-intl/server";
-import { Logo } from "@/components/ui/atoms/Logo/Logo";
+import { getPublicViewer } from "@/components/ui/layout/PublicPage/viewer";
 import { Link } from "@/i18n/navigation";
+import { PublicFooter } from "../PublicPage/PublicFooter";
+import { PublicShell } from "../PublicPage/PublicShell";
 import { BackButton } from "./BackButton";
 import styles from "./notFoundPage.module.scss";
 
@@ -20,20 +22,48 @@ export async function NotFoundPage() {
   const t = await getTranslations("notFound");
 
   return (
-    <div className={styles.page}>
-      <div className={styles.content}>
-        <Logo
-          variant="mark"
-          color="color"
-          height={36}
-          className={styles.logo}
-        />
-
-        <p className={styles.code} aria-hidden="true">
-          404
-        </p>
-        <h1 className={styles.title}>{t("title")}</h1>
-        <p className={styles.description}>{t("description")}</p>
+    <PublicShell unavailable viewer={await getPublicViewer()}>
+      <main className={styles.unavailable}>
+        <svg
+          className={styles.art}
+          viewBox="0 0 206 114"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <ellipse
+            cx="103"
+            cy="58"
+            rx="98"
+            ry="38"
+            strokeDasharray="2 6"
+            opacity=".3"
+            transform="rotate(-13 103 58)"
+          />
+          <g strokeWidth="5.5">
+            <path d="M56 31L31 66H70M60 47V85M157 31L132 66H171M161 47V85" />
+            <circle
+              cx="100"
+              cy="53"
+              r="23"
+              fill="var(--primary-container)"
+              strokeWidth="4.5"
+            />
+            <path d="M116 70L130 86" strokeWidth="8" />
+            <path d="M88 51Q89 43 97 41" strokeWidth="3" opacity=".7" />
+          </g>
+          <path d="M91 96L111 96" opacity=".3" />
+          <path
+            stroke="var(--secondary)"
+            d="M24 24H34M29 19V29M182 86H190M186 82V90"
+          />
+          <path d="M174 18H180M177 15V21M43 97H49M46 94V100" />
+        </svg>
+        <h1>{t("title")}</h1>
+        <p>{t("description")}</p>
 
         <div className={styles.actions}>
           <Link href="/" className={styles.primary}>
@@ -42,7 +72,8 @@ export async function NotFoundPage() {
           </Link>
           <BackButton label={t("back")} />
         </div>
-      </div>
-    </div>
+      </main>
+      <PublicFooter />
+    </PublicShell>
   );
 }

@@ -5,6 +5,7 @@ import { signIn, signOut } from "@/auth";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { openInvitation } from "@/lib/invitations";
+import { loginCallback } from "@/lib/login-callback";
 import { enrollInWorkspaceProjects } from "@/lib/project-membership";
 import { getSession } from "@/lib/session";
 
@@ -42,7 +43,7 @@ export async function sendMagicLink(
     await signIn("nodemailer", {
       email: trimmed,
       redirect: false,
-      redirectTo: callbackUrl || "/",
+      redirectTo: loginCallback(callbackUrl) ?? "/",
     });
   } catch (error) {
     if (error instanceof AuthError) {

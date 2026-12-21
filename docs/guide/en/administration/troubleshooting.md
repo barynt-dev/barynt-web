@@ -9,6 +9,12 @@ Most problems have a short answer. Find yours by what you see.
 
 ## Signing in
 
+### My sign-in code stopped working
+
+Only the latest code works. After five incorrect attempts, request a new one. Barynt allows three emails and ten checks per address per minute. Wait a minute after repeated requests. If the problem persists, check the Redis connection.
+
+If you run your own reverse proxy, have it overwrite `X-Forwarded-For` with the client IP. Block direct access to the app port so the IP limits work.
+
 ### "No sign-in method is configured for this server."
 Passkeys are switched off and there is neither a company login nor email. Switch at least one on, see [Sign-in and SSO](sso.md). If you turned passkeys off with `AUTH_PASSKEY_LOGIN_ENABLED=false`, remove that setting.
 
@@ -70,7 +76,7 @@ Run `barynt doctor`. It checks Docker, memory, disk space, whether your domain p
 Open `/api/health` on your domain. It answers `{"status":"ok","version":"…"}` when the app and the database are fine. `/api/health/live` only says the app process is up, which is what a container health check wants. See [The barynt command](../getting-started/manage.md) for `barynt status`.
 
 ### After an update something looks wrong
-Barynt updates the database layout itself when it starts. Look at `barynt logs app` for what it did. If you need to go back, `barynt restore` brings back the backup that `barynt upgrade` made first.
+Barynt updates the database layout itself when it starts. Look at `barynt logs app` for what it did. Select the previous image before restoring. See [Versions and backups](../getting-started/manage.md).
 
 ### I forgot to make a backup
 `barynt backup` takes one now. Do it before every upgrade, and put a copy somewhere other than the server.

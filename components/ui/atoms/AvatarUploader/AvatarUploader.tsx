@@ -16,8 +16,7 @@ import {
 import styles from "./avatarUploader.module.scss";
 
 type UploadUrlResult =
-  | { ok: true; key: string; uploadUrl: string }
-  | { error: string };
+  { ok: true; key: string; uploadUrl: string } | { error: string };
 type ActionResult = { ok: true } | { error: string };
 
 interface AvatarUploaderProps {

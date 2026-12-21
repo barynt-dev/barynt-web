@@ -23,7 +23,8 @@ image:
 # des Charts (App, Postgres, Redis, RustFS, Backup, Test).
 imagePullSecrets: []
 
-replicaCount: 2
+# Echtzeit-Hinweise liegen im jeweiligen App-Prozess. Mehrere Pods teilen sie nicht.
+replicaCount: 1
 
 # Planung auf bestimmte Nodes — nodeSelector, tolerations und
 # priorityClassName gelten für alle Pods des Charts (sonst landen die

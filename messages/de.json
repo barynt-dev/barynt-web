@@ -1293,8 +1293,8 @@
     "issueNotFoundHint": "Sie wurde gelöscht oder liegt in einem anderen Workspace."
   },
   "notFound": {
-    "title": "Diese Seite gibt es nicht",
-    "description": "Sie wurde verschoben, gelöscht — oder du hast keinen Zugriff darauf.",
+    "title": "Seite nicht gefunden",
+    "description": "Prüfe die Adresse oder öffne die Startseite. Vielleicht wurde die Seite verschoben.",
     "home": "Zur Startseite",
     "back": "Zurück"
   },
@@ -1389,11 +1389,12 @@
     "verifySubtitle": "Wir haben einen Code an {email} geschickt.",
     "codeLabel": "Code aus der E-Mail",
     "verifyCode": "Code bestätigen",
+    "verifyFailed": "Der Code konnte nicht geprüft werden. Bitte versuche es erneut.",
     "codeInvalid": "Dieser Code ist ungültig oder abgelaufen. Fordere einen neuen Link an.",
     "signInError": "Anmeldung fehlgeschlagen. Bitte versuch es erneut.",
     "accessDenied": "Zugriff verweigert. Bitte eine Einladung von einer Administratorin oder einem Administrator anfragen.",
     "resendCode": "Code erneut senden",
-    "resendSent": "Erneut gesendet",
+    "resendWait": "Erneut senden in {seconds} s",
     "backToLogin": "Zurück zur Anmeldung",
     "linkTitle": "Mit Link anmelden",
     "linkSubtitle": "Du wirst als {email} angemeldet.",
@@ -1424,8 +1425,12 @@
     "invalidText": "Der Link ist abgelaufen, wurde widerrufen, oder es gibt ihn nicht. Bitte um einen neuen Link — oder melde dich an, wenn du bereits ein Konto hast."
   },
   "share": {
-    "invalidTitle": "Dieser Link gilt nicht mehr",
-    "invalidText": "Der Link wurde widerrufen, ist abgelaufen, oder es gibt ihn nicht.",
+    "blockedTitle": "Dieser Link ist gesperrt",
+    "blockedText": "Der öffentliche Zugriff auf dieses Ticket ist derzeit gesperrt. Bitte die Person, die es geteilt hat, die Freigabe zu prüfen.",
+    "expiredTitle": "Dieser Link ist abgelaufen",
+    "expiredText": "Die Freigabe ist abgelaufen. Bitte die Person, die das Ticket geteilt hat, um einen neuen Link.",
+    "invalidTitle": "Dieser Link ist ungültig",
+    "invalidText": "Prüfe, ob du den vollständigen Link geöffnet hast. Möglicherweise wurde die Freigabe aufgehoben.",
     "comments": "{count, plural, =0 {Kommentare} one {# Kommentar} other {# Kommentare}}",
     "noComments": "Noch keine Kommentare.",
     "footer": "Öffentlich geteilter, nur lesbarer Auszug dieser Aufgabe.",
@@ -1439,6 +1444,7 @@
     "peopleTitle": "Mit Personen teilen",
     "peopleAction": "Mit Personen teilen…",
     "publicToggle": "Öffentlicher Zugriff",
+    "publicBlocked": "Öffentliche Links sind nur für aktive Aufgaben in öffentlichen, nicht archivierten Projekten verfügbar.",
     "publicActive": "Schreibgeschützt für alle mit dem Link.",
     "externalHint": "Aktiviere den Link zum externen Teilen.",
     "socialChannels": "Teilen über soziale Netzwerke und E-Mail",
@@ -1473,7 +1479,11 @@
     "sidebarVisibilityPublic": "Öffentlich",
     "ctaTitle": "Mitdiskutieren?",
     "ctaDesc": "Kommentieren, Status ändern und den vollständigen Verlauf sehen können nur Mitglieder des Workspace {workspace}.",
-    "footerMade": "Erstellt mit Barynt – Issue-Tracking für kleine Teams",
+    "toApp": "Zur App",
+    "footerMade": "Erstellt mit Barynt",
+    "footerImprint": "Impressum",
+    "footerDocs": "Dokumentation",
+    "footerNav": "Informationen und Rechtliches",
     "footerPrivacy": "Datenschutz",
     "footerReportAbuse": "Missbrauch melden"
   },
@@ -2168,6 +2178,7 @@
   "oauth": {
     "title": "Zugriff autorisieren",
     "signedInAs": "Angemeldet als {name}",
+    "unverified": "Unverifizierte App · Weiterleitung an",
     "wantsAccess": "{client} möchte auf dein Barynt-Konto zugreifen.",
     "scopesIntro": "Das erlaubt Folgendes:",
     "allow": "Erlauben",
