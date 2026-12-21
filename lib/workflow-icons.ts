@@ -6,6 +6,22 @@ import { CUSTOM_FIELD_ICONS } from "@/lib/custom-fields/icons";
 // after adding one, run `bun run icons:build`.
 
 export const WORKFLOW_ONLY_ICONS = [
+  // The defaults (BARY-298) first.
+  "lucide:inbox",
+  "lucide:list-todo",
+  "lucide:timer",
+  "lucide:scan-eye",
+  "lucide:ban",
+  "lucide:minus",
+  "lucide:chevron-down",
+  "lucide:equal",
+  "lucide:chevron-up",
+  "lucide:flame",
+  "lucide:sparkles",
+  "lucide:bug",
+  "lucide:trending-up",
+  "lucide:square-check-big",
+  "lucide:wrench",
   "lucide:circle-dashed",
   "lucide:circle",
   "lucide:circle-dot",
@@ -32,7 +48,6 @@ export const WORKFLOW_ONLY_ICONS = [
   "lucide:square",
   "lucide:triangle",
   "lucide:square-check",
-  "lucide:sparkles",
   "lucide:book-open",
 ] as const;
 

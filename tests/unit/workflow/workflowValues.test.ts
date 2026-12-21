@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { isWorkflowIcon } from "@/lib/workflow-icons";
 import {
   attentionLevels,
   defaultStatusId,
@@ -12,7 +13,11 @@ import {
   STATUS_CATEGORY_ICONS,
   statusIcon,
 } from "@/lib/workflow-values";
-import { DEFAULT_PRIORITIES, DEFAULT_STATUSES } from "@/lib/workspace-defaults";
+import {
+  DEFAULT_ISSUE_TYPES,
+  DEFAULT_PRIORITIES,
+  DEFAULT_STATUSES,
+} from "@/lib/workspace-defaults";
 
 // The rules that replace hard-coded status keys and priority levels
 // (BARY-281). Each one is checked against the defaults (it must keep
@@ -119,15 +124,25 @@ describe("priorities", () => {
 });
 
 describe("icons", () => {
-  it("keeps the old status icons for the defaults", () => {
+  it("gives the default statuses their icons (BARY-298)", () => {
     expect(statuses.map(statusIcon)).toEqual([
-      "lucide:circle-dashed",
-      "lucide:circle",
-      "lucide:circle-dot",
-      "lucide:circle-ellipsis",
-      "lucide:circle-check",
-      "lucide:circle-x",
+      "lucide:inbox",
+      "lucide:list-todo",
+      "lucide:timer",
+      "lucide:scan-eye",
+      "lucide:circle-check-big",
+      "lucide:ban",
     ]);
+  });
+
+  it("gives the default types icons one can pick again", () => {
+    for (const type of DEFAULT_ISSUE_TYPES)
+      expect(isWorkflowIcon(type.icon)).toBe(true);
+    for (const icon of [
+      ...Object.values(STATUS_CATEGORY_ICONS),
+      ...Object.values(PRIORITY_ICONS),
+    ])
+      expect(isWorkflowIcon(icon)).toBe(true);
   });
 
   it("gives a status without an icon its category's", () => {
@@ -139,17 +154,17 @@ describe("icons", () => {
     );
   });
 
-  it("keeps the old priority icons for the defaults", () => {
+  it("gives the default priorities their icons (BARY-298)", () => {
     expect(priorities.map((p) => priorityIcon(p.id, priorities))).toEqual([
-      "lucide:ellipsis",
-      "lucide:signal-low",
-      "lucide:signal-medium",
-      "lucide:signal-high",
-      "lucide:triangle-alert",
+      "lucide:minus",
+      "lucide:chevron-down",
+      "lucide:equal",
+      "lucide:chevron-up",
+      "lucide:flame",
     ]);
   });
 
-  it("ranks other levels into the signal bars", () => {
+  it("ranks other levels into the arrows", () => {
     const own = [
       { id: 0 },
       { id: 10 },
