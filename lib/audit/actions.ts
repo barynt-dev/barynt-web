@@ -283,6 +283,11 @@ export interface AuditEntry {
 export interface PriorityChangeMeta {
   from: number;
   to: number;
+  /** The icons at the time (BARY-281), so the log shows them without the
+   *  workspace's priorities — e.g. in the platform admin. Missing in
+   *  entries written before. */
+  fromIcon?: string | null;
+  toIcon?: string | null;
 }
 
 /** `meta` for `issue.status.changed` — color frozen like `actorColor`,
@@ -292,6 +297,9 @@ export interface StatusChangeMeta {
   to: string;
   fromColor: string | null;
   toColor: string | null;
+  /** Frozen like the colors (BARY-281); missing in older entries. */
+  fromIcon?: string | null;
+  toIcon?: string | null;
 }
 
 export interface LabelChangeItem {

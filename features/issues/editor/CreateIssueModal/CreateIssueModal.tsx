@@ -51,6 +51,7 @@ import { randomId } from "@/lib/utils/id";
 import { fullName } from "@/lib/utils/string";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
+import { defaultStatusId, NO_PRIORITY, offeredIn } from "@/lib/workflow-values";
 import type { Label } from "@/types";
 
 interface CreateIssueModalProps {
@@ -133,9 +134,13 @@ export function CreateIssueModal({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState<PMDoc>(emptyDoc);
   const [status, setStatus] = useState(initialStatus);
-  const [priority, setPriority] = useState(initialValues.priority ?? 0);
+  const [priority, setPriority] = useState(
+    initialValues.priority ?? NO_PRIORITY,
+  );
   const [type, setType] = useState(
-    initialValues.type ?? issueTypes[0]?.id ?? "feature",
+    initialValues.type ??
+      issueTypes.find((t) => offeredIn(t, initialProjectId))?.id ??
+      "",
   );
   const [assignee, setAssignee] = useState<string | null>(
     initialValues.assignee ?? null,
@@ -188,6 +193,15 @@ export function CreateIssueModal({
    */
   const changeProject = (id: string) => {
     setProjectId(id);
+    // Statuses, types and priorities can be project-only or hidden in a
+    // project too (BARY-281): a value the new project doesn't offer falls
+    // back to that project's default.
+    if (!statuses.some((s) => s.id === status && offeredIn(s, id)))
+      setStatus(defaultStatusId(statuses, id) ?? "");
+    if (!issueTypes.some((x) => x.id === type && offeredIn(x, id)))
+      setType(issueTypes.find((x) => offeredIn(x, id))?.id ?? "");
+    if (!priorities.some((p) => p.id === priority && offeredIn(p, id)))
+      setPriority(NO_PRIORITY);
     setLabels((cur) =>
       cur.filter((labelId) => {
         const label = combinedLabels.find((l) => l.id === labelId);
@@ -281,7 +295,7 @@ export function CreateIssueModal({
   const typeColor = (id: string) => issueTypes.find((x) => x.id === id)?.color;
 
   const submit = () => {
-    if (!title.trim() || !project) return;
+    if (!title.trim() || !project || !status || !type) return;
     startTransition(async () => {
       const { id: issueId } = await createIssue({
         title: title.trim(),
@@ -516,11 +530,13 @@ export function CreateIssueModal({
         >
           {(closeMenu) => (
             <SelectMenu
-              items={issueTypes.map((x) => ({
-                value: x.id,
-                label: x.name,
-                icon: <TypeIcon type={x.id} size={15} color={x.color} />,
-              }))}
+              items={issueTypes
+                .filter((x) => offeredIn(x, projectId))
+                .map((x) => ({
+                  value: x.id,
+                  label: x.name,
+                  icon: <TypeIcon type={x.id} size={15} color={x.color} />,
+                }))}
               value={type}
               onPick={(v) => {
                 setType(v as string);
@@ -543,11 +559,13 @@ export function CreateIssueModal({
         >
           {(closeMenu) => (
             <SelectMenu
-              items={statuses.map((s) => ({
-                value: s.id,
-                label: statusName(s.id),
-                icon: <StatusIcon status={s.id} size={15} color={s.color} />,
-              }))}
+              items={statuses
+                .filter((s) => offeredIn(s, projectId))
+                .map((s) => ({
+                  value: s.id,
+                  label: statusName(s.id),
+                  icon: <StatusIcon status={s.id} size={15} color={s.color} />,
+                }))}
               value={status}
               onPick={(v) => {
                 setStatus(v as string);
@@ -568,11 +586,13 @@ export function CreateIssueModal({
         >
           {(closeMenu) => (
             <SelectMenu
-              items={priorities.map((p) => ({
-                value: p.id,
-                label: priorityName(p.id),
-                icon: <PriorityIcon priority={p.id} size={15} />,
-              }))}
+              items={priorities
+                .filter((p) => offeredIn(p, projectId))
+                .map((p) => ({
+                  value: p.id,
+                  label: priorityName(p.id),
+                  icon: <PriorityIcon priority={p.id} size={15} />,
+                }))}
               value={priority}
               onPick={(v) => {
                 setPriority(v as number);
@@ -675,7 +695,7 @@ export function CreateIssueModal({
         </Button>
         <Button
           variant="primary"
-          disabled={!title.trim() || isPending}
+          disabled={!title.trim() || !status || !type || isPending}
           onClick={submit}
         >
           {t("actions.createIssue")}

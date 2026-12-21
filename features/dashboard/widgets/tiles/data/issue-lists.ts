@@ -17,6 +17,7 @@ import {
   type Where,
 } from "./context";
 import { boardHref, OPEN_PARAM, todayStart } from "./issue-metrics";
+import { perProjectWhere } from "./project-rules";
 
 export async function attention(
   ctx: Ctx,
@@ -35,7 +36,7 @@ export async function attention(
       {
         OR: [
           { dueDate: { lt: today } },
-          { priority: { gte: 3 } },
+          perProjectWhere(ctx, "priority", (r) => r.attention),
           { status: { in: ctx.started }, updated: { lt: staleBefore } },
         ],
       },
@@ -52,12 +53,14 @@ export async function attention(
     }),
     db.issue.count({ where: scoped }),
   ]);
+  // Priorities by their project's flags, not their level (BARY-281).
+  const rulesOf = (row: IssueRow) => ctx.rules.get(row.projectId);
   const reasonOf = (row: IssueRow): AttentionReason =>
     row.dueDate && row.dueDate < today
       ? "overdue"
-      : row.priority >= 4 && !row.assignee
+      : rulesOf(row)?.urgent.includes(row.priority) && !row.assignee
         ? "unassigned"
-        : row.priority >= 3
+        : rulesOf(row)?.attention.includes(row.priority)
           ? "urgent"
           : "stale";
   const rank: Record<AttentionReason, number> = {

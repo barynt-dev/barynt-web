@@ -22,7 +22,7 @@ import {
   issueAuditCtx,
   issueRef,
   issueTypeName,
-  priorityName,
+  priorityChange,
   recordIssueAudit,
   recordLabelsChangeAudit,
   recordStatusChangeAudit,
@@ -54,7 +54,13 @@ import {
 } from "@/lib/richtext";
 import { hostOf } from "@/lib/richtext/link";
 import { slugify } from "@/lib/slug";
-import { isClosedStatus } from "@/lib/statuses";
+import {
+  changedWorkflowValues,
+  defaultIssueTypeKey,
+  defaultStatusKey,
+  isClosedStatus,
+  unofferedWorkflowValue,
+} from "@/lib/statuses";
 import {
   deleteAttachmentObject,
   finalizeAttachmentUpload,
@@ -67,6 +73,7 @@ import { canCreateWorkspace, getSystemSettings } from "@/lib/system-settings";
 import { uid } from "@/lib/utils/id";
 import { fireWebhookEvent } from "@/lib/webhooks/deliver";
 import { provisionWorkflowValues } from "@/lib/workflow-provision";
+import { NO_PRIORITY } from "@/lib/workflow-values";
 import type { EstimateUnit } from "@/types";
 
 // Thin, `userId`-parameterized write helpers for the public API
@@ -307,7 +314,21 @@ export async function createIssueForUser(
   const estimateUnit = parseEstimateUnitInput(input.estimateUnit);
   if (estimateUnit === "invalid") return fail(422);
 
-  const status = input.status ?? "backlog";
+  // Unset status and type take the project's defaults; given ones must be
+  // offered there (BARY-281).
+  const [status, type] = await Promise.all([
+    input.status ?? defaultStatusKey(projectId),
+    input.type ?? defaultIssueTypeKey(projectId),
+  ]);
+  if (!status || !type) return fail(422);
+  if (
+    await unofferedWorkflowValue(projectId, {
+      status,
+      type,
+      priority: input.priority ?? NO_PRIORITY,
+    })
+  )
+    return fail(422);
 
   // Custom fields are checked before a key is claimed, for the same reason
   // as `parentId` above.
@@ -355,13 +376,13 @@ export async function createIssueForUser(
       ...((await isClosedStatus(status, { projectId }))
         ? { closedAt: new Date() }
         : {}),
-      priority: input.priority ?? 0,
+      priority: input.priority ?? NO_PRIORITY,
       assigneeId: input.assignee ?? null,
       labels: await labelsForProject(input.labels ?? [], {
         workspaceId,
         projectId,
       }),
-      type: input.type ?? "feature",
+      type,
       reporterId: userId,
       source,
       parentId: input.parentId ?? null,
@@ -505,6 +526,14 @@ export async function updateIssueForUser(
   ) {
     return fail(404);
   }
+
+  if (
+    await unofferedWorkflowValue(
+      issue.projectId,
+      changedWorkflowValues(issue, patch),
+    )
+  )
+    return fail(422);
 
   if (patch.parentId) {
     const invalid = await validateParentId(
@@ -709,17 +738,18 @@ export async function updateIssueForUser(
   }
 
   if (patch.priority !== undefined && patch.priority !== issue.priority) {
-    const [fromName, toName] = await Promise.all([
-      priorityName(issue.priority, auditCtx.project.workspaceId),
-      priorityName(patch.priority, auditCtx.project.workspaceId),
-    ]);
+    const change = await priorityChange(
+      issue.priority,
+      patch.priority,
+      auditCtx.project.workspaceId,
+    );
     await recordIssueAudit(
       "issue.priority.changed",
       issueId,
       auditCtx,
       userId,
-      `${fromName ?? issue.priority} → ${toName ?? patch.priority}`,
-      { from: issue.priority, to: patch.priority },
+      change.label,
+      change.meta,
     );
   }
 

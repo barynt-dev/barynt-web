@@ -25,6 +25,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { projectPath, workspacePath } from "@/lib/nav";
 import { resolveAvatarUrl } from "@/lib/storage";
 import type { IssueType, Priority, Status, User } from "@/types";
+import { type ProjectRules, projectRules } from "./project-rules";
 import { placeOf } from "./workspace";
 
 export type Where = Prisma.IssueWhereInput;
@@ -123,6 +124,10 @@ export interface Ctx {
   previous: Window;
   closed: string[];
   started: string[];
+  /** The workflow rules of each project the dashboard covers, by id: each
+   *  project offers its own values, so "In review", "Urgent" and "Needs
+   *  attention" are decided per project (BARY-281). */
+  rules: Map<string, ProjectRules>;
   completed: string[];
   statuses: Status[];
   priorities: Priority[];
@@ -234,6 +239,12 @@ export async function buildCtx(
     previous: previousWindow(window, range),
     closed: ids(["completed", "canceled"]),
     started: ids(["started"]),
+    rules: new Map(
+      resolved.projectIds.map((id) => [
+        id,
+        projectRules(id, statuses, priorities),
+      ]),
+    ),
     completed: ids(["completed"]),
     statuses,
     priorities,

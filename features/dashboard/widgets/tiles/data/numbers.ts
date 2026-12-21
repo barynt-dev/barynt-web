@@ -17,11 +17,14 @@ import {
   cyclesIn,
   datesIn,
   measureOf,
+  metricLinkless,
   metricParams,
   metricWhere,
+  reviewWhere,
   round1,
   secondNumber,
   todayStart,
+  urgentWhere,
 } from "./issue-metrics";
 
 // ── The widgets ──────────────────────────────────────────────────────────────
@@ -34,15 +37,16 @@ export async function kpi(
   widget: Widget,
 ): Promise<WidgetData> {
   const params = metricParams(ctx, metric);
+  const linkless = metricLinkless(ctx, metric);
   const [href, data] = await Promise.all([
-    boardHref(ctx, own, params),
+    linkless ? null : boardHref(ctx, own, params),
     kpiValue(ctx, where, metric, measure),
   ]);
   if (data.type !== "kpi") return data;
   const counted: Where = { AND: [where, metricWhere(ctx, metric)] };
   const list = elementOf(widget, "miniList");
   const [second, rows] = await Promise.all([
-    secondNumber(ctx, counted, widget, params, measure),
+    secondNumber(ctx, counted, widget, params, measure, linkless),
     list
       ? db.issue.findMany({
           where: counted,
@@ -133,7 +137,7 @@ async function kpiValue(
     case "inProgress":
       return stock(await count({ status: { in: ctx.started } }));
     case "inReview":
-      return stock(await count({ status: "in_review" }));
+      return stock(await count(reviewWhere(ctx)));
     case "overdue":
       return stock(await count({ ...open, dueDate: { lt: todayStart() } }));
     case "dueSoon":
@@ -149,7 +153,7 @@ async function kpiValue(
     case "unassigned":
       return stock(await count({ ...open, assigneeId: null }));
     case "urgent":
-      return stock(await count({ ...open, priority: { gte: 4 } }));
+      return stock(await count({ AND: [open, urgentWhere(ctx)] }));
     case "total":
       return stock(await count({}));
   }

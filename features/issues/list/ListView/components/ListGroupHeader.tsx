@@ -8,6 +8,7 @@ import type { IssueComposerData } from "@/features/issues/types";
 import { GroupIcon } from "@/features/issues/views/GroupIcon/GroupIcon";
 import type { GroupDef } from "@/features/issues/views/group";
 import { useModal } from "@/lib/context";
+import { defaultStatusId } from "@/lib/workflow-values";
 import styles from "../listView.module.scss";
 
 interface ListGroupHeaderProps {
@@ -45,9 +46,7 @@ export function ListGroupHeader({
   const initialStatus =
     group.key === "status"
       ? group.id
-      : (composer.statuses.find((s) => s.isColumn)?.id ??
-        composer.statuses[0]?.id ??
-        "");
+      : (defaultStatusId(composer.statuses, projectId) ?? "");
 
   const createIssue = () => {
     if (projectId === undefined) return;

@@ -1633,7 +1633,10 @@ model Issue {
   id       String @id
   key      Int
   title    String
-  status   String @default("backlog")
+  /// A `Status.key` of the project's workspace. No database default: the
+  /// app picks the project's default status (`defaultStatusId`, BARY-281).
+  status   String
+  /// A `Priority.level`; 0 is "no priority" in every workspace.
   priority Int    @default(0)
 
   // ProseMirror-Dokument. Angezeigt wird es von `components/ui/atoms/RichText`,
@@ -1651,7 +1654,8 @@ model Issue {
   /// aus dem Tritt geraten wie ein von der App gepflegtes Duplikat.
   searchVector Unsupported("tsvector")?
 
-  type    String   @default("feature")
+  /// An `IssueType.key`; no default, like `status`.
+  type    String
   labels  String[]
   rank    Float    @default(0)
   created DateTime @default(now())

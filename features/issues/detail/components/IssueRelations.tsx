@@ -32,6 +32,7 @@ import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { isClosedCategory } from "@/lib/status-category";
 import { useUI } from "@/lib/ui-store";
 import { fullName } from "@/lib/utils/string";
+import { defaultStatusId } from "@/lib/workflow-values";
 import type {
   IssueDetail,
   IssueRelationKind,
@@ -559,8 +560,7 @@ function CreateIssueAction({
 }) {
   const t = useTranslations();
   const { openModal } = useModal();
-  const initialStatus =
-    data.statuses.find((s) => s.id === "backlog")?.id ?? data.statuses[0]?.id;
+  const initialStatus = defaultStatusId(data.statuses, projectId);
 
   if (!projectId || !initialStatus) return null;
 

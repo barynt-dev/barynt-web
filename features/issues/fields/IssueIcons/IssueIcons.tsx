@@ -2,49 +2,44 @@
 
 import { Icon } from "@iconify/react";
 import { useFormatter } from "next-intl";
+import type { StatusCategory } from "@/lib/status-category";
+import { priorityIcon, priorityTone, statusIcon } from "@/lib/workflow-values";
+import { useWorkflowValues } from "@/lib/workflow-values-context";
 import styles from "./issueIcons.module.scss";
 
-/**
- * The status ladder stays inside lucide's circle family so the glyphs line up
- * as a column in the board and list views. Unknown ids fall back to a plain ring.
- */
-const STATUS_ICONS: Record<string, string> = {
-  backlog: "lucide:circle-dashed",
-  todo: "lucide:circle",
-  in_progress: "lucide:circle-dot",
-  in_review: "lucide:circle-ellipsis",
-  done: "lucide:circle-check",
-  canceled: "lucide:circle-x",
-};
-
-/** Signal bars per level — "urgent" leaves the family on purpose to stand out. */
-const PRIORITY_ICONS: Record<number, string> = {
-  0: "lucide:ellipsis",
-  1: "lucide:signal-low",
-  2: "lucide:signal-medium",
-  3: "lucide:signal-high",
-  4: "lucide:triangle-alert",
-};
-
-/** Neutral tone when the caller doesn't know a workspace color. */
+/** Neutral tone when neither the caller nor the workspace knows a color. */
 const FALLBACK_STATUS_COLOR = "#8a9099";
+
+// The icons come from the workspace's own values (BARY-281): a value's `icon`,
+// else one by category (status) or rank (priority) — `lib/workflow-values`.
+// The workspace layout provides the values; outside it (the public share
+// page) the caller passes `icon`/`category` itself.
 
 // ---- Status icon: tinted with the workspace's colour for that status ----
 export function StatusIcon({
   status,
   size = 15,
-  color = FALLBACK_STATUS_COLOR,
+  color,
+  icon,
+  category,
 }: {
+  /** The status key (`Issue.status`). */
   status: string;
   size?: number;
-  /** Color of the status from the workspace data. */
+  /** Color of the status; defaults to the workspace's. */
   color?: string;
+  /** The status's own icon, where no workspace values are provided. */
+  icon?: string | null;
+  /** Its category, likewise. */
+  category?: StatusCategory;
 }) {
+  const known = useWorkflowValues().statuses.find((s) => s.id === status);
+  const row = known ?? (category ? { icon, category } : null);
   return (
     <Icon
-      icon={STATUS_ICONS[status] ?? "lucide:circle"}
+      icon={icon || statusIcon(row)}
       width={size}
-      color={color}
+      color={color ?? known?.color ?? FALLBACK_STATUS_COLOR}
       className={styles.icon}
       aria-hidden="true"
     />
@@ -55,18 +50,32 @@ export function StatusIcon({
 export function PriorityIcon({
   priority,
   size = 15,
+  icon,
+  urgent,
 }: {
+  /** The level (`Issue.priority`). */
   priority: number;
   size?: number;
+  /** The priority's own icon, where no workspace values are provided. */
+  icon?: string | null;
+  /** Whether it is marked urgent, likewise. */
+  urgent?: boolean;
 }) {
   const p = typeof priority === "number" ? priority : 0;
-  const tone = p === 0 ? styles.none : p === 4 ? styles.urgent : styles.level;
+  const { priorities } = useWorkflowValues();
+  const known = priorities.find((x) => x.id === p);
+  const list =
+    known || urgent === undefined
+      ? priorities
+      : [...priorities, { id: p, urgent, icon: icon ?? null, projectId: null }];
+  const row = known ?? list.find((x) => x.id === p);
+  const tone = priorityTone(p, row);
 
   return (
     <Icon
-      icon={PRIORITY_ICONS[p] ?? PRIORITY_ICONS[0]}
+      icon={icon || priorityIcon(p, list)}
       width={size}
-      className={`${styles.icon} ${tone}`}
+      className={`${styles.icon} ${styles[tone]}`}
       aria-hidden="true"
     />
   );
@@ -162,17 +171,36 @@ export function LabelDots({
   );
 }
 
-// ---- Type icon: geometric glyph per issue type ----
+// ---- Type icon: the type's own icon, else a geometric glyph ----
+// The glyphs are drawn for the five default types and are only their look;
+// any other type without an icon gets the rounded square.
 export function TypeIcon({
   type,
   size = 14,
-  color = "#686d76",
+  color,
+  icon,
 }: {
+  /** The type key (`Issue.type`). */
   type: string;
   size?: number;
-  /** Color of the issue type from the workspace data. */
+  /** Color of the issue type; defaults to the workspace's. */
   color?: string;
+  /** The type's own icon, where no workspace values are provided. */
+  icon?: string | null;
 }) {
+  const known = useWorkflowValues().types.find((t) => t.id === type);
+  color ??= known?.color ?? "#686d76";
+  const own = icon || known?.icon;
+  if (own)
+    return (
+      <Icon
+        icon={own}
+        width={size}
+        color={color}
+        className={styles.icon}
+        aria-hidden="true"
+      />
+    );
   const common = {
     width: size,
     height: size,

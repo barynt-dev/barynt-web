@@ -59,6 +59,29 @@ in use may only be removed after its issues are moved. A status carries a
 **category** (`backlog`, `unstarted`, `started`, `completed`, `canceled`); whether
 an issue counts as open or closed hangs on the category, never on the status's name.
 
+**No code depends on a default key.** A workspace can rename, add and remove
+values, so the app decides by category, position or flag. The rules live in
+`lib/workflow-values.ts`:
+
+| Question | Rule |
+| --- | --- |
+| Which status does a new issue start in? | the one marked `isDefault`, else the first `backlog`, else the first `unstarted` status the project offers (`defaultStatusId`) |
+| Which status does the "In review" metric count? | the last `started` status, if there are at least two (`reviewStatusId`) |
+| What is "no priority"? | level 0, the column's default (`isNoPriority`) |
+| Which priorities need attention? | the ones marked `urgent`, plus the highest one that isn't (`attentionLevels`) |
+| Which icon does a value show? | its own `icon`, else one by category (status) or by rank among the workspace-wide priorities (priority) |
+| Which values can an issue get? | only those its project offers; creating and changing an issue checks this (`unofferedWorkflowValue` in `lib/statuses.ts`), and `Issue.status`/`Issue.type` have no database default |
+
+The dashboard decides "In review", "Urgent" and "Needs attention" per project
+(`features/dashboard/widgets/tiles/data/project-rules.ts`), so one project's
+values never change another's numbers. The audit log stores the status and
+priority icons with each change, so it shows them where the workspace's values
+aren't loaded (the platform admin). The workspace layout passes the values to
+the icons through
+`WorkflowValuesProvider` (`lib/workflow-values-context.tsx`).
+`tests/unit/workflow/noHardcodedValues.test.ts` fails if a default key or level
+appears in the app code again.
+
 **History where metrics need it.** `Issue.closedAt` is its own column (set when
 the status becomes `completed`/`canceled`, cleared when work resumes), because
 `updated` changes with every later edit and would make throughput and cycle time

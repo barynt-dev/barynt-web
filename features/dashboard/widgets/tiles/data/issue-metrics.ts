@@ -19,6 +19,11 @@ import { narrowFieldValue } from "@/lib/custom-fields";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { type Ctx, DAY, filterWhere, type Where } from "./context";
+import {
+  type ProjectRules,
+  perProjectValues,
+  perProjectWhere,
+} from "./project-rules";
 
 /** The issues a number counts, as a `where` — for its "second number" and
  *  its mini list (elements). */
@@ -31,7 +36,7 @@ export function metricWhere(ctx: Ctx, metric: KpiMetric): Where {
     case "inProgress":
       return { status: { in: ctx.started } };
     case "inReview":
-      return { status: "in_review" };
+      return reviewWhere(ctx);
     case "created":
       return { created: inWindow };
     case "closed":
@@ -50,7 +55,7 @@ export function metricWhere(ctx: Ctx, metric: KpiMetric): Where {
     case "unassigned":
       return { ...open, assigneeId: null };
     case "urgent":
-      return { ...open, priority: { gte: 4 } };
+      return { AND: [open, urgentWhere(ctx)] };
     case "total":
       return {};
   }
@@ -63,6 +68,8 @@ export async function secondNumber(
   widget: Widget,
   extra: [string, string][],
   measure: Measure,
+  /** No link (`metricLinkless`). */
+  linkless = false,
 ): Promise<{ value: number; href: string | null } | null> {
   const second = elementOf(widget, "second");
   if (!second?.filter?.rules.length) return null;
@@ -74,7 +81,7 @@ export async function secondNumber(
   };
   return {
     value: await measureOf({ AND: [base, narrow] }, measure),
-    href: await boardHref(ctx, both, extra),
+    href: linkless ? null : await boardHref(ctx, both, extra),
   };
 }
 
@@ -83,6 +90,30 @@ export async function secondNumber(
  * scope ("mine"), a view's filter, the widget's own filter and the metric's
  * condition. Rules joined by AND — the board reads repeated keys as such.
  */
+// Per project, since each offers its own values (BARY-281).
+const reviewOf = (r: ProjectRules) => (r.review ? [r.review] : []);
+
+/** Issues in their project's review status; none where there is none. */
+export function reviewWhere(ctx: Ctx): Where {
+  return perProjectWhere(ctx, "status", reviewOf);
+}
+
+/** Issues with one of their project's urgent priorities. */
+export function urgentWhere(ctx: Ctx): Where {
+  return perProjectWhere(ctx, "priority", (r) => r.urgent);
+}
+
+/** Whether a metric can count nothing at all — no project has a review
+ *  status or an urgent priority — so its number shouldn't link anywhere:
+ *  a board without that condition would show unrelated issues. */
+export function metricLinkless(ctx: Ctx, metric: KpiMetric): boolean {
+  if (metric === "inReview")
+    return perProjectValues(ctx, reviewOf).length === 0;
+  if (metric === "urgent")
+    return perProjectValues(ctx, (r) => r.urgent).length === 0;
+  return false;
+}
+
 export async function boardHref(
   ctx: Ctx,
   own: IssueFilter | undefined,
@@ -134,7 +165,7 @@ export function metricParams(ctx: Ctx, metric: KpiMetric): [string, string][] {
     case "inProgress":
       return [["statusCategory", "started"]];
     case "inReview":
-      return [["status", "in_review"]];
+      return [["status", perProjectValues(ctx, reviewOf).join(",")]];
     case "created":
       return between("created", ctx.window.from);
     case "closed":
@@ -150,8 +181,11 @@ export function metricParams(ctx: Ctx, metric: KpiMetric): [string, string][] {
     case "unassigned":
       return [OPEN_PARAM, ["assignee.empty", "1"]];
     case "urgent": {
-      const top = [...ctx.priorities].sort((a, b) => b.id - a.id)[0];
-      return top ? [OPEN_PARAM, ["priority", top.key]] : [OPEN_PARAM];
+      const levels = perProjectValues(ctx, (r) => r.urgent);
+      const keys = ctx.priorities
+        .filter((p) => levels.includes(p.id))
+        .map((p) => p.key);
+      return [OPEN_PARAM, ["priority", keys.join(",")]];
     }
     case "total":
       return [];

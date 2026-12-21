@@ -10,7 +10,7 @@ import {
 import {
   issueRef,
   issueTypeName,
-  priorityName,
+  priorityChange,
   recordIssueAudit,
   recordLabelsChangeAudit,
   recordStatusChangeAudit,
@@ -56,7 +56,11 @@ import { hostOf } from "@/lib/richtext/link";
 import { mentionedUserIds, toPlainText, toPreview } from "@/lib/richtext/text";
 import type { PMDoc } from "@/lib/richtext/types";
 import { slugify } from "@/lib/slug";
-import { isClosedStatus } from "@/lib/statuses";
+import {
+  changedWorkflowValues,
+  isClosedStatus,
+  unofferedWorkflowValue,
+} from "@/lib/statuses";
 import {
   deleteAttachmentObject,
   finalizeAttachmentUpload,
@@ -292,6 +296,15 @@ async function closedPatch(
   return before.closedAt ? { closedAt: null } : {};
 }
 
+/** Throws when `projectId` doesn't offer one of `values` (BARY-281). */
+async function assertOffered(
+  projectId: string,
+  values: { status?: string; type?: string; priority?: number },
+) {
+  const field = await unofferedWorkflowValue(projectId, values);
+  if (field) throw new Error(`This project doesn't offer that ${field}.`);
+}
+
 export async function moveIssue(id: string, status: string) {
   return changeBoardPosition(id, status);
 }
@@ -313,6 +326,10 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
       ownerIds: [issue.reporterId, issue.assigneeId],
     },
   ]);
+  await assertOffered(
+    issue.projectId,
+    changedWorkflowValues(issue, { status }),
+  );
   await db.issue.update({
     where: { id },
     data: {
@@ -360,6 +377,9 @@ export async function updateIssue(id: string, patch: IssuePatch) {
         projectId: issue.projectId,
       }),
     };
+
+  // A status, type or priority the project doesn't offer stops the patch.
+  await assertOffered(issue.projectId, changedWorkflowValues(issue, patch));
 
   // Custom field values go first: a value that doesn't fit throws before
   // anything else of this patch is written.
@@ -518,17 +538,18 @@ export async function updateIssue(id: string, patch: IssuePatch) {
   }
 
   if (patch.priority !== undefined && patch.priority !== issue.priority) {
-    const [fromName, toName] = await Promise.all([
-      priorityName(issue.priority, issue.project.workspaceId),
-      priorityName(patch.priority, issue.project.workspaceId),
-    ]);
+    const change = await priorityChange(
+      issue.priority,
+      patch.priority,
+      issue.project.workspaceId,
+    );
     await recordIssueAudit(
       "issue.priority.changed",
       id,
       issue,
       actorId,
-      `${fromName ?? issue.priority} → ${toName ?? patch.priority}`,
-      { from: issue.priority, to: patch.priority },
+      change.label,
+      change.meta,
     );
   }
 
@@ -821,6 +842,11 @@ export async function createIssue(data: {
 
   // A value that doesn't fit stops the whole creation here, before a key is
   // claimed — otherwise a rejected field would leave an issue without it.
+  await assertOffered(data.projectId, {
+    status: data.status,
+    type: data.type,
+    priority: data.priority,
+  });
   const fieldValues = data.fieldValues ?? {};
   if (Object.keys(fieldValues).length > 0) {
     const project = await db.project.findUnique({

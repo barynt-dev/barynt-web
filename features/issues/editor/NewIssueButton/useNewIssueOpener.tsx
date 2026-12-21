@@ -4,9 +4,7 @@ import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/Crea
 import type { IssueComposerData } from "@/features/issues/types";
 import { usePathname } from "@/i18n/navigation";
 import { useModal } from "@/lib/context";
-
-/** New tasks land in the backlog, provided the workspace has that status. */
-const DEFAULT_STATUS = "backlog";
+import { defaultStatusId } from "@/lib/workflow-values";
 
 /**
  * Opens the `CreateIssueModal` for whatever "new issue" button asks — the
@@ -16,8 +14,7 @@ const DEFAULT_STATUS = "backlog";
  * On a project route (/<workspace>/project/<slug>/…) the currently open
  * project is preselected — but only if creating is allowed there; otherwise
  * the first allowed one. It can still be switched inside the dialog.
- * Workspaces can have their own status lists — without "backlog", the first
- * one.
+ * New issues start in the project's default status (`defaultStatusId`).
  */
 export function useNewIssueOpener(data: IssueComposerData | null) {
   const { openModal } = useModal();
@@ -29,9 +26,9 @@ export function useNewIssueOpener(data: IssueComposerData | null) {
   );
   const activeSlug = pathname.match(/\/project\/([^/]+)/)?.[1];
   const project = creatable.find((p) => p.slug === activeSlug) ?? creatable[0];
-  const initialStatus =
-    data.statuses.find((s) => s.id === DEFAULT_STATUS)?.id ??
-    data.statuses[0]?.id;
+  const initialStatus = project
+    ? defaultStatusId(data.statuses, project.id)
+    : undefined;
   if (!project || !initialStatus) return null;
 
   return () =>
