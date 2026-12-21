@@ -1,0 +1,51 @@
+name: DCO
+
+# Developer Certificate of Origin (BARY-262): every commit in a pull request
+# carries a `Signed-off-by:` line for its author's email, the line
+# `git commit -s` writes. See docs/dev/contributing.md#sign-off-dco.
+#
+# Merge commits are skipped. So are release branches (`release/*` → `main`):
+# they only collect pull requests that passed this check on their own.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    name: Sign-off
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Check every commit for Signed-off-by
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for sha in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do
+            email=$(git show -s --format='%ae' "$sha" | tr '[:upper:]' '[:lower:]')
+            if ! git show -s --format='%(trailers:key=Signed-off-by,valueonly)' "$sha" \
+              | tr '[:upper:]' '[:lower:]' | grep -qF "<$email>"; then
+              echo "::error::$(git show -s --format='%h %s' "$sha"): no Signed-off-by for <$email>"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo
+            echo "Add the sign-off to every commit, for example:"
+            echo "  git rebase --signoff $BASE_SHA && git push --force-with-lease"
+            echo "From now on: git commit -s (see docs/dev/contributing.md#sign-off-dco)."
+            exit 1
+          fi
+          echo "Every commit is signed off."

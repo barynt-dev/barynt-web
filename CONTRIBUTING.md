@@ -13,5 +13,8 @@ typo, a bug or a feature.
   [Getting started](docs/dev/getting-started.md).
 
 In short: branch from `main`, keep commits [Conventional](https://www.conventionalcommits.org)
-(`fix(issues): ...`), make `bun run lint`, `bun x tsc --noEmit` and
+(`fix(issues): ...`) and **signed off** (`git commit -s`, see
+[Sign-off (DCO)](docs/dev/contributing.md#sign-off-dco)), make `bun run lint`, `bun x tsc --noEmit` and
 `bun run test` pass, and update the docs in the same pull request.
+
+By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

@@ -1,0 +1,4 @@
+# Who reviews what (BARY-262). GitHub requests a review from the owners of
+# every file a pull request touches. The last matching line wins.
+
+* @Jafoson

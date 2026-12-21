@@ -168,7 +168,7 @@ assistant can connect with just the server URL. The pieces:
 
 | Piece | Where |
 | --- | --- |
-| Discovery | `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. Rewritten in `next.config.ts` to real routes under `app/api/oauth/well-known/`, because the App Router does not register a route under a dot-prefixed folder. |
+| Discovery | `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`. Rewritten in `next.config.ts` to real routes under `app/api/oauth/well-known/`, because the App Router does not register a route under a dot-prefixed folder. `/.well-known/security.txt` (RFC 9116, `lib/security-txt.ts`) is rewritten the same way to `app/api/security-txt/`. |
 | Dynamic client registration | `POST /api/oauth/register` (RFC 7591). Public clients only, no secret. |
 | Consent screen | `app/[locale]/(auth)/oauth/authorize`, protected by the normal session; the original query string survives the login round-trip (see `proxy.ts`). |
 | Code exchange and refresh | `POST /api/oauth/token`, in `lib/oauth/exchange.ts`. PKCE with `S256` is mandatory. |

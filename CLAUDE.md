@@ -25,7 +25,9 @@ pick ticket → in_progress → work → in_review → (user OK) → done
   `<type>/bary-<n>-<short-slug>` (`feat/`, `fix/`, `refactor/`, `chore/`),
   e.g. `feat/bary-128-plugin-system`. All changes for the ticket go there.
   Never commit ticket work directly to `main`.
-- Commits follow the existing style: `type(scope): summary`.
+- Commits follow the existing style: `type(scope): summary`, and are
+  **signed off** (`git commit -s`): the DCO check (`.github/workflows/dco.yml`)
+  fails a PR with an unsigned commit. `release/*` branches are exempt.
 - **Sub-tickets** get their own branch, cut from the **parent ticket's
   branch** (not `main`), same naming with the sub-ticket's number. Their PRs
   target the parent branch; only the parent branch gets a PR into `main`.
