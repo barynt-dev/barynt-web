@@ -144,9 +144,12 @@ export interface Ctx {
 }
 
 /** Turn a list of filter nodes into one `where`, or `{}` when empty. */
-export async function filterWhere(filter: IssueFilter | null | undefined) {
+export async function filterWhere(
+  filter: IssueFilter | null | undefined,
+  workspaceId: string,
+) {
   if (!filter || filter.rules.length === 0) return {};
-  return toIssueWhere(filter, await filterContext());
+  return toIssueWhere(filter, await filterContext({ workspaceId }));
 }
 
 export async function buildCtx(
@@ -166,7 +169,7 @@ export async function buildCtx(
         where: { id: { in: resolved.projectIds } },
         select: { id: true, prefix: true },
       }),
-      filterWhere(resolved.viewFilter),
+      filterWhere(resolved.viewFilter, resolved.workspaceId),
       db.customField.findMany({
         where: { workspaceId: resolved.workspaceId },
         select: { id: true, key: true, type: true, options: true },

@@ -17,12 +17,19 @@ export async function recordStatusEvent(
   at: Date = new Date(),
 ): Promise<void> {
   try {
+    // The issue's own workspace: the same key can mean another category
+    // elsewhere (BARY-280).
     const statuses = await db.status.findMany({
-      where: { id: { in: from ? [from, to] : [to] } },
-      select: { id: true, category: true },
+      where: {
+        key: { in: from ? [from, to] : [to] },
+        workspace: {
+          projects: { some: { issues: { some: { id: issueId } } } },
+        },
+      },
+      select: { key: true, category: true },
     });
-    const categoryOf = (id: string) =>
-      statuses.find((s) => s.id === id)?.category;
+    const categoryOf = (key: string) =>
+      statuses.find((s) => s.key === key)?.category;
     const toCategory = categoryOf(to);
     if (!toCategory) return;
     await db.issueStatusEvent.create({

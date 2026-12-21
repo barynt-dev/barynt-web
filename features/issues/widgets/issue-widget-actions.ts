@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { can } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
+import { statusKeysIn } from "@/lib/statuses";
 
 /** The open issue, if the person asking may see its project. */
 async function visibleIssue(issueId: string) {
@@ -148,15 +149,11 @@ async function metricWhere(
     case "open":
       return open;
     case "started": {
-      // Statuses are shared rows linked to workspaces: only this one's.
-      const statuses = await db.status.findMany({
-        where: {
-          category: "started",
-          workspaces: { some: { workspaceId } },
-        },
-        select: { id: true },
-      });
-      return { ...open, status: { in: statuses.map(({ id }) => id) } };
+      // Each workspace has its own statuses (BARY-280): only this one's.
+      return {
+        ...open,
+        status: { in: await statusKeysIn(workspaceId, ["started"]) },
+      };
     }
     case "overdue":
       // Due dates carry only their day: overdue from the day after.

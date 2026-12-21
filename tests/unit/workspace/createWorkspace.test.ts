@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const mockTx = {
   workspace: { create: mock() },
-  workspaceStatus: { createMany: mock() },
-  workspacePriority: { createMany: mock() },
-  workspaceIssueType: { createMany: mock() },
+  status: { createMany: mock() },
+  priority: { createMany: mock() },
+  issueType: { createMany: mock() },
   workspaceMember: { create: mock(), findMany: mock() },
   project: { create: mock() },
   projectMember: { createMany: mock() },
@@ -38,12 +38,6 @@ mock.module("@/lib/system-settings", () => ({
     allowWorkspaceCreation: boolean;
     defaultWorkspaceId: string | null;
   }) => s.allowWorkspaceCreation || !s.defaultWorkspaceId,
-}));
-
-mock.module("@/lib/workspace-defaults", () => ({
-  DEFAULT_STATUSES: [{ id: "status-1" }, { id: "status-2" }],
-  DEFAULT_PRIORITIES: [{ id: "prio-1" }],
-  DEFAULT_ISSUE_TYPES: [{ id: "type-1" }],
 }));
 
 // createWorkspace no longer provisions anything — the default roles are shared
@@ -275,13 +269,40 @@ describe("createWorkspace()", () => {
       );
     });
 
-    it("creates default statuses, priorities, and types", async () => {
+    it("gives the workspace its own copy of the default statuses, priorities, and types", async () => {
       await createWorkspace(
         makeFormData({ name: "My Workspace", slug: "my-workspace" }),
       );
-      expect(mockTx.workspaceStatus.createMany).toHaveBeenCalled();
-      expect(mockTx.workspacePriority.createMany).toHaveBeenCalled();
-      expect(mockTx.workspaceIssueType.createMany).toHaveBeenCalled();
+      const statuses = mockTx.status.createMany.mock.calls[0]?.[0]?.data;
+      const priorities = mockTx.priority.createMany.mock.calls[0]?.[0]?.data;
+      const types = mockTx.issueType.createMany.mock.calls[0]?.[0]?.data;
+      // Keys stay the old global ids, so issues, filters and the API keep
+      // their meaning (BARY-280); the rows themselves belong to the workspace.
+      expect(statuses.map((s: { key: string }) => s.key)).toEqual([
+        "backlog",
+        "todo",
+        "in_progress",
+        "in_review",
+        "done",
+        "canceled",
+      ]);
+      expect(
+        priorities.map((p: { level: number; urgent: boolean }) => [
+          p.level,
+          p.urgent,
+        ]),
+      ).toEqual([
+        [0, false],
+        [1, false],
+        [2, false],
+        [3, false],
+        [4, true],
+      ]);
+      expect(types.map((t: { key: string }) => t.key)).toContain("bug");
+      for (const row of [...statuses, ...priorities, ...types]) {
+        expect(row.workspaceId).toBe("my-workspace");
+        expect(typeof row.id).toBe("string");
+      }
     });
 
     it("no longer provisions roles — the defaults are shared", async () => {

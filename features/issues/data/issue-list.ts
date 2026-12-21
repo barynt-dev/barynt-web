@@ -4,6 +4,7 @@ import {
   currentUserId,
   hasPermission,
 } from "@/lib/permissions";
+import { type StatusScope, statusKeysInScope } from "@/lib/statuses";
 import type { IssueDetail } from "@/types";
 import {
   customFieldRef,
@@ -91,10 +92,23 @@ export async function resolveUrlFilter(
   const [priorityRows, userRows, labelRows, projectRows, fieldRows] =
     await Promise.all([
       slugs.priority?.length
-        ? db.priority.findMany({
-            where: { key: { in: slugs.priority } },
-            select: { id: true, key: true },
-          })
+        ? db.priority
+            .findMany({
+              // The workspace's own priorities (BARY-280); the filter holds
+              // the level, which is what `Issue.priority` stores.
+              where: {
+                key: { in: slugs.priority },
+                ...("projectId" in scope
+                  ? {
+                      workspace: {
+                        projects: { some: { id: scope.projectId } },
+                      },
+                    }
+                  : { workspaceId: scope.workspaceId }),
+              },
+              select: { level: true, key: true },
+            })
+            .then((rows) => rows.map((r) => ({ id: r.level, key: r.key })))
         : Promise.resolve([]),
       users.length
         ? db.user.findMany({
@@ -158,20 +172,18 @@ export async function resolveUrlFilter(
 }
 
 /** The live lookups `toIssueWhere` needs: the viewer for `@me`, statuses by
- *  category, full-text search. */
-/** How filters resolve — `@me` is the signed-in person, or `userId` when
- *  someone else's request is answered (the public API, BARY-172). */
-export async function filterContext(userId?: string): Promise<FilterContext> {
+ *  category, full-text search. `@me` is the signed-in person, or `userId`
+ *  when someone else's request is answered (the public API, BARY-172).
+ *  `scope` says whose statuses a category means — each workspace has its
+ *  own (BARY-280). */
+export async function filterContext(
+  scope: StatusScope,
+  userId?: string,
+): Promise<FilterContext> {
   return {
     userId: userId ?? (await currentUserId()),
     now: new Date(),
-    statusIdsIn: async (categories) =>
-      (
-        await db.status.findMany({
-          where: { category: { in: categories } },
-          select: { id: true },
-        })
-      ).map((s) => s.id),
+    statusIdsIn: (categories) => statusKeysInScope(scope, categories),
     // Board/list order stays `rank`/`created` regardless (see
     // `getIssuesByProject`): a search filters which rows show up, it
     // doesn't reshuffle a manually-ordered board.
@@ -216,7 +228,7 @@ export async function getIssuesByProject(
   if (!(await hasPermission("project.view", { projectId }))) return [];
 
   const filter = await resolveUrlFilter(filters, { projectId });
-  const where = await toIssueWhere(filter, await filterContext());
+  const where = await toIssueWhere(filter, await filterContext({ projectId }));
 
   const rows = await db.issue.findMany({
     // The scope sits behind the filters: no slug in the URL can override it.
@@ -301,7 +313,10 @@ export async function getWorkspaceIssues(
   const scoped = narrowProjects(filter, visible);
   if (scoped.length === 0) return [];
 
-  const where = await toIssueWhere(filter, await filterContext());
+  const where = await toIssueWhere(
+    filter,
+    await filterContext({ workspaceId }),
+  );
 
   const rows = await db.issue.findMany({
     // Scope (and a fixed assignee) sit behind the filters — an

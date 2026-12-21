@@ -356,17 +356,41 @@ export interface ApiIssue {
   customFields: Record<string, ApiFieldValue>;
 }
 
-/** The category of each status among `rows` — one query per response. */
+/** The key `statusCategories` files a row's category under: statuses belong
+ *  to a workspace (BARY-280), so the same key can mean another category in
+ *  another project's workspace. */
+export function statusCategoryKey(projectId: string, status: string): string {
+  return `${projectId}\u0000${status}`;
+}
+
+/** The category of each row's status, under `statusCategoryKey` — two
+ *  queries per response. */
 export async function statusCategories(
-  rows: { status: string }[],
+  rows: { status: string; projectId: string }[],
 ): Promise<Map<string, StatusCategory>> {
-  const ids = [...new Set(rows.map((row) => row.status))];
-  if (ids.length === 0) return new Map();
-  const statuses = await db.status.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, category: true },
+  if (rows.length === 0) return new Map();
+  const projects = await db.project.findMany({
+    where: { id: { in: [...new Set(rows.map((row) => row.projectId))] } },
+    select: { id: true, workspaceId: true },
   });
-  return new Map(statuses.map((s) => [s.id, s.category]));
+  const statuses = await db.status.findMany({
+    where: {
+      workspaceId: { in: [...new Set(projects.map((p) => p.workspaceId))] },
+      key: { in: [...new Set(rows.map((row) => row.status))] },
+    },
+    select: { workspaceId: true, key: true, category: true },
+  });
+  const category = new Map(
+    statuses.map((s) => [`${s.workspaceId}\u0000${s.key}`, s.category]),
+  );
+  const result = new Map<string, StatusCategory>();
+  for (const p of projects)
+    for (const row of rows) {
+      if (row.projectId !== p.id) continue;
+      const found = category.get(`${p.workspaceId}\u0000${row.status}`);
+      if (found) result.set(statusCategoryKey(p.id, row.status), found);
+    }
+  return result;
 }
 
 /** Member id → `handle` for every mention in `docs` — one query per
@@ -417,7 +441,8 @@ export async function mapApiIssue(
     ref: `${row.project.prefix}-${row.key}`,
     title: row.title,
     status: row.status,
-    statusCategory: categories.get(row.status) ?? null,
+    statusCategory:
+      categories.get(statusCategoryKey(row.projectId, row.status)) ?? null,
     priority: row.priority,
     type: row.type,
     labels: labelsOf(row, labelMap),
@@ -568,7 +593,10 @@ export async function listIssuesForUser(
   const rows = await db.issue.findMany({
     where: {
       ...(options.filter
-        ? await toIssueWhere(options.filter, await filterContext(userId))
+        ? await toIssueWhere(
+            options.filter,
+            await filterContext({ projectId }, userId),
+          )
         : {}),
       projectId,
       ...(!namesArchive(options.filter) && { archivedAt: null }),

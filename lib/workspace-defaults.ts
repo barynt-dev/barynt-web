@@ -1,4 +1,11 @@
 import type { StatusCategory } from "./status-category";
+import { uid } from "./utils/id";
+
+// The values every new workspace starts with — its own copy, which it can
+// change afterwards (BARY-280). `id` in these lists is the key issues store
+// (`Issue.status`, `Issue.type`) or, for priorities, the level
+// (`Issue.priority`); the database rows get ids of their own
+// (`defaultWorkflowRows`).
 
 export const DEFAULT_STATUSES: {
   id: string;
@@ -65,7 +72,13 @@ export const DEFAULT_STATUSES: {
   },
 ];
 
-export const DEFAULT_PRIORITIES = [
+export const DEFAULT_PRIORITIES: {
+  id: number;
+  key: string;
+  name: string;
+  color: string;
+  position: number;
+}[] = [
   { id: 0, key: "none", name: "No priority", color: "#8a9099", position: 0 },
   { id: 1, key: "low", name: "Low", color: "#3b9d6e", position: 1 },
   { id: 2, key: "medium", name: "Medium", color: "#e2b340", position: 2 },
@@ -80,6 +93,41 @@ export const DEFAULT_ISSUE_TYPES = [
   { id: "task", name: "Task", color: "#3b7bd5", position: 3 },
   { id: "chore", name: "Chore", color: "#8a7f6b", position: 4 },
 ];
+
+/** Priorities at or above this level count as urgent in the defaults —
+ *  the rule the code hard-wired before priorities became editable. */
+const DEFAULT_URGENT_LEVEL = 4;
+
+/**
+ * The rows for a new workspace's statuses, priorities and issue types — the
+ * defaults above, each with a fresh row id. Pure, so the seed, the bootstrap
+ * and both ways of creating a workspace (app and API) share it.
+ */
+export function defaultWorkflowRows(workspaceId: string) {
+  return {
+    statuses: DEFAULT_STATUSES.map(({ id, ...s }) => ({
+      ...s,
+      id: uid("st"),
+      workspaceId,
+      key: id,
+    })),
+    priorities: DEFAULT_PRIORITIES.map(({ id, key, name, color }) => ({
+      id: uid("pr"),
+      workspaceId,
+      key,
+      level: id,
+      name,
+      color,
+      urgent: id >= DEFAULT_URGENT_LEVEL,
+    })),
+    issueTypes: DEFAULT_ISSUE_TYPES.map(({ id, ...t }) => ({
+      ...t,
+      id: uid("it"),
+      workspaceId,
+      key: id,
+    })),
+  };
+}
 
 // Default roles & permissions live in lib/rbac.ts (single source of truth)
 // and are created per workspace via lib/rbac-provision.ts.

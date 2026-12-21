@@ -41,7 +41,7 @@ mock.module("@/lib/db", () => ({
     status: {
       findMany: async (args: { where: Record<string, unknown> }) => {
         statusQueries.push(args);
-        return [{ id: "in_progress" }];
+        return [{ key: "in_progress" }];
       },
     },
   },
@@ -91,8 +91,8 @@ it("stays within the issue's project and leaves the issue itself out", async () 
   });
   // Only the started statuses of the issue's own workspace are looked up.
   expect(statusQueries[0].where).toEqual({
-    category: "started",
-    workspaces: { some: { workspaceId: "ws1" } },
+    workspaceId: "ws1",
+    category: { in: ["started"] },
   });
 });
 

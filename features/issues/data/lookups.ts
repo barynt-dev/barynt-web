@@ -155,47 +155,115 @@ export const getLabels = cache(
   },
 );
 
+// A workspace's own values (BARY-280). Workspace-wide ones apply everywhere,
+// project ones only there — and, as with labels, a project someone isn't
+// allowed to see doesn't reveal its values either. A picker narrows the list
+// to one project with `hiddenIn`/`projectId`. `id` is the key issues store,
+// not the row id.
+
+/** Workspace-wide rows plus those of `projectIds`. */
+function ownedBy(workspaceId: string, projectIds: Iterable<string>) {
+  return {
+    workspaceId,
+    OR: [{ projectId: null }, { projectId: { in: [...projectIds] } }],
+  };
+}
+
+async function loadStatuses(
+  workspaceId: string,
+  projectIds: Iterable<string>,
+): Promise<Status[]> {
+  const rows = await db.status.findMany({
+    where: ownedBy(workspaceId, projectIds),
+    orderBy: [{ position: "asc" }, { key: "asc" }],
+    include: { hiddenIn: { select: { projectId: true } } },
+  });
+  return rows.map((s) => ({
+    id: s.key,
+    name: s.name,
+    short: s.short,
+    color: s.color,
+    isColumn: s.isColumn,
+    category: s.category,
+    icon: s.icon,
+    isDefault: s.isDefault,
+    projectId: s.projectId,
+    hiddenIn: s.hiddenIn.map((h) => h.projectId),
+  }));
+}
+
+async function loadPriorities(
+  workspaceId: string,
+  projectIds: Iterable<string>,
+): Promise<Priority[]> {
+  const rows = await db.priority.findMany({
+    where: ownedBy(workspaceId, projectIds),
+    orderBy: { level: "asc" },
+    include: { hiddenIn: { select: { projectId: true } } },
+  });
+  return rows.map((p) => ({
+    id: p.level,
+    key: p.key,
+    name: p.name,
+    color: p.color,
+    icon: p.icon,
+    urgent: p.urgent,
+    projectId: p.projectId,
+    hiddenIn: p.hiddenIn.map((h) => h.projectId),
+  }));
+}
+
+async function loadIssueTypes(
+  workspaceId: string,
+  projectIds: Iterable<string>,
+): Promise<IssueType[]> {
+  const rows = await db.issueType.findMany({
+    where: ownedBy(workspaceId, projectIds),
+    orderBy: [{ position: "asc" }, { key: "asc" }],
+    include: { hiddenIn: { select: { projectId: true } } },
+  });
+  return rows.map((t) => ({
+    id: t.key,
+    name: t.name,
+    color: t.color,
+    icon: t.icon,
+    projectId: t.projectId,
+    hiddenIn: t.hiddenIn.map((h) => h.projectId),
+  }));
+}
+
+/** The statuses the signed-in person may see in the workspace. */
 export const getStatuses = cache(
-  async (workspaceId: string): Promise<Status[]> => {
-    const rows = await db.status.findMany({
-      where: { workspaces: { some: { workspaceId } } },
-      orderBy: { position: "asc" },
-    });
-    return rows.map((s) => ({
-      id: s.id,
-      name: s.name,
-      short: s.short,
-      color: s.color,
-      isColumn: s.isColumn,
-      category: s.category,
-    }));
-  },
+  async (workspaceId: string): Promise<Status[]> =>
+    loadStatuses(workspaceId, await visibleProjectIds(workspaceId)),
 );
 
 export const getPriorities = cache(
-  async (workspaceId: string): Promise<Priority[]> => {
-    const rows = await db.priority.findMany({
-      where: { workspaces: { some: { workspaceId } } },
-      orderBy: { position: "asc" },
-    });
-    return rows.map((p) => ({
-      id: p.id,
-      key: p.key,
-      name: p.name,
-      color: p.color,
-    }));
-  },
+  async (workspaceId: string): Promise<Priority[]> =>
+    loadPriorities(workspaceId, await visibleProjectIds(workspaceId)),
 );
 
 export const getIssueTypes = cache(
-  async (workspaceId: string): Promise<IssueType[]> => {
-    const rows = await db.issueType.findMany({
-      where: { workspaces: { some: { workspaceId } } },
-      orderBy: { position: "asc" },
-    });
-    return rows.map((t) => ({ id: t.id, name: t.name, color: t.color }));
-  },
+  async (workspaceId: string): Promise<IssueType[]> =>
+    loadIssueTypes(workspaceId, await visibleProjectIds(workspaceId)),
 );
+
+/**
+ * The values one project offers, without asking who is looking — for the
+ * public issue page (`shared-issue.ts`), whose visitor has no session. The
+ * share link itself is the permission to see that one project's issue.
+ */
+export async function projectWorkflowValues(
+  workspaceId: string,
+  projectId: string,
+): Promise<{ statuses: Status[]; priorities: Priority[]; types: IssueType[] }> {
+  const [statuses, priorities, types] = await Promise.all([
+    loadStatuses(workspaceId, [projectId]),
+    loadPriorities(workspaceId, [projectId]),
+    loadIssueTypes(workspaceId, [projectId]),
+  ]);
+  return { statuses, priorities, types };
+}
 
 /**
  * The roles assignable in the workspace: the shared system roles of the

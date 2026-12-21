@@ -29,7 +29,7 @@ export async function widgetData(
   widget: Widget,
 ): Promise<WidgetData> {
   const { config } = widget;
-  const own = await filterWhere(config.filter);
+  const own = await filterWhere(config.filter, ctx.resolved.workspaceId);
   const where: Where = { AND: [ctx.base, own] };
   const { resolved } = ctx;
 

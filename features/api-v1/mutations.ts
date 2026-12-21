@@ -66,11 +66,7 @@ import { guessContentType } from "@/lib/storage/validation";
 import { canCreateWorkspace, getSystemSettings } from "@/lib/system-settings";
 import { uid } from "@/lib/utils/id";
 import { fireWebhookEvent } from "@/lib/webhooks/deliver";
-import {
-  DEFAULT_ISSUE_TYPES,
-  DEFAULT_PRIORITIES,
-  DEFAULT_STATUSES,
-} from "@/lib/workspace-defaults";
+import { provisionWorkflowValues } from "@/lib/workflow-provision";
 import type { EstimateUnit } from "@/types";
 
 // Thin, `userId`-parameterized write helpers for the public API
@@ -139,11 +135,11 @@ function fail(status: 403 | 404 | 422): { ok: false; status: 403 | 404 | 422 } {
  *  closed status stamps `closedAt` only if it isn't already stamped (Done →
  *  Canceled keeps the original date); leaving a closed status clears it. */
 async function closedPatch(
-  before: { status: string; closedAt: Date | null },
+  before: { status: string; closedAt: Date | null; projectId: string },
   next: string | undefined,
 ): Promise<{ closedAt?: Date | null }> {
   if (next === undefined || next === before.status) return {};
-  if (await isClosedStatus(next))
+  if (await isClosedStatus(next, { projectId: before.projectId }))
     return before.closedAt ? {} : { closedAt: new Date() };
   return before.closedAt ? { closedAt: null } : {};
 }
@@ -356,7 +352,9 @@ export async function createIssueForUser(
       description: doc as unknown as Prisma.InputJsonValue,
       descriptionText: toPlainText(doc),
       status,
-      ...((await isClosedStatus(status)) ? { closedAt: new Date() } : {}),
+      ...((await isClosedStatus(status, { projectId }))
+        ? { closedAt: new Date() }
+        : {}),
       priority: input.priority ?? 0,
       assigneeId: input.assignee ?? null,
       labels: await labelsForProject(input.labels ?? [], {
@@ -712,8 +710,8 @@ export async function updateIssueForUser(
 
   if (patch.priority !== undefined && patch.priority !== issue.priority) {
     const [fromName, toName] = await Promise.all([
-      priorityName(issue.priority),
-      priorityName(patch.priority),
+      priorityName(issue.priority, auditCtx.project.workspaceId),
+      priorityName(patch.priority, auditCtx.project.workspaceId),
     ]);
     await recordIssueAudit(
       "issue.priority.changed",
@@ -727,8 +725,8 @@ export async function updateIssueForUser(
 
   if (patch.type !== undefined && patch.type !== issue.type) {
     const [fromName, toName] = await Promise.all([
-      issueTypeName(issue.type),
-      issueTypeName(patch.type),
+      issueTypeName(issue.type, auditCtx.project.workspaceId),
+      issueTypeName(patch.type, auditCtx.project.workspaceId),
     ]);
     await recordIssueAudit(
       "issue.type.changed",
@@ -1429,24 +1427,8 @@ export async function createWorkspaceForUser(
     await tx.workspace.create({
       data: { id: finalSlug, slug: finalSlug, name, color },
     });
-    await tx.workspaceStatus.createMany({
-      data: DEFAULT_STATUSES.map((s) => ({
-        workspaceId: finalSlug,
-        statusId: s.id,
-      })),
-    });
-    await tx.workspacePriority.createMany({
-      data: DEFAULT_PRIORITIES.map((p) => ({
-        workspaceId: finalSlug,
-        priorityId: p.id,
-      })),
-    });
-    await tx.workspaceIssueType.createMany({
-      data: DEFAULT_ISSUE_TYPES.map((t) => ({
-        workspaceId: finalSlug,
-        issueTypeId: t.id,
-      })),
-    });
+    // Its own copy of the default statuses, priorities and types (BARY-280).
+    await provisionWorkflowValues(tx, finalSlug);
     await tx.workspaceMember.create({
       data: {
         workspaceId: finalSlug,

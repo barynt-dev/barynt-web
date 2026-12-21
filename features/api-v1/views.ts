@@ -27,6 +27,7 @@ import {
 } from "@/lib/permissions";
 import type { StatusCategory } from "@/lib/status-category";
 import type { MutationResult } from "./mutations";
+import { visibleWorkflowRows } from "./options";
 import {
   type ApiIssue,
   type ApiProjectRef,
@@ -208,7 +209,10 @@ async function scopedWhere(
     if (narrowed.length === 0) return null;
     projects = { projectId: { in: narrowed } };
   }
-  const where = await toIssueWhere(filter, await filterContext(userId));
+  const where = await toIssueWhere(
+    filter,
+    await filterContext({ workspaceId: scope.workspaceId }, userId),
+  );
   return {
     AND: [
       where,
@@ -286,23 +290,21 @@ export async function listStatusesForUser(
   workspaceId: string,
 ): Promise<ApiStatus[] | null> {
   if (!(await canEnterWorkspace(userId, workspaceId))) return null;
-  const rows = await db.workspaceStatus.findMany({
-    where: { workspaceId },
+  const rows = await db.status.findMany({
+    where: await visibleWorkflowRows(userId, workspaceId),
+    orderBy: [{ position: "asc" }, { key: "asc" }],
     select: {
-      status: {
-        select: {
-          id: true,
-          name: true,
-          short: true,
-          color: true,
-          category: true,
-          isColumn: true,
-          position: true,
-        },
-      },
+      key: true,
+      name: true,
+      short: true,
+      color: true,
+      category: true,
+      isColumn: true,
+      position: true,
     },
   });
-  return rows.map((r) => r.status).sort((a, b) => a.position - b.position);
+  // `id` is the key — what `Issue.status` stores (BARY-280).
+  return rows.map(({ key, ...s }) => ({ id: key, ...s }));
 }
 
 // ─── Writing ─────────────────────────────────────────────────────────────────

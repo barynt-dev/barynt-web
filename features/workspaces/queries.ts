@@ -600,7 +600,7 @@ export const getWorkspaceTeamsView = cache(
       where: {
         project: { workspaceId },
         archivedAt: null,
-        status: { notIn: await closedStatusIds() },
+        status: { notIn: await closedStatusIds(workspaceId) },
       },
       _count: { _all: true },
     });

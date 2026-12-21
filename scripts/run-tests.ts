@@ -122,6 +122,9 @@ const SEGMENTS: string[][] = [
   // that check the real config.
   ["tests/unit/api-keys/attachments.test.ts"],
   ["tests/unit/api-keys/richtext.test.ts"],
+  // Mocks `@/lib/db` and `@/lib/permissions` to check workspace-scoped
+  // statuses/priorities (BARY-280).
+  ["tests/unit/api-keys/workflowScope.test.ts"],
   // Tests `@/lib/system-settings` for real; `workspace/createWorkspace.test.ts`
   // mocks that module away entirely, and the mock would otherwise win the
   // module-cache race for the rest of segment 0 — see CLAUDE.md.

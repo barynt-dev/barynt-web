@@ -138,16 +138,15 @@ const db = {
   },
   // `createIssueForUser` asks whether the initial status closes the issue
   // (its category, BARY-161) — `null` = unknown id = open.
+  // `null` from `findFirst` = unknown key = open. `findMany` serves
+  // `statusCategory` on every issue (BARY-172) and the statuses list.
   status: {
+    findFirst: mock(async () => null),
     findUnique: mock(async () => null),
-    // `statusCategory` on every issue (BARY-172).
-    findMany: mock(async () => [{ id: "todo", category: "unstarted" }]),
+    findMany: mockWorkspaceStatusFindMany,
+    createMany: mockWorkspaceStatusCreateMany,
   },
   issueStatusEvent: { create: mock(async () => ({})) },
-  workspaceStatus: {
-    createMany: mockWorkspaceStatusCreateMany,
-    findMany: mockWorkspaceStatusFindMany,
-  },
   // Saved views in the API (BARY-172).
   savedView: {
     findMany: mockViewFindMany,
@@ -157,11 +156,12 @@ const db = {
     delete: mockViewDelete,
     aggregate: mock(async () => ({ _max: { position: 1 } })),
   },
-  workspacePriority: {
+  // Each workspace's own values (BARY-280).
+  priority: {
     createMany: mockWorkspacePriorityCreateMany,
     findMany: mockWorkspacePriorityFindMany,
   },
-  workspaceIssueType: {
+  issueType: {
     createMany: mockWorkspaceIssueTypeCreateMany,
     findMany: mockWorkspaceIssueTypeFindMany,
   },
@@ -362,6 +362,7 @@ function reset() {
   // fallback resolves to "no match" instead of throwing on an unconfigured
   // mock's `undefined` return.
   mockProjectFindMany.mockResolvedValue([]);
+  mockWorkspaceStatusFindMany.mockResolvedValue([]);
   // Enrollment during project creation (`enrollWorkspaceMembers`, the real
   // `lib/project-membership.ts`) is a no-op with no members — irrelevant to
   // what these tests are about.
@@ -1612,23 +1613,30 @@ describe("GET /api/v1/workspaces/:id/statuses", () => {
   it("lists statuses with their categories in board order", async () => {
     mockResolveApiUser.mockResolvedValue(AUTH_VIEWS);
     mockCanEnterWorkspace.mockResolvedValue(true);
-    const status = (id: string, category: string, position: number) => ({
-      status: {
-        id,
-        name: id,
-        short: id,
-        color: "#888888",
-        category,
-        isColumn: true,
-        position,
-      },
+    const status = (key: string, category: string, position: number) => ({
+      key,
+      name: key,
+      short: key,
+      color: "#888888",
+      category,
+      isColumn: true,
+      position,
     });
     mockWorkspaceStatusFindMany.mockResolvedValue([
-      status("done", "completed", 3),
       status("todo", "unstarted", 1),
+      status("done", "completed", 3),
     ]);
     const res = await getStatuses(req(), params("ws-1"));
     const { data } = await res.json();
+    // The workspace's own statuses in board order; `id` is the key issues
+    // store (BARY-280).
+    const args = mockWorkspaceStatusFindMany.mock.calls[0][0];
+    // Workspace-wide rows plus those of projects the caller can open.
+    expect(args.where).toEqual({
+      workspaceId: "ws-1",
+      OR: [{ projectId: null }, { projectId: { in: [] } }],
+    });
+    expect(args.orderBy).toEqual([{ position: "asc" }, { key: "asc" }]);
     expect(data.map((s: { id: string }) => s.id)).toEqual(["todo", "done"]);
     expect(data[0].category).toBe("unstarted");
   });
@@ -1647,28 +1655,40 @@ describe("GET /api/v1/workspaces/:id/priorities and /issue-types", () => {
   it("lists the priorities in order, with the id that priority takes", async () => {
     mockResolveApiUser.mockResolvedValue(AUTH_VIEWS);
     mockCanEnterWorkspace.mockResolvedValue(true);
-    const row = (id: number, key: string, position: number) => ({
-      priority: { id, key, name: key, color: "#888888", position },
+    const row = (level: number, key: string) => ({
+      level,
+      key,
+      name: key,
+      color: "#888888",
     });
     mockWorkspacePriorityFindMany.mockResolvedValue([
-      row(3, "high", 3),
-      row(1, "low", 1),
+      row(1, "low"),
+      row(3, "high"),
     ]);
     const res = await getPriorities(req(), params("ws-1"));
     const { data } = await res.json();
+    // Ordered by level; `id` is the level `priority` takes (BARY-280).
+    expect(mockWorkspacePriorityFindMany.mock.calls[0][0]).toMatchObject({
+      where: { workspaceId: "ws-1", OR: expect.any(Array) },
+      orderBy: { level: "asc" },
+    });
     expect(data.map((p: { id: number }) => p.id)).toEqual([1, 3]);
+    expect(data.map((p: { position: number }) => p.position)).toEqual([1, 3]);
     expect(data[0].key).toBe("low");
   });
 
   it("lists the issue types in order", async () => {
     mockResolveApiUser.mockResolvedValue(AUTH_VIEWS);
     mockCanEnterWorkspace.mockResolvedValue(true);
-    const row = (id: string, position: number) => ({
-      issueType: { id, name: id, color: "#888888", position },
+    const row = (key: string, position: number) => ({
+      key,
+      name: key,
+      color: "#888888",
+      position,
     });
     mockWorkspaceIssueTypeFindMany.mockResolvedValue([
-      row("bug", 2),
       row("feature", 1),
+      row("bug", 2),
     ]);
     const res = await getIssueTypes(req(), params("ws-1"));
     const { data } = await res.json();

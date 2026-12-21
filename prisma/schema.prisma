@@ -50,9 +50,9 @@ model Workspace {
   customFields  CustomField[]
   teams         Team[]
   invitations   Invitation[]
-  statuses      WorkspaceStatus[]
-  priorities    WorkspacePriority[]
-  issueTypes    WorkspaceIssueType[]
+  statuses      Status[]
+  priorities    Priority[]
+  issueTypes    IssueType[]
   roles         Role[]
   // Wie einzelne Personen das Dashboard dieses Workspace eingerichtet haben.
   dashboards    WorkspaceDashboardPreference[]
@@ -1019,6 +1019,14 @@ model Project {
   invitations   Invitation[]
   // Workspace-Labels, die in diesem Projekt nicht angeboten werden.
   hiddenLabels  ProjectHiddenLabel[]
+  // Statuses/priorities/types of this project only, and the workspace
+  // values it hides (BARY-280).
+  statuses         Status[]
+  priorities       Priority[]
+  issueTypes       IssueType[]
+  hiddenStatuses   ProjectHiddenStatus[]
+  hiddenPriorities ProjectHiddenPriority[]
+  hiddenIssueTypes ProjectHiddenIssueType[]
   // Projektlokale Rollen (Role.scope = PROJECT mit gesetztem projectId).
   roles         Role[]
   // Wie einzelne Personen das Dashboard dieses Projekts eingerichtet haben.
@@ -1188,16 +1196,45 @@ enum StatusCategory {
   canceled
 }
 
-model Status {
-  id       String  @id
-  name     String
-  short    String
-  color    String
-  isColumn Boolean @default(true)
-  position Int
-  category StatusCategory @default(unstarted)
+// Statuses, priorities and issue types belong to a workspace (BARY-277/280),
+// following `Label`: without `projectId` they apply in every project (one can
+// hide them via `ProjectHidden*`), with `projectId` only there.
+//
+// An issue refers to them by **key**, not by row id: `Issue.status` =
+// `Status.key`, `Issue.type` = `IssueType.key`, `Issue.priority` =
+// `Priority.level`. A key is unique per workspace and never changes
+// (renaming only touches `name`), so filters in views, widgets,
+// `IssueStatusEvent`, the API and webhooks stay valid without anyone
+// rewriting them. The app hands the key out as `id` (`Status.id` = "done",
+// `Priority.id` = 3), as before workspaces had their own values. Since it is
+// no foreign key, a value in use may only go away with its issues moved
+// elsewhere — the app checks that.
 
-  workspaces WorkspaceStatus[]
+model Status {
+  id          String         @id
+  workspaceId String
+  /// Set: only exists in this project.
+  projectId   String?
+  /// What `Issue.status` stores. Unique per workspace, never changes.
+  key         String
+  name        String
+  short       String
+  color       String
+  /// Optional icon from `lib/custom-fields/icons.ts` ("lucide:…").
+  icon        String?
+  isColumn    Boolean        @default(true)
+  position    Int
+  category    StatusCategory @default(unstarted)
+  /// Where new issues start. At most one per workspace; without one, the
+  /// first status of category backlog, then unstarted.
+  isDefault   Boolean        @default(false)
+
+  workspace Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  hiddenIn  ProjectHiddenStatus[]
+
+  @@unique([workspaceId, key])
+  @@index([projectId])
 }
 
 /// Ein Statuswechsel eines Issues (BARY-171), auch der erste bei der Anlage
@@ -1223,61 +1260,83 @@ model IssueStatusEvent {
   @@index([at])
 }
 
-model WorkspaceStatus {
-  workspaceId String
-  statusId    String
-
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  status    Status    @relation(fields: [statusId], references: [id], onDelete: Cascade)
-
-  @@id([workspaceId, statusId])
-
-  // Fremdschlüssel ohne eigenen Index (BARY-260).
-  @@index([statusId])
-}
-
 model Priority {
-  id       Int    @id
-  key      String @unique
-  name     String
-  color    String
-  position Int
-
-  workspaces WorkspacePriority[]
-}
-
-model WorkspacePriority {
+  id          String  @id
   workspaceId String
-  priorityId  Int
+  projectId   String?
+  /// Readable key ("high") — for filter addresses (`?priority=high`).
+  key         String
+  /// What `Issue.priority` stores and sorts by: higher is more important, 0
+  /// is "no priority". Reordering hands out new levels and moves the issues
+  /// along, so `orderBy priority` and `gte` stay right.
+  level       Int
+  name        String
+  color       String
+  icon        String?
+  /// Counts as urgent (dashboard attention lists, highlights) — instead of
+  /// `priority >= 4`.
+  urgent      Boolean @default(false)
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  priority  Priority  @relation(fields: [priorityId], references: [id], onDelete: Cascade)
+  workspace Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?                @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  hiddenIn  ProjectHiddenPriority[]
 
-  @@id([workspaceId, priorityId])
-
-  // Fremdschlüssel ohne eigenen Index (BARY-260).
-  @@index([priorityId])
+  @@unique([workspaceId, key])
+  @@unique([workspaceId, level])
+  @@index([projectId])
 }
 
 model IssueType {
-  id       String @id
-  name     String
-  color    String
-  position Int
+  id          String  @id
+  workspaceId String
+  projectId   String?
+  /// What `Issue.type` stores. Unique per workspace, never changes.
+  key         String
+  name        String
+  color       String
+  icon        String?
+  position    Int
 
-  workspaces WorkspaceIssueType[]
+  workspace Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  hiddenIn  ProjectHiddenIssueType[]
+
+  @@unique([workspaceId, key])
+  @@index([projectId])
 }
 
-model WorkspaceIssueType {
-  workspaceId String
+// A workspace value this project doesn't offer — like `ProjectHiddenLabel`:
+// issues that already carry it keep it.
+model ProjectHiddenStatus {
+  projectId String
+  statusId  String
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  status  Status  @relation(fields: [statusId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, statusId])
+  @@index([statusId])
+}
+
+model ProjectHiddenPriority {
+  projectId  String
+  priorityId String
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  priority Priority @relation(fields: [priorityId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, priorityId])
+  @@index([priorityId])
+}
+
+model ProjectHiddenIssueType {
+  projectId   String
   issueTypeId String
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   issueType IssueType @relation(fields: [issueTypeId], references: [id], onDelete: Cascade)
 
-  @@id([workspaceId, issueTypeId])
-
-  // Fremdschlüssel ohne eigenen Index (BARY-260).
+  @@id([projectId, issueTypeId])
   @@index([issueTypeId])
 }
 

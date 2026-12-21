@@ -4,8 +4,8 @@ mock.module("@/lib/db", () => ({
   db: {
     status: {
       findMany: mock(async () => [
-        { id: "todo", category: "unstarted" },
-        { id: "doing", category: "started" },
+        { key: "todo", category: "unstarted" },
+        { key: "doing", category: "started" },
       ]),
     },
     issueStatusEvent: { create: mock(async () => ({})) },
@@ -37,6 +37,15 @@ describe("recordStatusEvent", () => {
       fromCategory: "unstarted",
       toCategory: "started",
       at,
+    });
+  });
+
+  it("looks the categories up in the issue's own workspace", async () => {
+    // The same key can mean another category in another workspace (BARY-280).
+    await recordStatusEvent("i1", "todo", "doing");
+    expect(findMany.mock.calls.at(-1)?.[0].where).toEqual({
+      key: { in: ["todo", "doing"] },
+      workspace: { projects: { some: { issues: { some: { id: "i1" } } } } },
     });
   });
 

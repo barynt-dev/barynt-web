@@ -9,11 +9,7 @@ import { fromMarkdown } from "../lib/richtext/fromMarkdown";
 import { toPlainText } from "../lib/richtext/text";
 import { isClosedCategory } from "../lib/status-category";
 import { uid } from "../lib/utils/id";
-import {
-  DEFAULT_ISSUE_TYPES,
-  DEFAULT_PRIORITIES,
-  DEFAULT_STATUSES,
-} from "../lib/workspace-defaults";
+import { DEFAULT_STATUSES } from "../lib/workspace-defaults";
 import { bootstrapSystemData } from "./bootstrap";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -902,16 +898,11 @@ async function main() {
   await db.workspaceMember.deleteMany();
   await db.rolePermission.deleteMany();
   await db.role.deleteMany();
-  await db.workspaceStatus.deleteMany();
-  await db.workspacePriority.deleteMany();
-  await db.workspaceIssueType.deleteMany();
   await db.project.deleteMany();
   await db.workspace.deleteMany();
   await db.user.deleteMany();
   await db.permission.deleteMany();
-  await db.status.deleteMany();
-  await db.priority.deleteMany();
-  await db.issueType.deleteMany();
+  // Statuses, priorities and issue types go with their workspace (cascade).
   console.log("   ✓ cleaned existing rows");
 
   await db.workspace.upsert({
@@ -921,37 +912,13 @@ async function main() {
   });
   console.log("   ✓ 1 workspace");
 
-  // Global Status/Priority/IssueType rows + RBAC — shared with the
-  // production bootstrap path (see bootstrap.ts) instead of duplicated here.
+  // RBAC, plus the workspace's own copy of the default statuses,
+  // priorities and issue types (BARY-280) — shared with the production
+  // bootstrap path (see bootstrap.ts) instead of duplicated here.
   await bootstrapSystemData(db);
   console.log(
-    "   ✓ statuses, priorities, issue types, RBAC permissions & shared system roles",
+    "   ✓ RBAC permissions & shared system roles, Nimbus statuses, priorities, issue types",
   );
-
-  for (const s of DEFAULT_STATUSES) {
-    await db.workspaceStatus.upsert({
-      where: { workspaceId_statusId: { workspaceId: WS, statusId: s.id } },
-      update: {},
-      create: { workspaceId: WS, statusId: s.id },
-    });
-  }
-  for (const p of DEFAULT_PRIORITIES) {
-    await db.workspacePriority.upsert({
-      where: { workspaceId_priorityId: { workspaceId: WS, priorityId: p.id } },
-      update: {},
-      create: { workspaceId: WS, priorityId: p.id },
-    });
-  }
-  for (const t of DEFAULT_ISSUE_TYPES) {
-    await db.workspaceIssueType.upsert({
-      where: {
-        workspaceId_issueTypeId: { workspaceId: WS, issueTypeId: t.id },
-      },
-      update: {},
-      create: { workspaceId: WS, issueTypeId: t.id },
-    });
-  }
-  console.log("   ✓ Nimbus workspace wired to all of the above");
 
   for (const u of USERS) {
     const id = ref(realUserId, u.id, "user");

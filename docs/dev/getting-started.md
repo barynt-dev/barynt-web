@@ -33,8 +33,8 @@ and Redis from [`docker-compose.yml`](../../docker-compose.yml), runs
 > [!WARNING]
 > The seed (`prisma/seed.ts`) **deletes every row first** and writes demo data.
 > It is for development databases only. The non-destructive part that every
-> installation needs, the system statuses, priorities, types and roles, lives
-> in `prisma/bootstrap.ts` and is what production runs. See [Data model](data-model.md).
+> installation needs, the system roles and permissions (and default statuses
+> for a workspace that has none), lives in `prisma/bootstrap.ts` and is what production runs. See [Data model](data-model.md).
 
 ## The demo data
 
