@@ -373,6 +373,7 @@ export default async function SharedIssuePage({
                       <StatusIcon
                         status={issue.status.key}
                         color={issue.status.color}
+                        icon={issue.status.icon}
                       />
                       {issue.status.name}
                     </Property>
@@ -382,6 +383,7 @@ export default async function SharedIssuePage({
                       <TypeIcon
                         type={issue.type.key}
                         color={issue.type.color}
+                        icon={issue.type.icon}
                       />
                       {issue.type.name}
                     </Property>
@@ -391,7 +393,11 @@ export default async function SharedIssuePage({
                       icon={FIELD_ICONS.priority}
                       label={t("fields.priority")}
                     >
-                      <PriorityIcon priority={issue.priority.level} />
+                      <PriorityIcon
+                        priority={issue.priority.level}
+                        icon={issue.priority.icon}
+                        urgent={issue.priority.urgent}
+                      />
                       {issue.priority.name}
                     </Property>
                   )}

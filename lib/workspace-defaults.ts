@@ -15,6 +15,8 @@ export const DEFAULT_STATUSES: {
   isColumn: boolean;
   position: number;
   category: StatusCategory;
+  /** Only where the category's icon (`lib/workflow-values`) won't do. */
+  icon?: string;
 }[] = [
   {
     id: "backlog",
@@ -51,6 +53,8 @@ export const DEFAULT_STATUSES: {
     isColumn: true,
     position: 3,
     category: "started",
+    // Tells review apart from "In Progress", which has the same category.
+    icon: "lucide:circle-ellipsis",
   },
   {
     id: "done",

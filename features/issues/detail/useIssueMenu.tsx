@@ -36,6 +36,7 @@ import { issuePath } from "@/lib/nav";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import { isEmptyDoc } from "@/lib/richtext/doc";
 import { useUI } from "@/lib/ui-store";
+import { defaultStatusId } from "@/lib/workflow-values";
 import type { IssueDetail } from "@/types";
 import {
   ApplyLayoutMenu,
@@ -122,8 +123,7 @@ export function useIssueMenu({
   const targets = data.projects.filter(
     (p) => p.id !== issue.project && data.creatableProjectIds.includes(p.id),
   );
-  const initialStatus =
-    data.statuses.find((s) => s.id === "backlog")?.id ?? data.statuses[0]?.id;
+  const initialStatus = defaultStatusId(data.statuses, issue.project);
   const archived = !!issue.archivedAt;
   const shownLayout = layout?.layout;
   const hasShowRules = !!shownLayout?.fields.some((f) => f.config?.show);

@@ -7,6 +7,7 @@ import {
   isClosedCategory,
   type StatusCategory,
 } from "@/lib/status-category";
+import { defaultStatusId } from "@/lib/workflow-values";
 
 /**
  * Where a status lookup applies. Statuses belong to a workspace (BARY-280),
@@ -78,4 +79,58 @@ export async function isClosedStatus(
   scope: StatusScope,
 ): Promise<boolean> {
   return isClosedCategory(await statusCategory(key, scope));
+}
+
+/**
+ * The status a new issue in `projectId` starts in when none is given
+ * (`defaultStatusId`: the marked default, else the first backlog/unstarted
+ * status). `undefined` only for a workspace without any status.
+ */
+export async function defaultStatusKey(
+  projectId: string,
+): Promise<string | undefined> {
+  const rows = await db.status.findMany({
+    where: {
+      ...inScope({ projectId }),
+      OR: [{ projectId: null }, { projectId }],
+    },
+    orderBy: [{ position: "asc" }, { key: "asc" }],
+    select: {
+      key: true,
+      category: true,
+      isDefault: true,
+      projectId: true,
+      hiddenIn: { select: { projectId: true } },
+    },
+  });
+  return defaultStatusId(
+    rows.map((r) => ({
+      id: r.key,
+      category: r.category,
+      isDefault: r.isDefault,
+      projectId: r.projectId,
+      hiddenIn: r.hiddenIn.map((h) => h.projectId),
+    })),
+    projectId,
+  );
+}
+
+/**
+ * The issue type a new issue in `projectId` gets when none is given: the
+ * first type in order that the project offers (BARY-281).
+ */
+export async function defaultIssueTypeKey(
+  projectId: string,
+): Promise<string | undefined> {
+  const rows = await db.issueType.findMany({
+    where: {
+      workspace: { projects: { some: { id: projectId } } },
+      OR: [{ projectId: null }, { projectId }],
+      hiddenIn: { none: { projectId } },
+    },
+    orderBy: [{ position: "asc" }, { key: "asc" }],
+    select: { key: true },
+    take: 1,
+  });
+  return rows[0]?.key;
 }

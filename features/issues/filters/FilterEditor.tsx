@@ -33,6 +33,7 @@ import {
 } from "@/features/issues/filters/filter";
 import { randomId } from "@/lib/utils/id";
 import { fullName } from "@/lib/utils/string";
+import { attentionLevels } from "@/lib/workflow-values";
 import { customFilterAnswers } from "./customFilterOptions";
 import styles from "./filterEditor.module.scss";
 import {
@@ -216,15 +217,15 @@ export function FilterEditor({
     if (is === "before" || is === "after") return todayIso();
     // A custom number starts at nothing in particular.
     if (isCustomFilterField(field)) return 0;
-    // gte / lte: the first plain option (High for priority).
+    // gte / lte: the first plain option; for priority the lowest one that
+    // needs attention (High in the defaults).
     const first = options(field).find(
       (o) => o.value !== ME && o.value !== NONE_VALUE,
     );
-    if (field === "priority")
-      return (
-        lookups.priorities.find((p) => p.key === "high")?.id ??
-        (first?.value as number)
-      );
+    if (field === "priority") {
+      const levels = attentionLevels(lookups.priorities);
+      return levels.length ? Math.min(...levels) : (first?.value as number);
+    }
     return first?.value as number;
   };
 

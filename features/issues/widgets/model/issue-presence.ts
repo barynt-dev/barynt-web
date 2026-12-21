@@ -14,6 +14,7 @@ import {
 } from "@/features/issues/widgets/model/issue-widgets";
 import { isEmptyDoc } from "@/lib/richtext/doc";
 import { isClosedCategory } from "@/lib/status-category";
+import { isNoPriority } from "@/lib/workflow-values";
 import type { IssueDetail } from "@/types";
 
 const isClosed = (data: IssueComposerData, id: string) =>
@@ -72,7 +73,7 @@ export function issueFieldPresent(
     case "assignee":
       return !!issue.assignee;
     case "priority":
-      return issue.priority > 0;
+      return !isNoPriority(issue.priority);
     case "dueDate":
       return issue.dueDate !== null;
     case "storyPoints":

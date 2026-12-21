@@ -35,7 +35,7 @@ export async function attention(
       {
         OR: [
           { dueDate: { lt: today } },
-          { priority: { gte: 3 } },
+          { priority: { in: ctx.attention } },
           { status: { in: ctx.started }, updated: { lt: staleBefore } },
         ],
       },
@@ -52,12 +52,16 @@ export async function attention(
     }),
     db.issue.count({ where: scoped }),
   ]);
+  // Priorities by their flags, not their level (BARY-281).
+  const urgent = new Set(
+    ctx.priorities.filter((p) => p.urgent).map((p) => p.id),
+  );
   const reasonOf = (row: IssueRow): AttentionReason =>
     row.dueDate && row.dueDate < today
       ? "overdue"
-      : row.priority >= 4 && !row.assignee
+      : urgent.has(row.priority) && !row.assignee
         ? "unassigned"
-        : row.priority >= 3
+        : ctx.attention.includes(row.priority)
           ? "urgent"
           : "stale";
   const rank: Record<AttentionReason, number> = {

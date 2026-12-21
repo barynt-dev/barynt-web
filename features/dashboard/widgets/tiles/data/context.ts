@@ -24,6 +24,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { projectPath, workspacePath } from "@/lib/nav";
 import { resolveAvatarUrl } from "@/lib/storage";
+import { attentionLevels, reviewStatusId } from "@/lib/workflow-values";
 import type { IssueType, Priority, Status, User } from "@/types";
 import { placeOf } from "./workspace";
 
@@ -123,6 +124,11 @@ export interface Ctx {
   previous: Window;
   closed: string[];
   started: string[];
+  /** The status the "In review" metric counts (`reviewStatusId`); `null`
+   *  where the workspace has only one `started` status. */
+  review: string | null;
+  /** Priority levels "Needs attention" lists (`attentionLevels`). */
+  attention: number[];
   completed: string[];
   statuses: Status[];
   priorities: Priority[];
@@ -234,6 +240,8 @@ export async function buildCtx(
     previous: previousWindow(window, range),
     closed: ids(["completed", "canceled"]),
     started: ids(["started"]),
+    review: reviewStatusId(statuses) ?? null,
+    attention: attentionLevels(priorities),
     completed: ids(["completed"]),
     statuses,
     priorities,

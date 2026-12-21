@@ -51,6 +51,7 @@ import { randomId } from "@/lib/utils/id";
 import { fullName } from "@/lib/utils/string";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
+import { NO_PRIORITY, offeredIn } from "@/lib/workflow-values";
 import type { Label } from "@/types";
 
 interface CreateIssueModalProps {
@@ -133,9 +134,13 @@ export function CreateIssueModal({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState<PMDoc>(emptyDoc);
   const [status, setStatus] = useState(initialStatus);
-  const [priority, setPriority] = useState(initialValues.priority ?? 0);
+  const [priority, setPriority] = useState(
+    initialValues.priority ?? NO_PRIORITY,
+  );
   const [type, setType] = useState(
-    initialValues.type ?? issueTypes[0]?.id ?? "feature",
+    initialValues.type ??
+      issueTypes.find((t) => offeredIn(t, initialProjectId))?.id ??
+      "",
   );
   const [assignee, setAssignee] = useState<string | null>(
     initialValues.assignee ?? null,

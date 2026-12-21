@@ -54,7 +54,11 @@ import {
 } from "@/lib/richtext";
 import { hostOf } from "@/lib/richtext/link";
 import { slugify } from "@/lib/slug";
-import { isClosedStatus } from "@/lib/statuses";
+import {
+  defaultIssueTypeKey,
+  defaultStatusKey,
+  isClosedStatus,
+} from "@/lib/statuses";
 import {
   deleteAttachmentObject,
   finalizeAttachmentUpload,
@@ -67,6 +71,7 @@ import { canCreateWorkspace, getSystemSettings } from "@/lib/system-settings";
 import { uid } from "@/lib/utils/id";
 import { fireWebhookEvent } from "@/lib/webhooks/deliver";
 import { provisionWorkflowValues } from "@/lib/workflow-provision";
+import { NO_PRIORITY } from "@/lib/workflow-values";
 import type { EstimateUnit } from "@/types";
 
 // Thin, `userId`-parameterized write helpers for the public API
@@ -307,7 +312,10 @@ export async function createIssueForUser(
   const estimateUnit = parseEstimateUnitInput(input.estimateUnit);
   if (estimateUnit === "invalid") return fail(422);
 
-  const status = input.status ?? "backlog";
+  // Unset status and type take the project's defaults (BARY-281).
+  const status = input.status ?? (await defaultStatusKey(projectId));
+  const type = input.type ?? (await defaultIssueTypeKey(projectId));
+  if (!status || !type) return fail(422);
 
   // Custom fields are checked before a key is claimed, for the same reason
   // as `parentId` above.
@@ -355,13 +363,13 @@ export async function createIssueForUser(
       ...((await isClosedStatus(status, { projectId }))
         ? { closedAt: new Date() }
         : {}),
-      priority: input.priority ?? 0,
+      priority: input.priority ?? NO_PRIORITY,
       assigneeId: input.assignee ?? null,
       labels: await labelsForProject(input.labels ?? [], {
         workspaceId,
         projectId,
       }),
-      type: input.type ?? "feature",
+      type,
       reporterId: userId,
       source,
       parentId: input.parentId ?? null,

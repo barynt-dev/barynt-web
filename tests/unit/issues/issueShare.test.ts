@@ -472,6 +472,7 @@ describe("getIssueByShareToken()", () => {
         short: "TODO",
         color: "#8a9099",
         position: 0,
+        category: "unstarted",
         hiddenIn: [],
       },
     ]);
@@ -490,6 +491,8 @@ describe("getIssueByShareToken()", () => {
       key: "todo",
       name: "Offen",
       color: "#8a9099",
+      // No own icon: the one for its category (BARY-281).
+      icon: "lucide:circle",
     });
     expect(result?.labels).toEqual([
       { id: "l-a", name: "Backend", color: "#6e63e6" },

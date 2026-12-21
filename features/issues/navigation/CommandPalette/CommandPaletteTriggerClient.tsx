@@ -12,11 +12,8 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import { useHasOpenModal, useModal } from "@/lib/context";
 import type { NavLabelKey } from "@/lib/nav";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
+import { defaultStatusId } from "@/lib/workflow-values";
 import { CommandPalette } from "./CommandPalette";
-
-/** New tasks land in the backlog, provided the workspace has that status —
- *  same default `NewIssueButton.tsx` uses. */
-const DEFAULT_STATUS = "backlog";
 
 interface CommandPaletteTriggerClientProps {
   data: IssueComposerData;
@@ -74,9 +71,9 @@ export function CommandPaletteTriggerClient({
   );
   const activeSlug = pathname.match(/\/project\/([^/]+)/)?.[1];
   const project = creatable.find((p) => p.slug === activeSlug) ?? creatable[0];
-  const initialStatus =
-    data.statuses.find((s) => s.id === DEFAULT_STATUS)?.id ??
-    data.statuses[0]?.id;
+  const initialStatus = project
+    ? defaultStatusId(data.statuses, project.id)
+    : undefined;
 
   const onNewIssue =
     project && initialStatus

@@ -31,7 +31,8 @@ export function metricWhere(ctx: Ctx, metric: KpiMetric): Where {
     case "inProgress":
       return { status: { in: ctx.started } };
     case "inReview":
-      return { status: "in_review" };
+      // No review status: match nothing rather than every issue.
+      return { status: { in: ctx.review ? [ctx.review] : [] } };
     case "created":
       return { created: inWindow };
     case "closed":
@@ -50,7 +51,7 @@ export function metricWhere(ctx: Ctx, metric: KpiMetric): Where {
     case "unassigned":
       return { ...open, assigneeId: null };
     case "urgent":
-      return { ...open, priority: { gte: 4 } };
+      return { ...open, priority: { in: urgentLevels(ctx) } };
     case "total":
       return {};
   }
@@ -83,6 +84,11 @@ export async function secondNumber(
  * scope ("mine"), a view's filter, the widget's own filter and the metric's
  * condition. Rules joined by AND — the board reads repeated keys as such.
  */
+/** The levels of the priorities marked urgent (BARY-281). */
+export function urgentLevels(ctx: Ctx): number[] {
+  return ctx.priorities.filter((p) => p.urgent).map((p) => p.id);
+}
+
 export async function boardHref(
   ctx: Ctx,
   own: IssueFilter | undefined,
@@ -134,7 +140,7 @@ export function metricParams(ctx: Ctx, metric: KpiMetric): [string, string][] {
     case "inProgress":
       return [["statusCategory", "started"]];
     case "inReview":
-      return [["status", "in_review"]];
+      return ctx.review ? [["status", ctx.review]] : [];
     case "created":
       return between("created", ctx.window.from);
     case "closed":
@@ -150,8 +156,10 @@ export function metricParams(ctx: Ctx, metric: KpiMetric): [string, string][] {
     case "unassigned":
       return [OPEN_PARAM, ["assignee.empty", "1"]];
     case "urgent": {
-      const top = [...ctx.priorities].sort((a, b) => b.id - a.id)[0];
-      return top ? [OPEN_PARAM, ["priority", top.key]] : [OPEN_PARAM];
+      const keys = ctx.priorities.filter((p) => p.urgent).map((p) => p.key);
+      return keys.length
+        ? [OPEN_PARAM, ["priority", keys.join(",")]]
+        : [OPEN_PARAM];
     }
     case "total":
       return [];

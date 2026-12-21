@@ -22,6 +22,7 @@ import {
   round1,
   secondNumber,
   todayStart,
+  urgentLevels,
 } from "./issue-metrics";
 
 // ── The widgets ──────────────────────────────────────────────────────────────
@@ -34,8 +35,10 @@ export async function kpi(
   widget: Widget,
 ): Promise<WidgetData> {
   const params = metricParams(ctx, metric);
+  // Without a review status the metric counts nothing, so it links nowhere.
+  const linkless = metric === "inReview" && !ctx.review;
   const [href, data] = await Promise.all([
-    boardHref(ctx, own, params),
+    linkless ? null : boardHref(ctx, own, params),
     kpiValue(ctx, where, metric, measure),
   ]);
   if (data.type !== "kpi") return data;
@@ -133,7 +136,7 @@ async function kpiValue(
     case "inProgress":
       return stock(await count({ status: { in: ctx.started } }));
     case "inReview":
-      return stock(await count({ status: "in_review" }));
+      return stock(ctx.review ? await count({ status: ctx.review }) : 0);
     case "overdue":
       return stock(await count({ ...open, dueDate: { lt: todayStart() } }));
     case "dueSoon":
@@ -149,7 +152,9 @@ async function kpiValue(
     case "unassigned":
       return stock(await count({ ...open, assigneeId: null }));
     case "urgent":
-      return stock(await count({ ...open, priority: { gte: 4 } }));
+      return stock(
+        await count({ ...open, priority: { in: urgentLevels(ctx) } }),
+      );
     case "total":
       return stock(await count({}));
   }

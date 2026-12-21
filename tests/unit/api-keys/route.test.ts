@@ -608,6 +608,25 @@ describe("GET/POST /api/v1/projects/:id/issues", () => {
       workspaceId: "ws-1",
     });
     mockIssueCreate.mockResolvedValue({});
+    // Without a status or type the project's defaults apply (BARY-281): the
+    // first backlog status, the first type.
+    mockWorkspaceStatusFindMany.mockResolvedValue([
+      {
+        key: "triage",
+        category: "started",
+        isDefault: false,
+        projectId: null,
+        hiddenIn: [],
+      },
+      {
+        key: "inbox",
+        category: "backlog",
+        isDefault: false,
+        projectId: null,
+        hiddenIn: [],
+      },
+    ]);
+    mockWorkspaceIssueTypeFindMany.mockResolvedValue([{ key: "story" }]);
     // `createIssueForUser` writes via `db.issue.create` (mocked above,
     // return value unused) and re-fetches the result via
     // `getIssueUnchecked` for the response/webhook payload — this is what
@@ -626,6 +645,8 @@ describe("GET/POST /api/v1/projects/:id/issues", () => {
     expect(body.data.ref).toBe("PRJ-5");
     expect(body.data.reporter).toEqual({ id: "u-1", name: "Actor Person" });
     expect(mockIssueCreate.mock.calls[0][0].data.reporterId).toBe("u-1");
+    expect(mockIssueCreate.mock.calls[0][0].data.status).toBe("inbox");
+    expect(mockIssueCreate.mock.calls[0][0].data.type).toBe("story");
   });
 });
 

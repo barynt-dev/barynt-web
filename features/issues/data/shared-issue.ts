@@ -22,6 +22,7 @@ import { publicIssueWhere } from "@/lib/issue-share";
 import { toDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";
 import { resolveAvatarUrl } from "@/lib/storage";
+import { priorityIcon, statusIcon } from "@/lib/workflow-values";
 import { projectWorkflowValues } from "./lookups";
 
 /** A minimal, deliberately incomplete projection for the public issue page
@@ -64,9 +65,22 @@ export interface PublicSharedIssue {
   description: PMDoc;
   /** `key`/`level`: the workspace's own ids, for the same icons as in the
    *  app (`StatusIcon`, `PriorityIcon`, `TypeIcon`). */
-  status: { key: string; name: string; color: string } | null;
-  priority: { level: number; name: string; color: string } | null;
-  type: { key: string; name: string; color: string } | null;
+  /** `icon` is already resolved (own icon, else by category or rank): the
+   *  public page has no workspace values to look it up in (BARY-281). */
+  status: { key: string; name: string; color: string; icon: string } | null;
+  priority: {
+    level: number;
+    name: string;
+    color: string;
+    icon: string;
+    urgent: boolean;
+  } | null;
+  type: {
+    key: string;
+    name: string;
+    color: string;
+    icon: string | null;
+  } | null;
   labels: { id: string; name: string; color: string }[];
   projectName: string;
   workspaceName: string;
@@ -337,12 +351,30 @@ export async function getIssueByShareToken(
     title: on("title") ? issue.title : "",
     description: toDoc(on("description") ? issue.description : null),
     status: status
-      ? { key: issue.status, name: status.name, color: status.color }
+      ? {
+          key: issue.status,
+          name: status.name,
+          color: status.color,
+          icon: statusIcon(status),
+        }
       : null,
     priority: priority
-      ? { level: issue.priority, name: priority.name, color: priority.color }
+      ? {
+          level: issue.priority,
+          name: priority.name,
+          color: priority.color,
+          icon: priorityIcon(issue.priority, priorities),
+          urgent: !!priority.urgent,
+        }
       : null,
-    type: type ? { key: issue.type, name: type.name, color: type.color } : null,
+    type: type
+      ? {
+          key: issue.type,
+          name: type.name,
+          color: type.color,
+          icon: type.icon ?? null,
+        }
+      : null,
     labels: labelRows,
     projectName: issue.project.name,
     workspaceName: issue.project.workspace.name,

@@ -36,6 +36,7 @@ const SEGMENTS: string[][] = [
     "tests/unit/audit",
     "tests/unit/i18n",
     "tests/unit/dashboard",
+    "tests/unit/workflow",
     "tests/unit/permissions/rbac.test.ts",
     "tests/unit/permissions/roleActions.test.ts",
     "tests/unit/permissions/roleManagerView.test.ts",
