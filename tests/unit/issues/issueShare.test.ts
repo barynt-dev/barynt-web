@@ -492,7 +492,7 @@ describe("getIssueByShareToken()", () => {
       name: "Offen",
       color: "#8a9099",
       // No own icon: the one for its category (BARY-281).
-      icon: "lucide:circle",
+      icon: "lucide:list-todo",
     });
     expect(result?.labels).toEqual([
       { id: "l-a", name: "Backend", color: "#6e63e6" },

@@ -326,8 +326,8 @@ describe("updateIssue() — Audit log", () => {
       fromColor: "#8a9099",
       toColor: "#4c9aff",
       // Icons frozen too (BARY-281): by category, as neither has its own.
-      fromIcon: "lucide:circle",
-      toIcon: "lucide:circle-dot",
+      fromIcon: "lucide:list-todo",
+      toIcon: "lucide:timer",
     });
   });
 
@@ -341,8 +341,8 @@ describe("updateIssue() — Audit log", () => {
     expect(entry.meta).toEqual({
       from: 2,
       to: 4,
-      fromIcon: "lucide:signal-medium",
-      toIcon: "lucide:triangle-alert",
+      fromIcon: "lucide:equal",
+      toIcon: "lucide:flame",
     });
   });
 
@@ -476,8 +476,8 @@ describe("moveIssue() — Audit log", () => {
       to: "done",
       fromColor: "#8a9099",
       toColor: "#36b37e",
-      fromIcon: "lucide:circle",
-      toIcon: "lucide:circle-check",
+      fromIcon: "lucide:list-todo",
+      toIcon: "lucide:circle-check-big",
     });
   });
 

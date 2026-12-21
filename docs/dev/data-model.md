@@ -69,7 +69,7 @@ values, so the app decides by category, position or flag. The rules live in
 | Which status does the "In review" metric count? | the last `started` status, if there are at least two (`reviewStatusId`) |
 | What is "no priority"? | level 0, the column's default (`isNoPriority`) |
 | Which priorities need attention? | the ones marked `urgent`, plus the highest one that isn't (`attentionLevels`) |
-| Which icon does a value show? | its own `icon`, else one by category (status) or by rank among the workspace-wide priorities (priority) |
+| Which icon does a value show? | its own `icon`, else one by category (status), by rank among the workspace-wide priorities (priority), or a plain square (type, `FALLBACK_TYPE_ICON`); the default types carry their icons as data |
 | Which values can an issue get? | only those its project offers; creating and changing an issue checks this (`unofferedWorkflowValue` in `lib/statuses.ts`), and `Issue.status`/`Issue.type` have no database default |
 
 The dashboard decides "In review", "Urgent" and "Needs attention" per project

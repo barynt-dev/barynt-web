@@ -33,7 +33,12 @@ import { STATUS_CATEGORIES, type StatusCategory } from "@/lib/status-category";
 import { PALETTE } from "@/lib/utils";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import { WORKFLOW_ICONS } from "@/lib/workflow-icons";
-import { STATUS_CATEGORY_ICONS } from "@/lib/workflow-values";
+import {
+  FALLBACK_TYPE_ICON,
+  priorityIcon,
+  STATUS_CATEGORY_ICONS,
+} from "@/lib/workflow-values";
+import { useWorkflowValues } from "@/lib/workflow-values-context";
 import styles from "./workflowValueModal.module.scss";
 
 /** What is being edited: a kind, and the row unless it's a new one. */
@@ -85,10 +90,20 @@ export function WorkflowValueModal(props: WorkflowValueModalProps) {
   const trimmed = name.trim();
   // "No priority" stays what it is: never urgent.
   const isNone = kind === "priority" && priority?.level === 0;
-  // Without its own icon a status shows its category's (BARY-281).
-  const shownIcon =
-    icon ??
-    (kind === "status" ? STATUS_CATEGORY_ICONS[category] : "lucide:circle");
+  // Without its own icon a status shows its category's (BARY-281), a
+  // priority the one of its rank (a new one goes on top), a type the square.
+  const { priorities } = useWorkflowValues();
+  const automaticIcon = () => {
+    if (kind === "status") return STATUS_CATEGORY_ICONS[category];
+    if (kind !== "priority") return FALLBACK_TYPE_ICON;
+    const level =
+      priority?.level ?? Math.max(0, ...priorities.map((p) => p.id)) + 1;
+    return priorityIcon(level, [
+      ...priorities.filter((p) => p.id !== level),
+      { id: level, urgent: urgent && !isNone, projectId: null },
+    ]);
+  };
+  const shownIcon = icon ?? automaticIcon();
 
   const save = (): Promise<WorkflowResult> => {
     const common = { name: trimmed, color, icon };

@@ -3364,8 +3364,8 @@
     "iconAuto": "Automatic",
     "iconHint": {
       "status": "Automatic picks the icon of the category.",
-      "priority": "Automatic picks signal bars by rank, and a warning sign when urgent.",
-      "type": "Automatic picks a simple shape."
+      "priority": "Automatic picks an arrow by rank (down, level, up), and a flame when urgent.",
+      "type": "Automatic picks a plain square."
     },
     "isColumn": "Show as a column on the board",
     "isDefault": "Default for new issues",

@@ -124,17 +124,20 @@ export function attentionLevels(priorities: readonly PriorityLike[]): number[] {
 // category (statuses) or its rank (priorities). Every name is written out
 // here as a literal so the icon bundle includes it (see CLAUDE.md, "Icons").
 
-/** Status icons by category. They stay in lucide's circle family, so the
- *  glyphs line up as a column in the board and list views. */
+/** Status icons by category (BARY-298): each says what the state is — the
+ *  inbox, the list to do, the clock running, done, dropped. */
 export const STATUS_CATEGORY_ICONS: Record<StatusCategory, string> = {
-  backlog: "lucide:circle-dashed",
-  unstarted: "lucide:circle",
-  started: "lucide:circle-dot",
-  completed: "lucide:circle-check",
-  canceled: "lucide:circle-x",
+  backlog: "lucide:inbox",
+  unstarted: "lucide:list-todo",
+  started: "lucide:timer",
+  completed: "lucide:circle-check-big",
+  canceled: "lucide:ban",
 };
 
 export const FALLBACK_STATUS_ICON = "lucide:circle";
+
+/** A type created without an icon. The default types carry their own. */
+export const FALLBACK_TYPE_ICON = "lucide:square";
 
 export function statusIcon(
   status: Pick<StatusLike, "icon" | "category"> | null | undefined,
@@ -146,14 +149,14 @@ export function statusIcon(
   );
 }
 
-/** Priority icons by rank. "Urgent" leaves the signal family on purpose, so
- *  it stands out. */
+/** Priority icons by rank (BARY-298): arrows down, level, up — readable
+ *  without colour, which only "urgent" gets; that one is a flame. */
 export const PRIORITY_ICONS = {
-  none: "lucide:ellipsis",
-  low: "lucide:signal-low",
-  medium: "lucide:signal-medium",
-  high: "lucide:signal-high",
-  urgent: "lucide:triangle-alert",
+  none: "lucide:minus",
+  low: "lucide:chevron-down",
+  medium: "lucide:equal",
+  high: "lucide:chevron-up",
+  urgent: "lucide:flame",
 } as const;
 
 /** How a priority's icon is toned (see `issueIcons.module.scss`). */
@@ -169,9 +172,9 @@ export function priorityTone(
 
 /**
  * A priority's icon: its own icon, or one picked by rank. A priority marked
- * urgent gets the alert icon. The other priorities share the signal bars by
- * where they rank among themselves: the lowest third gets one bar, the middle
- * third two, the highest third three. Ranked among the workspace-wide
+ * urgent gets the flame. The other priorities share the arrows by where
+ * they rank among themselves: the lowest third points down, the middle third
+ * is level, the highest third points up. Ranked among the workspace-wide
  * priorities only (plus this one, if it is project-only), so a project's own
  * levels don't change the icons elsewhere, and everyone sees the same icon
  * whichever projects they can open. An unknown level gets the "no priority"

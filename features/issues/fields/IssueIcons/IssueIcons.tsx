@@ -3,7 +3,12 @@
 import { Icon } from "@iconify/react";
 import { useFormatter } from "next-intl";
 import type { StatusCategory } from "@/lib/status-category";
-import { priorityIcon, priorityTone, statusIcon } from "@/lib/workflow-values";
+import {
+  FALLBACK_TYPE_ICON,
+  priorityIcon,
+  priorityTone,
+  statusIcon,
+} from "@/lib/workflow-values";
 import { useWorkflowValues } from "@/lib/workflow-values-context";
 import styles from "./issueIcons.module.scss";
 
@@ -46,7 +51,7 @@ export function StatusIcon({
   );
 }
 
-// ---- Priority icon: signal bars ----
+// ---- Priority icon: arrows by rank, a flame for urgent ----
 export function PriorityIcon({
   priority,
   size = 15,
@@ -171,9 +176,9 @@ export function LabelDots({
   );
 }
 
-// ---- Type icon: the type's own icon, else a geometric glyph ----
-// The glyphs are drawn for the five default types and are only their look;
-// any other type without an icon gets the rounded square.
+// ---- Type icon: the type's own icon, else a plain square ----
+// The default types carry their icons as data (BARY-298); only a type
+// created without one falls back.
 export function TypeIcon({
   type,
   size = 14,
@@ -189,85 +194,13 @@ export function TypeIcon({
   icon?: string | null;
 }) {
   const known = useWorkflowValues().types.find((t) => t.id === type);
-  color ??= known?.color ?? "#686d76";
-  const own = icon || known?.icon;
-  if (own)
-    return (
-      <Icon
-        icon={own}
-        width={size}
-        color={color}
-        className={styles.icon}
-        aria-hidden="true"
-      />
-    );
-  const common = {
-    width: size,
-    height: size,
-    viewBox: "0 0 16 16",
-    className: styles.icon,
-  };
-
-  if (type === "feature")
-    return (
-      <svg {...common} aria-hidden="true">
-        <path d="M8 1.4 14.6 8 8 14.6 1.4 8Z" fill={color} />
-      </svg>
-    );
-  if (type === "bug")
-    return (
-      <svg {...common} aria-hidden="true">
-        <circle
-          cx="8"
-          cy="8"
-          r="5.4"
-          fill="none"
-          stroke={color}
-          strokeWidth="2"
-        />
-        <circle cx="8" cy="8" r="1.8" fill={color} />
-      </svg>
-    );
-  if (type === "improvement")
-    return (
-      <svg {...common} aria-hidden="true">
-        <path d="M8 2.2 14.2 13.4H1.8Z" fill={color} />
-      </svg>
-    );
-  if (type === "task")
-    return (
-      <svg {...common} aria-hidden="true">
-        <rect
-          x="2.3"
-          y="2.3"
-          width="11.4"
-          height="11.4"
-          rx="3.2"
-          fill={color}
-        />
-        <path
-          d="M5.2 8 7.2 10 11 5.8"
-          fill="none"
-          stroke="#fff"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  // chore / fallback
   return (
-    <svg {...common} aria-hidden="true">
-      <rect
-        x="2.6"
-        y="2.6"
-        width="10.8"
-        height="10.8"
-        rx="3"
-        fill="none"
-        stroke={color}
-        strokeWidth="2"
-      />
-    </svg>
+    <Icon
+      icon={icon || known?.icon || FALLBACK_TYPE_ICON}
+      width={size}
+      color={color ?? known?.color ?? "#686d76"}
+      className={styles.icon}
+      aria-hidden="true"
+    />
   );
 }

@@ -54,7 +54,7 @@ export const DEFAULT_STATUSES: {
     position: 3,
     category: "started",
     // Tells review apart from "In Progress", which has the same category.
-    icon: "lucide:circle-ellipsis",
+    icon: "lucide:scan-eye",
   },
   {
     id: "done",
@@ -91,11 +91,41 @@ export const DEFAULT_PRIORITIES: {
 ];
 
 export const DEFAULT_ISSUE_TYPES = [
-  { id: "feature", name: "Feature", color: "#6e63e6", position: 0 },
-  { id: "bug", name: "Bug", color: "#e5664a", position: 1 },
-  { id: "improvement", name: "Improvement", color: "#3b9d6e", position: 2 },
-  { id: "task", name: "Task", color: "#3b7bd5", position: 3 },
-  { id: "chore", name: "Chore", color: "#8a7f6b", position: 4 },
+  {
+    id: "feature",
+    name: "Feature",
+    color: "#6e63e6",
+    position: 0,
+    icon: "lucide:sparkles",
+  },
+  {
+    id: "bug",
+    name: "Bug",
+    color: "#e5664a",
+    position: 1,
+    icon: "lucide:bug",
+  },
+  {
+    id: "improvement",
+    name: "Improvement",
+    color: "#3b9d6e",
+    position: 2,
+    icon: "lucide:trending-up",
+  },
+  {
+    id: "task",
+    name: "Task",
+    color: "#3b7bd5",
+    position: 3,
+    icon: "lucide:square-check-big",
+  },
+  {
+    id: "chore",
+    name: "Chore",
+    color: "#8a7f6b",
+    position: 4,
+    icon: "lucide:wrench",
+  },
 ];
 
 /** Priorities at or above this level count as urgent in the defaults —
