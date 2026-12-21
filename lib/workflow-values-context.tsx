@@ -11,7 +11,12 @@ export interface WorkflowValues {
     color: string;
     icon: string | null;
   }[];
-  priorities: { id: number; urgent: boolean; icon: string | null }[];
+  priorities: {
+    id: number;
+    urgent: boolean;
+    icon: string | null;
+    projectId: string | null;
+  }[];
   types: { id: string; color: string; icon: string | null }[];
 }
 

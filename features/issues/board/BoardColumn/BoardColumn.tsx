@@ -10,6 +10,7 @@ import { GroupIcon } from "@/features/issues/views/GroupIcon/GroupIcon";
 import { type GroupDef, groupStartPatch } from "@/features/issues/views/group";
 import { useModal } from "@/lib/context";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { defaultStatusId } from "@/lib/workflow-values";
 import type { IssueDetail } from "@/types";
 import styles from "./boardColumn.module.scss";
 
@@ -133,17 +134,14 @@ export function BoardColumn({
     composer.creatableProjectIds.includes(createProjectId);
   // A new issue starts in the column it's created in — a priority column
   // presets the priority. Without a status column it starts in the
-  // workspace's first workflow status, as the composer would.
+  // project's default status, as the composer would (BARY-281).
   const { status, ...initialValues } = groupStartPatch(
     group.key,
     group.id,
     lookups.customFields,
   );
   const initialStatus =
-    status ??
-    composer.statuses.find((s) => s.isColumn)?.id ??
-    composer.statuses[0]?.id ??
-    "";
+    status ?? defaultStatusId(composer.statuses, createProjectId) ?? "";
 
   function showCreateIssueModal() {
     if (createProjectId === undefined) return;

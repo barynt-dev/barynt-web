@@ -41,15 +41,16 @@ const PATTERNS: [string, RegExp][] = [
   ["a default status in a filter", new RegExp(`\\["status",\\s*"${STATUS}"`)],
   [
     "a priority compared to a level",
-    /priority\s*(>=|<=|>|<)\s*\d|priority:\s*\{\s*(gte|gt|lte|lt):\s*\d/,
+    /priority\s*(>=|<=|>|<)\s*\d|priority\s*(===|!==)\s*[1-9]|priority:\s*\{\s*(gte|gt|lte|lt):\s*\d/,
   ],
+  ["a constant holding a default status", new RegExp(`=\\s*"${STATUS}"\\s*;`)],
   [
     "a priority picked by its default key",
     new RegExp(`key\\s*(===|!==)\\s*"${PRIORITY}"`),
   ],
   [
     "an issue type set to a default key",
-    new RegExp(`type\\s*(\\?\\?|===|!==)\\s*"${TYPE}"`),
+    new RegExp(`type\\s*(\\?\\?|===|!==|:|=)\\s*"${TYPE}"`),
   ],
 ];
 

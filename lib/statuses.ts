@@ -123,14 +123,73 @@ export async function defaultIssueTypeKey(
   projectId: string,
 ): Promise<string | undefined> {
   const rows = await db.issueType.findMany({
-    where: {
-      workspace: { projects: { some: { id: projectId } } },
-      OR: [{ projectId: null }, { projectId }],
-      hiddenIn: { none: { projectId } },
-    },
+    where: offeredWhere(projectId),
     orderBy: [{ position: "asc" }, { key: "asc" }],
     select: { key: true },
     take: 1,
   });
   return rows[0]?.key;
+}
+
+/** The workflow rows `projectId` offers: its workspace's, workspace-wide or
+ *  its own, and not hidden there. */
+function offeredWhere(projectId: string) {
+  return {
+    workspace: { projects: { some: { id: projectId } } },
+    OR: [{ projectId: null }, { projectId }],
+    hiddenIn: { none: { projectId } },
+  };
+}
+
+/**
+ * Which of these values `projectId` doesn't offer, `null` if it offers them
+ * all (BARY-281). An issue may only get a status, type or priority its
+ * project offers. Pass only the values that change: an issue keeps a value
+ * its project has hidden since, until someone changes it.
+ */
+export async function unofferedWorkflowValue(
+  projectId: string,
+  values: { status?: string; type?: string; priority?: number },
+): Promise<"status" | "type" | "priority" | null> {
+  const where = offeredWhere(projectId);
+  const [status, type, priority] = await Promise.all([
+    values.status === undefined
+      ? true
+      : db.status.findFirst({
+          where: { ...where, key: values.status },
+          select: { id: true },
+        }),
+    values.type === undefined
+      ? true
+      : db.issueType.findFirst({
+          where: { ...where, key: values.type },
+          select: { id: true },
+        }),
+    values.priority === undefined
+      ? true
+      : db.priority.findFirst({
+          where: { ...where, level: values.priority },
+          select: { id: true },
+        }),
+  ]);
+  if (!status) return "status";
+  if (!type) return "type";
+  if (!priority) return "priority";
+  return null;
+}
+
+/** The values of `patch` that differ from `current` — what
+ *  `unofferedWorkflowValue` should check on an update. */
+export function changedWorkflowValues(
+  current: { status: string; type: string; priority: number },
+  patch: { status?: string; type?: string; priority?: number },
+): { status?: string; type?: string; priority?: number } {
+  return {
+    ...(patch.status !== undefined &&
+      patch.status !== current.status && { status: patch.status }),
+    ...(patch.type !== undefined &&
+      patch.type !== current.type && { type: patch.type }),
+    ...(patch.priority !== undefined &&
+      patch.priority !== current.priority && { priority: patch.priority }),
+  };
 }

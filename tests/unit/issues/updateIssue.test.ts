@@ -3,10 +3,23 @@ import type { PMDoc } from "@/lib/richtext/types";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-const STATUSES: Record<string, { name: string; color: string }> = {
-  todo: { name: "Offen", color: "#8a9099" },
-  in_progress: { name: "In Arbeit", color: "#4c9aff" },
-  done: { name: "Erledigt", color: "#36b37e" },
+const STATUSES: Record<
+  string,
+  { name: string; color: string; category: string; icon: string | null }
+> = {
+  todo: { name: "Offen", color: "#8a9099", category: "unstarted", icon: null },
+  in_progress: {
+    name: "In Arbeit",
+    color: "#4c9aff",
+    category: "started",
+    icon: null,
+  },
+  done: {
+    name: "Erledigt",
+    color: "#36b37e",
+    category: "completed",
+    icon: null,
+  },
 };
 const PRIORITY_NAMES: Record<number, string> = { 2: "Mittel", 4: "Hoch" };
 const TYPE_NAMES: Record<string, string> = { task: "Aufgabe", bug: "Fehler" };
@@ -34,15 +47,34 @@ mock.module("@/lib/db", () => ({
     issueWatch: { findMany: mock(async () => []) },
     status: {
       findUnique: mockStatusFindUnique,
-      // Whether the target status closes the issue (`isClosedStatus`).
-      findFirst: mock(async () => null),
+      // Whether the project offers the status (BARY-281) and whether it
+      // closes the issue (`isClosedStatus`): offered, no category = open.
+      findFirst: mock(async () => ({ id: "st-row" })),
       // The webhook payload's `statusCategory` (BARY-172) and the flow
       // metrics' record (BARY-171); unknown ids just come back empty.
       findMany: mock(async () => []),
     },
     issueStatusEvent: { create: mock(async () => ({})) },
-    priority: { findUnique: mockPriorityFindUnique },
-    issueType: { findUnique: mockIssueTypeFindUnique },
+    priority: {
+      findUnique: mockPriorityFindUnique,
+      findFirst: mock(async () => ({ id: "pr-row" })),
+      // `priorityChange`: the workspace's priorities, for names and icons.
+      findMany: mock(async ({ where }: { where: { workspaceId: string } }) =>
+        where.workspaceId === "ws1"
+          ? Object.entries(PRIORITY_NAMES).map(([level, name]) => ({
+              level: Number(level),
+              name,
+              icon: null,
+              urgent: Number(level) >= 4,
+              projectId: null,
+            }))
+          : [],
+      ),
+    },
+    issueType: {
+      findUnique: mockIssueTypeFindUnique,
+      findFirst: mock(async () => ({ id: "it-row" })),
+    },
     label: { findMany: mockLabelFindMany },
   },
 }));
@@ -293,6 +325,9 @@ describe("updateIssue() — Audit log", () => {
       to: "in_progress",
       fromColor: "#8a9099",
       toColor: "#4c9aff",
+      // Icons frozen too (BARY-281): by category, as neither has its own.
+      fromIcon: "lucide:circle",
+      toIcon: "lucide:circle-dot",
     });
   });
 
@@ -303,7 +338,12 @@ describe("updateIssue() — Audit log", () => {
     const entry = mockAuditCreate.mock.calls[0][0].data;
     expect(entry.action).toBe("issue.priority.changed");
     expect(entry.targetLabel).toBe("MOB-1: Mittel → Hoch");
-    expect(entry.meta).toEqual({ from: 2, to: 4 });
+    expect(entry.meta).toEqual({
+      from: 2,
+      to: 4,
+      fromIcon: "lucide:signal-medium",
+      toIcon: "lucide:triangle-alert",
+    });
   });
 
   it("logs a type change with names", async () => {
@@ -436,6 +476,8 @@ describe("moveIssue() — Audit log", () => {
       to: "done",
       fromColor: "#8a9099",
       toColor: "#36b37e",
+      fromIcon: "lucide:circle",
+      toIcon: "lucide:circle-check",
     });
   });
 

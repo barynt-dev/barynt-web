@@ -17,12 +17,14 @@ import {
   cyclesIn,
   datesIn,
   measureOf,
+  metricLinkless,
   metricParams,
   metricWhere,
+  reviewWhere,
   round1,
   secondNumber,
   todayStart,
-  urgentLevels,
+  urgentWhere,
 } from "./issue-metrics";
 
 // ── The widgets ──────────────────────────────────────────────────────────────
@@ -35,8 +37,7 @@ export async function kpi(
   widget: Widget,
 ): Promise<WidgetData> {
   const params = metricParams(ctx, metric);
-  // Without a review status the metric counts nothing, so it links nowhere.
-  const linkless = metric === "inReview" && !ctx.review;
+  const linkless = metricLinkless(ctx, metric);
   const [href, data] = await Promise.all([
     linkless ? null : boardHref(ctx, own, params),
     kpiValue(ctx, where, metric, measure),
@@ -45,7 +46,7 @@ export async function kpi(
   const counted: Where = { AND: [where, metricWhere(ctx, metric)] };
   const list = elementOf(widget, "miniList");
   const [second, rows] = await Promise.all([
-    secondNumber(ctx, counted, widget, params, measure),
+    secondNumber(ctx, counted, widget, params, measure, linkless),
     list
       ? db.issue.findMany({
           where: counted,
@@ -136,7 +137,7 @@ async function kpiValue(
     case "inProgress":
       return stock(await count({ status: { in: ctx.started } }));
     case "inReview":
-      return stock(ctx.review ? await count({ status: ctx.review }) : 0);
+      return stock(await count(reviewWhere(ctx)));
     case "overdue":
       return stock(await count({ ...open, dueDate: { lt: todayStart() } }));
     case "dueSoon":
@@ -152,9 +153,7 @@ async function kpiValue(
     case "unassigned":
       return stock(await count({ ...open, assigneeId: null }));
     case "urgent":
-      return stock(
-        await count({ ...open, priority: { in: urgentLevels(ctx) } }),
-      );
+      return stock(await count({ AND: [open, urgentWhere(ctx)] }));
     case "total":
       return stock(await count({}));
   }

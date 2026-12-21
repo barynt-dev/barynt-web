@@ -98,11 +98,11 @@ Create an issue. The reporter is always the token's owner, never a body field.
 | --- | --- | --- | --- |
 | `title` | `string` | yes |  |
 | `description` | `string` |  | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. All resolve server-side; unresolved ones are left as plain text. |
-| `status` | `string` |  | A status key of the project. Default "backlog". |
-| `priority` | `integer` |  | 0–4. Default 0. |
+| `status` | `string` |  | A status key the project offers (see the statuses endpoint). Default: the project's default status. |
+| `priority` | `integer` |  | A priority id (level) the project offers, see the priorities endpoint. Default 0, no priority. |
 | `assignee` | `string \| null` |  | A user id, or null. |
 | `labels` | `string[]` |  | Label ids. |
-| `type` | `string` |  | An issue type key. Default "feature". |
+| `type` | `string` |  | An issue type key the project offers. Default: the project's first type. |
 | `customFields` | `object` |  | Custom field values by field key, e.g. {"customer": "Acme"}. A choice by id or label; null clears a value. A label that matches no choice adds one if the field allows its own values (allowCustomOptions). A date field takes YYYY-MM-DD, an ISO date-time with a zone (stored in UTC) or HH:mm, depending on its dateMode. See GET /api/v1/projects/{id}/custom-fields. Responses carry the values under customFields; a choice comes as {id, label}. |
 | `parentId` | `string \| null` |  | Makes the new issue a sub-issue of this one right away. |
 | `dueDate` | `string \| null` |  | ISO 8601 date, e.g. "2026-09-20". |
@@ -270,8 +270,8 @@ Update an issue. Every field is optional — send only what changes. Re-assignin
 | --- | --- | --- | --- |
 | `title` | `string` |  |  |
 | `description` | `string` |  | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. `![alt](attachment:<id>)` shows one of the issue's files inline, where it stands — the `markdown` an attachment comes back with. All resolve server-side; unresolved ones are left as plain text. |
-| `status` | `string` |  | A status key of the project. |
-| `priority` | `integer` |  | 0–4. |
+| `status` | `string` |  | A status key the project offers. |
+| `priority` | `integer` |  | A priority id (level) the project offers. |
 | `assignee` | `string \| null` |  | A user id, or null to unassign. |
 | `labels` | `string[]` |  | Label ids. |
 | `type` | `string` |  | An issue type key. |

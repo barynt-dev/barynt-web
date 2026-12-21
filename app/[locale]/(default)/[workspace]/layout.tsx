@@ -58,10 +58,11 @@ export default async function AppLayout({
       color,
       icon: icon ?? null,
     })),
-    priorities: priorities.map(({ id, urgent, icon }) => ({
+    priorities: priorities.map(({ id, urgent, icon, projectId }) => ({
       id,
       urgent: !!urgent,
       icon: icon ?? null,
+      projectId: projectId ?? null,
     })),
     types: types.map(({ id, color, icon }) => ({
       id,

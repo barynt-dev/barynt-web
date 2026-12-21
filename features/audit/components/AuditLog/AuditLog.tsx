@@ -563,11 +563,18 @@ export function TargetLabel({
             className={styles.changeBefore}
             style={status?.fromColor ? { color: status.fromColor } : undefined}
           >
-            {priority && <PriorityIcon priority={priority.from} size={13} />}
+            {priority && (
+              <PriorityIcon
+                priority={priority.from}
+                icon={priority.fromIcon}
+                size={13}
+              />
+            )}
             {status && (
               <StatusIcon
                 status={status.from}
                 color={status.fromColor ?? undefined}
+                icon={status.fromIcon}
                 size={13}
               />
             )}
@@ -585,11 +592,18 @@ export function TargetLabel({
           className={styles.changeAfter}
           style={status?.toColor ? { color: status.toColor } : undefined}
         >
-          {priority && <PriorityIcon priority={priority.to} size={13} />}
+          {priority && (
+            <PriorityIcon
+              priority={priority.to}
+              icon={priority.toIcon}
+              size={13}
+            />
+          )}
           {status && (
             <StatusIcon
               status={status.to}
               color={status.toColor ?? undefined}
+              icon={status.toIcon}
               size={13}
             />
           )}

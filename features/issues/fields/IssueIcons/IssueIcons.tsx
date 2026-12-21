@@ -67,7 +67,7 @@ export function PriorityIcon({
   const list =
     known || urgent === undefined
       ? priorities
-      : [...priorities, { id: p, urgent, icon: icon ?? null }];
+      : [...priorities, { id: p, urgent, icon: icon ?? null, projectId: null }];
   const row = known ?? list.find((x) => x.id === p);
   const tone = priorityTone(p, row);
 

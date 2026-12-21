@@ -98,11 +98,11 @@ Legt ein Issue an. Ersteller ist immer der Besitzer des Tokens, nie ein Feld im 
 | --- | --- | --- | --- |
 | `title` | `string` | ja |  |
 | `description` | `string` |  | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
-| `status` | `string` |  | Ein Status-Key des Projekts. Standard "backlog". |
-| `priority` | `integer` |  | 0–4. Standard 0. |
+| `status` | `string` |  | Ein Status-Key, den das Projekt anbietet (siehe Status-Endpunkt). Standard: der Standardstatus des Projekts. |
+| `priority` | `integer` |  | Eine Prioritäts-ID (Stufe), die das Projekt anbietet, siehe Prioritäten-Endpunkt. Standard 0, keine Priorität. |
 | `assignee` | `string \| null` |  | Eine User-ID oder null. |
 | `labels` | `string[]` |  | Label-IDs. |
-| `type` | `string` |  | Ein Issue-Typ-Key. Standard "feature". |
+| `type` | `string` |  | Ein Issue-Typ-Key, den das Projekt anbietet. Standard: der erste Typ des Projekts. |
 | `customFields` | `object` |  | Custom field values by field key, e.g. {"customer": "Acme"}. A choice by id or label; null clears a value. A label that matches no choice adds one if the field allows its own values (allowCustomOptions). A date field takes YYYY-MM-DD, an ISO date-time with a zone (stored in UTC) or HH:mm, depending on its dateMode. See GET /api/v1/projects/{id}/custom-fields. Responses carry the values under customFields; a choice comes as {id, label}. |
 | `parentId` | `string \| null` |  | Macht das neue Issue gleich zum Sub-Issue dieses Issues. |
 | `dueDate` | `string \| null` |  | ISO-8601-Datum, z. B. "2026-09-20". |
@@ -270,8 +270,8 @@ Scope: `issues:write`
 | --- | --- | --- | --- |
 | `title` | `string` |  |  |
 | `description` | `string` |  | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. `![alt](attachment:<id>)` zeigt eine Datei des Issues an dieser Stelle im Text — das `markdown`, mit dem ein Anhang zurückkommt. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
-| `status` | `string` |  | Ein Status-Key des Projekts. |
-| `priority` | `integer` |  | 0–4. |
+| `status` | `string` |  | Ein Status-Key, den das Projekt anbietet. |
+| `priority` | `integer` |  | Eine Prioritäts-ID (Stufe), die das Projekt anbietet. |
 | `assignee` | `string \| null` |  | Eine User-ID, oder null, um die Zuweisung zu entfernen. |
 | `labels` | `string[]` |  | Label-IDs. |
 | `type` | `string` |  | Ein Issue-Typ-Key. |

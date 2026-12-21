@@ -171,8 +171,11 @@ export function priorityTone(
  * A priority's icon: its own icon, or one picked by rank. A priority marked
  * urgent gets the alert icon. The other priorities share the signal bars by
  * where they rank among themselves: the lowest third gets one bar, the middle
- * third two, the highest third three. `priorities` is the workspace's list;
- * an unknown level gets the "no priority" icon.
+ * third two, the highest third three. Ranked among the workspace-wide
+ * priorities only (plus this one, if it is project-only), so a project's own
+ * levels don't change the icons elsewhere, and everyone sees the same icon
+ * whichever projects they can open. An unknown level gets the "no priority"
+ * icon.
  */
 export function priorityIcon(
   level: number,
@@ -183,7 +186,10 @@ export function priorityIcon(
   if (isNoPriority(level) || !own) return PRIORITY_ICONS.none;
   if (own.urgent) return PRIORITY_ICONS.urgent;
   const ranked = priorities
-    .filter((p) => !p.urgent && !isNoPriority(p.id))
+    .filter(
+      (p) =>
+        !p.urgent && !isNoPriority(p.id) && (!p.projectId || p.id === level),
+    )
     .map((p) => p.id)
     .sort((a, b) => a - b);
   if (ranked.length <= 1) return PRIORITY_ICONS.medium;

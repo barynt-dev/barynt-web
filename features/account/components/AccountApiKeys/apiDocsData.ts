@@ -456,14 +456,17 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "status",
             type: "string",
             desc: {
-              en: 'A status key of the project. Default "backlog".',
-              de: 'Ein Status-Key des Projekts. Standard "backlog".',
+              en: "A status key the project offers (see the statuses endpoint). Default: the project's default status.",
+              de: "Ein Status-Key, den das Projekt anbietet (siehe Status-Endpunkt). Standard: der Standardstatus des Projekts.",
             },
           },
           {
             name: "priority",
             type: "integer",
-            desc: { en: "0–4. Default 0.", de: "0–4. Standard 0." },
+            desc: {
+              en: "A priority id (level) the project offers, see the priorities endpoint. Default 0, no priority.",
+              de: "Eine Prioritäts-ID (Stufe), die das Projekt anbietet, siehe Prioritäten-Endpunkt. Standard 0, keine Priorität.",
+            },
           },
           {
             name: "assignee",
@@ -479,8 +482,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "type",
             type: "string",
             desc: {
-              en: 'An issue type key. Default "feature".',
-              de: 'Ein Issue-Typ-Key. Standard "feature".',
+              en: "An issue type key the project offers. Default: the project's first type.",
+              de: "Ein Issue-Typ-Key, den das Projekt anbietet. Standard: der erste Typ des Projekts.",
             },
           },
           {
@@ -666,14 +669,17 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "status",
             type: "string",
             desc: {
-              en: "A status key of the project.",
-              de: "Ein Status-Key des Projekts.",
+              en: "A status key the project offers.",
+              de: "Ein Status-Key, den das Projekt anbietet.",
             },
           },
           {
             name: "priority",
             type: "integer",
-            desc: { en: "0–4.", de: "0–4." },
+            desc: {
+              en: "A priority id (level) the project offers.",
+              de: "Eine Prioritäts-ID (Stufe), die das Projekt anbietet.",
+            },
           },
           {
             name: "assignee",

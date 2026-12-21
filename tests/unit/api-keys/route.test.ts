@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
+// Offered in the project (BARY-281); no category = open.
+const mockStatusFindFirst = mock(
+  async (): Promise<{ id: string } | null> => ({ id: "st-row" }),
+);
+
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 //
 // This file mocks `@/lib/api-auth` and `@/lib/permissions` directly, so it
@@ -141,7 +146,8 @@ const db = {
   // `null` from `findFirst` = unknown key = open. `findMany` serves
   // `statusCategory` on every issue (BARY-172) and the statuses list.
   status: {
-    findFirst: mock(async () => null),
+    // Offered in the project (BARY-281); no category = open.
+    findFirst: mockStatusFindFirst,
     findUnique: mock(async () => null),
     findMany: mockWorkspaceStatusFindMany,
     createMany: mockWorkspaceStatusCreateMany,
@@ -158,10 +164,12 @@ const db = {
   },
   // Each workspace's own values (BARY-280).
   priority: {
+    findFirst: mock(async () => ({ id: "pr-row" })),
     createMany: mockWorkspacePriorityCreateMany,
     findMany: mockWorkspacePriorityFindMany,
   },
   issueType: {
+    findFirst: mock(async () => ({ id: "it-row" })),
     createMany: mockWorkspaceIssueTypeCreateMany,
     findMany: mockWorkspaceIssueTypeFindMany,
   },
@@ -647,6 +655,19 @@ describe("GET/POST /api/v1/projects/:id/issues", () => {
     expect(mockIssueCreate.mock.calls[0][0].data.reporterId).toBe("u-1");
     expect(mockIssueCreate.mock.calls[0][0].data.status).toBe("inbox");
     expect(mockIssueCreate.mock.calls[0][0].data.type).toBe("story");
+  });
+
+  it("422s for a status the project doesn't offer (BARY-281)", async () => {
+    mockResolveApiUser.mockResolvedValue(AUTH_FULL);
+    mockCan.mockResolvedValue(true);
+    mockStatusFindFirst.mockResolvedValueOnce(null);
+
+    const res = await postIssue(
+      req({ title: "New", status: "other-projects-status", type: "bug" }),
+      params("p-1"),
+    );
+    expect(res.status).toBe(422);
+    expect(mockIssueCreate).not.toHaveBeenCalled();
   });
 });
 

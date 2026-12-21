@@ -3,12 +3,14 @@ import { recordAudit } from "@/lib/audit";
 import type {
   LabelChangeItem,
   LabelsChangeMeta,
+  PriorityChangeMeta,
   RelationChangeMeta,
   StatusChangeMeta,
 } from "@/lib/audit/actions";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { recordStatusEvent } from "@/lib/issue-status-events";
+import { priorityIcon, statusIcon } from "@/lib/workflow-values";
 import type { IssueRelationKind } from "@/types";
 
 // ─── Issue activity log ──────────────────────────────────────────────────────
@@ -128,26 +130,48 @@ export async function recordIssueAudit(
 export async function statusInfo(
   key: string,
   workspaceId: string,
-): Promise<{ name: string; color: string } | null> {
-  return db.status.findUnique({
+): Promise<{ name: string; color: string; icon: string } | null> {
+  const row = await db.status.findUnique({
     where: { workspaceId_key: { workspaceId, key } },
-    select: { name: true, color: true },
+    select: { name: true, color: true, icon: true, category: true },
   });
+  return row
+    ? { name: row.name, color: row.color, icon: statusIcon(row) }
+    : null;
 }
 
-/** A priority's name by its level — what `Issue.priority` stores. */
-export async function priorityName(
-  level: number,
+/**
+ * A priority change for the log: both names for the label, and `meta` with
+ * the levels and their icons frozen (BARY-281) — the icon depends on the
+ * workspace's other priorities, which a reader of the log may not have.
+ */
+export async function priorityChange(
+  from: number,
+  to: number,
   workspaceId: string,
-): Promise<string | null> {
-  return (
-    (
-      await db.priority.findUnique({
-        where: { workspaceId_level: { workspaceId, level } },
-        select: { name: true },
-      })
-    )?.name ?? null
-  );
+): Promise<{ label: string; meta: PriorityChangeMeta }> {
+  const rows = await db.priority.findMany({
+    where: { workspaceId },
+    select: {
+      level: true,
+      name: true,
+      icon: true,
+      urgent: true,
+      projectId: true,
+    },
+  });
+  const list = rows.map((r) => ({ ...r, id: r.level }));
+  const name = (level: number) =>
+    rows.find((r) => r.level === level)?.name ?? String(level);
+  return {
+    label: `${name(from)} → ${name(to)}`,
+    meta: {
+      from,
+      to,
+      fromIcon: priorityIcon(from, list),
+      toIcon: priorityIcon(to, list),
+    },
+  };
 }
 
 export async function issueTypeName(
@@ -182,6 +206,8 @@ export async function recordStatusChangeAudit(
     to,
     fromColor: fromInfo?.color ?? null,
     toColor: toInfo?.color ?? null,
+    fromIcon: fromInfo?.icon ?? null,
+    toIcon: toInfo?.icon ?? null,
   };
   await Promise.all([
     recordIssueAudit(

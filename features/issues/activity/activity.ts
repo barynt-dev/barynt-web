@@ -147,8 +147,10 @@ function foldRun(run: AuditEntry[]): AuditEntry {
           ? {
               from: first.from,
               fromColor: first.fromColor,
+              fromIcon: first.fromIcon,
               to: last.to,
               toColor: last.toColor,
+              toIcon: last.toIcon,
             }
           : newest.meta,
     };
@@ -159,7 +161,15 @@ function foldRun(run: AuditEntry[]): AuditEntry {
     return {
       ...newest,
       targetLabel,
-      meta: first && last ? { from: first.from, to: last.to } : newest.meta,
+      meta:
+        first && last
+          ? {
+              from: first.from,
+              fromIcon: first.fromIcon,
+              to: last.to,
+              toIcon: last.toIcon,
+            }
+          : newest.meta,
     };
   }
   return { ...newest, targetLabel };
