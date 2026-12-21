@@ -51,7 +51,8 @@ Die Demodaten sind eine Firma namens Nimbus mit ein paar Projekten, Aufgaben und
 2. Mach die Änderung. Berührst du `prisma/schema.prisma`, füge eine Migration hinzu (`bun prisma migrate dev --name was-es-tut`) und prüfe, dass das Seed weiterläuft.
 3. Führe `bun run lint`, `bun run format` und `bun run test` aus.
 4. Nutze **Conventional Commits** für deine Nachrichten: `fix(board): keep the card order after a refresh`. Der Typ (`fix`, `feat`, `docs`, …) entscheidet, wie die nächste Versionsnummer gewählt wird und was in den Release Notes steht.
-5. Öffne einen Pull Request und beschreibe, was sich geändert hat und warum.
+5. **Zeichne** jeden Commit mit `git commit -s` **ab**. Das fügt eine Zeile `Signed-off-by:` an, mit der du bestätigst, dass du die Änderung unter der MIT-Lizenz beitragen darfst ([Developer Certificate of Origin](https://developercertificate.org)). Ohne sie schlägt eine Prüfung am Pull Request fehl; `git rebase --signoff main` holt es für einen ganzen Branch nach.
+6. Öffne einen Pull Request und beschreibe, was sich geändert hat und warum.
 
 ## Die Doku schreiben
 

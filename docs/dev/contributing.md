@@ -20,6 +20,7 @@ made, what a good pull request looks like, and checklists for the changes that t
   footer marks a breaking change. The type decides the next version (see
   [Releasing](build-and-release.md#releasing)): `fix` is a patch, `feat` a minor. Write the summary for
   the reader of a release note.
+- **Sign off every commit** with `git commit -s`. See [Sign-off (DCO)](#sign-off-dco).
 - **Open a pull request when it works**, with a description of what and why, and the screenshots for
   anything visual. Wait for review. Do not merge your own change without approval.
 - **Merge with a merge commit**, not squash and not rebase, and delete the branch afterwards.
@@ -29,6 +30,30 @@ made, what a good pull request looks like, and checklists for the changes that t
 Maintainers who work from tickets also move the ticket along (in progress, in review) and only mark it
 done after the merge and approval. That is a process detail, written down in
 [`CLAUDE.md`](../../CLAUDE.md#ticket-workflow-for-claude).
+
+## Sign-off (DCO)
+
+Every commit in a pull request carries a line like this at the end of its message:
+
+```
+Signed-off-by: Ada Lovelace <ada@example.com>
+```
+
+With it you confirm the [Developer Certificate of Origin](https://developercertificate.org): you
+wrote the change, or otherwise have the right to submit it under the project's MIT license.
+`git commit -s` adds the line from your `user.name` and `user.email`. The email has to match the
+commit's author.
+
+The **DCO** check (`.github/workflows/dco.yml`) looks at every commit of a pull request and fails
+if one lacks the line. Merge commits are skipped, and so are `release/*` branches, which only collect
+pull requests that already passed. To fix a branch after the fact:
+
+```bash
+git rebase --signoff main        # or the branch your pull request targets
+git push --force-with-lease
+```
+
+To never forget it, set an alias in your clone, such as `git config alias.ci "commit -s"`.
 
 ## What "ready" means
 
@@ -163,3 +188,5 @@ and its licence (Barynt is MIT). Pin consistently; the Docker `migrate-deps` set
 [Open an issue](https://github.com/barynt-dev/barynt-web/issues/new/choose) and pick the form that fits: a bug report asks for
 what you did, what you expected and the version (shown under the user card in the sidebar). For a security problem, do not open a
 public issue, see [SECURITY.md](../../SECURITY.md).
+
+Everyone taking part follows the [Code of Conduct](../../CODE_OF_CONDUCT.md).
