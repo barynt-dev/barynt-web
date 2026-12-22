@@ -121,6 +121,7 @@ export const AUDIT_ACTIONS = {
   "workflow.updated": "Workflow value changed",
   "workflow.deleted": "Workflow value deleted",
   "workflow.reordered": "Workflow values reordered",
+  "workflow.rules.changed": "Workflow rules changed",
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;
@@ -159,7 +160,9 @@ export type AuditTargetType =
   | "view"
   | "webhook"
   /** A status, priority or issue type (BARY-282); the label names which. */
-  | "workflowValue";
+  | "workflowValue"
+  /** A scope's workflow rules (BARY-285); the id is the project or workspace. */
+  | "workflowRule";
 
 export interface AuditTarget {
   type: AuditTargetType;

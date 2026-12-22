@@ -29,6 +29,7 @@ export type NavLabelKey =
   | "statuses"
   | "priorities"
   | "issueTypes"
+  | "workflow"
   | "workspaces"
   | "account"
   | "navigation"
@@ -406,6 +407,13 @@ export const PROJECT_SETTINGS_NAV: NavEntry[] = [
     group: "issues",
   },
   {
+    section: "workflow",
+    icon: "lucide:workflow",
+    labelKey: "workflow",
+    permission: "config.manage",
+    group: "issues",
+  },
+  {
     section: "labels",
     icon: "lucide:tag",
     labelKey: "labels",
@@ -512,6 +520,13 @@ export const WORKSPACE_SETTINGS_NAV: NavEntry[] = [
     section: "issue-types",
     icon: "lucide:shapes",
     labelKey: "issueTypes",
+    permission: "config.manage",
+    group: "issues",
+  },
+  {
+    section: "workflow",
+    icon: "lucide:workflow",
+    labelKey: "workflow",
     permission: "config.manage",
     group: "issues",
   },

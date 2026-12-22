@@ -11,6 +11,8 @@ export interface ISelectItem {
   label: string;
   icon?: React.ReactNode;
   hint?: string;
+  /** Shown but can't be picked; `hint` says why. */
+  disabled?: boolean;
 }
 
 interface SelectMenuProps {

@@ -27,6 +27,8 @@ interface BoardColumnProps {
   hiddenCardFields: string[];
   newIssueLabel: string;
   isOver: boolean;
+  /** The workflow doesn't let the dragged card in (BARY-285). */
+  locked?: boolean;
   dragging: string | null;
   dragOverCard: string | null;
   insertAbove: boolean;
@@ -97,6 +99,7 @@ export function BoardColumn({
   hiddenCardFields,
   newIssueLabel,
   isOver,
+  locked,
   dragging,
   dragOverCard,
   insertAbove,
@@ -164,6 +167,7 @@ export function BoardColumn({
       className={`${styles.col}${isOver ? ` ${styles.dragOver}` : ""}`}
       data-variant={variant === "column" ? undefined : variant}
       data-column-dragging={columnDrag?.dragging || undefined}
+      data-locked={locked || undefined}
       // Read by `Board` to tell which column the phone's switcher is on and
       // to scroll to one.
       data-group-id={group.id}

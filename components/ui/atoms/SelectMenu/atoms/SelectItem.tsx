@@ -36,6 +36,8 @@ function SelectItem({
       }`}
       // Lets `SelectMenu`'s Up/Down/Tab roving find every item in one query.
       data-select-item
+      disabled={it.disabled}
+      aria-disabled={it.disabled || undefined}
       onClick={() => {
         onPick(it.value);
         if (!multi) onClose?.();

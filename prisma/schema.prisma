@@ -53,6 +53,7 @@ model Workspace {
   statuses      Status[]
   priorities    Priority[]
   issueTypes    IssueType[]
+  workflowRules WorkflowRule[]
   roles         Role[]
   // Wie einzelne Personen das Dashboard dieses Workspace eingerichtet haben.
   dashboards    WorkspaceDashboardPreference[]
@@ -1027,6 +1028,8 @@ model Project {
   hiddenStatuses   ProjectHiddenStatus[]
   hiddenPriorities ProjectHiddenPriority[]
   hiddenIssueTypes ProjectHiddenIssueType[]
+  // Workflow rules of this project only, on top of the workspace's (BARY-285).
+  workflowRules    WorkflowRule[]
   // Projektlokale Rollen (Role.scope = PROJECT mit gesetztem projectId).
   roles         Role[]
   // Wie einzelne Personen das Dashboard dieses Projekts eingerichtet haben.
@@ -1209,6 +1212,30 @@ enum StatusCategory {
 // `Priority.id` = 3), as before workspaces had their own values. Since it is
 // no foreign key, a value in use may only go away with its issues moved
 // elsewhere — the app checks that.
+
+/// One building block of a status's workflow (BARY-285): which moves out of
+/// or into the status are allowed, what an issue needs first, what happens
+/// when it arrives. Without any, every move is allowed. Kinds and their
+/// `config` are defined in `lib/workflow-rules.ts`.
+model WorkflowRule {
+  id          String   @id
+  workspaceId String
+  /// Set: only applies in this project, on top of the workspace's rules.
+  projectId   String?
+  /// The status the rule sits on (`Status.key`).
+  status      String
+  kind        String
+  config      Json     @default("{}")
+  /// The template that added it; null when added by hand.
+  template    String?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([projectId])
+}
 
 model Status {
   id          String         @id

@@ -51,6 +51,15 @@
     opacity: var(--opacity-focus);
   }
 
+  &:disabled {
+    cursor: not-allowed;
+    color: var(--outline);
+
+    &::after {
+      display: none;
+    }
+  }
+
   /* The `::after` overlay above is already this item's focus indicator,
      contained within its own bounds. The global `:focus-visible` outline
      reset (`styles/globals.scss`) would additionally ring the whole item —

@@ -2,7 +2,7 @@
 title: "Email"
 description: "Connect a mail server so Barynt can send invitations and notifications. Without one, everything still works inside the app."
 sidebar:
-  order: 8
+  order: 9
 ---
 
 Barynt can send email: invitations, notifications about what happens on your issues, and a note when someone is removed. All of it needs one thing: a **mail server** (SMTP) that Barynt may send through. This page is for whoever runs the server.

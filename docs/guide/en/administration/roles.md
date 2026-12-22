@@ -2,7 +2,7 @@
 title: "Roles and permissions"
 description: "Who may see what and who may change what, at three levels. Start with the ready-made roles, build your own when you need to."
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Barynt answers "who may do this?" with **roles**. A role is a named bundle of permissions, such as _Member_ or _Admin_. You give people roles, and the roles decide the rest. This page explains the ideas first, then lists exactly what each ready-made role can do.

@@ -2,7 +2,7 @@
 title: "Project settings"
 description: "Everything you can adjust for one project: its details and visibility, who is in, its statuses, priorities, types and labels, which fields issues have, and its activity log."
 sidebar:
-  order: 6
+  order: 7
 ---
 
 Open a project and click **Settings** (or the _Project_ tab at the top of any settings page). The left-hand menu has ten entries. Most need the **Project Admin** role, see [Roles and permissions](roles.md).
@@ -47,6 +47,8 @@ Three pages, **Statuses**, **Priorities** and **Issue types**, list what issues 
 - A project always keeps one open and one Done status and at least one type, so you can't switch off the last of them. **No priority** can't be switched off.
 
 Views across projects, like the workspace board, show another project's own values only where issues use them, with the project's name next to the value ("Security Review · Platform"). An issue moved into a project that doesn't offer its values gets new ones, see [Issues](../using-barynt/issues.md).
+
+The project's **Workflow** page adds rules for status changes on top of the workspace's, see [Workflow rules](workflow-rules.md#rules-in-a-project).
 
 ## Labels
 

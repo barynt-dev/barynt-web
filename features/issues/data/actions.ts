@@ -26,6 +26,10 @@ import { sanitizeListColumns } from "@/features/issues/list/list-columns";
 import type { IssuePatch } from "@/features/issues/types";
 import { sanitizeGroupOrder } from "@/features/issues/views/group-order";
 import { sanitizeHiddenGroups } from "@/features/issues/views/hidden-groups";
+import {
+  assertStatusMove,
+  runArrivalAutomations,
+} from "@/features/workflow/rules";
 import { recordAudit } from "@/lib/audit";
 import type { RelationChangeMeta } from "@/lib/audit/actions";
 import { getCurrentWorkspaceId } from "@/lib/current-workspace";
@@ -332,6 +336,7 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
     issue.projectId,
     changedWorkflowValues(issue, { status }),
   );
+  await assertStatusMove({ ...issue, id }, status, actorId);
   await db.issue.update({
     where: { id },
     data: {
@@ -348,6 +353,7 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
   await notifyStatusChange(id, issue, actorId, status);
   if (status !== issue.status) {
     await recordStatusChangeAudit(id, issue, actorId, issue.status, status);
+    await runArrivalAutomations({ ...issue, id }, status, actorId);
   }
   await revalidate({
     workspaceId: issue.project.workspaceId,
@@ -382,6 +388,8 @@ export async function updateIssue(id: string, patch: IssuePatch) {
 
   // A status, type or priority the project doesn't offer stops the patch.
   await assertOffered(issue.projectId, changedWorkflowValues(issue, patch));
+  // The workflow rules (BARY-285) see the issue with this patch's fields set.
+  await assertStatusMove({ ...issue, id }, patch.status, actorId, patch);
 
   // Custom field values go first: a value that doesn't fit throws before
   // anything else of this patch is written.
@@ -536,6 +544,12 @@ export async function updateIssue(id: string, patch: IssuePatch) {
       actorId,
       issue.status,
       patch.status,
+    );
+    await runArrivalAutomations(
+      { ...issue, id },
+      patch.status,
+      actorId,
+      patch.assignee !== undefined,
     );
   }
 

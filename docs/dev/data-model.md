@@ -18,7 +18,7 @@ Components, Server Functions and route handlers, never in a client component.
 | **Membership** | `WorkspaceMember`, `Project`, `ProjectMember`, `Team`, `TeamMember`, `TeamProject`, `Invitation`, `InviteLink` | Who is in which workspace and project, with which role. `ProjectMember` is the access decision for a project: no row, no access. |
 | **Roles** | `Role`, `Permission`, `RolePermission` | The permission registry and role bundles. See [Permissions](permissions.md). |
 | **Work** | `Issue`, `IssueRelation`, `Comment`, `CommentReaction`, `Attachment`, `Label`, `ProjectHiddenLabel` | The issues and what hangs off them. |
-| **Workflow vocabulary** | `Status`, `Priority`, `IssueType`, `ProjectHiddenStatus`/`ProjectHiddenPriority`/`ProjectHiddenIssueType`, `IssueStatusEvent` | Each workspace's own statuses, priorities and types, and which of them a project hides. |
+| **Workflow vocabulary** | `Status`, `Priority`, `IssueType`, `ProjectHiddenStatus`/`ProjectHiddenPriority`/`ProjectHiddenIssueType`, `IssueStatusEvent`, `WorkflowRule` | Each workspace's own statuses, priorities and types, which of them a project hides, and the rules for moving between statuses. |
 | **Views and personal state** | `SavedView`, `SavedViewUserState`, `IssueViewPreference`, `MyIssuesViewPreference`, `ProjectUserState`, `UserPreferences` | Saved views and how each person arranged the app. |
 | **Dashboards** | `DashboardPreference`, `WorkspaceDashboardPreference`, `DashboardLayout`, `CustomWidget`, `DashboardNote` | Widget layouts and custom widgets. |
 | **Integrations** | `ApiKey`, `OAuthClient`, `OAuthAuthorizationCode`, `OAuthAccessToken`, `OAuthRefreshToken`, `Webhook`, `WebhookProject` | API keys, the OAuth server for MCP, outgoing webhooks (a workspace's, or a member's own with `ownerId`) and the projects each workspace webhook reports on. |
@@ -58,6 +58,15 @@ scoped to one (`lib/statuses.ts`). There is no foreign key behind it, so a value
 in use may only be removed after its issues are moved. A status carries a
 **category** (`backlog`, `unstarted`, `started`, `completed`, `canceled`); whether
 an issue counts as open or closed hangs on the category, never on the status's name.
+
+**Workflow rules sit on a status.** A `WorkflowRule` (BARY-285) names a status by
+key, a `kind` and a JSON `config` (locked targets, allowed sources, project role
+keys, required fields). Kinds and the evaluator are in `lib/workflow-rules.ts`,
+which has no dependencies: the board, the pickers (`useMoveGuard`), the server
+actions and the API (`features/workflow/rules.ts`) all decide with it. A rule
+without `projectId` applies in every project; a project's own rules add to the
+workspace's. A status without rules is free. Deleting a status deletes the rules
+on it; a rule that names a deleted status elsewhere just stops matching.
 
 **No code depends on a default key.** A workspace can rename, add and remove
 values, so the app decides by category, position or flag. The rules live in

@@ -2,7 +2,7 @@
 title: "Anmeldung und SSO"
 description: "Passkeys von Haus aus, Firmen-Single-Sign-on mit jedem Identitätsanbieter und E-Mail-Links, alles ohne Aufpreis."
 sidebar:
-  order: 7
+  order: 8
 ---
 
 Menschen sollen sich so anmelden, wie sie es schon überall sonst tun. Barynt unterstützt mehrere Wege nebeneinander, und **alle sind enthalten**. Diese Seite ist für die Person, die den Server verwaltet: Sie erklärt die Möglichkeiten und wie du sie einschaltest.

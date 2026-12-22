@@ -270,7 +270,7 @@ Scope: `issues:write`
 | --- | --- | --- | --- |
 | `title` | `string` |  |  |
 | `description` | `string` |  | Markdown, wird auf dem Server umgewandelt. `@handle` erwähnt ein Workspace-Mitglied (benachrichtigt es, außer beim Bearbeiten von Kommentaren); `#PREFIX-123` verlinkt ein anderes Issue; `//2026-08-14` (oder `//14.8.2026`) wird zum Datums-Chip; `[label\|https://...]` (oder nur `[https://...]`) wird zum Link-Chip. `![alt](attachment:<id>)` zeigt eine Datei des Issues an dieser Stelle im Text — das `markdown`, mit dem ein Anhang zurückkommt. Alles wird auf dem Server aufgelöst, was sich nicht auflösen lässt, bleibt Text. |
-| `status` | `string` |  | Ein Status-Key, den das Projekt anbietet. |
+| `status` | `string` |  | Ein Status-Key, den das Projekt anbietet. Die Workflow-Regeln können den Wechsel mit 422 `transition_not_allowed` ablehnen oder mit 422 `missing_fields` vorher Felder verlangen — schick diese Felder in derselben Anfrage mit. |
 | `priority` | `integer` |  | Eine Prioritäts-ID (Stufe), die das Projekt anbietet. |
 | `assignee` | `string \| null` |  | Eine User-ID, oder null, um die Zuweisung zu entfernen. |
 | `labels` | `string[]` |  | Label-IDs. |

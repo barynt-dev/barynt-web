@@ -669,8 +669,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "status",
             type: "string",
             desc: {
-              en: "A status key the project offers.",
-              de: "Ein Status-Key, den das Projekt anbietet.",
+              en: "A status key the project offers. The workflow rules can refuse the move with 422 `transition_not_allowed`, or ask for fields first with 422 `missing_fields` — send those fields in the same request.",
+              de: "Ein Status-Key, den das Projekt anbietet. Die Workflow-Regeln können den Wechsel mit 422 `transition_not_allowed` ablehnen oder mit 422 `missing_fields` vorher Felder verlangen — schick diese Felder in derselben Anfrage mit.",
             },
           },
           {

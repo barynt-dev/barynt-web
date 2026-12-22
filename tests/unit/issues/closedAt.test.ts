@@ -42,6 +42,8 @@ mock.module("@/lib/db", () => ({
       ),
     },
     issueStatusEvent: { create: mock(async () => ({})) },
+    // No workflow rules (BARY-285): every move is allowed.
+    workflowRule: { findMany: mock(async () => []) },
     // Not the subject of this file — `moveIssue`/`updateIssue` look up names
     // for these when priority/type/labels change (audit trail,
     // `recordIssueAudit` & co.). `null` is a valid result (unknown id), in

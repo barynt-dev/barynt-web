@@ -35,6 +35,10 @@ import {
 } from "@/features/issues/fields/estimate";
 import { DEFAULT_HIDDEN_DETAIL_FIELDS } from "@/features/projects/detail-fields";
 import type { ProjectVisibility } from "@/features/projects/types";
+import {
+  checkStatusMove,
+  runArrivalAutomations,
+} from "@/features/workflow/rules";
 import { recordAudit } from "@/lib/audit";
 import type { RelationChangeMeta } from "@/lib/audit/actions";
 import { db } from "@/lib/db";
@@ -535,6 +539,46 @@ export async function updateIssueForUser(
   )
     return fail(422);
 
+  // The workflow rules (BARY-285), with this patch's fields already set.
+  if (patch.status !== undefined) {
+    const move = await checkStatusMove(
+      { ...issue, id: issueId },
+      patch.status,
+      userId,
+      {
+        ...(patch.assignee !== undefined && { assignee: patch.assignee }),
+        ...(patch.storyPoints !== undefined && {
+          storyPoints: patch.storyPoints,
+        }),
+        ...(patch.estimateHours !== undefined && {
+          estimateHours: patch.estimateHours,
+        }),
+        ...(patch.dueDate !== undefined && { dueDate: patch.dueDate }),
+        ...(patch.labels !== undefined && { labels: patch.labels }),
+      },
+    );
+    if (!move.ok)
+      return {
+        ok: false,
+        status: 422,
+        error:
+          move.reason === "fields"
+            ? {
+                code: "missing_fields",
+                message: `This status needs these fields first: ${move.missing.join(", ")}.`,
+              }
+            : {
+                code: "transition_not_allowed",
+                message:
+                  move.reason === "role"
+                    ? `Only these project roles may move issues to this status: ${move.roles.join(", ")}.`
+                    : move.reason === "subIssues"
+                      ? "Every sub-issue has to be closed first."
+                      : "The workflow doesn't allow this status change.",
+              },
+      };
+  }
+
   if (patch.parentId) {
     const invalid = await validateParentId(
       userId,
@@ -734,6 +778,12 @@ export async function updateIssueForUser(
       userId,
       issue.status,
       patch.status,
+    );
+    await runArrivalAutomations(
+      { ...issue, id: issueId },
+      patch.status,
+      userId,
+      patch.assignee !== undefined,
     );
   }
 

@@ -308,6 +308,10 @@ export const AUDIT_ACTION_META = {
     icon: "lucide:workflow",
     message: "workflowReordered",
   },
+  "workflow.rules.changed": {
+    icon: "lucide:workflow",
+    message: "workflowRulesChanged",
+  },
 } as const satisfies Record<
   AuditAction,
   { icon: string; message: string; loud?: boolean }

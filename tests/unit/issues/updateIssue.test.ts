@@ -55,6 +55,8 @@ mock.module("@/lib/db", () => ({
       findMany: mock(async () => []),
     },
     issueStatusEvent: { create: mock(async () => ({})) },
+    // No workflow rules (BARY-285): every move is allowed.
+    workflowRule: { findMany: mock(async () => []) },
     priority: {
       findUnique: mockPriorityFindUnique,
       findFirst: mock(async () => ({ id: "pr-row" })),

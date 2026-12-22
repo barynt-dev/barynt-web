@@ -37,7 +37,7 @@ const SEGMENTS: string[][] = [
     "tests/unit/i18n",
     "tests/unit/dashboard",
     // Trailing slash: Bun matches these as prefixes, and
-    // `tests/unit/workflow-actions` has a process of its own.
+    // `tests/unit/workflow-actions` and `-rules` have a process of their own.
     "tests/unit/workflow/",
     "tests/unit/permissions/rbac.test.ts",
     "tests/unit/permissions/roleActions.test.ts",
@@ -131,6 +131,9 @@ const SEGMENTS: string[][] = [
   // Workflow settings actions (BARY-282): mocks `@/lib/permissions`,
   // `@/lib/audit` and `@/lib/realtime/store` entirely.
   ["tests/unit/workflow-actions"],
+  // Workflow rules on the server (BARY-285): mocks `@/lib/permissions`,
+  // `@/lib/audit` and the issue audit entirely.
+  ["tests/unit/workflow-rules"],
   // Tests `@/lib/system-settings` for real; `workspace/createWorkspace.test.ts`
   // mocks that module away entirely, and the mock would otherwise win the
   // module-cache race for the rest of segment 0 — see CLAUDE.md.

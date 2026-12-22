@@ -2,7 +2,7 @@
 title: "Sign-in and SSO"
 description: "Passkeys out of the box, company single sign-on with any identity provider, and email links, all included at no extra cost."
 sidebar:
-  order: 7
+  order: 8
 ---
 
 People should sign in the way they already do everywhere else. Barynt supports several ways side by side, and **all of them are included**. This page is for whoever administers the server: it explains the options and how to switch them on.

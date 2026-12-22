@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { hasPermission } from "@/lib/permissions";
 import { STATUS_ORDER, TYPE_ORDER } from "@/lib/statuses";
 import { issueCounts } from "./references";
-import type { WorkflowSettingsView } from "./types";
+import { loadWorkflowRules } from "./rules";
+import type { WorkflowRulesView, WorkflowSettingsView } from "./types";
 
 /**
  * The statuses, priorities and issue types for the settings pages, each
@@ -98,5 +99,69 @@ export async function getWorkflowSettingsView(
       position: t.position,
       issueCount: typeUse.get(t.key) ?? 0,
     })),
+  };
+}
+
+/**
+ * The workflow page (BARY-285): the statuses a scope offers and the rules on
+ * them. In a project the workspace's rules come along (read-only there) with
+ * the project's own. `null` without `config.manage` in that scope.
+ */
+export async function getWorkflowRulesView(
+  workspaceId: string,
+  projectId?: string,
+): Promise<WorkflowRulesView | null> {
+  if (projectId) {
+    const project = await db.project.findUnique({
+      where: { id: projectId },
+      select: { workspaceId: true },
+    });
+    if (project?.workspaceId !== workspaceId) return null;
+    if (!(await hasPermission("config.manage", { projectId }))) return null;
+  } else if (!(await hasPermission("config.manage", { workspaceId })))
+    return null;
+
+  const [statuses, rules, roles] = await Promise.all([
+    db.status.findMany({
+      where: projectId
+        ? {
+            workspaceId,
+            OR: [
+              { projectId: null, hiddenIn: { none: { projectId } } },
+              { projectId },
+            ],
+          }
+        : { workspaceId, projectId: null },
+      orderBy: STATUS_ORDER,
+    }),
+    loadWorkflowRules(workspaceId, projectId ?? null),
+    db.role.findMany({
+      where: {
+        scope: "PROJECT",
+        key: { not: "blocked" },
+        OR: [
+          { system: true },
+          { workspaceId, projectId: null },
+          ...(projectId ? [{ projectId }] : []),
+        ],
+      },
+      select: { key: true, name: true },
+      orderBy: { rank: "desc" },
+    }),
+  ]);
+
+  return {
+    workspaceId,
+    projectId: projectId ?? null,
+    statuses: statuses.map((s) => ({
+      id: s.key,
+      name: s.name,
+      color: s.color,
+      icon: s.icon,
+      category: s.category,
+      projectId: s.projectId,
+    })),
+    rules,
+    roles,
   };
 }

@@ -66,7 +66,8 @@
     "noWorkspacesDescLocked": "Du gehörst noch keinem Workspace an. Bitte einen Admin, dich einzuladen.",
     "navigation": "Navigation",
     "views": "Views",
-    "customFields": "Custom Felder"
+    "customFields": "Custom Felder",
+    "workflow": "Workflow"
   },
   "actions": {
     "addLabel": "Label hinzufügen",
@@ -270,7 +271,8 @@
         "issueTypes": "Issue-Typ, Typen, Bug, Feature, ausblenden",
         "labels": "Label, Tags, Schlagwörter",
         "fields": "Felder, Status, Priorität, Typ, Spalten",
-        "customFields": "eigene Felder, benutzerdefiniert, Feld"
+        "customFields": "eigene Felder, benutzerdefiniert, Feld",
+        "workflow": "Workflow, Übergänge, Wechsel, Regeln, Automatik, Vorlagen, Pflichtfelder"
       },
       "workspace": {
         "general": "Name, Beschreibung, Farbe, Logo, Adresse, Links, Domain, Auto-Join, Workspace löschen",
@@ -285,7 +287,8 @@
         "priorities": "Priorität, dringend, Workflow, Stufen",
         "issueTypes": "Issue-Typ, Typen, Bug, Feature, Workflow",
         "labels": "Label, Tags, Schlagwörter",
-        "customFields": "eigene Felder, benutzerdefiniert, Feld"
+        "customFields": "eigene Felder, benutzerdefiniert, Feld",
+        "workflow": "Workflow, Übergänge, Wechsel, Regeln, Automatik, Vorlagen, Pflichtfelder"
       }
     }
   },
@@ -2414,7 +2417,8 @@
       "workflowCreated": "Workflow-Wert angelegt",
       "workflowUpdated": "Workflow-Wert geändert",
       "workflowDeleted": "Workflow-Wert gelöscht",
-      "workflowReordered": "Workflow-Werte umsortiert"
+      "workflowReordered": "Workflow-Werte umsortiert",
+      "workflowRulesChanged": "Workflow-Regeln geändert"
     }
   },
   "dashboard": {
@@ -3407,10 +3411,103 @@
       "last_type": "Der Workspace braucht mindestens einen Issue-Typ.",
       "no_priority_locked": "„Keine Priorität“ lässt sich umbenennen, aber nicht verschieben oder löschen.",
       "replacement_invalid": "Wähle, wohin die Issues wechseln.",
-      "failed": "Das hat nicht geklappt. Versuch es noch einmal."
+      "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
+      "rule_invalid": "Eine Regel nennt einen Status, eine Rolle oder ein Feld, das es nicht gibt."
     },
     "useInProject": "„{name}“ in diesem Projekt verwenden",
     "badgeWorkspace": "Workspace",
     "projectHint": "Die Werte des Workspace gelten in jedem Projekt. Schalte einen aus, um ihn hier auszublenden: Er steht nicht mehr zur Auswahl, Issues, die ihn schon haben, behalten ihn. Was du hier anlegst, gibt es nur in diesem Projekt."
+  },
+  "workflowRules": {
+    "title": "Workflow",
+    "desc": "Welche Wechsel zwischen Status erlaubt sind, was ein Issue vorher braucht und was beim Ankommen passiert. Ohne Bausteine ist jeder Wechsel erlaubt.",
+    "projectHint": "Die Regeln des Workspace gelten auch hier (markiert mit „Workspace“). Regeln, die du hier hinzufügst, gelten nur in diesem Projekt.",
+    "template": "Vorlage",
+    "templatePick": "Vorlage anwenden…",
+    "templateConfirm": "Die Regeln dieser Seite durch die Vorlage „{name}“ ersetzen?",
+    "templateConfirmDesc": "Von Hand hinzugefügte Regeln hier werden entfernt. Die Regeln des Workspace bleiben.",
+    "apply": "Anwenden",
+    "templates": {
+      "free": "Frei",
+      "free_desc": "Keine Regeln: jeder Wechsel ist erlaubt.",
+      "review": "Mit Review",
+      "review_desc": "Done nur aus dem Review, kein Zurück aus dem Review, Assignee bevor die Arbeit beginnt.",
+      "stepwise": "Schritt für Schritt",
+      "stepwise_desc": "Einmal begonnen, nie zurück in den Backlog; Abbrechen geht immer.",
+      "approval": "Freigabe",
+      "approval_desc": "Nur Projekt-Admins schließen Issues, mit Assignee und allen Sub-Issues erledigt."
+    },
+    "palette": "Bausteine",
+    "paletteHint": "Ziehe einen Baustein auf einen Status, oder tippe ihn an und dann den Status.",
+    "armed": "Tippe auf einen Status, um „{name}“ hinzuzufügen.",
+    "cancel": "Abbrechen",
+    "groups": {
+      "transition": "Wechsel",
+      "condition": "Bedingungen",
+      "automation": "Automatik"
+    },
+    "kinds": {
+      "block": "Wechsel sperren",
+      "block_desc": "Wechsel von diesem Status zu den gewählten sind gesperrt.",
+      "forwardOnly": "Nur vorwärts",
+      "forwardOnly_desc": "Von hier nur zu Status weiter hinten im Board.",
+      "noBack": "Kein Zurück",
+      "noBack_desc": "Von hier nie zurück in einen Backlog- oder nicht begonnenen Status.",
+      "onlyFrom": "Nur aus …",
+      "onlyFrom_desc": "In diesen Status nur aus den gewählten.",
+      "anywhere": "Von überall",
+      "anywhere_desc": "In diesen Status aus jedem Status, egal was die anderen Wechsel-Regeln sagen.",
+      "roles": "Nur Rollen …",
+      "roles_desc": "Nur Personen mit einer der gewählten Projektrollen dürfen Issues hierhin verschieben.",
+      "fields": "Pflichtfelder",
+      "fields_desc": "Issues brauchen die gewählten Felder, bevor sie hierhin dürfen.",
+      "subIssuesDone": "Sub-Issues erledigt",
+      "subIssuesDone_desc": "Alle Sub-Issues müssen vorher geschlossen sein.",
+      "assignMover": "Verschieber zuweisen",
+      "assignMover_desc": "Beim Ankommen bekommt es, wer es verschoben hat, falls niemand zugewiesen ist.",
+      "parentFollows": "Eltern nachziehen",
+      "parentFollows_desc": "Beim Ankommen: Sind jetzt alle Sub-Issues des Eltern-Issues in dieser Kategorie, kommt das Eltern-Issue mit hierhin."
+    },
+    "chip": {
+      "block": "{count, plural, one {# Wechsel gesperrt} other {# Wechsel gesperrt}}",
+      "onlyFrom": "Nur aus {list}",
+      "roles": "Nur {list}",
+      "fields": "Braucht {list}"
+    },
+    "fields": {
+      "assignee": "Assignee",
+      "storyPoints": "Story Points",
+      "estimate": "Schätzung",
+      "dueDate": "Fälligkeit",
+      "labels": "Labels"
+    },
+    "free": "Frei – jeder Wechsel erlaubt",
+    "rulesCount": "{count, plural, one {# Regel} other {# Regeln}}",
+    "movesTo": "Darf weiter nach",
+    "movesToHint": "Tippe auf einen Status, um den Wechsel zu sperren oder zu erlauben. Gestrichelte sperrt eine andere Regel.",
+    "lockedBy": "Durch eine andere Regel gesperrt",
+    "workspace": "Workspace",
+    "remove": "{name} entfernen",
+    "edit": "{name} bearbeiten",
+    "dropHere": "Loslassen, um „{name}“ hinzuzufügen",
+    "configTitle": "{name} auf {status}",
+    "configStatuses": "Status",
+    "configRoles": "Projektrollen",
+    "configFields": "Felder",
+    "save": "Speichern",
+    "add": "Hinzufügen",
+    "pickOne": "Wähle mindestens eins.",
+    "moveBlocked": "Der Workflow erlaubt keinen Wechsel von {from} nach {to}.",
+    "moveRole": "Nur {roles} dürfen Issues nach {to} verschieben.",
+    "moveSubIssues": "Schließe erst alle Sub-Issues, bevor es nach {to} geht.",
+    "lockHint": "nicht aus {from}",
+    "roleHint": "nur {roles}",
+    "subIssuesHint": "Sub-Issues offen",
+    "fieldsTitle": "Nach „{to}“ verschieben",
+    "fieldsDesc": "Dieser Status braucht vorher noch:",
+    "fieldsMove": "Verschieben",
+    "none": "Keine",
+    "pickLabel": "Label wählen",
+    "addHere": "„{name}“ hier hinzufügen"
   }
 }

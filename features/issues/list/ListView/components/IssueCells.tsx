@@ -23,6 +23,7 @@ import {
   StoryPointsBadge,
   TypeIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
+import { useMoveGuard } from "@/features/workflow/useMoveGuard";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { pickable } from "@/lib/workflow-values";
 import type {
@@ -104,13 +105,19 @@ export function PriorityCell({
 export function StatusCell({
   issue,
   statuses,
+  members,
+  labels,
 }: {
   issue: IssueDetail;
   statuses: Status[];
+  members?: User[];
+  labels?: LabelType[];
 }) {
   const t = useTranslations();
   const { patch } = useIssuePatch(issue.id);
+  const moveGuard = useMoveGuard();
   const current = statuses.find((s) => s.id === issue.status);
+  const names = Object.fromEntries(statuses.map((s) => [s.id, s.name]));
 
   if (!issue.access.canEdit) {
     return (
@@ -141,11 +148,20 @@ export function StatusCell({
             value: s.id,
             label: s.name,
             icon: <StatusIcon status={s.id} size={15} color={s.color} />,
+            hint: moveGuard.hint(issue, s.id, names),
+            disabled: moveGuard.locked(issue, s.id),
           }))}
           value={issue.status}
-          onPick={(value) => {
-            patch({ status: value as string });
+          onPick={async (value) => {
             close();
+            const status = value as string;
+            // The workflow rules (BARY-285) may ask for fields first.
+            const extra = await moveGuard.guard(issue, status, {
+              members,
+              labels,
+              names,
+            });
+            if (extra) patch({ ...extra, status });
           }}
           onClose={close}
         />

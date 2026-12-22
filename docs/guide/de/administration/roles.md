@@ -2,7 +2,7 @@
 title: "Rollen und Berechtigungen"
 description: "Wer was sehen und wer was ändern darf, auf drei Ebenen. Beginne mit den fertigen Rollen, baue eigene, wenn du sie brauchst."
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Barynt beantwortet „Wer darf das?“ mit **Rollen**. Eine Rolle ist ein benanntes Bündel von Berechtigungen, etwa _Member_ oder _Admin_. Du gibst Menschen Rollen, und die Rollen entscheiden den Rest. Diese Seite erklärt zuerst die Ideen und listet dann genau auf, was jede fertige Rolle kann.
