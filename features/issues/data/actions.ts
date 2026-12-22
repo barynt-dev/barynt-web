@@ -28,6 +28,8 @@ import { sanitizeGroupOrder } from "@/features/issues/views/group-order";
 import { sanitizeHiddenGroups } from "@/features/issues/views/hidden-groups";
 import {
   assertStatusMove,
+  checkedFrom,
+  isStaleMove,
   runArrivalAutomations,
 } from "@/features/workflow/rules";
 import { recordAudit } from "@/lib/audit";
@@ -302,6 +304,18 @@ async function closedPatch(
   return before.closedAt ? { closedAt: null } : {};
 }
 
+/** A status write whose `checkedFrom` no longer matched: someone moved the
+ *  issue in between, so the rules were checked against an old status. */
+async function checkedWrite(write: () => Promise<unknown>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if (isStaleMove(error))
+      throw new Error("transition_not_allowed: the issue moved meanwhile");
+    throw error;
+  }
+}
+
 /** Throws when `projectId` doesn't offer one of `values` (BARY-281). */
 async function assertOffered(
   projectId: string,
@@ -337,14 +351,13 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
     changedWorkflowValues(issue, { status }),
   );
   await assertStatusMove({ ...issue, id }, status, actorId);
-  await db.issue.update({
-    where: { id },
-    data: {
-      status,
-      ...(rank !== undefined && { rank }),
-      ...(await closedPatch(issue, status)),
-    },
-  });
+  const closed = await closedPatch(issue, status);
+  await checkedWrite(() =>
+    db.issue.update({
+      where: { id, ...checkedFrom(issue, status) },
+      data: { status, ...(rank !== undefined && { rank }), ...closed },
+    }),
+  );
   fireWebhookEvent(
     issue.project.workspaceId,
     "issue.updated",
@@ -406,41 +419,44 @@ export async function updateIssue(id: string, patch: IssuePatch) {
     );
   }
 
-  await db.issue.update({
-    where: { id },
-    data: {
-      ...(patch.status !== undefined && { status: patch.status }),
-      ...(await closedPatch(issue, patch.status)),
-      ...(patch.priority !== undefined && { priority: patch.priority }),
-      ...(patch.type !== undefined && { type: patch.type }),
-      ...(patch.assignee !== undefined && { assigneeId: patch.assignee }),
-      ...(patch.labels !== undefined && { labels: patch.labels }),
-      ...(patch.title !== undefined && { title: patch.title }),
-      ...(patch.dueDate !== undefined && {
-        dueDate: patch.dueDate === null ? null : new Date(patch.dueDate),
-      }),
-      ...(patch.storyPoints !== undefined && {
-        storyPoints: patch.storyPoints,
-      }),
-      ...(patch.estimateHours !== undefined && {
-        estimateHours: patch.estimateHours,
-      }),
-      ...(patch.estimateUnit !== undefined && {
-        estimateUnit: patch.estimateUnit,
-      }),
-      // The document and its derived plain text belong together — otherwise
-      // search would run against a stale state. `stripAttachmentAttrs`
-      // strips back off the attachment attributes (url, name, mimeType,
-      // size) that were only added for display — otherwise a presigned URL
-      // that expires after an hour would end up permanently in the column.
-      ...(patch.description !== undefined && {
-        description: stripAttachmentAttrs(
-          patch.description,
-        ) as unknown as Prisma.InputJsonValue,
-        descriptionText: toPlainText(patch.description),
-      }),
-    },
-  });
+  const closed = await closedPatch(issue, patch.status);
+  await checkedWrite(() =>
+    db.issue.update({
+      where: { id, ...checkedFrom(issue, patch.status) },
+      data: {
+        ...(patch.status !== undefined && { status: patch.status }),
+        ...closed,
+        ...(patch.priority !== undefined && { priority: patch.priority }),
+        ...(patch.type !== undefined && { type: patch.type }),
+        ...(patch.assignee !== undefined && { assigneeId: patch.assignee }),
+        ...(patch.labels !== undefined && { labels: patch.labels }),
+        ...(patch.title !== undefined && { title: patch.title }),
+        ...(patch.dueDate !== undefined && {
+          dueDate: patch.dueDate === null ? null : new Date(patch.dueDate),
+        }),
+        ...(patch.storyPoints !== undefined && {
+          storyPoints: patch.storyPoints,
+        }),
+        ...(patch.estimateHours !== undefined && {
+          estimateHours: patch.estimateHours,
+        }),
+        ...(patch.estimateUnit !== undefined && {
+          estimateUnit: patch.estimateUnit,
+        }),
+        // The document and its derived plain text belong together — otherwise
+        // search would run against a stale state. `stripAttachmentAttrs`
+        // strips back off the attachment attributes (url, name, mimeType,
+        // size) that were only added for display — otherwise a presigned URL
+        // that expires after an hour would end up permanently in the column.
+        ...(patch.description !== undefined && {
+          description: stripAttachmentAttrs(
+            patch.description,
+          ) as unknown as Prisma.InputJsonValue,
+          descriptionText: toPlainText(patch.description),
+        }),
+      },
+    }),
+  );
 
   if (
     patch.assignee &&

@@ -24,6 +24,7 @@ const store = {
     findUnique: mock(async () => null as unknown),
     findMany: mock(async () => [] as unknown[]),
     update: mock(async () => ({})),
+    updateMany: mock(async () => ({ count: 1 })),
   },
   $executeRaw: mock(async () => 0),
   $transaction: mock(async (fn: (t: unknown) => unknown) => fn(store)),
@@ -32,12 +33,17 @@ const store = {
 mock.module("@/lib/db", () => ({ db: store }));
 
 class PermissionError extends Error {}
-const access = { role: "contributor" as string | null, manage: false };
+const access = {
+  role: "contributor" as string | null,
+  manage: false,
+  /** issue.update.any, for the parent the automation moves. */
+  edit: true,
+};
 mock.module("@/lib/permissions", () => ({
   requirePermission: mock(async () => "u1"),
   accessFor: mock(async () => ({
     roleKey: () => access.role,
-    has: () => access.manage,
+    has: (p: string) => (p === "config.manage" ? access.manage : access.edit),
   })),
   PermissionError,
 }));
@@ -99,6 +105,7 @@ beforeEach(() => {
   m(store.workflowRule.findFirst).mockImplementation(async () => null);
   access.role = "contributor";
   access.manage = false;
+  access.edit = true;
 });
 
 describe("addWorkflowRule", () => {
@@ -318,13 +325,13 @@ describe("runArrivalAutomations", () => {
       row({ status: "in_progress", kind: "assignMover", config: {} }),
     ]);
     await runArrivalAutomations(ISSUE, "in_progress", "u9");
-    expect(m(store.issue.update).mock.calls[0][0]).toEqual({
-      where: { id: "i1" },
+    expect(m(store.issue.updateMany).mock.calls[0][0]).toEqual({
+      where: { id: "i1", assigneeId: null },
       data: { assigneeId: "u9" },
     });
-    m(store.issue.update).mockClear();
+    m(store.issue.updateMany).mockClear();
     await runArrivalAutomations(ISSUE, "in_progress", "u9", true);
-    expect(store.issue.update).not.toHaveBeenCalled();
+    expect(store.issue.updateMany).not.toHaveBeenCalled();
   });
 
   it("moves the parent along once all its sub-issues share the category", async () => {
@@ -344,10 +351,52 @@ describe("runArrivalAutomations", () => {
       { status: "done" },
     ]);
     await runArrivalAutomations({ ...ISSUE, parentId: "parent" }, "done", "u1");
-    const update = m(store.issue.update).mock.calls[0][0];
-    expect(update.where).toEqual({ id: "parent" });
+    const update = m(store.issue.updateMany).mock.calls[0][0];
+    expect(update.where).toEqual({ id: "parent", status: "in_progress" });
     expect(update.data.status).toBe("done");
     expect(update.data.closedAt).toBeInstanceOf(Date);
+  });
+
+  const PARENT = {
+    status: "in_progress",
+    closedAt: null,
+    key: 1,
+    title: "Parent",
+    projectId: "p2",
+    reporterId: "u7",
+    assigneeId: null,
+    storyPoints: null,
+    estimateHours: null,
+    dueDate: null,
+    labels: [],
+    project: { workspaceId: "w1", prefix: "P" },
+  };
+
+  it("leaves a parent the mover may not edit", async () => {
+    m(store.workflowRule.findMany).mockImplementation(async () => [
+      row({ kind: "parentFollows", config: {} }),
+    ]);
+    m(store.issue.findUnique).mockImplementation(async () => PARENT);
+    m(store.issue.findMany).mockImplementation(async () => [
+      { status: "done" },
+    ]);
+    access.edit = false;
+    await runArrivalAutomations({ ...ISSUE, parentId: "parent" }, "done", "u1");
+    expect(store.issue.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("leaves a parent its own project's rules keep out", async () => {
+    m(store.workflowRule.findMany).mockImplementation(async () => [
+      row({ kind: "parentFollows", config: {} }),
+      // Done only from In Review: the parent sits in In Progress.
+      row({ id: "wr2", projectId: "p2" }),
+    ]);
+    m(store.issue.findUnique).mockImplementation(async () => PARENT);
+    m(store.issue.findMany).mockImplementation(async () => [
+      { status: "done" },
+    ]);
+    await runArrivalAutomations({ ...ISSUE, parentId: "parent" }, "done", "u1");
+    expect(store.issue.updateMany).not.toHaveBeenCalled();
   });
 
   it("leaves the parent while a sub-issue is elsewhere", async () => {
@@ -364,6 +413,6 @@ describe("runArrivalAutomations", () => {
       { status: "todo" },
     ]);
     await runArrivalAutomations({ ...ISSUE, parentId: "parent" }, "done", "u1");
-    expect(store.issue.update).not.toHaveBeenCalled();
+    expect(store.issue.updateMany).not.toHaveBeenCalled();
   });
 });

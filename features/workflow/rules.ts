@@ -167,6 +167,25 @@ export class TransitionError extends Error {
   }
 }
 
+/**
+ * The extra `where` of a status write: it applies to the status the move was
+ * checked against, so a concurrent move in between fails it (Prisma P2025)
+ * instead of slipping past the rules.
+ */
+export function checkedFrom(
+  issue: { status: string },
+  to: string | undefined,
+): { status?: string } {
+  return to !== undefined && to !== issue.status
+    ? { status: issue.status }
+    : {};
+}
+
+/** Whether a write failed because `checkedFrom` no longer matched. */
+export function isStaleMove(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === "P2025";
+}
+
 export async function assertStatusMove(
   issue: MovingIssue,
   to: string | undefined,
@@ -200,8 +219,9 @@ export async function runArrivalAutomations(
   if (kinds.length === 0) return;
 
   if (kinds.includes("assignMover") && !issue.assigneeId && !assigned)
-    await db.issue.update({
-      where: { id: issue.id },
+    // Only while still unassigned: a concurrent assignment wins.
+    await db.issue.updateMany({
+      where: { id: issue.id, assigneeId: null },
       data: { assigneeId: actorId },
     });
 
@@ -232,6 +252,12 @@ async function parentFollows(
         key: true,
         title: true,
         projectId: true,
+        reporterId: true,
+        assigneeId: true,
+        storyPoints: true,
+        estimateHours: true,
+        dueDate: true,
+        labels: true,
         project: { select: { workspaceId: true, prefix: true } },
       },
     }),
@@ -245,15 +271,27 @@ async function parentFollows(
   // The parent's project has to offer the status too.
   const offered = await projectStatuses(workspaceId, parent.projectId);
   if (!offered.some((s) => s.id === to)) return;
+  // The parent moves on the actor's behalf, so only as far as the actor could
+  // move it by hand: they may edit it, and its own project's rules allow it.
+  // A parent in another project may well be view-only for them.
+  const access = await accessFor(actorId, { projectId: parent.projectId });
+  const mayEdit =
+    access.has("issue.update.any") ||
+    (access.has("issue.update.own") &&
+      (parent.reporterId === actorId || parent.assigneeId === actorId));
+  if (!mayEdit) return;
+  const check = await checkStatusMove({ ...parent, id: parentId }, to, actorId);
+  if (!check.ok) return;
 
   const closing = isClosedCategory(target);
-  await db.issue.update({
-    where: { id: parentId },
+  const moved = await db.issue.updateMany({
+    where: { id: parentId, status: parent.status },
     data: {
       status: to,
       ...(closing && !parent.closedAt && { closedAt: new Date() }),
       ...(!closing && parent.closedAt && { closedAt: null }),
     },
   });
+  if (moved.count === 0) return;
   await recordStatusChangeAudit(parentId, parent, actorId, parent.status, to);
 }

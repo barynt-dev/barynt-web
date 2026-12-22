@@ -154,11 +154,16 @@ export function Board({
     (issue, patch) =>
       patch.status === undefined || patch.status === issue.status
         ? Promise.resolve({})
-        : moveGuard.guard(issue, patch.status, {
-            members: composer.members,
-            labels: composer.labels,
-            names: statusNames,
-          }),
+        : // The lane's own change (an assignee lane, say) counts as set.
+          moveGuard.guard(
+            { ...issue, ...patch, status: issue.status },
+            patch.status,
+            {
+              members: composer.members,
+              labels: composer.labels,
+              names: statusNames,
+            },
+          ),
   );
   const draggedIssue = board.dragging
     ? issues.find((i) => i.id === board.dragging)

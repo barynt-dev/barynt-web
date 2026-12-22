@@ -37,6 +37,7 @@ import { DEFAULT_HIDDEN_DETAIL_FIELDS } from "@/features/projects/detail-fields"
 import type { ProjectVisibility } from "@/features/projects/types";
 import {
   checkStatusMove,
+  isStaleMove,
   runArrivalAutomations,
 } from "@/features/workflow/rules";
 import { recordAudit } from "@/lib/audit";
@@ -539,46 +540,6 @@ export async function updateIssueForUser(
   )
     return fail(422);
 
-  // The workflow rules (BARY-285), with this patch's fields already set.
-  if (patch.status !== undefined) {
-    const move = await checkStatusMove(
-      { ...issue, id: issueId },
-      patch.status,
-      userId,
-      {
-        ...(patch.assignee !== undefined && { assignee: patch.assignee }),
-        ...(patch.storyPoints !== undefined && {
-          storyPoints: patch.storyPoints,
-        }),
-        ...(patch.estimateHours !== undefined && {
-          estimateHours: patch.estimateHours,
-        }),
-        ...(patch.dueDate !== undefined && { dueDate: patch.dueDate }),
-        ...(patch.labels !== undefined && { labels: patch.labels }),
-      },
-    );
-    if (!move.ok)
-      return {
-        ok: false,
-        status: 422,
-        error:
-          move.reason === "fields"
-            ? {
-                code: "missing_fields",
-                message: `This status needs these fields first: ${move.missing.join(", ")}.`,
-              }
-            : {
-                code: "transition_not_allowed",
-                message:
-                  move.reason === "role"
-                    ? `Only these project roles may move issues to this status: ${move.roles.join(", ")}.`
-                    : move.reason === "subIssues"
-                      ? "Every sub-issue has to be closed first."
-                      : "The workflow doesn't allow this status change.",
-              },
-      };
-  }
-
   if (patch.parentId) {
     const invalid = await validateParentId(
       userId,
@@ -632,34 +593,97 @@ export async function updateIssueForUser(
         })
       : undefined;
 
-  await db.issue.update({
-    where: { id: issueId },
-    data: {
-      ...(patch.status !== undefined && { status: patch.status }),
-      ...(await closedPatch(issue, patch.status)),
-      ...(patch.priority !== undefined && { priority: patch.priority }),
-      ...(patch.type !== undefined && { type: patch.type }),
-      ...(patch.assignee !== undefined && { assigneeId: patch.assignee }),
-      ...(labels !== undefined && { labels }),
-      ...(patch.title !== undefined && { title: patch.title }),
-      ...(patch.parentId !== undefined && { parentId: patch.parentId }),
-      ...(dueDate !== undefined && { dueDate }),
-      ...(patch.storyPoints !== undefined && {
-        storyPoints: patch.storyPoints,
-      }),
-      ...(patch.estimateHours !== undefined && {
-        estimateHours: patch.estimateHours,
-        // Defaults to "hours" unless an explicit unit follows below —
-        // same rule as `createIssueForUser`.
-        estimateUnit: patch.estimateHours === null ? null : "hours",
-      }),
-      ...(estimateUnit !== undefined && { estimateUnit }),
-      ...(doc !== null && {
-        description: doc as unknown as Prisma.InputJsonValue,
-        descriptionText: toPlainText(doc),
-      }),
-    },
-  });
+  // The workflow rules (BARY-285), with this patch's fields already set —
+  // the parsed due date and the labels the issue may actually carry.
+  if (patch.status !== undefined) {
+    const move = await checkStatusMove(
+      { ...issue, id: issueId },
+      patch.status,
+      userId,
+      {
+        ...(patch.assignee !== undefined && { assignee: patch.assignee }),
+        ...(patch.storyPoints !== undefined && {
+          storyPoints: patch.storyPoints,
+        }),
+        ...(patch.estimateHours !== undefined && {
+          estimateHours: patch.estimateHours,
+        }),
+        ...(dueDate !== undefined && { dueDate }),
+        ...(labels !== undefined && { labels }),
+      },
+    );
+    if (!move.ok)
+      return {
+        ok: false,
+        status: 422,
+        error:
+          move.reason === "fields"
+            ? {
+                code: "missing_fields",
+                message: `This status needs these fields first: ${move.missing.join(", ")}.`,
+              }
+            : {
+                code: "transition_not_allowed",
+                message:
+                  move.reason === "role"
+                    ? `Only these project roles may move issues to this status: ${move.roles.join(", ")}.`
+                    : move.reason === "subIssues"
+                      ? "Every sub-issue has to be closed first."
+                      : "The workflow doesn't allow this status change.",
+              },
+      };
+  }
+
+  let written = true;
+  try {
+    await db.issue.update({
+      where: {
+        id: issueId,
+        // A status change applies to the status it was checked against: a
+        // concurrent move in between makes this one fail instead of skipping
+        // the workflow rules.
+        ...(patch.status !== undefined &&
+          patch.status !== issue.status && { status: issue.status }),
+      },
+      data: {
+        ...(patch.status !== undefined && { status: patch.status }),
+        ...(await closedPatch(issue, patch.status)),
+        ...(patch.priority !== undefined && { priority: patch.priority }),
+        ...(patch.type !== undefined && { type: patch.type }),
+        ...(patch.assignee !== undefined && { assigneeId: patch.assignee }),
+        ...(labels !== undefined && { labels }),
+        ...(patch.title !== undefined && { title: patch.title }),
+        ...(patch.parentId !== undefined && { parentId: patch.parentId }),
+        ...(dueDate !== undefined && { dueDate }),
+        ...(patch.storyPoints !== undefined && {
+          storyPoints: patch.storyPoints,
+        }),
+        ...(patch.estimateHours !== undefined && {
+          estimateHours: patch.estimateHours,
+          // Defaults to "hours" unless an explicit unit follows below —
+          // same rule as `createIssueForUser`.
+          estimateUnit: patch.estimateHours === null ? null : "hours",
+        }),
+        ...(estimateUnit !== undefined && { estimateUnit }),
+        ...(doc !== null && {
+          description: doc as unknown as Prisma.InputJsonValue,
+          descriptionText: toPlainText(doc),
+        }),
+      },
+    });
+  } catch (error) {
+    if (!isStaleMove(error)) throw error;
+    written = false;
+  }
+  if (!written)
+    return {
+      ok: false,
+      status: 422,
+      error: {
+        code: "transition_not_allowed",
+        message: "The issue changed status meanwhile. Load it again and retry.",
+      },
+    };
 
   if (Object.keys(fieldValues).length > 0) {
     await writeIssueFieldValues(
@@ -780,7 +804,13 @@ export async function updateIssueForUser(
       patch.status,
     );
     await runArrivalAutomations(
-      { ...issue, id: issueId },
+      {
+        ...issue,
+        id: issueId,
+        // The parent this same request set, if any.
+        parentId:
+          patch.parentId !== undefined ? patch.parentId : issue.parentId,
+      },
       patch.status,
       userId,
       patch.assignee !== undefined,

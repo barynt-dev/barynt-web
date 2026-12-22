@@ -175,10 +175,13 @@ export function toItems(
 function LinkedStatusCell({
   issue,
   statuses,
+  members,
   onPatch,
 }: {
   issue: LinkedIssue;
   statuses: Status[];
+  /** For a status that needs an assignee: the dialog offers them. */
+  members: User[];
   onPatch: (patch: IssuePatch) => void;
 }) {
   const t = useTranslations();
@@ -222,7 +225,10 @@ function LinkedStatusCell({
           onPick={async (value) => {
             close();
             const status = value as string;
-            const extra = await moveGuard.guard(issue, status, { names });
+            const extra = await moveGuard.guard(issue, status, {
+              members,
+              names,
+            });
             if (extra) onPatch({ ...extra, status });
           }}
           onClose={close}
@@ -424,6 +430,7 @@ function makeLinkedColumns(opts: {
         <LinkedStatusCell
           issue={li}
           statuses={statuses}
+          members={members}
           onPatch={(p) => onPatch(li.id, p)}
         />
       ),
@@ -503,6 +510,7 @@ function makeRelationColumns(opts: {
         <LinkedStatusCell
           issue={r.issue}
           statuses={statuses}
+          members={members}
           onPatch={(p) => onPatch(r.issue.id, p)}
         />
       ),

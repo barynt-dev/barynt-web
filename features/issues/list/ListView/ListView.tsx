@@ -432,7 +432,7 @@ export function ListView({
   /**
    * Writes a move into another group. The workflow rules (BARY-285) come
    * first: a locked status stops it with a toast, one that needs fields asks
-   * for them and sends them before the status.
+   * for them and sends them with the status.
    */
   const writeMove = async (
     issue: IssueDetail,
@@ -441,16 +441,22 @@ export function ListView({
   ): Promise<boolean> => {
     const extra =
       patch.status !== undefined && patch.status !== issue.status
-        ? await moveGuard.guard(issue, patch.status, {
-            members,
-            labels,
-            names: Object.fromEntries(statuses.map((s) => [s.id, s.name])),
-          })
+        ? await moveGuard.guard(
+            { ...issue, ...patch, status: issue.status },
+            patch.status,
+            {
+              members,
+              labels,
+              names: Object.fromEntries(statuses.map((s) => [s.id, s.name])),
+            },
+          )
         : {};
     if (!extra) return false;
     startTransition(async () => {
       applyPatch(optimisticMove(issue, { ...extra, ...patch }, rank));
-      if (Object.keys(extra).length > 0) await updateIssue(issue.id, extra);
+      // With the status in one write: a refused move leaves no field behind.
+      if (Object.keys(extra).length > 0 && patch.status !== undefined)
+        await updateIssue(issue.id, { ...extra, status: patch.status });
       await reorderIssue(issue.id, patch.status ?? issue.status, rank);
       if (groupKey !== "status") await updateIssue(issue.id, patch);
       router.refresh();

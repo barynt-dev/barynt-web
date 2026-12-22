@@ -55,18 +55,27 @@ export default async function AppLayout({
     loadWorkflowRules(workspace.id, projectIds),
   ]);
   // The role rules need the viewer's role per project and the roles' names;
-  // only looked up once the workspace has a rule at all (BARY-285).
-  const [access, roles] = rules.length
+  // only looked up for the projects a role rule reaches (BARY-285).
+  const roleRules = rules.filter((r) => r.kind === "roles");
+  const roleProjects = roleRules.some((r) => r.projectId === null)
+    ? projectIds
+    : projectIds.filter((id) => roleRules.some((r) => r.projectId === id));
+  const [access, roles] = roleProjects.length
     ? await Promise.all([
         Promise.all(
-          projectIds.map(
+          roleProjects.map(
             async (id) => [id, await moveActor(session.userId, id)] as const,
           ),
         ),
+        // Only roles of projects the viewer sees.
         db.role.findMany({
           where: {
             scope: "PROJECT",
-            OR: [{ system: true }, { workspaceId: workspace.id }],
+            OR: [
+              { system: true },
+              { workspaceId: workspace.id, projectId: null },
+              { projectId: { in: roleProjects } },
+            ],
           },
           select: { key: true, name: true },
         }),

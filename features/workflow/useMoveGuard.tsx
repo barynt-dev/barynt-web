@@ -24,8 +24,8 @@ export interface GuardedIssue {
   estimateHours?: number | null;
   dueDate?: number | null;
   labels?: readonly string[];
-  /** The detail view knows the sub-issues; a card doesn't. */
-  children?: readonly { status: string }[];
+  /** The detail view knows the sub-issues; a card doesn't (and has `[]`). */
+  children?: readonly { status: string; archived?: boolean }[];
 }
 
 /** What a status change may set along with the status. */
@@ -71,9 +71,13 @@ export function useMoveGuard() {
         estimateHours: issue.estimateHours,
         dueDate: issue.dueDate,
         labels: issue.labels,
-        openSubIssues: issue.children?.filter(
-          (c) => !isClosedCategory(category(c.status)),
-        ).length,
+        // An empty list may just be unloaded (board, list): the server
+        // counts the sub-issues then.
+        openSubIssues: issue.children?.length
+          ? issue.children.filter(
+              (c) => !c.archived && !isClosedCategory(category(c.status)),
+            ).length
+          : undefined,
       },
       to,
       statuses.filter((s) => offeredIn(s, issue.project)),

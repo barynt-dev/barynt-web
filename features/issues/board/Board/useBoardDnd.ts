@@ -285,7 +285,7 @@ export function useBoardDnd<T extends Issue>(
   };
 
   /** The optimistic update and the server calls of a move. `extra` (fields a
-   *  status asked for) goes first, so the status check sees them. */
+   *  status asked for) goes with the status, so the status check sees them. */
   const write = (
     issue: T,
     patch: IssuePatch,
@@ -302,8 +302,13 @@ export function useBoardDnd<T extends Issue>(
     // exceeded" on every board drag.
     startTransition(async () => {
       addOptimistic({ id: issue.id, patch, rank });
-      if (Object.keys(extra).length > 0)
-        await updateIssue(issue.id, extra as IssuePatch);
+      // Fields a status asked for go in one write with the status, so a
+      // refused move leaves none of them behind.
+      if (Object.keys(extra).length > 0 && patch.status !== undefined)
+        await updateIssue(issue.id, {
+          ...(extra as IssuePatch),
+          status: patch.status,
+        });
       // After the await, not before: `recordProjectChange` timestamps
       // itself on the server, which only ever runs *after* this request
       // reaches it — a baseline taken before sending the request is

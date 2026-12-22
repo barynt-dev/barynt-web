@@ -87,6 +87,20 @@ describe("pathAllowed", () => {
     ];
     expect(pathAllowed("in_review", "canceled", STATUSES, rules)).toBe(true);
   });
+
+  it("a project's anywhere lifts only the project's own move rules", () => {
+    const workspace = rule("done", "onlyFrom", { from: ["in_review"] });
+    const project = [
+      rule("done", "anywhere", {}, "p1"),
+      rule("in_progress", "block", { targets: ["done"] }, "p1"),
+    ];
+    // The workspace's approval path still holds…
+    expect(
+      pathAllowed("in_progress", "done", STATUSES, [workspace, ...project]),
+    ).toBe(false);
+    // …while the project's own block is lifted.
+    expect(pathAllowed("in_progress", "done", STATUSES, project)).toBe(true);
+  });
 });
 
 describe("checkMove", () => {

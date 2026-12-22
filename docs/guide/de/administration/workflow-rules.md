@@ -18,12 +18,12 @@ Die Seite hat zwei Teile: oben die **Bausteine**, darunter eine **Karte pro Stat
 | **Nur vorwärts** | Wechsel | Von hier nur zu Status weiter hinten im Board. |
 | **Kein Zurück** | Wechsel | Von hier nie zurück in einen Backlog- oder nicht begonnenen Status. |
 | **Nur aus …** | Wechsel | In diesen Status nur aus den gewählten Status. |
-| **Von überall** | Wechsel | In diesen Status aus jedem Status, egal was die anderen Wechsel-Regeln sagen. Praktisch für Canceled. |
+| **Von überall** | Wechsel | In diesen Status aus jedem Status, egal was die anderen Wechsel-Regeln derselben Ebene sagen. Praktisch für Canceled. |
 | **Nur Rollen …** | Bedingungen | Nur Personen mit einer der gewählten Projektrollen dürfen Issues hierhin verschieben. |
 | **Pflichtfelder** | Bedingungen | Ein Issue braucht die gewählten Felder (Assignee, Story Points, Schätzung, Fälligkeit, Labels), bevor es hierhin darf. |
 | **Sub-Issues erledigt** | Bedingungen | Alle Sub-Issues müssen vorher geschlossen sein. |
 | **Verschieber zuweisen** | Automatik | Beim Ankommen bekommt das Issue, wer es verschoben hat, falls niemand zugewiesen ist. |
-| **Eltern nachziehen** | Automatik | Beim Ankommen: Sind alle Sub-Issues des Eltern-Issues in der Kategorie dieses Status, kommt das Eltern-Issue mit hierhin. |
+| **Eltern nachziehen** | Automatik | Beim Ankommen: Sind alle Sub-Issues des Eltern-Issues in der Kategorie dieses Status, kommt das Eltern-Issue mit hierhin. Nur wenn der Verschieber es auch von Hand verschieben dürfte: Er darf es bearbeiten, und die Regeln seines Projekts erlauben den Wechsel. |
 
 Mit dem Pfeil neben dem Namen öffnest du eine Karte und siehst **Darf weiter nach**: jeden anderen Status als Chip. Ein Tipp sperrt den Wechsel von diesem Status dorthin, ein zweiter erlaubt ihn wieder. Ein gestrichelter Chip ist durch eine andere Regel gesperrt (etwa **Kein Zurück**) und ändert sich mit ihr.
 
@@ -51,7 +51,7 @@ Ein Issue in ein anderes Projekt verschieben, Importe und Integrationen prüfen 
 
 ## Regeln in einem Projekt
 
-Ein Projekt hat dieselbe Seite in seinen Einstellungen. Die Regeln des Workspace gelten dort auch und sind mit **Workspace** markiert. Im Projekt hinzugefügte Regeln gelten nur dort, zusätzlich zu denen des Workspace. Eine Vorlage im Projekt ersetzt nur die eigenen Regeln des Projekts.
+Ein Projekt hat dieselbe Seite in seinen Einstellungen. Die Regeln des Workspace gelten dort auch und sind mit **Workspace** markiert. Im Projekt hinzugefügte Regeln gelten nur dort, zusätzlich zu denen des Workspace. Sie können nur weiter einschränken: **Von überall** im Projekt hebt die Wechsel-Regeln des Projekts auf, nicht die des Workspace. Eine Vorlage im Projekt ersetzt nur die eigenen Regeln des Projekts.
 
 > [!NOTE]
 > Wird ein Status gelöscht, gehen seine Regeln mit. Das [Audit-Log](audit.md) hält jede Änderung an den Regeln fest.

@@ -207,6 +207,8 @@ export type IssueRelationKind = "BLOCKS" | "RELATES_TO" | "DUPLICATES";
  */
 export interface LinkedIssue extends SearchableIssue {
   assignee: string | null;
+  /** An archived sub-issue: the workflow rules don't count it. */
+  archived?: boolean;
   access: IssueAccess;
 }
 

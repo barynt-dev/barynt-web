@@ -158,6 +158,22 @@ export function pathAllowed(
   rules: readonly WorkflowRuleLite[],
 ): boolean {
   if (from === to) return true;
+  // Each scope decides on its own: a project's "anywhere" lifts the project's
+  // restrictions, never the workspace's, so a project can only add to them.
+  const scopes = new Map<string | null, WorkflowRuleLite[]>();
+  for (const rule of rules)
+    scopes.set(rule.projectId, [...(scopes.get(rule.projectId) ?? []), rule]);
+  for (const scoped of scopes.values())
+    if (!scopeAllows(from, to, statuses, scoped)) return false;
+  return true;
+}
+
+function scopeAllows(
+  from: string,
+  to: string,
+  statuses: readonly StatusRef[],
+  rules: readonly WorkflowRuleLite[],
+): boolean {
   const into = rules.filter((r) => r.status === to);
   if (into.some((r) => r.kind === "anywhere")) return true;
   for (const rule of into)

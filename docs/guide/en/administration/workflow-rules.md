@@ -18,12 +18,12 @@ The page has two parts: the **blocks** on top and one **card per status** below,
 | **Forward only** | Moves | From here only to statuses further along the board. |
 | **No way back** | Moves | From here never back to a backlog or not-started status. |
 | **Only from…** | Moves | Into this status only from the chosen statuses. |
-| **From anywhere** | Moves | Into this status from any status, whatever the other move rules say. Useful for Canceled. |
+| **From anywhere** | Moves | Into this status from any status, whatever the other move rules on the same level say. Useful for Canceled. |
 | **Only roles…** | Conditions | Only people with one of the chosen project roles may move issues here. |
 | **Required fields** | Conditions | An issue needs the chosen fields (assignee, story points, estimate, due date, labels) before it may move here. |
 | **Sub-issues done** | Conditions | Every sub-issue has to be closed first. |
 | **Assign the mover** | Automation | On arrival, whoever moved the issue gets it, if nobody is assigned. |
-| **Parent follows** | Automation | On arrival, once all sub-issues of the parent are in this status's category, the parent moves here too. |
+| **Parent follows** | Automation | On arrival, once all sub-issues of the parent are in this status's category, the parent moves here too. Only if the mover could move the parent by hand: they may edit it, and its project's rules allow the move. |
 
 Open a card with the arrow next to its name to see **Moves on to**: every other status, as a chip. Tap one to lock the move from this status to it, tap it again to allow it. A dashed chip is locked by another rule (such as **No way back**) and changes with that rule.
 
@@ -51,7 +51,7 @@ Moving an issue to another project, imports and integrations don't check the rul
 
 ## Rules in a project
 
-A project has the same page under its settings. The workspace's rules apply there too and are marked **Workspace**. Rules added in the project apply only there, on top of the workspace's. A template in a project only replaces the project's own rules.
+A project has the same page under its settings. The workspace's rules apply there too and are marked **Workspace**. Rules added in the project apply only there, on top of the workspace's. They can only add restrictions: a project's **From anywhere** lifts the project's own move rules, not the workspace's. A template in a project only replaces the project's own rules.
 
 > [!NOTE]
 > Deleting a status removes the rules on it. The [audit log](audit.md) records every change to the rules.
