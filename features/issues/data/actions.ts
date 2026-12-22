@@ -26,6 +26,12 @@ import { sanitizeListColumns } from "@/features/issues/list/list-columns";
 import type { IssuePatch } from "@/features/issues/types";
 import { sanitizeGroupOrder } from "@/features/issues/views/group-order";
 import { sanitizeHiddenGroups } from "@/features/issues/views/hidden-groups";
+import {
+  assertStatusMove,
+  checkedFrom,
+  isStaleMove,
+  runArrivalAutomations,
+} from "@/features/workflow/rules";
 import { recordAudit } from "@/lib/audit";
 import type { RelationChangeMeta } from "@/lib/audit/actions";
 import { getCurrentWorkspaceId } from "@/lib/current-workspace";
@@ -298,6 +304,18 @@ async function closedPatch(
   return before.closedAt ? { closedAt: null } : {};
 }
 
+/** A status write whose `checkedFrom` no longer matched: someone moved the
+ *  issue in between, so the rules were checked against an old status. */
+async function checkedWrite(write: () => Promise<unknown>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if (isStaleMove(error))
+      throw new Error("transition_not_allowed: the issue moved meanwhile");
+    throw error;
+  }
+}
+
 /** Throws when `projectId` doesn't offer one of `values` (BARY-281). */
 async function assertOffered(
   projectId: string,
@@ -332,14 +350,14 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
     issue.projectId,
     changedWorkflowValues(issue, { status }),
   );
-  await db.issue.update({
-    where: { id },
-    data: {
-      status,
-      ...(rank !== undefined && { rank }),
-      ...(await closedPatch(issue, status)),
-    },
-  });
+  await assertStatusMove({ ...issue, id }, status, actorId);
+  const closed = await closedPatch(issue, status);
+  await checkedWrite(() =>
+    db.issue.update({
+      where: { id, ...checkedFrom(issue, status) },
+      data: { status, ...(rank !== undefined && { rank }), ...closed },
+    }),
+  );
   fireWebhookEvent(
     issue.project.workspaceId,
     "issue.updated",
@@ -348,6 +366,7 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
   await notifyStatusChange(id, issue, actorId, status);
   if (status !== issue.status) {
     await recordStatusChangeAudit(id, issue, actorId, issue.status, status);
+    await runArrivalAutomations({ ...issue, id }, status, actorId);
   }
   await revalidate({
     workspaceId: issue.project.workspaceId,
@@ -382,6 +401,8 @@ export async function updateIssue(id: string, patch: IssuePatch) {
 
   // A status, type or priority the project doesn't offer stops the patch.
   await assertOffered(issue.projectId, changedWorkflowValues(issue, patch));
+  // The workflow rules (BARY-285) see the issue with this patch's fields set.
+  await assertStatusMove({ ...issue, id }, patch.status, actorId, patch);
 
   // Custom field values go first: a value that doesn't fit throws before
   // anything else of this patch is written.
@@ -398,41 +419,44 @@ export async function updateIssue(id: string, patch: IssuePatch) {
     );
   }
 
-  await db.issue.update({
-    where: { id },
-    data: {
-      ...(patch.status !== undefined && { status: patch.status }),
-      ...(await closedPatch(issue, patch.status)),
-      ...(patch.priority !== undefined && { priority: patch.priority }),
-      ...(patch.type !== undefined && { type: patch.type }),
-      ...(patch.assignee !== undefined && { assigneeId: patch.assignee }),
-      ...(patch.labels !== undefined && { labels: patch.labels }),
-      ...(patch.title !== undefined && { title: patch.title }),
-      ...(patch.dueDate !== undefined && {
-        dueDate: patch.dueDate === null ? null : new Date(patch.dueDate),
-      }),
-      ...(patch.storyPoints !== undefined && {
-        storyPoints: patch.storyPoints,
-      }),
-      ...(patch.estimateHours !== undefined && {
-        estimateHours: patch.estimateHours,
-      }),
-      ...(patch.estimateUnit !== undefined && {
-        estimateUnit: patch.estimateUnit,
-      }),
-      // The document and its derived plain text belong together — otherwise
-      // search would run against a stale state. `stripAttachmentAttrs`
-      // strips back off the attachment attributes (url, name, mimeType,
-      // size) that were only added for display — otherwise a presigned URL
-      // that expires after an hour would end up permanently in the column.
-      ...(patch.description !== undefined && {
-        description: stripAttachmentAttrs(
-          patch.description,
-        ) as unknown as Prisma.InputJsonValue,
-        descriptionText: toPlainText(patch.description),
-      }),
-    },
-  });
+  const closed = await closedPatch(issue, patch.status);
+  await checkedWrite(() =>
+    db.issue.update({
+      where: { id, ...checkedFrom(issue, patch.status) },
+      data: {
+        ...(patch.status !== undefined && { status: patch.status }),
+        ...closed,
+        ...(patch.priority !== undefined && { priority: patch.priority }),
+        ...(patch.type !== undefined && { type: patch.type }),
+        ...(patch.assignee !== undefined && { assigneeId: patch.assignee }),
+        ...(patch.labels !== undefined && { labels: patch.labels }),
+        ...(patch.title !== undefined && { title: patch.title }),
+        ...(patch.dueDate !== undefined && {
+          dueDate: patch.dueDate === null ? null : new Date(patch.dueDate),
+        }),
+        ...(patch.storyPoints !== undefined && {
+          storyPoints: patch.storyPoints,
+        }),
+        ...(patch.estimateHours !== undefined && {
+          estimateHours: patch.estimateHours,
+        }),
+        ...(patch.estimateUnit !== undefined && {
+          estimateUnit: patch.estimateUnit,
+        }),
+        // The document and its derived plain text belong together — otherwise
+        // search would run against a stale state. `stripAttachmentAttrs`
+        // strips back off the attachment attributes (url, name, mimeType,
+        // size) that were only added for display — otherwise a presigned URL
+        // that expires after an hour would end up permanently in the column.
+        ...(patch.description !== undefined && {
+          description: stripAttachmentAttrs(
+            patch.description,
+          ) as unknown as Prisma.InputJsonValue,
+          descriptionText: toPlainText(patch.description),
+        }),
+      },
+    }),
+  );
 
   if (
     patch.assignee &&
@@ -536,6 +560,12 @@ export async function updateIssue(id: string, patch: IssuePatch) {
       actorId,
       issue.status,
       patch.status,
+    );
+    await runArrivalAutomations(
+      { ...issue, id },
+      patch.status,
+      actorId,
+      patch.assignee !== undefined,
     );
   }
 

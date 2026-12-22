@@ -8,6 +8,7 @@ import {
   updateIssue,
 } from "@/features/issues/data/actions";
 import type { IssueEditorData, IssuePatch } from "@/features/issues/types";
+import { useMoveGuard } from "@/features/workflow/useMoveGuard";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import type { PMDoc } from "@/lib/richtext/types";
 import type { IssueDetail } from "@/types";
@@ -39,7 +40,7 @@ export interface IssueDetailState {
    * of dropping to the skeleton and back for every switch.
    */
   isLoading: boolean;
-  patch: (patch: IssuePatch) => void;
+  patch: (patch: IssuePatch) => void | Promise<void>;
   comment: (body: PMDoc) => Promise<void>;
   remove: () => void;
   /**
@@ -68,6 +69,7 @@ export function useIssueDetail({
   onDeleted,
 }: UseIssueDetailOptions): IssueDetailState {
   const router = useRouter();
+  const moveGuard = useMoveGuard();
   const [fetched, setFetched] = useState<IssueDetail | null>(null);
   const [isMissing, setIsMissing] = useState(false);
   const [isLoading, setIsLoading] = useState(!initialIssue);
@@ -132,8 +134,19 @@ export function useIssueDetail({
     router.refresh();
   }, [issue, issueRef, load, router]);
 
-  const patch = (patch: IssuePatch) => {
+  const patch = async (patch: IssuePatch) => {
     if (!issue) return;
+    // The workflow rules (BARY-285): a locked status stops here with a
+    // toast; one that needs fields asks for them and sends them along.
+    if (patch.status !== undefined && patch.status !== issue.status) {
+      const extra = await moveGuard.guard(issue, patch.status, {
+        members: data.members,
+        labels: data.labels,
+        names: Object.fromEntries(data.statuses.map((s) => [s.id, s.name])),
+      });
+      if (!extra) return;
+      patch = { ...extra, ...patch };
+    }
     startTransition(async () => {
       // After the await — see the comment in useBoardDnd.ts's onDrop for
       // why: the server timestamps its own record on receipt, always

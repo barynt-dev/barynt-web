@@ -2,7 +2,7 @@
 title: "Projekteinstellungen"
 description: "Alles, was du für ein Projekt einstellen kannst: Details und Sichtbarkeit, wer dabei ist, Status, Prioritäten, Typen und Labels, welche Felder Aufgaben haben und das Aktivitätsprotokoll."
 sidebar:
-  order: 6
+  order: 7
 ---
 
 Öffne ein Projekt und klicke auf **Einstellungen** (oder auf den Tab _Projekt_ oben auf jeder Einstellungsseite). Das Menü links hat zehn Einträge. Die meisten brauchen die Rolle **Project Admin**, siehe [Rollen und Berechtigungen](roles.md).
@@ -47,6 +47,8 @@ Drei Seiten, **Status**, **Prioritäten** und **Issue-Typen**, zeigen, was Aufga
 - Ein Projekt behält immer einen offenen und einen Done-Status und mindestens einen Typ; den letzten davon kannst du nicht ausschalten. **No priority** lässt sich nicht ausschalten.
 
 Projektübergreifende Ansichten wie das Workspace-Board zeigen die eigenen Werte eines anderen Projekts nur dort, wo Aufgaben sie verwenden, mit dem Projektnamen neben dem Wert („Security Review · Platform“). Eine Aufgabe, die in ein Projekt verschoben wird, das ihre Werte nicht anbietet, bekommt neue, siehe [Aufgaben](../using-barynt/issues.md).
+
+Auf der Seite **Workflow** des Projekts kommen Regeln für Statuswechsel zu denen des Workspace hinzu, siehe [Workflow-Regeln](workflow-rules.md#regeln-in-einem-projekt).
 
 ## Labels
 

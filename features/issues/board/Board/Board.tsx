@@ -28,6 +28,7 @@ import {
 } from "@/features/issues/views/group-order";
 import { isGroupHidden } from "@/features/issues/views/hidden-groups";
 import type { SortKey } from "@/features/issues/views/sort";
+import { useMoveGuard } from "@/features/workflow/useMoveGuard";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useHasOpenModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
@@ -129,6 +130,10 @@ export function Board({
   const issueOpen = useIssueOpen(composer.workspaceId);
   const hasOpenModal = useHasOpenModal();
 
+  // The workflow rules (BARY-285): a locked column refuses the card, one
+  // that needs fields asks for them on the drop.
+  const moveGuard = useMoveGuard();
+  const statusNames = Object.fromEntries(statuses.map((s) => [s.id, s.name]));
   const board = useBoardDnd(
     issues,
     sortKey,
@@ -146,7 +151,23 @@ export function Board({
         issueTypes: composer.issueTypes,
         priorities: composer.priorities,
       }),
+    (issue, patch) =>
+      patch.status === undefined || patch.status === issue.status
+        ? Promise.resolve({})
+        : // The lane's own change (an assignee lane, say) counts as set.
+          moveGuard.guard(
+            { ...issue, ...patch, status: issue.status },
+            patch.status,
+            {
+              members: composer.members,
+              labels: composer.labels,
+              names: statusNames,
+            },
+          ),
   );
+  const draggedIssue = board.dragging
+    ? issues.find((i) => i.id === board.dragging)
+    : undefined;
   // Shift + wheel scrolls the columns horizontally, no matter where the pointer is.
   const scrollSetter = useShiftScroll();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -594,6 +615,11 @@ export function Board({
     };
 
   const moveCard = (issue: IssueDetail, groupId: string, fromId?: string) => {
+    // A locked target: the guard says why, nothing moves.
+    if (groupKey === "status" && moveGuard.locked(issue, groupId)) {
+      void moveGuard.guard(issue, groupId, { names: statusNames });
+      return;
+    }
     board.moveIssue(issue, groupId, fromId);
     const target = groups.find((g) => g.id === groupId);
     if (target) toast(t("issues.movedTo", { group: target.label }));
@@ -760,6 +786,11 @@ export function Board({
         hiddenCardFields={hiddenCardFields}
         newIssueLabel={t("actions.newIssue")}
         isOver={isOver}
+        locked={
+          groupKey === "status" &&
+          !!draggedIssue &&
+          moveGuard.locked(draggedIssue, group.id)
+        }
         width={columnWidths.widthOf(group.id)}
         resize={
           variant !== "cell"

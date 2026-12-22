@@ -75,6 +75,7 @@ const relationRefSelect = {
   projectId: true,
   assigneeId: true,
   reporterId: true,
+  archivedAt: true,
 } as const;
 
 type RelationRefRow = {
@@ -85,6 +86,7 @@ type RelationRefRow = {
   projectId: string;
   assigneeId: string | null;
   reporterId: string;
+  archivedAt: Date | null;
 };
 
 /**
@@ -124,6 +126,7 @@ async function loadIssueRelations(
       status: row.status,
       project: row.projectId,
       assignee: row.assigneeId,
+      ...(row.archivedAt && { archived: true }),
       access: await issueAccessFor(row),
     };
   };

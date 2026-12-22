@@ -9,10 +9,12 @@ import {
   getPriorities,
   getStatuses,
 } from "@/features/issues/data/lookups";
+import { loadWorkflowRules, moveActor } from "@/features/workflow/rules";
 import { getCurrentWorkspace } from "@/features/workspaces/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
+import { db } from "@/lib/db";
 import { accountPath } from "@/lib/nav";
-import { canEnterWorkspace } from "@/lib/permissions";
+import { canEnterWorkspace, visibleProjectIds } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
 import { WorkflowValuesProvider } from "@/lib/workflow-values-context";
 
@@ -44,20 +46,53 @@ export default async function AppLayout({
   // protects the pages beneath it.
   if (!(await canEnterWorkspace(session.userId, workspace.id))) notFound();
 
-  const [security, statuses, priorities, types] = await Promise.all([
+  const projectIds = [...(await visibleProjectIds(workspace.id))];
+  const [security, statuses, priorities, types, rules] = await Promise.all([
     getMySecurity(),
     getStatuses(workspace.id),
     getPriorities(workspace.id),
     getIssueTypes(workspace.id),
+    loadWorkflowRules(workspace.id, projectIds),
   ]);
+  // The role rules need the viewer's role per project and the roles' names;
+  // only looked up for the projects a role rule reaches (BARY-285).
+  const roleRules = rules.filter((r) => r.kind === "roles");
+  const roleProjects = roleRules.some((r) => r.projectId === null)
+    ? projectIds
+    : projectIds.filter((id) => roleRules.some((r) => r.projectId === id));
+  const [access, roles] = roleProjects.length
+    ? await Promise.all([
+        Promise.all(
+          roleProjects.map(
+            async (id) => [id, await moveActor(session.userId, id)] as const,
+          ),
+        ),
+        // Only roles of projects the viewer sees.
+        db.role.findMany({
+          where: {
+            scope: "PROJECT",
+            OR: [
+              { system: true },
+              { workspaceId: workspace.id, projectId: null },
+              { projectId: { in: roleProjects } },
+            ],
+          },
+          select: { key: true, name: true },
+        }),
+      ])
+    : [[], []];
   // Only what the status/priority/type icons read (BARY-281).
   const workflow = {
-    statuses: statuses.map(({ id, category, color, icon }) => ({
-      id,
-      category,
-      color,
-      icon: icon ?? null,
-    })),
+    statuses: statuses.map(
+      ({ id, category, color, icon, projectId, hiddenIn }) => ({
+        id,
+        category,
+        color,
+        icon: icon ?? null,
+        projectId: projectId ?? null,
+        hiddenIn: hiddenIn ?? [],
+      }),
+    ),
     priorities: priorities.map(({ id, urgent, icon, projectId }) => ({
       id,
       urgent: !!urgent,
@@ -69,6 +104,9 @@ export default async function AppLayout({
       color,
       icon: icon ?? null,
     })),
+    rules,
+    access: Object.fromEntries(access),
+    roleNames: Object.fromEntries(roles.map((r) => [r.key, r.name])),
   };
 
   return (

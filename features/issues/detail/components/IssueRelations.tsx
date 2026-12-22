@@ -26,6 +26,7 @@ import { IssueTitleField } from "@/features/issues/editor/IssueTitleField/IssueT
 import { StatusIcon } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
+import { useMoveGuard } from "@/features/workflow/useMoveGuard";
 import { Link } from "@/i18n/navigation";
 import { useHasOpenModal, useModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
@@ -174,14 +175,19 @@ export function toItems(
 function LinkedStatusCell({
   issue,
   statuses,
+  members,
   onPatch,
 }: {
   issue: LinkedIssue;
   statuses: Status[];
+  /** For a status that needs an assignee: the dialog offers them. */
+  members: User[];
   onPatch: (patch: IssuePatch) => void;
 }) {
   const t = useTranslations();
+  const moveGuard = useMoveGuard();
   const status = statuses.find((s) => s.id === issue.status);
+  const names = Object.fromEntries(statuses.map((s) => [s.id, s.name]));
 
   if (!issue.access.canEdit) {
     return (
@@ -212,11 +218,18 @@ function LinkedStatusCell({
             value: s.id,
             label: s.name,
             icon: <StatusIcon status={s.id} size={15} color={s.color} />,
+            hint: moveGuard.hint(issue, s.id, names),
+            disabled: moveGuard.locked(issue, s.id),
           }))}
           value={issue.status}
-          onPick={(value) => {
-            onPatch({ status: value as string });
+          onPick={async (value) => {
             close();
+            const status = value as string;
+            const extra = await moveGuard.guard(issue, status, {
+              members,
+              names,
+            });
+            if (extra) onPatch({ ...extra, status });
           }}
           onClose={close}
         />
@@ -417,6 +430,7 @@ function makeLinkedColumns(opts: {
         <LinkedStatusCell
           issue={li}
           statuses={statuses}
+          members={members}
           onPatch={(p) => onPatch(li.id, p)}
         />
       ),
@@ -496,6 +510,7 @@ function makeRelationColumns(opts: {
         <LinkedStatusCell
           issue={r.issue}
           statuses={statuses}
+          members={members}
           onPatch={(p) => onPatch(r.issue.id, p)}
         />
       ),

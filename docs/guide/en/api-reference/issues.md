@@ -270,7 +270,7 @@ Update an issue. Every field is optional — send only what changes. Re-assignin
 | --- | --- | --- | --- |
 | `title` | `string` |  |  |
 | `description` | `string` |  | Markdown, converted server-side. `@handle` mentions a workspace member (notifies them, except on comment edits); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip. `![alt](attachment:<id>)` shows one of the issue's files inline, where it stands — the `markdown` an attachment comes back with. All resolve server-side; unresolved ones are left as plain text. |
-| `status` | `string` |  | A status key the project offers. |
+| `status` | `string` |  | A status key the project offers. The workflow rules can refuse the move with 422 `transition_not_allowed`, or ask for fields first with 422 `missing_fields` — send those fields in the same request. |
 | `priority` | `integer` |  | A priority id (level) the project offers. |
 | `assignee` | `string \| null` |  | A user id, or null to unassign. |
 | `labels` | `string[]` |  | Label ids. |

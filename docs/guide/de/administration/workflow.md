@@ -11,6 +11,8 @@ Jeder Workspace startet mit den üblichen Status (Backlog, Todo, In Progress, In
 
 Änderungen gelten sofort in allen Projekten des Workspace, die den Wert verwenden. Ein Projekt kann außerdem Workspace-Werte ausschalten, die es nicht braucht, und eigene Werte anlegen, siehe [Projekteinstellungen](project-settings.md#status-prioritäten-und-typen). Wer gerade ein Board oder eine Liste offen hat, bekommt einen Hinweis, den neuen Stand zu laden.
 
+Welche Statuswechsel erlaubt sind und was ein Issue vorher braucht, legst du auf der Seite **Workflow** fest, siehe [Workflow-Regeln](workflow-rules.md).
+
 ## Status
 
 Die Status sind nach ihrer **Kategorie** gruppiert. Sie entscheidet, was ein Status bedeutet:

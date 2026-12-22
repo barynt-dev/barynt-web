@@ -52,6 +52,12 @@ export function useBoardDnd<T extends Issue>(
   /** Whether the issue may take the patch's values — its project may not
    *  offer a column's status (BARY-283). Refused, the card goes back. */
   canTake: (issue: T, patch: IssuePatch) => boolean = () => true,
+  /** Runs before a move is written: `null` stops it, else fields to send
+   *  along — a status the workflow asks fields for (BARY-285). */
+  prepare: (
+    issue: T,
+    patch: IssuePatch,
+  ) => Promise<Partial<IssuePatch> | null> = async () => ({}),
 ) {
   const [, startTransition] = useTransition();
 
@@ -273,7 +279,19 @@ export function useBoardDnd<T extends Issue>(
         : {}),
     };
     if (!canTake(issue, patch)) return;
+    void prepare(issue, patch).then((extra) => {
+      if (extra) write(issue, { ...extra, ...patch }, rank, extra);
+    });
+  };
 
+  /** The optimistic update and the server calls of a move. `extra` (fields a
+   *  status asked for) goes with the status, so the status check sees them. */
+  const write = (
+    issue: T,
+    patch: IssuePatch,
+    rank: number,
+    extra: Partial<IssuePatch>,
+  ) => {
     // No `router.refresh()` after the `await` — `reorderIssue` already
     // revalidates server-side (`revalidate()` in actions.ts), and Next
     // folds the freshly rendered RSC payload into the Server Action's own
@@ -284,6 +302,13 @@ export function useBoardDnd<T extends Issue>(
     // exceeded" on every board drag.
     startTransition(async () => {
       addOptimistic({ id: issue.id, patch, rank });
+      // Fields a status asked for go in one write with the status, so a
+      // refused move leaves none of them behind.
+      if (Object.keys(extra).length > 0 && patch.status !== undefined)
+        await updateIssue(issue.id, {
+          ...(extra as IssuePatch),
+          status: patch.status,
+        });
       // After the await, not before: `recordProjectChange` timestamps
       // itself on the server, which only ever runs *after* this request
       // reaches it — a baseline taken before sending the request is
@@ -298,7 +323,8 @@ export function useBoardDnd<T extends Issue>(
       const { status: _status, ...rest } = patch;
       const changed = Object.fromEntries(
         Object.entries(rest).filter(
-          ([key, value]) => issue[key as keyof Issue] !== value,
+          ([key, value]) =>
+            !(key in extra) && issue[key as keyof Issue] !== value,
         ),
       );
       if (Object.keys(changed).length > 0)

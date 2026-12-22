@@ -788,7 +788,9 @@ export function registerBaryntTools(server: McpServer): void {
         status: z
           .string()
           .optional()
-          .describe("A status id — see list_statuses."),
+          .describe(
+            "A status id — see list_statuses. The workspace's workflow rules can refuse a move (`transition_not_allowed`) or ask for fields first (`missing_fields`); send those fields in the same call.",
+          ),
         priority: z
           .number()
           .int()

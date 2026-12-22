@@ -1,4 +1,5 @@
 import type { StatusCategory } from "@/lib/status-category";
+import type { WorkflowRuleLite } from "@/lib/workflow-rules";
 
 // The workflow settings page (BARY-282): a workspace's own statuses,
 // priorities and issue types. `id` is the row id here, unlike in the rest of
@@ -78,6 +79,31 @@ export type WorkflowError =
   /** "No priority" (level 0) can't be removed or moved. */
   | "no_priority_locked"
   /** Issues use the value, and no valid replacement was given. */
-  | "replacement_invalid";
+  | "replacement_invalid"
+  /** A workflow rule names a status, role or field that isn't there. */
+  | "rule_invalid";
 
 export type WorkflowResult = { ok: true } | { error: WorkflowError };
+
+/** A status as the workflow page shows it (BARY-285); `id` is its key. */
+export interface WorkflowRuleStatus {
+  id: string;
+  name: string;
+  color: string;
+  icon: string | null;
+  category: StatusCategory;
+  /** Set: the project's own. */
+  projectId: string | null;
+}
+
+/** The workflow page: the scope's statuses with their rules. */
+export interface WorkflowRulesView {
+  workspaceId: string;
+  projectId: string | null;
+  /** The statuses the scope offers, in board order. */
+  statuses: WorkflowRuleStatus[];
+  /** The workspace's rules, plus the project's own in a project. */
+  rules: WorkflowRuleLite[];
+  /** Project roles a role block can name. */
+  roles: { key: string; name: string }[];
+}

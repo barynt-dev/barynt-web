@@ -39,6 +39,19 @@
     color-mix(in oklab, var(--primary) 30%, transparent);
 }
 
+/* The dragged card may not go here (workflow rules, BARY-285). After
+   `.dragOver`, and no drop highlight: hovering doesn't make it a target. */
+.col[data-locked] {
+  border-color: transparent;
+  box-shadow: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 8px,
+    color-mix(in oklab, var(--on-surface) 5%, transparent) 8px 16px
+  );
+  opacity: 0.55;
+}
+
 .colHeader {
   --header-pad-bottom: 0.625rem;
 

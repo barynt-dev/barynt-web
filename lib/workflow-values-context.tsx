@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { StatusCategory } from "./status-category";
+import type { MoveActor, WorkflowRuleLite } from "./workflow-rules";
 
 /** What the icons need to know about a status, a priority and an issue type. */
 export interface WorkflowValues {
@@ -10,6 +11,8 @@ export interface WorkflowValues {
     category: StatusCategory;
     color: string;
     icon: string | null;
+    projectId?: string | null;
+    hiddenIn?: string[];
   }[];
   priorities: {
     id: number;
@@ -18,6 +21,12 @@ export interface WorkflowValues {
     projectId: string | null;
   }[];
   types: { id: string; color: string; icon: string | null }[];
+  /** The workflow rules of the workspace and its visible projects (BARY-285). */
+  rules?: WorkflowRuleLite[];
+  /** The viewer's role per project, for the role rules. */
+  access?: Record<string, MoveActor>;
+  /** Project role names by key, for "only …" hints. */
+  roleNames?: Record<string, string>;
 }
 
 const EMPTY: WorkflowValues = { statuses: [], priorities: [], types: [] };

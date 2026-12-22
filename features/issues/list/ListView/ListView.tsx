@@ -69,6 +69,7 @@ import {
   type DetailFieldKey,
   visibleDetailFields,
 } from "@/features/projects/detail-fields";
+import { useMoveGuard } from "@/features/workflow/useMoveGuard";
 import { useHasOpenModal } from "@/lib/context";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
@@ -219,6 +220,7 @@ export function ListView({
   const groupFieldDef = groupField(groupKey, composer.customFields);
   const t = useTranslations();
   const router = useRouter();
+  const moveGuard = useMoveGuard();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const issueOpen = useIssueOpen(composer.workspaceId);
@@ -422,13 +424,44 @@ export function ListView({
     );
     if (!patchOffered(issue, patch, { statuses, issueTypes, priorities }))
       return;
-    toast(t("issues.movedTo", { group: target.label ?? "" }));
+    void writeMove(issue, patch, rank).then((moved) => {
+      if (moved) toast(t("issues.movedTo", { group: target.label ?? "" }));
+    });
+  };
+
+  /**
+   * Writes a move into another group. The workflow rules (BARY-285) come
+   * first: a locked status stops it with a toast, one that needs fields asks
+   * for them and sends them with the status.
+   */
+  const writeMove = async (
+    issue: IssueDetail,
+    patch: IssuePatch,
+    rank: number,
+  ): Promise<boolean> => {
+    const extra =
+      patch.status !== undefined && patch.status !== issue.status
+        ? await moveGuard.guard(
+            { ...issue, ...patch, status: issue.status },
+            patch.status,
+            {
+              members,
+              labels,
+              names: Object.fromEntries(statuses.map((s) => [s.id, s.name])),
+            },
+          )
+        : {};
+    if (!extra) return false;
     startTransition(async () => {
-      applyPatch(optimisticMove(issue, patch, rank));
+      applyPatch(optimisticMove(issue, { ...extra, ...patch }, rank));
+      // With the status in one write: a refused move leaves no field behind.
+      if (Object.keys(extra).length > 0 && patch.status !== undefined)
+        await updateIssue(issue.id, { ...extra, status: patch.status });
       await reorderIssue(issue.id, patch.status ?? issue.status, rank);
       if (groupKey !== "status") await updateIssue(issue.id, patch);
       router.refresh();
     });
+    return true;
   };
 
   // ── Columns (BARY-175): chosen, ordered and sized by the person ──
@@ -570,7 +603,14 @@ export function ListView({
       case "project":
         return (issue) => <ProjectCell issue={issue} projects={projects} />;
       case "status":
-        return (issue) => <StatusCell issue={issue} statuses={statuses} />;
+        return (issue) => (
+          <StatusCell
+            issue={issue}
+            statuses={statuses}
+            members={members}
+            labels={labels}
+          />
+        );
       case "type":
         return (issue) => <TypeCell issue={issue} issueTypes={issueTypes} />;
       case "title":
@@ -834,12 +874,7 @@ export function ListView({
       );
       if (!patchOffered(row, patch, { statuses, issueTypes, priorities }))
         return;
-      startTransition(async () => {
-        applyPatch(optimisticMove(row, patch, rank));
-        await reorderIssue(row.id, patch.status ?? row.status, rank);
-        if (groupKey !== "status") await updateIssue(row.id, patch);
-        router.refresh();
-      });
+      void writeMove(row, patch, rank);
     },
   });
 

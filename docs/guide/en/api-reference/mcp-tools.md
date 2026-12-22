@@ -181,7 +181,7 @@ Update an issue's title, description, status, priority, assignee, labels, or typ
 | `issueId` \* | `string` |  |
 | `title` | `string` |  |
 | `description` | `string` | Markdown. `@handle` mentions a workspace member (notifies them); `#PREFIX-123` links another issue; `//2026-08-14` (or `//14.8.2026`) becomes a date chip; `[label\|https://...]` (or bare `[https://...]`) becomes a link chip; `![alt](attachment:<id>)` shows one of this issue's files inline (an attachment's `markdown`, from add_attachment). All resolved server-side; unresolved ones are left as plain text. |
-| `status` | `string` | A status id — see list_statuses. |
+| `status` | `string` | A status id — see list_statuses. The workspace's workflow rules can refuse a move (`transition_not_allowed`) or ask for fields first (`missing_fields`); send those fields in the same call. |
 | `priority` | `integer (-9007199254740991–9007199254740991)` | A priority id — see list_priorities. |
 | `assignee` | `string \| null` | User id. |
 | `labels` | `string[]` | Label ids. |

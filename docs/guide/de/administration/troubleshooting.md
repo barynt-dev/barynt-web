@@ -2,7 +2,7 @@
 title: "Fehlerbehebung"
 description: "Häufige Fragen und was du dagegen tun kannst: Anmeldung, Zugriff, E-Mail, Dateien und der Server selbst."
 sidebar:
-  order: 12
+  order: 13
 ---
 
 Die meisten Probleme haben eine kurze Antwort. Finde deines danach, was du siehst.

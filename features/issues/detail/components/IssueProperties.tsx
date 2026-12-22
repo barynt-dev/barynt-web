@@ -12,6 +12,7 @@ import {
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
+import { useMoveGuard } from "@/features/workflow/useMoveGuard";
 import { useHasOpenModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { fullName } from "@/lib/utils/string";
@@ -118,6 +119,8 @@ export function IssueProperties({
   const t = useTranslations();
   const { canEdit, canAssign } = issue.access;
   const hasOpenModal = useHasOpenModal();
+  const moveGuard = useMoveGuard();
+  const statusNames = Object.fromEntries(statuses.map((s) => [s.id, s.name]));
 
   const showType = visibleFields.has("type") && (!only || only.has("type"));
   const showStatus =
@@ -257,6 +260,9 @@ export function IssueProperties({
                       icon: (
                         <StatusIcon status={s.id} size={15} color={s.color} />
                       ),
+                      // Locked by the workflow (BARY-285): shown, with why.
+                      hint: moveGuard.hint(issue, s.id, statusNames),
+                      disabled: moveGuard.locked(issue, s.id),
                     }),
                   )}
                   value={issue.status}

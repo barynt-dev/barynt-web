@@ -599,6 +599,11 @@ export async function deleteStatus(
         new Map([[row.key, target.key]]),
       );
     }
+    // Rules on the status go with it; one naming it elsewhere just stops
+    // matching (BARY-285).
+    await tx.workflowRule.deleteMany({
+      where: { workspaceId: scope.workspaceId, status: row.key },
+    });
     await tx.status.delete({ where: { id } });
     return ok;
   });

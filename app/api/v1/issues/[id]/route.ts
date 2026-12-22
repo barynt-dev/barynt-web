@@ -62,7 +62,8 @@ export async function PATCH(
       result.status === 404
         ? notFoundJson()
         : NextResponse.json(
-            { error: { code: "invalid_body" } },
+            // A workflow rule (BARY-285) says which one, and why.
+            { error: result.error ?? { code: "invalid_body" } },
             { status: 422 },
           );
     return withRateLimitHeaders(res, info);

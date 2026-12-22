@@ -66,7 +66,8 @@
     "noWorkspacesDescLocked": "You don't belong to a workspace yet. Ask an admin to invite you.",
     "navigation": "Navigation",
     "views": "Views",
-    "customFields": "Custom Fields"
+    "customFields": "Custom Fields",
+    "workflow": "Workflow"
   },
   "actions": {
     "addLabel": "Add label",
@@ -270,7 +271,8 @@
         "issueTypes": "issue type, types, bug, feature, hide",
         "labels": "label, tags",
         "fields": "fields, status, priority, type, columns",
-        "customFields": "own fields, custom, field"
+        "customFields": "own fields, custom, field",
+        "workflow": "workflow, transitions, rules, automation, templates, required fields"
       },
       "workspace": {
         "general": "name, description, color, logo, address, links, domain, auto-join, delete workspace",
@@ -285,7 +287,8 @@
         "priorities": "priority, urgent, workflow, levels",
         "issueTypes": "issue type, types, bug, feature, workflow",
         "labels": "label, tags",
-        "customFields": "own fields, custom, field"
+        "customFields": "own fields, custom, field",
+        "workflow": "workflow, transitions, rules, automation, templates, required fields"
       }
     }
   },
@@ -2414,7 +2417,8 @@
       "workflowCreated": "Workflow value created",
       "workflowUpdated": "Workflow value changed",
       "workflowDeleted": "Workflow value deleted",
-      "workflowReordered": "Workflow values reordered"
+      "workflowReordered": "Workflow values reordered",
+      "workflowRulesChanged": "Workflow rules changed"
     }
   },
   "dashboard": {
@@ -3407,10 +3411,103 @@
       "last_type": "The workspace needs at least one issue type.",
       "no_priority_locked": "“No priority” can be renamed, but not moved or deleted.",
       "replacement_invalid": "Choose where its issues go.",
-      "failed": "That didn't work. Try again."
+      "failed": "That didn't work. Try again.",
+      "rule_invalid": "A rule names a status, role or field that isn't there."
     },
     "useInProject": "Use “{name}” in this project",
     "badgeWorkspace": "Workspace",
     "projectHint": "The workspace’s values apply in every project. Switch one off to hide it here: it is no longer offered, and issues that already have it keep it. What you add here exists in this project only."
+  },
+  "workflowRules": {
+    "title": "Workflow",
+    "desc": "Which moves between statuses are allowed, what an issue needs first, and what happens on arrival. Without blocks, every move is allowed.",
+    "projectHint": "The workspace's rules apply here too (marked “Workspace”). Rules added here apply only in this project.",
+    "template": "Template",
+    "templatePick": "Apply a template…",
+    "templateConfirm": "Replace this page's rules with the template “{name}”?",
+    "templateConfirmDesc": "Rules added by hand here are removed. The workspace's rules stay.",
+    "apply": "Apply",
+    "templates": {
+      "free": "Free",
+      "free_desc": "No rules: every move is allowed.",
+      "review": "With review",
+      "review_desc": "Done only from review, no way back from review, an assignee before work starts.",
+      "stepwise": "Step by step",
+      "stepwise_desc": "Once started, never back to the backlog; canceling always works.",
+      "approval": "Approval",
+      "approval_desc": "Only project admins close issues, with an assignee and every sub-issue done."
+    },
+    "palette": "Blocks",
+    "paletteHint": "Drag a block onto a status, or tap it and then the status.",
+    "armed": "Tap a status to add “{name}”.",
+    "cancel": "Cancel",
+    "groups": {
+      "transition": "Moves",
+      "condition": "Conditions",
+      "automation": "Automation"
+    },
+    "kinds": {
+      "block": "Lock moves",
+      "block_desc": "Moves from this status to the chosen ones are locked.",
+      "forwardOnly": "Forward only",
+      "forwardOnly_desc": "From here only to statuses further along the board.",
+      "noBack": "No way back",
+      "noBack_desc": "From here never back to a backlog or not-started status.",
+      "onlyFrom": "Only from…",
+      "onlyFrom_desc": "Into this status only from the chosen ones.",
+      "anywhere": "From anywhere",
+      "anywhere_desc": "Into this status from any status, whatever the other move rules say.",
+      "roles": "Only roles…",
+      "roles_desc": "Only people with one of the chosen project roles may move issues here.",
+      "fields": "Required fields",
+      "fields_desc": "Issues need the chosen fields before they may move here.",
+      "subIssuesDone": "Sub-issues done",
+      "subIssuesDone_desc": "Every sub-issue has to be closed first.",
+      "assignMover": "Assign the mover",
+      "assignMover_desc": "On arrival, whoever moved it gets it, if nobody is assigned.",
+      "parentFollows": "Parent follows",
+      "parentFollows_desc": "On arrival, if all sub-issues of the parent are in this category now, the parent moves here too."
+    },
+    "chip": {
+      "block": "{count, plural, one {# move locked} other {# moves locked}}",
+      "onlyFrom": "Only from {list}",
+      "roles": "Only {list}",
+      "fields": "Needs {list}"
+    },
+    "fields": {
+      "assignee": "Assignee",
+      "storyPoints": "Story points",
+      "estimate": "Estimate",
+      "dueDate": "Due date",
+      "labels": "Labels"
+    },
+    "free": "Free — every move allowed",
+    "rulesCount": "{count, plural, one {# rule} other {# rules}}",
+    "movesTo": "Moves on to",
+    "movesToHint": "Tap a status to lock or allow the move. Dashed ones are locked by another rule.",
+    "lockedBy": "Locked by another rule",
+    "workspace": "Workspace",
+    "remove": "Remove {name}",
+    "edit": "Edit {name}",
+    "dropHere": "Drop to add “{name}”",
+    "configTitle": "{name} on {status}",
+    "configStatuses": "Statuses",
+    "configRoles": "Project roles",
+    "configFields": "Fields",
+    "save": "Save",
+    "add": "Add",
+    "pickOne": "Pick at least one.",
+    "moveBlocked": "The workflow doesn't allow moving from {from} to {to}.",
+    "moveRole": "Only {roles} may move issues to {to}.",
+    "moveSubIssues": "Close every sub-issue before moving to {to}.",
+    "lockHint": "not from {from}",
+    "roleHint": "only {roles}",
+    "subIssuesHint": "sub-issues open",
+    "fieldsTitle": "Move to “{to}”",
+    "fieldsDesc": "This status needs a few more details first:",
+    "fieldsMove": "Move",
+    "none": "None",
+    "pickLabel": "Pick a label",
+    "addHere": "Add “{name}” here"
   }
 }

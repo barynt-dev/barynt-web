@@ -46,6 +46,8 @@ const store = {
     updateMany: mock(),
   },
   issueStatusEvent: { createMany: mock() },
+  // The rules on a deleted status go with it (BARY-285).
+  workflowRule: { deleteMany: mock() },
   savedView: { findMany: mock(async () => []), update: mock() },
   dashboardLayout: { findMany: mock(async () => []), update: mock() },
   customWidget: { findMany: mock(async () => []), update: mock() },
@@ -367,6 +369,10 @@ describe("deleteStatus", () => {
       },
     });
     expect(store.status.delete).toHaveBeenCalledWith({ where: { id: "s3" } });
+    // Its workflow rules go with it (BARY-285).
+    expect(m(store.workflowRule.deleteMany).mock.calls.at(-1)[0]).toEqual({
+      where: { workspaceId: "ws", status: "in_progress" },
+    });
   });
 
   it("refuses a project's own status as the replacement, even unused", async () => {
