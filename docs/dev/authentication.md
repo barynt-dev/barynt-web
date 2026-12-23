@@ -107,7 +107,9 @@ them all:
   15 minutes. It is single use: the `signIn` callback drops it on every OAuth
   login, and an ordinary sign-in (`signInWithOAuth`) drops one left over from an
   abandoned connect, so a later login in that browser can't turn into a
-  connect. An OAuth login
+  connect. Auth.js's own `POST /api/auth/signin/<provider>` is closed
+  (`app/api/auth/[...nextauth]/route.ts`): every sign-in starts in a server
+  action that calls Auth.js in-process, so none can skip that clearing. An OAuth login
   that finds a session without it (an invitation's SSO after another tab signed
   in, say) is refused, and so is one from a deactivated account
   (`oauthSessionDecision`). The invitation page also offers only "sign out and
