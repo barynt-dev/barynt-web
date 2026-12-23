@@ -396,7 +396,11 @@ export function IssueDetailView({
           used to claim directly from `.modal`). */}
       <IssueArchivedNotice issue={issue} pick={menu.pick} />
       <IssuePrint issue={issue} data={data} />
-      <ComposerSlotProvider enabled={isPhone}>
+      {/* Keyed by the issue: the panel stays mounted while the board or the
+          prev/next arrows switch issues, and an open description or comment
+          draft would otherwise carry over and be saved into the next issue
+          (BARY-316). */}
+      <ComposerSlotProvider key={issue.id} enabled={isPhone}>
         <div className={styles.contentWrap}>
           {/* The narrow side panel shows everything stacked, in the order you'd
           read the issue: what it's about, how it's categorized, what was
