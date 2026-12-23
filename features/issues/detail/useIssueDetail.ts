@@ -10,6 +10,7 @@ import {
 import type { IssueEditorData, IssuePatch } from "@/features/issues/types";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import type { PMDoc } from "@/lib/richtext/types";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { IssueDetail } from "@/types";
 
 interface UseIssueDetailOptions {
@@ -72,6 +73,7 @@ export function useIssueDetail({
   const [isMissing, setIsMissing] = useState(false);
   const [isLoading, setIsLoading] = useState(!initialIssue);
   const [, startTransition] = useTransition();
+  const reportError = useReportError();
   const issue = fetched ?? initialIssue ?? null;
   const activeRef = useRef(issueRef);
   activeRef.current = issueRef;
@@ -114,12 +116,20 @@ export function useIssueDetail({
     // that's quietly wrong is worse than a moment of "loading further".
     setIsLoading(true);
     setIsMissing(false);
-    load(issueRef).then((fresh) => {
-      if (!active) return;
-      setIsLoading(false);
-      setFetched(fresh);
-      setIsMissing(!fresh);
-    });
+    load(issueRef)
+      .then((fresh) => {
+        if (!active) return;
+        setIsLoading(false);
+        setFetched(fresh);
+        setIsMissing(!fresh);
+      })
+      // Offline or a server error: not a skeleton forever (BARY-317).
+      .catch((error) => {
+        if (!active) return;
+        console.error(error);
+        setIsLoading(false);
+        setIsMissing(true);
+      });
     return () => {
       active = false;
     };
@@ -138,9 +148,13 @@ export function useIssueDetail({
       // After the await — see the comment in useBoardDnd.ts's onDrop for
       // why: the server timestamps its own record on receipt, always
       // later than anything marked before the request is even sent.
-      await updateIssue(issue.id, patch);
-      markLocalMutation();
-      await reload();
+      try {
+        await updateIssue(issue.id, patch);
+        markLocalMutation();
+        await reload();
+      } catch (error) {
+        reportError(error);
+      }
     });
   };
 
@@ -154,10 +168,14 @@ export function useIssueDetail({
   const remove = () => {
     if (!issue) return;
     startTransition(async () => {
-      await deleteIssue(issue.id);
-      markLocalMutation();
-      onDeleted();
-      router.refresh();
+      try {
+        await deleteIssue(issue.id);
+        markLocalMutation();
+        onDeleted();
+        router.refresh();
+      } catch (error) {
+        reportError(error);
+      }
     });
   };
 

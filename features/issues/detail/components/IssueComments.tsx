@@ -58,6 +58,7 @@ import type { PMDoc } from "@/lib/richtext/types";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { fullName } from "@/lib/utils/string";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { Comment, User } from "@/types";
 import { LayoutNameInput } from "../../widgets/settings/LayoutNameInput";
 import { useCardCollapse } from "../../widgets/tiles/useCardCollapse";
@@ -220,6 +221,7 @@ export function IssueCommentField({
   const searchParams = useSearchParams();
   const [body, setBody] = useState<PMDoc>(emptyDoc);
   const [isSending, setIsSending] = useState(false);
+  const reportError = useReportError();
   // Increments on every submitted comment and remounts the editor via this.
   // Without it, ProseMirror would keep its old content — `value` is only
   // its initial value as far as it's concerned.
@@ -390,6 +392,9 @@ export function IssueCommentField({
       setRound((r) => r + 1);
       setReplyToState(null);
       stopWriting();
+    } catch (error) {
+      // The text stays in the composer to send again (BARY-317).
+      reportError(error);
     } finally {
       setIsSending(false);
     }

@@ -74,6 +74,7 @@ import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { IssueDetail } from "@/types";
 import { ColumnPicker } from "./components/ColumnPicker";
 import { ColumnTools } from "./components/ColumnTools";
@@ -222,6 +223,7 @@ export function ListView({
   const searchParams = useSearchParams();
   const issueOpen = useIssueOpen(composer.workspaceId);
   const [, startTransition] = useTransition();
+  const reportError = useReportError();
   // Collapsed groups are purely a view concern — nothing the URL or the
   // server would need to know about.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -244,8 +246,12 @@ export function ListView({
   const saveTitle = (issue: IssueDetail, title: string) =>
     startTransition(async () => {
       applyPatch({ id: issue.id, title });
-      await updateIssue(issue.id, { title });
-      router.refresh();
+      try {
+        await updateIssue(issue.id, { title });
+        router.refresh();
+      } catch (error) {
+        reportError(error);
+      }
     });
 
   const toggleGroup = (id: string) =>
@@ -421,9 +427,13 @@ export function ListView({
     toast(t("issues.movedTo", { group: target.label ?? "" }));
     startTransition(async () => {
       applyPatch(optimisticMove(issue, patch, rank));
-      await reorderIssue(issue.id, patch.status ?? issue.status, rank);
-      if (groupKey !== "status") await updateIssue(issue.id, patch);
-      router.refresh();
+      try {
+        await reorderIssue(issue.id, patch.status ?? issue.status, rank);
+        if (groupKey !== "status") await updateIssue(issue.id, patch);
+        router.refresh();
+      } catch (error) {
+        reportError(error);
+      }
     });
   };
 
@@ -830,9 +840,13 @@ export function ListView({
       );
       startTransition(async () => {
         applyPatch(optimisticMove(row, patch, rank));
-        await reorderIssue(row.id, patch.status ?? row.status, rank);
-        if (groupKey !== "status") await updateIssue(row.id, patch);
-        router.refresh();
+        try {
+          await reorderIssue(row.id, patch.status ?? row.status, rank);
+          if (groupKey !== "status") await updateIssue(row.id, patch);
+          router.refresh();
+        } catch (error) {
+          reportError(error);
+        }
       });
     },
   });

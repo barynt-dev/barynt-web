@@ -9,3 +9,17 @@
  * it doesn't limit what a value can be.
  */
 export const STORY_POINTS_OPTIONS = [1, 2, 3, 5, 8, 13] as const;
+
+/**
+ * Story points as the column stores them: a whole number from 0 up, or
+ * nothing. `step={1}` on the input doesn't stop someone typing 1.5, and an
+ * `Int` column refuses it — the save failed and took the page with it
+ * (BARY-317). Rounded instead; anything that isn't a number clears it.
+ */
+export function normalizeStoryPoints(
+  value: number | null | undefined,
+): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value))
+    return null;
+  return Math.max(0, Math.round(value));
+}

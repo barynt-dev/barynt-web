@@ -1298,6 +1298,13 @@
     "home": "Go to homepage",
     "back": "Go back"
   },
+  "errorPage": {
+    "title": "Something went wrong",
+    "description": "This page ran into an error. Your last change may not have been saved.",
+    "retry": "Try again",
+    "home": "Go to homepage",
+    "reference": "Reference: {digest}"
+  },
   "inbox": {
     "scope": {
       "all": "All",
@@ -1562,7 +1569,8 @@
     "copiedTitle": "Issue title copied",
     "copiedId": "{id} copied",
     "copiedLink": "Link copied",
-    "copyFailed": "Couldn't copy to the clipboard"
+    "copyFailed": "Couldn't copy to the clipboard",
+    "saveFailed": "Couldn't save. Please try again."
   },
   "issues": {
     "detailProperties": "Properties",

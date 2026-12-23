@@ -22,6 +22,7 @@ import {
   ESTIMATE_UNIT_ABBR,
   hoursToEstimate,
 } from "@/features/issues/fields/estimate";
+import { normalizeStoryPoints } from "@/features/issues/fields/story-points";
 import { sanitizeListColumns } from "@/features/issues/list/list-columns";
 import type { IssuePatch } from "@/features/issues/types";
 import { sanitizeGroupOrder } from "@/features/issues/views/group-order";
@@ -348,6 +349,9 @@ export async function updateIssue(id: string, patch: IssuePatch) {
       ownerIds: [issue.reporterId, issue.assigneeId],
     },
   ]);
+  // A whole number or nothing — the column is an `Int` (BARY-317).
+  if (patch.storyPoints !== undefined)
+    patch = { ...patch, storyPoints: normalizeStoryPoints(patch.storyPoints) };
   // (Re-)assigning an issue additionally requires the assign permission.
   if (patch.assignee !== undefined) {
     await requirePermission("issue.assign", ctx);
@@ -866,7 +870,7 @@ export async function createIssue(data: {
       reporterId: userId,
       rank: Date.now(),
       dueDate: data.dueDate ? new Date(data.dueDate) : null,
-      storyPoints: data.storyPoints ?? null,
+      storyPoints: normalizeStoryPoints(data.storyPoints),
       estimateHours: data.estimateHours ?? null,
       estimateUnit:
         data.estimateHours != null ? (data.estimateUnit ?? "hours") : null,

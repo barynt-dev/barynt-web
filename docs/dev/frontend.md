@@ -14,6 +14,12 @@ is in [`CLAUDE.md`](../../CLAUDE.md).
 - Keep `useEffect` for what has no server-side answer. `useMemo`/`useCallback` only
   for a *measured* performance problem. Keep state close to where it is used.
 - Next.js 16 passes `params` and `searchParams` as **Promises**: always `await` them.
+- **Errors.** A Server Function awaited inside `startTransition` that throws goes to
+  the nearest `error.tsx` and replaces the page. Writes from the issue views catch
+  it and call `useReportError()` (`lib/utils/useReportError.ts`): a toast, the
+  optimistic state reverts by itself, `redirect()`/`notFound()` pass through.
+  What still escapes lands on `ErrorState` (`app/[locale]/error.tsx`, and inside
+  the workspace its own `error.tsx`, which keeps the sidebar).
 
 ## Components
 

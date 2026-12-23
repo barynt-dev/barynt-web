@@ -1298,6 +1298,13 @@
     "home": "Zur Startseite",
     "back": "Zurück"
   },
+  "errorPage": {
+    "title": "Etwas ist schiefgelaufen",
+    "description": "Auf dieser Seite ist ein Fehler aufgetreten. Deine letzte Änderung wurde eventuell nicht gespeichert.",
+    "retry": "Erneut versuchen",
+    "home": "Zur Startseite",
+    "reference": "Referenz: {digest}"
+  },
   "inbox": {
     "scope": {
       "all": "Alle",
@@ -1562,7 +1569,8 @@
     "copiedTitle": "Issue-Titel kopiert",
     "copiedId": "{id} kopiert",
     "copiedLink": "Link kopiert",
-    "copyFailed": "Kopieren fehlgeschlagen"
+    "copyFailed": "Kopieren fehlgeschlagen",
+    "saveFailed": "Speichern fehlgeschlagen. Bitte versuche es erneut."
   },
   "issues": {
     "detailProperties": "Eigenschaften",
