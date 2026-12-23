@@ -1298,6 +1298,10 @@
     "home": "Zur Startseite",
     "back": "Zurück"
   },
+  "noWorkspace": {
+    "title": "Kein Workspace verfügbar",
+    "text": "Dein Konto gehört noch zu keinem Workspace, und auf diesem Server können keine neuen Workspaces angelegt werden. Bitte eine Administratorin oder einen Administrator, dich einzuladen."
+  },
   "inbox": {
     "scope": {
       "all": "Alle",

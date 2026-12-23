@@ -1298,6 +1298,10 @@
     "home": "Go to homepage",
     "back": "Go back"
   },
+  "noWorkspace": {
+    "title": "No workspace available",
+    "text": "Your account isn't in a workspace yet, and new workspaces can't be created on this server. Ask an administrator to invite you."
+  },
   "inbox": {
     "scope": {
       "all": "All",

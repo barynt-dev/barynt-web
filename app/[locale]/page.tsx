@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getMyPreferences } from "@/features/account/queries";
 import { StaleSession } from "@/features/auth/components/StaleSession";
 import { startViewTarget } from "@/features/views/queries";
+import { NoWorkspace } from "@/features/workspaces/components/NoWorkspace/NoWorkspace";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { canCreateWorkspace, getSystemSettings } from "@/lib/system-settings";
@@ -66,6 +67,9 @@ export default async function LocaleRootPage({
       });
       redirect(`/${locale}/${defaultWorkspace.id}`);
     }
+    // The default is suspended or gone, and creating one is off:
+    // `/create-workspace` would only send the account back here (BARY-320).
+    return <NoWorkspace />;
   }
 
   redirect(`/${locale}/create-workspace`);

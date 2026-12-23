@@ -65,4 +65,4 @@ Adjust subject, heading and intro of every email Barynt sends, with a live previ
 Two rules for the whole server:
 
 - **Allow workspace creation.** When switched off, nobody can start a new workspace. People without a workspace are added to the **default workspace** instead, which you pick in the second setting. This is the right setup for a company with one workspace, where everybody should land in the same place.
-- **Default workspace.** Where accounts without a workspace end up once creation is off. Until you choose one, creation stays effectively on.
+- **Default workspace.** Where accounts without a workspace end up once creation is off. Until you choose one, creation stays effectively on. While the default workspace is suspended, those accounts see a "No workspace available" notice instead.
