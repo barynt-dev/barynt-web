@@ -22,6 +22,7 @@ import { redeemLoginLink } from "@/lib/login-link";
 import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
+import { type OAuthSignInState, resolveOAuthSignIn } from "@/lib/oauth-sign-in";
 import { touchLastSeen } from "@/lib/presence";
 import { systemRoleId } from "@/lib/rbac";
 import { generateHandle, pickUserColor } from "@/lib/user-defaults";
@@ -162,7 +163,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
      * separate `authorize` branch anymore that would catch deactivated
      * accounts somewhere else.
      */
-    async signIn({ user, account, email }) {
+    async signIn({ user, account, profile, email }) {
       // Auth.js calls this before dispatch for both the form and direct POSTs.
       if (
         email?.verificationRequest &&
@@ -170,74 +171,42 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           !(await allowAuthRequest("send", await headers(), user.email)))
       )
         return false;
-      // An invitation creates a shadow account with a fixed email address
-      // (`inviteOneWorkspaceMember`/`inviteOneProjectMember`) — without its
-      // own password, without a passkey, without a connected provider.
-      // next-auth refuses OAuth/OIDC for that by default with
-      // `OAuthAccountNotLinked` as soon as the address already belongs to an
-      // account ("we don't trust user-provided email addresses" —
-      // @auth/core). That distrust doesn't apply to a genuinely untouched
-      // shadow account: nobody has ever successfully signed in (no magic-link
-      // click, otherwise `emailVerified` would be set; no passkey; no
-      // connected provider) — so there's nothing to hijack.
-      // `getUserByAccount()` in `handleLoginOrRegister` (which runs after
-      // this callback) then finds the row we just linked here as already
-      // connected and signs in normally instead of throwing the error.
-      let linkedShadowAccount = false;
+
+      // OAuth/OIDC: `user.id` is always set here — @auth/core gives a
+      // provider profile a random UUID and swaps in the real row only for a
+      // provider login it already knows. Whether this is a known login, an
+      // invitation's shadow account to link, or a brand-new account comes
+      // from the database instead (`resolveOAuthSignIn`, BARY-313).
+      let oauth: OAuthSignInState | null = null;
       if (
-        !user.id &&
-        user.email &&
         (account?.type === "oauth" || account?.type === "oidc") &&
         account.providerAccountId
       ) {
-        const shadow = await db.user.findUnique({
-          where: { email: user.email },
-          select: {
-            id: true,
-            emailVerified: true,
-            accounts: { select: { id: true }, take: 1 },
-            authenticators: { select: { credentialID: true }, take: 1 },
+        oauth = await resolveOAuthSignIn(
+          user.email,
+          {
+            type: account.type,
+            provider: account.provider,
+            providerAccountId: account.providerAccountId,
+            refresh_token: account.refresh_token,
+            access_token: account.access_token,
+            expires_at: account.expires_at,
+            token_type: account.token_type,
+            scope: account.scope,
+            id_token: account.id_token,
           },
-        });
-        if (
-          shadow &&
-          !shadow.emailVerified &&
-          shadow.accounts.length === 0 &&
-          shadow.authenticators.length === 0
-        ) {
-          await db.account.create({
-            data: {
-              userId: shadow.id,
-              type: account.type,
-              provider: account.provider,
-              providerAccountId: account.providerAccountId,
-              refresh_token: account.refresh_token ?? null,
-              access_token: account.access_token ?? null,
-              expires_at: account.expires_at ?? null,
-              token_type: account.token_type ?? null,
-              scope: account.scope ?? null,
-              id_token: account.id_token ?? null,
-            },
-          });
-          linkedShadowAccount = true;
-        }
+          profile,
+        );
       }
+      const linkedShadowAccount = Boolean(oauth?.linkedUserId);
 
-      // `!user.id` normally means a brand-new account is about to be
-      // created in `createUser` (right below, in `handleLoginOrRegister` —
-      // this callback runs first) — true for passkey and OAuth/OIDC. The
-      // email/magic-link provider is the one exception: @auth/core's
-      // `callback/index.js` resolves an unknown address to a *freshly
-      // generated random UUID* as a stand-in `user.id`, not `undefined`,
-      // before this callback ever runs — the real row is only created
-      // afterward, in `createUser`. `!user.id` is therefore always false
-      // for that provider, existing address or not, and would let a brand
-      // new email straight through regardless of AUTH_REGISTRATION_ENABLED.
-      // Checked directly against the database instead, for that provider
-      // only — an *existing* row there is exactly the invited-shadow-account
-      // or already-registered case that's supposed to sign in normally.
-      const isNewAccount =
-        account?.type === "email" && user.email
+      // The email/magic-link provider also hands in a random UUID for an
+      // unknown address (@auth/core's `callback/index.js`), so it's checked
+      // against the database too. `!user.id` stays only for passkeys, whose
+      // registration arrives without one.
+      const isNewAccount = oauth
+        ? oauth.isNewAccount
+        : account?.type === "email" && user.email
           ? !(await db.user.findUnique({ where: { email: user.email } }))
           : !user.id;
 
@@ -252,7 +221,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         return false;
       }
 
-      if (!user.id) return true;
+      if (!user.id || isNewAccount) return true;
 
       // With AUTH_OIDC_ALLOW_EMAIL_LINKING, @auth/core links an unknown OIDC
       // `sub` to the user with the same email only *after* this callback
@@ -260,40 +229,31 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       // with a random stand-in id, not the row that's about to sign in.
       // Resolve that row here, otherwise a deactivated account would get
       // back in through the switch and the audit entry would point nowhere.
-      let userId = user.id;
+      let userId = oauth?.knownUserId ?? oauth?.linkedUserId ?? user.id;
       if (
         oidcEmailLinkingEnabled &&
+        oauth &&
+        !oauth.knownUserId &&
+        !oauth.linkedUserId &&
         account?.provider === "oidc" &&
-        account.providerAccountId &&
         user.email
       ) {
-        const linked = await db.account.findUnique({
-          where: {
-            provider_providerAccountId: {
-              provider: account.provider,
-              providerAccountId: account.providerAccountId,
-            },
-          },
-          select: { userId: true },
+        const byEmail = await db.user.findUnique({
+          where: { email: user.email },
+          select: { id: true, ...EMAIL_TRUST_SELECT },
         });
-        if (!linked) {
-          const byEmail = await db.user.findUnique({
-            where: { email: user.email },
-            select: { id: true, ...EMAIL_TRUST_SELECT },
+        // An address someone typed into their own account and never
+        // confirmed proves nothing: linking would put the IdP's user into
+        // that account (BARY-248). Refused instead of linked.
+        if (byEmail && hasUnprovenEmail(byEmail)) {
+          await recordAudit({
+            action: "auth.login.failed",
+            actorId: byEmail.id,
+            meta: { reason: "unproven_email", provider: account.provider },
           });
-          // An address someone typed into their own account and never
-          // confirmed proves nothing: linking would put the IdP's user into
-          // that account (BARY-248). Refused instead of linked.
-          if (byEmail && hasUnprovenEmail(byEmail)) {
-            await recordAudit({
-              action: "auth.login.failed",
-              actorId: byEmail.id,
-              meta: { reason: "unproven_email", provider: account.provider },
-            });
-            return false;
-          }
-          if (byEmail) userId = byEmail.id;
+          return false;
         }
+        if (byEmail) userId = byEmail.id;
       }
 
       const row = await db.user.findUnique({
@@ -309,18 +269,24 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         return false;
       }
 
-      if (account?.provider) {
-        await Promise.all([
-          recordAudit({
-            action: "auth.login",
-            actorId: userId,
-            meta: { provider: account.provider },
-          }),
-          touchLastSeen(userId),
-        ]);
-      }
-
       return true;
+    },
+  },
+  events: {
+    // Only after the login really went through — the `signIn` callback runs
+    // before @auth/core can still refuse it (`OAuthAccountNotLinked`,
+    // registration closed in `createUser`), and its `user.id` is a random
+    // stand-in for a provider login it doesn't know yet (BARY-313).
+    async signIn({ user, account }) {
+      if (!user.id || !account?.provider) return;
+      await Promise.all([
+        recordAudit({
+          action: "auth.login",
+          actorId: user.id,
+          meta: { provider: account.provider },
+        }),
+        touchLastSeen(user.id),
+      ]);
     },
   },
   adapter: createAdapter(),

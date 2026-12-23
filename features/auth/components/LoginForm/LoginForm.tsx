@@ -145,6 +145,7 @@ export function LoginForm({
       error={error}
       oauthProviders={oauthProviders}
       oauthLabels={oidcLabel ? { oidc: oidcLabel } : undefined}
+      callbackUrl={callbackUrl}
     >
       {passkeyLoginEnabled && !secureContext && (
         <p className={styles.notice}>

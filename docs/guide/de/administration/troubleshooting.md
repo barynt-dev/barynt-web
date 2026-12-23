@@ -27,7 +27,7 @@ Passkeys sind abgeschaltet, und es gibt weder Firmen-Login noch E-Mail. Schalte 
 Entweder ist der Server **nur auf Einladung** (`AUTH_REGISTRATION_ENABLED=false`) und diese Adresse hat keine Einladung, oder das Konto wurde **deaktiviert**. Frag die Plattform-Administration, siehe [Plattform-Verwaltung](platform.md).
 
 ### Ein neuer Kollege kann seine Einladung nicht annehmen
-Einladungen für neue Menschen werden über einen Anmelde-Link angenommen, der per E-Mail kommt. Hat der Server keine Mail-Einrichtung, kann das nicht funktionieren. Richte entweder [E-Mail](email.md) ein oder schicke stattdessen einen **Einladungslink** (_Workspace Einstellungen → Einladungen_), der mit einem Passkey oder einem Firmen-Login funktioniert.
+Einladungen für neue Menschen werden über einen Anmelde-Link angenommen, der per E-Mail kommt, oder mit dem Firmen-Login, wenn [Single Sign-on](sso.md) eingerichtet ist und dieselbe Adresse liefert. Ohne beides kann das nicht funktionieren. Richte entweder [E-Mail](email.md) ein oder schicke stattdessen einen **Einladungslink** (_Workspace Einstellungen → Einladungen_), der mit einem Passkey oder einem Firmen-Login funktioniert.
 
 ### „Another account already exists with the same email address“
 Typischerweise nach einem Wechsel des Identitätsanbieters. Siehe „Den Identitätsanbieter wechseln“ unter [Anmeldung und SSO](sso.md).

@@ -174,7 +174,15 @@ export async function logout(): Promise<void> {
   await signOut({ redirect: true, redirectTo: "/login" });
 }
 
-/** OAuth login (GitHub/Google). Redirects straight to the provider. */
-export async function signInWithOAuth(provider: string): Promise<void> {
-  await signIn(provider, { redirectTo: "/" });
+/**
+ * OAuth login (GitHub/Google/OIDC). Redirects straight to the provider and,
+ * after it, back to where the person was headed — an invitation
+ * (`/invite/<token>`, which only joins on that return visit), a deep link,
+ * an MCP authorization request. `loginCallback` keeps it a local path.
+ */
+export async function signInWithOAuth(
+  provider: string,
+  callbackUrl?: string,
+): Promise<void> {
+  await signIn(provider, { redirectTo: loginCallback(callbackUrl) ?? "/" });
 }

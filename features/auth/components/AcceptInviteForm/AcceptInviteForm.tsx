@@ -71,6 +71,7 @@ export function AcceptInviteForm({
       onSubmit={sendMagic}
       oauthProviders={oauthProviders}
       oauthLabels={oidcLabel ? { oidc: oidcLabel } : undefined}
+      callbackUrl={`/invite/${token}`}
     >
       <div className={styles.email}>
         <span className={styles.emailLabel}>{t("fields.email")}</span>
