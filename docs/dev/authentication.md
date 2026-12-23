@@ -97,10 +97,14 @@ them all:
   with an open invitation (never verified, no passkey, no provider, not
   deactivated, invitation neither accepted nor expired) nothing can be hijacked,
   so the callback links it — but only when the provider proves the address
-  (`email_verified: true`, or Discord's `verified: true`; GitHub & co. say
-  nothing and get no link, the magic link still works). The link and its
+  (`email_verified: true`, or Discord's `verified: true`, and never against an
+  explicit `email_verified: false`; GitHub & co. say nothing and get no link,
+  the magic link still works). The link and its
   re-check run under a per-account advisory lock. A signed-in person connecting
-  another provider skips all of this; Auth.js attaches it to the session. The decision lives in
+  another provider skips all of this; Auth.js attaches it to the session (only a
+  session whose account still exists counts; a deactivated one is refused). For
+  that reason the invitation page offers only "sign out and continue"
+  (`logoutTo`) to a browser signed in with another account. The decision lives in
   `resolveOAuthSignIn` (`lib/oauth-sign-in.ts`), which asks the database by
   `provider` + `providerAccountId` and then by address: `user.id` can't tell,
   because @auth/core hands every OAuth profile a random UUID before the callback

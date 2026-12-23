@@ -33,15 +33,19 @@ const isTrue = (value: unknown) => value === true || value === "true";
 
 /**
  * Positive proof from the provider that the address belongs to this login:
- * the OIDC `email_verified` claim, or Discord's `verified`. A provider that
- * says nothing (GitHub & co.) proves nothing — linking an existing account on
- * its word alone would hand that account to whoever typed the address there.
+ * the OIDC `email_verified` claim, or — for Discord only, where it means
+ * exactly that — `verified`. An explicit `email_verified: false` wins over
+ * anything else. A provider that says nothing (GitHub & co.) proves nothing:
+ * linking an existing account on its word alone would hand that account to
+ * whoever typed the address there.
  */
-export function providerVerifiedEmail(profile: unknown): boolean {
-  return (
-    isTrue(claim(profile, "email_verified")) ||
-    isTrue(claim(profile, "verified"))
-  );
+export function providerVerifiedEmail(
+  profile: unknown,
+  provider: string,
+): boolean {
+  if (providerDeniesEmail(profile)) return false;
+  if (isTrue(claim(profile, "email_verified"))) return true;
+  return provider === "discord" && isTrue(claim(profile, "verified"));
 }
 
 /**
@@ -116,59 +120,64 @@ export async function resolveOAuthSignIn(
     linkedUserId: null,
     isNewAccount: false,
   };
-  if (!providerVerifiedEmail(profile)) return existing;
+  if (!providerVerifiedEmail(profile, account.provider)) return existing;
 
-  const linked = await db.$transaction(async (tx) => {
-    // One link per account: two logins with different providers at once
-    // must not both see it untouched.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`oauth-link:${byEmail.id}`}))`;
-    const user = await tx.user.findUnique({
-      where: { id: byEmail.id },
-      select: {
-        ...EMAIL_TRUST_SELECT,
-        deactivatedAt: true,
-        accounts: { select: { id: true }, take: 1 },
-        authenticators: { select: { credentialID: true }, take: 1 },
-        // Only an account an invitation made and that still waits for it —
-        // not any account that happens to have no credentials (migrated
-        // password accounts, seeded admins).
-        invitations: {
-          where: {
-            acceptedAt: null,
-            expires: { gt: now },
-            workspace: { suspended: false },
+  const linked = await db.$transaction(
+    async (tx) => {
+      // One link per account: two logins with different providers at once
+      // must not both see it untouched.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`oauth-link:${byEmail.id}`}))`;
+      const user = await tx.user.findUnique({
+        where: { id: byEmail.id },
+        select: {
+          ...EMAIL_TRUST_SELECT,
+          deactivatedAt: true,
+          accounts: { select: { id: true }, take: 1 },
+          authenticators: { select: { credentialID: true }, take: 1 },
+          // Only an account an invitation made and that still waits for it —
+          // not any account that happens to have no credentials (migrated
+          // password accounts, seeded admins).
+          invitations: {
+            where: {
+              acceptedAt: null,
+              expires: { gt: now },
+              workspace: { suspended: false },
+            },
+            select: { token: true },
+            take: 1,
           },
-          select: { token: true },
-          take: 1,
         },
-      },
-    });
-    const untouchedShadow =
-      !!user &&
-      !user.emailVerified &&
-      !user.deactivatedAt &&
-      !hasUnprovenEmail(user) &&
-      user.accounts.length === 0 &&
-      user.authenticators.length === 0 &&
-      user.invitations.length > 0;
-    if (!untouchedShadow) return false;
+      });
+      const untouchedShadow =
+        !!user &&
+        !user.emailVerified &&
+        !user.deactivatedAt &&
+        !hasUnprovenEmail(user) &&
+        user.accounts.length === 0 &&
+        user.authenticators.length === 0 &&
+        user.invitations.length > 0;
+      if (!untouchedShadow) return false;
 
-    await tx.account.create({
-      data: {
-        userId: byEmail.id,
-        type: account.type,
-        provider: account.provider,
-        providerAccountId: account.providerAccountId,
-        refresh_token: account.refresh_token ?? null,
-        access_token: account.access_token ?? null,
-        expires_at: account.expires_at ?? null,
-        token_type: account.token_type ?? null,
-        scope: account.scope ?? null,
-        id_token: account.id_token ?? null,
-      },
-    });
-    return true;
-  });
+      await tx.account.create({
+        data: {
+          userId: byEmail.id,
+          type: account.type,
+          provider: account.provider,
+          providerAccountId: account.providerAccountId,
+          refresh_token: account.refresh_token ?? null,
+          access_token: account.access_token ?? null,
+          expires_at: account.expires_at ?? null,
+          token_type: account.token_type ?? null,
+          scope: account.scope ?? null,
+          id_token: account.id_token ?? null,
+        },
+      });
+      return true;
+      // The waiting transaction must see the first one's insert once it has
+      // the lock — a stricter database default would hide it.
+    },
+    { isolationLevel: "ReadCommitted" },
+  );
 
   return linked ? { ...existing, linkedUserId: byEmail.id } : existing;
 }

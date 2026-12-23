@@ -96,20 +96,25 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
   });
 
   it.each([
-    ["claims nothing (GitHub)", { login: "anna" }],
-    ["says email_verified: false", { email_verified: false }],
-    ["says verified: false (Discord)", { verified: false }],
-  ])("does not link when the provider %s", async (_label, profile) => {
-    const state = await resolveOAuthSignIn(
-      "anna@example.com",
-      account,
-      profile,
-    );
+    ["claims nothing (GitHub)", "oidc", { login: "anna" }],
+    ["says email_verified: false", "oidc", { email_verified: false }],
+    ["contradicts itself", "oidc", { email_verified: false, verified: true }],
+    ["uses Discord's claim without being Discord", "oidc", { verified: true }],
+    ["is Discord and says verified: false", "discord", { verified: false }],
+  ])(
+    "does not link when the provider %s",
+    async (_label, provider, profile) => {
+      const state = await resolveOAuthSignIn(
+        "anna@example.com",
+        { ...account, type: "oauth", provider },
+        profile,
+      );
 
-    expect(state.linkedUserId).toBeNull();
-    expect(state.isNewAccount).toBe(false);
-    expect(accountCreate).not.toHaveBeenCalled();
-  });
+      expect(state.linkedUserId).toBeNull();
+      expect(state.isNewAccount).toBe(false);
+      expect(accountCreate).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ["no open invitation (migrated or seeded account)", { invitations: [] }],
@@ -132,6 +137,16 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
       isNewAccount: false,
     });
     expect(accountCreate).not.toHaveBeenCalled();
+  });
+
+  it("links on Discord's own verified claim", async () => {
+    const state = await resolveOAuthSignIn(
+      "anna@example.com",
+      { ...account, type: "oauth", provider: "discord" },
+      { verified: true },
+    );
+
+    expect(state.linkedUserId).toBe("shadow-1");
   });
 
   it("re-checks under the lock: a parallel login linked it first", async () => {
@@ -172,12 +187,20 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
 
 describe("provider email claims", () => {
   it("needs positive proof to link", () => {
-    expect(providerVerifiedEmail({ email_verified: true })).toBe(true);
-    expect(providerVerifiedEmail({ email_verified: "true" })).toBe(true);
-    expect(providerVerifiedEmail({ verified: true })).toBe(true);
-    expect(providerVerifiedEmail({ login: "anna" })).toBe(false);
-    expect(providerVerifiedEmail(undefined)).toBe(false);
-    expect(providerVerifiedEmail({ email_verified: false })).toBe(false);
+    expect(providerVerifiedEmail({ email_verified: true }, "oidc")).toBe(true);
+    expect(providerVerifiedEmail({ email_verified: "true" }, "google")).toBe(
+      true,
+    );
+    expect(providerVerifiedEmail({ verified: true }, "discord")).toBe(true);
+    expect(providerVerifiedEmail({ verified: true }, "oidc")).toBe(false);
+    expect(providerVerifiedEmail({ login: "anna" }, "github")).toBe(false);
+    expect(providerVerifiedEmail(undefined, "oidc")).toBe(false);
+    expect(
+      providerVerifiedEmail(
+        { email_verified: false, verified: true },
+        "discord",
+      ),
+    ).toBe(false);
   });
 
   it("only an explicit claim denies", () => {

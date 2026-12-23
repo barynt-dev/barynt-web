@@ -184,17 +184,29 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       //
       // A signed-in person connecting another provider (account settings)
       // is left to Auth.js, which attaches it to their session — no shadow
-      // link, no registration check.
+      // link, no registration check. Only a session whose account still
+      // exists counts: Auth.js treats a dangling one as signed out too
+      // (`getUser` in handle-login.js), and a deactivated one connects
+      // nothing.
+      const isOAuth = account?.type === "oauth" || account?.type === "oidc";
+      let signedIn = false;
+      if (isOAuth) {
+        const sessionUserId = (await auth())?.user?.id;
+        const sessionUser = sessionUserId
+          ? await db.user.findUnique({
+              where: { id: sessionUserId },
+              select: { deactivatedAt: true },
+            })
+          : null;
+        if (sessionUser?.deactivatedAt) return false;
+        signedIn = !!sessionUser;
+      }
       let oauth: OAuthSignInState | null = null;
-      if (
-        (account?.type === "oauth" || account?.type === "oidc") &&
-        account.providerAccountId &&
-        !(await auth())?.user?.id
-      ) {
+      if (isOAuth && account.providerAccountId && !signedIn) {
         oauth = await resolveOAuthSignIn(
           user.email,
           {
-            type: account.type,
+            type: account.type === "oidc" ? "oidc" : "oauth",
             provider: account.provider,
             providerAccountId: account.providerAccountId,
             refresh_token: account.refresh_token,

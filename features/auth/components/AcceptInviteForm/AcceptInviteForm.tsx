@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
-import { sendMagicLink } from "@/features/auth/actions";
+import { Button } from "@/components/ui/atoms/Button/Button";
+import { logoutTo, sendMagicLink } from "@/features/auth/actions";
 import { AuthCard } from "@/features/auth/components/AuthCard/AuthCard";
 import { useRouter } from "@/i18n/navigation";
 import styles from "./acceptInviteForm.module.scss";
@@ -13,6 +14,13 @@ interface Props {
   email: string;
   oauthProviders: string[];
   oidcLabel?: string;
+  /**
+   * The browser is signed in with a different account. Single sign-on would
+   * attach the provider to *that* account (Auth.js links to the session), and
+   * the magic link would switch accounts mid-flow — so only signing out is
+   * offered, back to this page (BARY-313).
+   */
+  signedInAsOther?: boolean;
 }
 
 /**
@@ -40,6 +48,7 @@ export function AcceptInviteForm({
   email,
   oauthProviders,
   oidcLabel,
+  signedInAsOther = false,
 }: Props) {
   const t = useTranslations();
   const router = useRouter();
@@ -61,6 +70,27 @@ export function AcceptInviteForm({
       router.push(`/login/verify?${params}`);
     });
   };
+
+  if (signedInAsOther) {
+    return (
+      <AuthCard
+        title={t("invite.title", { workspace: workspaceName })}
+        subtitle={t("invite.otherAccount", { email })}
+        extra={
+          <form action={logoutTo.bind(null, `/invite/${token}`)}>
+            <Button type="submit" variant="primary" size="lg" full>
+              {t("invite.signOutAndContinue")}
+            </Button>
+          </form>
+        }
+      >
+        <div className={styles.email}>
+          <span className={styles.emailLabel}>{t("fields.email")}</span>
+          <span className={styles.emailValue}>{email}</span>
+        </div>
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard

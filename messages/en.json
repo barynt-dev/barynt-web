@@ -1414,7 +1414,9 @@
     "accept": "Send magic link",
     "haveAccount": "Already have an account?",
     "invalidTitle": "This invitation is no longer valid",
-    "invalidText": "The link has expired, was already used, or does not exist. Ask for a new invitation — or sign in if you already have an account."
+    "invalidText": "The link has expired, was already used, or does not exist. Ask for a new invitation — or sign in if you already have an account.",
+    "otherAccount": "You're signed in with another account. Sign out first to accept this invitation with {email}.",
+    "signOutAndContinue": "Sign out and continue"
   },
   "join": {
     "title": "Join {target}",

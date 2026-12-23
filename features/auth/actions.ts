@@ -175,6 +175,18 @@ export async function logout(): Promise<void> {
 }
 
 /**
+ * Signs out and comes back to `path` (a local path) — for an invitation
+ * opened while signed in with another account, which has to be accepted
+ * signed out (BARY-313).
+ */
+export async function logoutTo(path: string): Promise<void> {
+  await signOut({
+    redirect: true,
+    redirectTo: loginCallback(path) ?? "/login",
+  });
+}
+
+/**
  * OAuth login (GitHub/Google/OIDC). Redirects straight to the provider and,
  * after it, back to where the person was headed — an invitation
  * (`/invite/<token>`, which only joins on that return visit), a deep link,
