@@ -18,6 +18,7 @@ import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import { createProject } from "@/features/projects/actions";
 import type { ProjectVisibility } from "@/features/projects/types";
 import { PALETTE } from "@/lib/utils";
+import { useSubmitLock } from "@/lib/utils/useSubmitLock";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import styles from "./createProjectModal.module.scss";
@@ -47,6 +48,7 @@ export function CreateProjectModal({
   const bodyRef = useRef<HTMLDivElement>(null);
   const swipe = useSwipeToClose(close, bodyRef);
   const [isPending, startTransition] = useTransition();
+  const submitLock = useSubmitLock(isPending);
 
   const [name, setName] = useState("");
   const [desc, setDesc] = useState("");
@@ -60,7 +62,7 @@ export function CreateProjectModal({
   const effectivePrefix = prefixTouched ? prefix : suggestPrefix(name);
 
   const submit = () => {
-    if (!name.trim()) return;
+    if (!name.trim() || !submitLock.acquire()) return;
     setError("");
     startTransition(async () => {
       const result = await createProject({
