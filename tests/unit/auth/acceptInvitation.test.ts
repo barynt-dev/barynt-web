@@ -158,6 +158,20 @@ describe("acceptInvitation() — setting up access", () => {
     expect(mockAuditLogCreate).not.toHaveBeenCalled();
   });
 
+  it("is the same success when another tab accepted it at the same moment", async () => {
+    mockTx.invitation.updateMany.mockResolvedValue({ count: 0 });
+    mockInvitationFindUnique
+      .mockResolvedValueOnce(VALID_ROW)
+      .mockResolvedValueOnce({
+        userId: "u-1",
+        workspaceId: "acme",
+        acceptedAt: new Date(),
+        workspace: { suspended: false },
+      });
+    expect(await acceptInvitation("tok")).toEqual({ redirectTo: "/acme" });
+    expect(mockTx.workspaceMember.update).not.toHaveBeenCalled();
+  });
+
   it("sends them into the workspace", async () => {
     expect(await acceptInvitation("tok")).toEqual({ redirectTo: "/acme" });
   });
