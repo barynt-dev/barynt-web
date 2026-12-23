@@ -1602,7 +1602,7 @@ describe("GET /api/v1/projects/:id/issues?filter=", () => {
     expect(res.status).toBe(200);
     const where = mockIssueFindMany.mock.calls[0][0].where;
     expect(JSON.stringify(where)).toContain('"priority":{"gte":3}');
-    expect(where.projectId).toBe("p-1");
+    expect(where.AND).toContainEqual({ projectId: "p-1" });
   });
 });
 
