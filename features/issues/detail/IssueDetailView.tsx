@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { EmptyState } from "@/components/ui/atoms/EmptyState/EmptyState";
 import { Modal } from "@/components/ui/layout/Modal/Modal";
@@ -252,6 +252,45 @@ interface IssueDetailViewProps {
 }
 
 /** Pure rendering — everything that writes comes in as a callback. */
+/**
+ * j/k switch the issue "without moving field focus" (see `useFieldNav`) —
+ * but the body is keyed by the issue (BARY-316), so the focused field goes
+ * away with the old one. Remembers which field (by position) had focus and
+ * focuses the same one in the next issue's body.
+ */
+function useKeepFieldFocus(issueId: string) {
+  const wrap = useRef<HTMLDivElement | null>(null);
+  const fieldIndex = useRef<number | null>(null);
+  const fields = () =>
+    Array.from(
+      wrap.current?.querySelectorAll<HTMLElement>("[data-field-nav]") ?? [],
+    );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs per issue switch
+  useEffect(() => {
+    const index = fieldIndex.current;
+    if (index === null) return;
+    // Only if focus was lost with the old body, not moved somewhere else.
+    if (document.activeElement && document.activeElement !== document.body)
+      return;
+    fields()[index]?.focus();
+  }, [issueId]);
+
+  return {
+    ref: wrap,
+    onFocusCapture: (event: React.FocusEvent) => {
+      const index = fields().indexOf(event.target as HTMLElement);
+      fieldIndex.current = index === -1 ? null : index;
+    },
+    // Focus moving to something outside forgets it; focus going nowhere (the
+    // field being removed with the old body) doesn't.
+    onBlurCapture: (event: React.FocusEvent) => {
+      const to = event.relatedTarget as Node | null;
+      if (to && !wrap.current?.contains(to)) fieldIndex.current = null;
+    },
+  };
+}
+
 export function IssueDetailView({
   issue,
   issueRef,
@@ -277,6 +316,7 @@ export function IssueDetailView({
   const project = data.projects.find((p) => p.id === issue.project);
   const identifier = `${project?.prefix ?? "?"}-${issue.key}`;
   // Field visibility (BARY-31) is a per-project setting.
+  const keepFieldFocus = useKeepFieldFocus(issue.id);
   const layoutControls = useIssueLayout(
     issue.project,
     isPanel ? "compact" : "wide",
@@ -400,8 +440,8 @@ export function IssueDetailView({
           prev/next arrows switch issues, and an open description or comment
           draft would otherwise carry over and be saved into the next issue
           (BARY-316). */}
-      <ComposerSlotProvider key={issue.id} enabled={isPhone}>
-        <div className={styles.contentWrap}>
+      <ComposerSlotProvider key={`body-${issue.id}`} enabled={isPhone}>
+        <div className={styles.contentWrap} {...keepFieldFocus}>
           {/* The narrow side panel shows everything stacked, in the order you'd
           read the issue: what it's about, how it's categorized, what was
           said about it. A second column there would just have produced a
