@@ -49,6 +49,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useModal } from "@/lib/context";
 import type { FieldDefinition } from "@/lib/custom-fields";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useReportError } from "@/lib/utils/useReportError";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import { FilterOptions } from "./FilterPopup";
 import { GroupOrderList } from "./GroupOrderList";
@@ -210,6 +211,7 @@ export function ViewSettings({
 }: ViewSettingsProps) {
   const t = useTranslations();
   const router = useRouter();
+  const reportError = useReportError();
   const [isPending, startTransition] = useTransition();
   const [hidden, setHidden] = useState(
     () => new Set(hiddenFields.filter(isCardFieldEntry)),
@@ -238,7 +240,11 @@ export function ViewSettings({
   const save = (next: Set<string>) => {
     setHidden(next);
     startTransition(async () => {
-      await onDisplayChange([...next]);
+      try {
+        await onDisplayChange([...next]);
+      } catch (error) {
+        reportError(error);
+      }
       router.refresh();
     });
   };
@@ -279,7 +285,11 @@ export function ViewSettings({
     if (patch.hideEmptyLanes !== undefined)
       setHideEmptyLanes(patch.hideEmptyLanes);
     startTransition(async () => {
-      await onGroupsChange(patch);
+      try {
+        await onGroupsChange(patch);
+      } catch (error) {
+        reportError(error);
+      }
       router.refresh();
     });
   };

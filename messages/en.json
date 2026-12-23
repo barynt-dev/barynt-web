@@ -1570,7 +1570,8 @@
     "copiedId": "{id} copied",
     "copiedLink": "Link copied",
     "copyFailed": "Couldn't copy to the clipboard",
-    "saveFailed": "Couldn't save. Please try again."
+    "saveFailed": "Couldn't save. Please try again.",
+    "attachmentsFailed": "Some attachments couldn't be added."
   },
   "issues": {
     "detailProperties": "Properties",

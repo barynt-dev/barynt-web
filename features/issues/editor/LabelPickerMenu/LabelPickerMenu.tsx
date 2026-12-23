@@ -10,6 +10,7 @@ import {
 import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { createLabel } from "@/features/issues/data/actions";
 import { LabelIcon } from "@/features/issues/fields/IssueIcons/IssueIcons";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { Label } from "@/types";
 import styles from "./labelPickerMenu.module.scss";
 
@@ -52,18 +53,23 @@ export function LabelPickerMenu({
       !l.hiddenIn?.includes(projectId),
   );
 
+  const reportError = useReportError();
   const handleColorPick = (color: string) => {
     if (!pending) return;
     startCreate(async () => {
-      const label = await createLabel({
-        name: pending.name,
-        color,
-        workspaceId,
-        projectId: pending.scope === "project" ? projectId : null,
-      });
-      onCreated({ ...label, projectId: label.projectId ?? null });
-      onPick(label.id);
-      setPending(null);
+      try {
+        const label = await createLabel({
+          name: pending.name,
+          color,
+          workspaceId,
+          projectId: pending.scope === "project" ? projectId : null,
+        });
+        onCreated({ ...label, projectId: label.projectId ?? null });
+        onPick(label.id);
+        setPending(null);
+      } catch (error) {
+        reportError(error);
+      }
     });
   };
 

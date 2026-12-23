@@ -47,6 +47,7 @@ import { remapAttachmentIds } from "@/lib/richtext/attachments";
 import { emptyDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
+import { useUI } from "@/lib/ui-store";
 import { randomId } from "@/lib/utils/id";
 import { fullName } from "@/lib/utils/string";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
@@ -121,6 +122,7 @@ export function CreateIssueModal({
   }, []);
   const [isPending, startTransition] = useTransition();
   const reportError = useReportError();
+  const { toast } = useUI();
 
   const [projectId, setProjectId] = useState(initialProjectId);
   const project = projects.find((p) => p.id === projectId);
@@ -324,6 +326,7 @@ export function CreateIssueModal({
 
       // The issue exists from here on: a failed attachment is reported, but
       // the dialog still closes — sending it again would create a duplicate.
+      let attachmentsFailed = false;
       try {
         // Draft images/links only turn into real `Attachment` rows now that
         // the issue — and with it, an `issueId` to attach them to — exists.
@@ -343,6 +346,7 @@ export function CreateIssueModal({
           await updateIssue(issueId, {
             description: remapAttachmentIds(description, idMap),
           });
+          attachmentsFailed = [...idMap.values()].includes(null);
         }
       } catch (error) {
         reportError(error);
@@ -351,6 +355,8 @@ export function CreateIssueModal({
       onCreated?.(issueId);
       router.refresh();
       close();
+      // After `onCreated`, whose "created" toast it replaces.
+      if (attachmentsFailed) toast(t("toast.attachmentsFailed"));
     });
   };
 

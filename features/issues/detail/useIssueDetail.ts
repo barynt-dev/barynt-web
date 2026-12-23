@@ -128,6 +128,9 @@ export function useIssueDetail({
         if (!active) return;
         console.error(error);
         setIsLoading(false);
+        // Not the previous issue under the next one's address: edits would
+        // still go to it.
+        setFetched(null);
         setIsMissing(true);
       });
     return () => {
@@ -137,8 +140,14 @@ export function useIssueDetail({
 
   const reload = useCallback(async () => {
     if (!issue) return;
-    const fresh = await load(issue.id);
-    if (fresh && activeRef.current === issueRef) setFetched(fresh);
+    // The write before this went through; a failed refresh mustn't make it
+    // look failed (a comment would be sent twice) — BARY-317.
+    try {
+      const fresh = await load(issue.id);
+      if (fresh && activeRef.current === issueRef) setFetched(fresh);
+    } catch (error) {
+      console.error(error);
+    }
     router.refresh();
   }, [issue, issueRef, load, router]);
 

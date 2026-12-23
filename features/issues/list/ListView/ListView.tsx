@@ -433,6 +433,8 @@ export function ListView({
         router.refresh();
       } catch (error) {
         reportError(error);
+        // Status and rank may have gone through before the rest failed.
+        router.refresh();
       }
     });
   };
@@ -846,6 +848,8 @@ export function ListView({
           router.refresh();
         } catch (error) {
           reportError(error);
+          // Status and rank may have gone through before the rest failed.
+          router.refresh();
         }
       });
     },

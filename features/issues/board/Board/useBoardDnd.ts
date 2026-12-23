@@ -1,3 +1,4 @@
+import { useRouter } from "next/navigation";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { rankBetween } from "@/features/issues/board/rank";
 import { reorderIssue, updateIssue } from "@/features/issues/data/actions";
@@ -53,6 +54,7 @@ export function useBoardDnd<T extends Issue>(
 ) {
   const [, startTransition] = useTransition();
   const reportError = useReportError();
+  const router = useRouter();
 
   // State only for rendering the drop indicator
   const [dragging, setDragging] = useState<string | null>(null);
@@ -305,6 +307,8 @@ export function useBoardDnd<T extends Issue>(
         markLocalMutation();
       } catch (error) {
         reportError(error);
+        // Status and rank may have gone through before the rest failed.
+        router.refresh();
       }
     });
   };

@@ -33,6 +33,7 @@ import { useHasOpenModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { startPointerDrag } from "@/lib/utils/pointerDrag";
+import { useReportError } from "@/lib/utils/useReportError";
 import { useShiftScroll } from "@/lib/utils/useShiftScroll";
 import type { IssueDetail, Status } from "@/types";
 import styles from "./board.module.scss";
@@ -125,6 +126,7 @@ export function Board({
   };
   const t = useTranslations();
   const { toast } = useUI();
+  const reportError = useReportError();
   const issueOpen = useIssueOpen(composer.workspaceId);
   const hasOpenModal = useHasOpenModal();
 
@@ -423,7 +425,11 @@ export function Board({
       router.push(`${pathname}?${params.toString()}`, { scroll: false });
     } else if (onGroupsChange) {
       startOrderTransition(async () => {
-        await onGroupsChange({ groupOrder: entries });
+        try {
+          await onGroupsChange({ groupOrder: entries });
+        } catch (error) {
+          reportError(error);
+        }
         router.refresh();
       });
     }
