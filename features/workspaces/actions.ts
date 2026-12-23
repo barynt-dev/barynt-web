@@ -1358,14 +1358,26 @@ export async function resendInvitation(token: string): Promise<MemberResult> {
 /**
  * Withdraws a pending invitation.
  *
- * Cleans up fully instead of just deleting the token: the memberships the
- * invitation created (workspace and all project rows in this workspace —
- * for a guest just the one project row, otherwise additionally the public
- * projects from `enrollInWorkspaceProjects`), and finally the shadow
- * account itself, but only if nothing else depends on it afterward and it
- * never had a passkey or a linked provider set up. Otherwise a forever
- * invisible zombie record would remain: without an `Invitation` row it no
- * longer shows up in any overview, yet it never became usable access either.
+ * Cleans up what the invitation created instead of just deleting the token,
+ * but only that (BARY-319):
+ *
+ * - If the person is meanwhile an active workspace member (`pending: false`),
+ *   that access didn't come from the invitation — only the token goes.
+ * - A pending workspace member loses the workspace row and the project rows
+ *   in this workspace (the invited project plus the public projects from
+ *   `enrollInWorkspaceProjects`): without the invitation none of it was ever
+ *   usable.
+ * - A guest (no workspace row) loses only the row in the invited project;
+ *   rows in other projects were added independently and stay.
+ *
+ * Finally the shadow account itself goes, but only if nothing else depends
+ * on it afterward and it never had a passkey or a linked provider set up.
+ * Otherwise a forever invisible zombie record would remain: without an
+ * `Invitation` row it no longer shows up in any overview, yet it never
+ * became usable access either.
+ *
+ * The invitation is claimed atomically (`deleteMany` on the still-open
+ * token): if it was accepted or revoked in the meantime, nothing is touched.
  */
 export async function revokeInvitation(
   token: string,
@@ -1393,16 +1405,30 @@ export async function revokeInvitation(
   if (!canManage)
     return { error: "You are not allowed to manage invitations here." };
 
-  const { workspaceId, userId } = invitation;
+  const { workspaceId, projectId, userId } = invitation;
 
-  await db.$transaction(async (tx) => {
-    await tx.invitation.delete({ where: { token } });
-    await tx.workspaceMember.deleteMany({
-      where: { workspaceId, userId },
+  const claimed = await db.$transaction(async (tx) => {
+    const { count } = await tx.invitation.deleteMany({
+      where: { token, acceptedAt: null },
     });
-    await tx.projectMember.deleteMany({
-      where: { userId, project: { workspaceId } },
+    if (count === 0) return false;
+
+    const member = await tx.workspaceMember.findUnique({
+      where: { workspaceId_userId: { workspaceId, userId } },
+      select: { pending: true },
     });
+    if (member && !member.pending) return true;
+
+    if (member) {
+      await tx.workspaceMember.deleteMany({
+        where: { workspaceId, userId },
+      });
+      await tx.projectMember.deleteMany({
+        where: { userId, project: { workspaceId } },
+      });
+    } else if (projectId) {
+      await tx.projectMember.deleteMany({ where: { userId, projectId } });
+    }
 
     const [wsCount, pmCount, user] = await Promise.all([
       tx.workspaceMember.count({ where: { userId } }),
@@ -1421,7 +1447,9 @@ export async function revokeInvitation(
     if (wsCount === 0 && pmCount === 0 && neverSetUp) {
       await tx.user.delete({ where: { id: userId } });
     }
+    return true;
   });
+  if (!claimed) return { error: "This invitation no longer exists." };
 
   revalidatePath("/", "layout");
   return { ok: true };

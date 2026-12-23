@@ -57,6 +57,29 @@ export async function sendMagicLink(
 }
 
 /**
+ * Where to go if `userId` already accepted this invitation, else `null`.
+ */
+async function acceptedBy(
+  token: string,
+  userId: string,
+): Promise<{ redirectTo: string } | null> {
+  const already = await db.invitation.findUnique({
+    where: { token },
+    select: {
+      userId: true,
+      workspaceId: true,
+      acceptedAt: true,
+      workspace: { select: { suspended: true } },
+    },
+  });
+  return already?.acceptedAt &&
+    already.userId === userId &&
+    !already.workspace.suspended
+    ? { redirectTo: `/${already.workspaceId}` }
+    : null;
+}
+
+/**
  * Finalizes an invitation after the person has signed in (magic link — for a
  * pre-created account the only way, see `sendMagicLink`; afterward they can
  * set up a passkey in their own settings, like anyone else).
@@ -87,22 +110,8 @@ export async function acceptInvitation(token: string): Promise<AuthResult> {
     // (double invocation via React's dev strict mode on server components, a
     // repeated page load, the back button), the enrollment is long since
     // done — same success, no second write.
-    const already = await db.invitation.findUnique({
-      where: { token },
-      select: {
-        userId: true,
-        workspaceId: true,
-        acceptedAt: true,
-        workspace: { select: { suspended: true } },
-      },
-    });
-    if (
-      already?.acceptedAt &&
-      already.userId === session.userId &&
-      !already.workspace.suspended
-    ) {
-      return { redirectTo: `/${already.workspaceId}` };
-    }
+    const done = await acceptedBy(token, session.userId);
+    if (done) return done;
     // Unknown, expired, already used by someone else, or workspace
     // suspended — one message for every case, so this endpoint isn't an
     // oracle for valid tokens.
@@ -117,7 +126,16 @@ export async function acceptInvitation(token: string): Promise<AuthResult> {
 
   let joined = false;
 
-  await db.$transaction(async (tx) => {
+  const claimed = await db.$transaction(async (tx) => {
+    // Claim the token first, the same order `revokeInvitation` locks in:
+    // a revocation running at the same moment waits for this or wins
+    // outright, instead of the two deadlocking (BARY-319).
+    const { count } = await tx.invitation.updateMany({
+      where: { token: invitation.token, acceptedAt: null },
+      data: { acceptedAt: new Date() },
+    });
+    if (count === 0) return false;
+
     const membership = await tx.workspaceMember.findUnique({
       where: {
         workspaceId_userId: {
@@ -144,12 +162,16 @@ export async function acceptInvitation(token: string): Promise<AuthResult> {
       });
       joined = true;
     }
-
-    await tx.invitation.update({
-      where: { token: invitation.token },
-      data: { acceptedAt: new Date() },
-    });
+    return true;
   });
+  // Accepted in another tab at the same moment — the same success — or
+  // revoked since it was read above.
+  if (!claimed)
+    return (
+      (await acceptedBy(token, session.userId)) ?? {
+        error: "This invitation is no longer valid. Ask for a new one.",
+      }
+    );
 
   if (joined) {
     // Only now does the membership actually exist — the person accepts
