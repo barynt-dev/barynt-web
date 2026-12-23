@@ -25,6 +25,7 @@ const {
   providerVerifiedEmail,
   providerDeniesEmail,
   oauthSessionDecision,
+  connectIntent,
 } = await import("@/lib/oauth-sign-in");
 
 const account = {
@@ -218,25 +219,36 @@ describe("provider email claims", () => {
 
 describe("oauthSessionDecision", () => {
   const active = { id: "u-1", deactivatedAt: null };
+  const intent = connectIntent("u-1", "github");
 
   it("is an ordinary sign-in without a session (or a dangling one)", () => {
-    expect(oauthSessionDecision(null, undefined)).toBe("anonymous");
-    expect(oauthSessionDecision(null, "u-1")).toBe("anonymous");
+    expect(oauthSessionDecision(null, "github", undefined)).toBe("anonymous");
+    expect(oauthSessionDecision(null, "github", intent)).toBe("anonymous");
   });
 
-  it("connects only when this very account asked for it", () => {
-    expect(oauthSessionDecision(active, "u-1")).toBe("connect");
+  it("connects only when this very account asked for this provider", () => {
+    expect(oauthSessionDecision(active, "github", intent)).toBe("connect");
   });
 
   it("refuses a login that finds a session without the intent", () => {
     // An invitation's SSO after another tab signed in, for one.
-    expect(oauthSessionDecision(active, undefined)).toBe("refuse");
-    expect(oauthSessionDecision(active, "u-2")).toBe("refuse");
+    expect(oauthSessionDecision(active, "github", undefined)).toBe("refuse");
+    expect(
+      oauthSessionDecision(active, "github", connectIntent("u-2", "github")),
+    ).toBe("refuse");
+  });
+
+  it("refuses an intent left over for another provider", () => {
+    expect(oauthSessionDecision(active, "google", intent)).toBe("refuse");
   });
 
   it("refuses a deactivated account's session", () => {
     expect(
-      oauthSessionDecision({ id: "u-1", deactivatedAt: new Date() }, "u-1"),
+      oauthSessionDecision(
+        { id: "u-1", deactivatedAt: new Date() },
+        "github",
+        intent,
+      ),
     ).toBe("refuse");
   });
 });

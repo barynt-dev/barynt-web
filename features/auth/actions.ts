@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { openInvitation } from "@/lib/invitations";
 import { loginCallback } from "@/lib/login-callback";
 import {
+  connectIntent,
   OAUTH_CONNECT_COOKIE,
   OAUTH_CONNECT_MAX_AGE,
 } from "@/lib/oauth-sign-in";
@@ -207,6 +208,9 @@ export async function signInWithOAuth(
   // An invitation is accepted signed out; its page offers signing out first.
   if (redirectTo.startsWith("/invite/") && (await getSession()))
     redirect(redirectTo);
+  // An ordinary sign-in is never a connect: a leftover intent from an
+  // abandoned `connectOAuth` must not turn it into one (BARY-313).
+  (await cookies()).delete(OAUTH_CONNECT_COOKIE);
   await signIn(provider, { redirectTo });
 }
 
@@ -221,12 +225,16 @@ export async function connectOAuth(
 ): Promise<void> {
   const session = await getSession();
   if (!session) redirect("/login");
-  (await cookies()).set(OAUTH_CONNECT_COOKIE, session.userId, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: appBaseUrl().startsWith("https://"),
-    path: "/",
-    maxAge: OAUTH_CONNECT_MAX_AGE,
-  });
+  (await cookies()).set(
+    OAUTH_CONNECT_COOKIE,
+    connectIntent(session.userId, provider),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: appBaseUrl().startsWith("https://"),
+      path: "/",
+      maxAge: OAUTH_CONNECT_MAX_AGE,
+    },
+  );
   await signIn(provider, { redirectTo: loginCallback(returnTo) ?? "/" });
 }

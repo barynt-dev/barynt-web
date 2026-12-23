@@ -1,15 +1,23 @@
 import { db } from "@/lib/db";
 
 /**
- * Set by `connectOAuth` (account settings) to the id of the account that
- * asked to connect a provider, read by the `signIn` callback (BARY-313). An
- * OAuth login that finds a session but no matching intent is refused:
- * Auth.js would otherwise attach the provider to that session — an
- * invitation's login, say, after another tab signed in meanwhile.
+ * Set by `connectOAuth` (account settings) to the account that asked to
+ * connect a provider and the provider it asked for (`connectIntent`), read
+ * by the `signIn` callback (BARY-313). An OAuth login that finds a session
+ * but no matching intent is refused: Auth.js would otherwise attach the
+ * provider to that session — an invitation's login, say, after another tab
+ * signed in meanwhile. Single use: the callback drops it on every OAuth
+ * login, and an ordinary sign-in (`signInWithOAuth`) drops a leftover one
+ * from an abandoned connect before it starts.
  * 15 minutes, as long as Auth.js accepts its own OAuth check cookies.
  */
 export const OAUTH_CONNECT_COOKIE = "barynt_oauth_connect";
 export const OAUTH_CONNECT_MAX_AGE = 15 * 60;
+
+/** The connect cookie's value: this account, this provider. */
+export function connectIntent(userId: string, provider: string): string {
+  return `${userId}:${provider}`;
+}
 
 export type OAuthSessionDecision = "anonymous" | "connect" | "refuse";
 
@@ -17,16 +25,19 @@ export type OAuthSessionDecision = "anonymous" | "connect" | "refuse";
  * What an OAuth login means given the browser's session: none (or one whose
  * account is gone, which Auth.js treats as none) → an ordinary sign-in; an
  * active one → connecting the provider to it, which Auth.js does itself —
- * but only if that very account asked for it (`connectFor`), and never for
+ * but only if that very account asked for this provider (`intent`), and never for
  * a deactivated one.
  */
 export function oauthSessionDecision(
   sessionUser: { id: string; deactivatedAt: Date | null } | null,
-  connectFor: string | undefined,
+  provider: string,
+  intent: string | undefined,
 ): OAuthSessionDecision {
   if (!sessionUser) return "anonymous";
   if (sessionUser.deactivatedAt) return "refuse";
-  return connectFor === sessionUser.id ? "connect" : "refuse";
+  return intent === connectIntent(sessionUser.id, provider)
+    ? "connect"
+    : "refuse";
 }
 
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";

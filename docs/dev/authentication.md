@@ -103,7 +103,11 @@ them all:
   re-check run under a per-account advisory lock. A signed-in person connecting
   another provider skips all of this; Auth.js attaches it to the session — but
   only with the intent cookie `barynt_oauth_connect` that `connectOAuth`
-  (account settings) sets to that account's id for 15 minutes. An OAuth login
+  (account settings) sets to that account and provider (`connectIntent`) for
+  15 minutes. It is single use: the `signIn` callback drops it on every OAuth
+  login, and an ordinary sign-in (`signInWithOAuth`) drops one left over from an
+  abandoned connect, so a later login in that browser can't turn into a
+  connect. An OAuth login
   that finds a session without it (an invitation's SSO after another tab signed
   in, say) is refused, and so is one from a deactivated account
   (`oauthSessionDecision`). The invitation page also offers only "sign out and

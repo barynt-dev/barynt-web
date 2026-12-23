@@ -200,11 +200,16 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
               select: { deactivatedAt: true },
             })
           : null;
+        // Single use, whatever comes of this login.
+        const jar = await cookies();
+        const intent = jar.get(OAUTH_CONNECT_COOKIE)?.value;
+        if (intent !== undefined) jar.delete(OAUTH_CONNECT_COOKIE);
         const decision = oauthSessionDecision(
           sessionUser && sessionUserId
             ? { id: sessionUserId, deactivatedAt: sessionUser.deactivatedAt }
             : null,
-          (await cookies()).get(OAUTH_CONNECT_COOKIE)?.value,
+          account.provider,
+          intent,
         );
         if (decision === "refuse") return false;
         signedIn = decision === "connect";
