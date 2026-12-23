@@ -3,17 +3,25 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 const accountFindUnique = mock();
 const accountCreate = mock();
 const userFindUnique = mock();
+const txUserFindUnique = mock();
+const executeRaw = mock();
+
+const tx = {
+  $executeRaw: executeRaw,
+  user: { findUnique: txUserFindUnique },
+  account: { create: accountCreate },
+};
 
 mock.module("@/lib/db", () => ({
   db: {
-    account: { findUnique: accountFindUnique, create: accountCreate },
+    account: { findUnique: accountFindUnique },
     user: { findUnique: userFindUnique },
+    $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
   },
 }));
 
-const { resolveOAuthSignIn, providerVerifiedEmail } = await import(
-  "@/lib/oauth-sign-in"
-);
+const { resolveOAuthSignIn, providerVerifiedEmail, providerDeniesEmail } =
+  await import("@/lib/oauth-sign-in");
 
 const account = {
   type: "oidc" as const,
@@ -21,41 +29,50 @@ const account = {
   providerAccountId: "sub-123",
   access_token: "at",
 };
+const verified = { sub: "sub-123", email_verified: true };
 
 function shadow(overrides: Record<string, unknown> = {}) {
   return {
-    id: "shadow-1",
     emailVerified: null,
     emailSelfAdded: false,
     deactivatedAt: null,
     accounts: [],
     authenticators: [],
+    invitations: [{ token: "t1" }],
     ...overrides,
   };
 }
 
 beforeEach(() => {
-  accountFindUnique.mockReset();
-  accountCreate.mockReset();
-  userFindUnique.mockReset();
+  for (const m of [
+    accountFindUnique,
+    accountCreate,
+    userFindUnique,
+    txUserFindUnique,
+    executeRaw,
+  ])
+    m.mockReset();
   accountCreate.mockResolvedValue({});
+  executeRaw.mockResolvedValue(1);
+  accountFindUnique.mockResolvedValue(null);
+  userFindUnique.mockResolvedValue({ id: "shadow-1" });
+  txUserFindUnique.mockResolvedValue(shadow());
 });
 
 describe("resolveOAuthSignIn (BARY-313)", () => {
-  it("links an invited, untouched shadow account", async () => {
-    accountFindUnique.mockResolvedValue(null);
-    userFindUnique.mockResolvedValue(shadow());
-
-    const state = await resolveOAuthSignIn("anna@example.com", account, {
-      sub: "sub-123",
-      email_verified: true,
-    });
+  it("links an invited, untouched shadow account under a lock", async () => {
+    const state = await resolveOAuthSignIn(
+      "anna@example.com",
+      account,
+      verified,
+    );
 
     expect(state).toEqual({
       knownUserId: null,
       linkedUserId: "shadow-1",
       isNewAccount: false,
     });
+    expect(executeRaw).toHaveBeenCalledTimes(1);
     expect(accountCreate).toHaveBeenCalledTimes(1);
     expect(accountCreate.mock.calls[0][0].data).toMatchObject({
       userId: "shadow-1",
@@ -66,13 +83,28 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
     });
   });
 
-  it("does not link when the IdP says the address is unverified", async () => {
-    accountFindUnique.mockResolvedValue(null);
-    userFindUnique.mockResolvedValue(shadow());
+  it("only counts an open invitation", async () => {
+    const now = new Date("2026-12-24T12:00:00Z");
+    await resolveOAuthSignIn("anna@example.com", account, verified, now);
 
-    const state = await resolveOAuthSignIn("anna@example.com", account, {
-      email_verified: false,
+    const where = txUserFindUnique.mock.calls[0][0].select.invitations.where;
+    expect(where).toEqual({
+      acceptedAt: null,
+      expires: { gt: now },
+      workspace: { suspended: false },
     });
+  });
+
+  it.each([
+    ["claims nothing (GitHub)", { login: "anna" }],
+    ["says email_verified: false", { email_verified: false }],
+    ["says verified: false (Discord)", { verified: false }],
+  ])("does not link when the provider %s", async (_label, profile) => {
+    const state = await resolveOAuthSignIn(
+      "anna@example.com",
+      account,
+      profile,
+    );
 
     expect(state.linkedUserId).toBeNull();
     expect(state.isNewAccount).toBe(false);
@@ -80,17 +112,19 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
   });
 
   it.each([
+    ["no open invitation (migrated or seeded account)", { invitations: [] }],
     ["a confirmed address", { emailVerified: new Date() }],
     ["a provider login", { accounts: [{ id: "a1" }] }],
     ["a passkey", { authenticators: [{ credentialID: "c1" }] }],
     ["a deactivated account", { deactivatedAt: new Date() }],
   ])("never links an account with %s", async (_label, overrides) => {
-    accountFindUnique.mockResolvedValue(null);
-    userFindUnique.mockResolvedValue(shadow(overrides));
+    txUserFindUnique.mockResolvedValue(shadow(overrides));
 
-    const state = await resolveOAuthSignIn("anna@example.com", account, {
-      email_verified: true,
-    });
+    const state = await resolveOAuthSignIn(
+      "anna@example.com",
+      account,
+      verified,
+    );
 
     expect(state).toEqual({
       knownUserId: null,
@@ -100,8 +134,20 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
     expect(accountCreate).not.toHaveBeenCalled();
   });
 
+  it("re-checks under the lock: a parallel login linked it first", async () => {
+    txUserFindUnique.mockResolvedValue(shadow({ accounts: [{ id: "a1" }] }));
+
+    const state = await resolveOAuthSignIn(
+      "anna@example.com",
+      account,
+      verified,
+    );
+
+    expect(state.linkedUserId).toBeNull();
+    expect(accountCreate).not.toHaveBeenCalled();
+  });
+
   it("reports a brand-new account for an unknown address", async () => {
-    accountFindUnique.mockResolvedValue(null);
     userFindUnique.mockResolvedValue(null);
 
     const state = await resolveOAuthSignIn("new@example.com", account, {});
@@ -122,32 +168,23 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
     });
     expect(userFindUnique).not.toHaveBeenCalled();
   });
-
-  it("treats a parallel link of the same login as linked", async () => {
-    accountFindUnique.mockResolvedValue(null);
-    userFindUnique.mockResolvedValue(shadow());
-    accountCreate.mockRejectedValue(
-      Object.assign(new Error("unique"), { code: "P2002" }),
-    );
-
-    const state = await resolveOAuthSignIn("anna@example.com", account, {
-      email_verified: true,
-    });
-
-    expect(state.linkedUserId).toBe("shadow-1");
-  });
 });
 
-describe("providerVerifiedEmail", () => {
-  it("trusts a provider without the claim (GitHub)", () => {
-    expect(providerVerifiedEmail({ login: "anna" })).toBe(true);
-    expect(providerVerifiedEmail(undefined)).toBe(true);
-  });
-
-  it("follows the claim when it is there", () => {
+describe("provider email claims", () => {
+  it("needs positive proof to link", () => {
     expect(providerVerifiedEmail({ email_verified: true })).toBe(true);
     expect(providerVerifiedEmail({ email_verified: "true" })).toBe(true);
+    expect(providerVerifiedEmail({ verified: true })).toBe(true);
+    expect(providerVerifiedEmail({ login: "anna" })).toBe(false);
+    expect(providerVerifiedEmail(undefined)).toBe(false);
     expect(providerVerifiedEmail({ email_verified: false })).toBe(false);
-    expect(providerVerifiedEmail({ email_verified: "false" })).toBe(false);
+  });
+
+  it("only an explicit claim denies", () => {
+    expect(providerDeniesEmail({ email_verified: false })).toBe(true);
+    expect(providerDeniesEmail({ email_verified: "false" })).toBe(true);
+    expect(providerDeniesEmail({ email_verified: true })).toBe(false);
+    expect(providerDeniesEmail({ login: "anna" })).toBe(false);
+    expect(providerDeniesEmail(undefined)).toBe(false);
   });
 });

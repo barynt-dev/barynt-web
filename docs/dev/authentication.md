@@ -94,9 +94,13 @@ them all:
 - A **shadow account**: an invitation creates an account with a fixed address
   but no credentials. Auth.js would normally refuse to link an OAuth login to an
   existing address (`OAuthAccountNotLinked`). For an *untouched* shadow account
-  (never verified, no passkey, no provider, not deactivated) nothing can be
-  hijacked, so the callback links it — unless the IdP marks the address as
-  unverified (`email_verified` present and not true). The decision lives in
+  with an open invitation (never verified, no passkey, no provider, not
+  deactivated, invitation neither accepted nor expired) nothing can be hijacked,
+  so the callback links it — but only when the provider proves the address
+  (`email_verified: true`, or Discord's `verified: true`; GitHub & co. say
+  nothing and get no link, the magic link still works). The link and its
+  re-check run under a per-account advisory lock. A signed-in person connecting
+  another provider skips all of this; Auth.js attaches it to the session. The decision lives in
   `resolveOAuthSignIn` (`lib/oauth-sign-in.ts`), which asks the database by
   `provider` + `providerAccountId` and then by address: `user.id` can't tell,
   because @auth/core hands every OAuth profile a random UUID before the callback
@@ -109,7 +113,8 @@ them all:
   login is linked to the existing account with the same email. Off by default, and
   only safe if the IdP verifies addresses. An address the account typed in itself
   and never confirmed (`hasUnprovenEmail`, `lib/email-trust.ts`) is never linked:
-  the login is refused (`reason: "unproven_email"`).
+  the login is refused (`reason: "unproven_email"`), and so is one the IdP marks
+  `email_verified: false` (`reason: "unverified_email"`).
 - A genuinely **new account** gets its `handle` and colour in the adapter's
   `createUser`, then `provisionNewUser()` runs (`lib/user-provisioning.ts`): if the
   address's domain is claimed by a workspace, the person joins it immediately.

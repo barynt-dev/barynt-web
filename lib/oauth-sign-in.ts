@@ -23,22 +23,40 @@ export interface OAuthSignInState {
   isNewAccount: boolean;
 }
 
+function claim(profile: unknown, key: string): unknown {
+  if (!profile || typeof profile !== "object" || !(key in profile))
+    return undefined;
+  return (profile as Record<string, unknown>)[key];
+}
+
+const isTrue = (value: unknown) => value === true || value === "true";
+
 /**
- * Whether the provider vouches for the address. OIDC providers say so in the
- * standard `email_verified` claim; a provider without the claim (GitHub &
- * co.) only hands out addresses it verified itself. A claim that is present
- * but not true is a no.
+ * Positive proof from the provider that the address belongs to this login:
+ * the OIDC `email_verified` claim, or Discord's `verified`. A provider that
+ * says nothing (GitHub & co.) proves nothing — linking an existing account on
+ * its word alone would hand that account to whoever typed the address there.
  */
 export function providerVerifiedEmail(profile: unknown): boolean {
-  if (!profile || typeof profile !== "object") return true;
-  if (!("email_verified" in profile)) return true;
-  const claim = (profile as { email_verified: unknown }).email_verified;
-  if (claim === undefined || claim === null) return true;
-  return claim === true || claim === "true";
+  return (
+    isTrue(claim(profile, "email_verified")) ||
+    isTrue(claim(profile, "verified"))
+  );
 }
 
 /**
- * Decides what an OAuth/OIDC login is, before Auth.js acts on it (BARY-313).
+ * The provider says outright that the address is *not* verified — only an
+ * explicit claim counts, its absence doesn't. For the OIDC email-linking
+ * switch, whose operator vouches for the IdP in general.
+ */
+export function providerDeniesEmail(profile: unknown): boolean {
+  const value = claim(profile, "email_verified");
+  return value !== undefined && value !== null && !isTrue(value);
+}
+
+/**
+ * Decides what an anonymous OAuth/OIDC login is, before Auth.js acts on it
+ * (BARY-313).
  *
  * `user.id` can't tell: @auth/core gives a provider profile a random UUID
  * (`getUserAndAccount`) and only swaps in the real row for a provider login
@@ -49,15 +67,19 @@ export function providerVerifiedEmail(profile: unknown): boolean {
  * else: no provider, no passkey, never signed in. Auth.js refuses OAuth for
  * an address that already has an account (`OAuthAccountNotLinked`, "we don't
  * trust user-provided email addresses"). That distrust doesn't apply to an
- * untouched shadow account — there's nothing to hijack — as long as the
- * provider vouches for the address. Its provider login is linked here, so
+ * untouched shadow account with an open invitation — as long as the provider
+ * proves the address. Its provider login is linked here, so
  * `handleLoginOrRegister` (which runs after the `signIn` callback) finds it
  * and signs in normally.
+ *
+ * Not for a signed-in person connecting another provider: Auth.js attaches
+ * that to their session itself.
  */
 export async function resolveOAuthSignIn(
   email: string | null | undefined,
   account: OAuthAccountInput,
   profile: unknown,
+  now: Date = new Date(),
 ): Promise<OAuthSignInState> {
   const known = await db.account.findUnique({
     where: {
@@ -81,32 +103,57 @@ export async function resolveOAuthSignIn(
 
   const byEmail = await db.user.findUnique({
     where: { email },
-    select: {
-      id: true,
-      ...EMAIL_TRUST_SELECT,
-      deactivatedAt: true,
-      accounts: { select: { id: true }, take: 1 },
-      authenticators: { select: { credentialID: true }, take: 1 },
-    },
+    select: { id: true },
   });
   if (!byEmail) {
     return { knownUserId: null, linkedUserId: null, isNewAccount: true };
   }
+  // An existing account: unless it's a shadow account linked below, OIDC
+  // email linking (if on) or Auth.js's `OAuthAccountNotLinked` takes it from
+  // here — never a new account.
+  const existing: OAuthSignInState = {
+    knownUserId: null,
+    linkedUserId: null,
+    isNewAccount: false,
+  };
+  if (!providerVerifiedEmail(profile)) return existing;
 
-  const untouchedShadow =
-    !byEmail.emailVerified &&
-    !byEmail.deactivatedAt &&
-    !hasUnprovenEmail(byEmail) &&
-    byEmail.accounts.length === 0 &&
-    byEmail.authenticators.length === 0;
-  if (!untouchedShadow || !providerVerifiedEmail(profile)) {
-    // An existing account: OIDC email linking (if on) or Auth.js's
-    // `OAuthAccountNotLinked` takes it from here — never a new account.
-    return { knownUserId: null, linkedUserId: null, isNewAccount: false };
-  }
+  const linked = await db.$transaction(async (tx) => {
+    // One link per account: two logins with different providers at once
+    // must not both see it untouched.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`oauth-link:${byEmail.id}`}))`;
+    const user = await tx.user.findUnique({
+      where: { id: byEmail.id },
+      select: {
+        ...EMAIL_TRUST_SELECT,
+        deactivatedAt: true,
+        accounts: { select: { id: true }, take: 1 },
+        authenticators: { select: { credentialID: true }, take: 1 },
+        // Only an account an invitation made and that still waits for it —
+        // not any account that happens to have no credentials (migrated
+        // password accounts, seeded admins).
+        invitations: {
+          where: {
+            acceptedAt: null,
+            expires: { gt: now },
+            workspace: { suspended: false },
+          },
+          select: { token: true },
+          take: 1,
+        },
+      },
+    });
+    const untouchedShadow =
+      !!user &&
+      !user.emailVerified &&
+      !user.deactivatedAt &&
+      !hasUnprovenEmail(user) &&
+      user.accounts.length === 0 &&
+      user.authenticators.length === 0 &&
+      user.invitations.length > 0;
+    if (!untouchedShadow) return false;
 
-  try {
-    await db.account.create({
+    await tx.account.create({
       data: {
         userId: byEmail.id,
         type: account.type,
@@ -120,9 +167,8 @@ export async function resolveOAuthSignIn(
         id_token: account.id_token ?? null,
       },
     });
-  } catch (error) {
-    // A second, parallel callback for the same login linked it first.
-    if ((error as { code?: string })?.code !== "P2002") throw error;
-  }
-  return { knownUserId: null, linkedUserId: byEmail.id, isNewAccount: false };
+    return true;
+  });
+
+  return linked ? { ...existing, linkedUserId: byEmail.id } : existing;
 }

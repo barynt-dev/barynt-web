@@ -22,7 +22,11 @@ import { redeemLoginLink } from "@/lib/login-link";
 import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
-import { type OAuthSignInState, resolveOAuthSignIn } from "@/lib/oauth-sign-in";
+import {
+  type OAuthSignInState,
+  providerDeniesEmail,
+  resolveOAuthSignIn,
+} from "@/lib/oauth-sign-in";
 import { touchLastSeen } from "@/lib/presence";
 import { systemRoleId } from "@/lib/rbac";
 import { generateHandle, pickUserColor } from "@/lib/user-defaults";
@@ -177,10 +181,15 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       // provider login it already knows. Whether this is a known login, an
       // invitation's shadow account to link, or a brand-new account comes
       // from the database instead (`resolveOAuthSignIn`, BARY-313).
+      //
+      // A signed-in person connecting another provider (account settings)
+      // is left to Auth.js, which attaches it to their session — no shadow
+      // link, no registration check.
       let oauth: OAuthSignInState | null = null;
       if (
         (account?.type === "oauth" || account?.type === "oidc") &&
-        account.providerAccountId
+        account.providerAccountId &&
+        !(await auth())?.user?.id
       ) {
         oauth = await resolveOAuthSignIn(
           user.email,
@@ -244,12 +253,21 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         });
         // An address someone typed into their own account and never
         // confirmed proves nothing: linking would put the IdP's user into
-        // that account (BARY-248). Refused instead of linked.
+        // that account (BARY-248). Refused instead of linked — and so is an
+        // address the IdP itself marks as unverified.
         if (byEmail && hasUnprovenEmail(byEmail)) {
           await recordAudit({
             action: "auth.login.failed",
             actorId: byEmail.id,
             meta: { reason: "unproven_email", provider: account.provider },
+          });
+          return false;
+        }
+        if (byEmail && providerDeniesEmail(profile)) {
+          await recordAudit({
+            action: "auth.login.failed",
+            actorId: byEmail.id,
+            meta: { reason: "unverified_email", provider: account.provider },
           });
           return false;
         }
