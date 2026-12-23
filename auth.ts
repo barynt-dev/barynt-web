@@ -23,7 +23,7 @@ import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import {
-  OAUTH_INVITE_COOKIE,
+  OAUTH_CONNECT_COOKIE,
   type OAuthSignInState,
   oauthSessionDecision,
   providerDeniesEmail,
@@ -201,8 +201,10 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
             })
           : null;
         const decision = oauthSessionDecision(
-          sessionUser,
-          (await cookies()).has(OAUTH_INVITE_COOKIE),
+          sessionUser && sessionUserId
+            ? { id: sessionUserId, deactivatedAt: sessionUser.deactivatedAt }
+            : null,
+          (await cookies()).get(OAUTH_CONNECT_COOKIE)?.value,
         );
         if (decision === "refuse") return false;
         signedIn = decision === "connect";
@@ -315,7 +317,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     // stand-in for a provider login it doesn't know yet (BARY-313).
     async signIn({ user, account }) {
       if (account?.type === "oauth" || account?.type === "oidc")
-        (await cookies()).delete(OAUTH_INVITE_COOKIE);
+        (await cookies()).delete(OAUTH_CONNECT_COOKIE);
       if (!user.id || !account?.provider) return;
       await Promise.all([
         recordAudit({

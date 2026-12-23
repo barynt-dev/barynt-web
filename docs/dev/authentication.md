@@ -101,14 +101,13 @@ them all:
   explicit `email_verified: false`; GitHub & co. say nothing and get no link,
   the magic link still works). The link and its
   re-check run under a per-account advisory lock. A signed-in person connecting
-  another provider skips all of this; Auth.js attaches it to the session (only a
-  session whose account still exists counts; a deactivated one is refused). For
-  that reason the invitation page offers only "sign out and continue"
-  (`logoutTo`) to a browser signed in with another account, and an SSO login
-  started from an invitation sets the `barynt_oauth_invite` cookie
-  (`signInWithOAuth`, 10 minutes): if a session turns up before the callback
-  (another tab), the callback refuses instead of letting Auth.js attach the
-  invitee's provider to it (`oauthSessionDecision`). The decision lives in
+  another provider skips all of this; Auth.js attaches it to the session — but
+  only with the intent cookie `barynt_oauth_connect` that `connectOAuth`
+  (account settings) sets to that account's id for 15 minutes. An OAuth login
+  that finds a session without it (an invitation's SSO after another tab signed
+  in, say) is refused, and so is one from a deactivated account
+  (`oauthSessionDecision`). The invitation page also offers only "sign out and
+  continue" (`logoutTo`) to a browser signed in with another account. The decision lives in
   `resolveOAuthSignIn` (`lib/oauth-sign-in.ts`), which asks the database by
   `provider` + `providerAccountId` and then by address: `user.id` can't tell,
   because @auth/core hands every OAuth profile a random UUID before the callback

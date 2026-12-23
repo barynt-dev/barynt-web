@@ -9,7 +9,10 @@ import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { openInvitation } from "@/lib/invitations";
 import { loginCallback } from "@/lib/login-callback";
-import { OAUTH_INVITE_COOKIE } from "@/lib/oauth-sign-in";
+import {
+  OAUTH_CONNECT_COOKIE,
+  OAUTH_CONNECT_MAX_AGE,
+} from "@/lib/oauth-sign-in";
 import { enrollInWorkspaceProjects } from "@/lib/project-membership";
 import { getSession } from "@/lib/session";
 
@@ -201,21 +204,29 @@ export async function signInWithOAuth(
   callbackUrl?: string,
 ): Promise<void> {
   const redirectTo = loginCallback(callbackUrl) ?? "/";
-  const jar = await cookies();
-  // An invitation is accepted signed out. Marked for the `signIn` callback,
-  // which refuses it if a session turned up meanwhile (another tab) —
-  // Auth.js would attach the invitee's provider to that account (BARY-313).
-  if (redirectTo.startsWith("/invite/")) {
-    if (await getSession()) redirect(redirectTo);
-    jar.set(OAUTH_INVITE_COOKIE, "1", {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: appBaseUrl().startsWith("https://"),
-      path: "/",
-      maxAge: 10 * 60,
-    });
-  } else {
-    jar.delete(OAUTH_INVITE_COOKIE);
-  }
+  // An invitation is accepted signed out; its page offers signing out first.
+  if (redirectTo.startsWith("/invite/") && (await getSession()))
+    redirect(redirectTo);
   await signIn(provider, { redirectTo });
+}
+
+/**
+ * Connects another provider to the signed-in account (account settings).
+ * The intent cookie tells the `signIn` callback this login is meant for this
+ * account — without it, a login that finds a session is refused (BARY-313).
+ */
+export async function connectOAuth(
+  provider: string,
+  returnTo?: string,
+): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  (await cookies()).set(OAUTH_CONNECT_COOKIE, session.userId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: appBaseUrl().startsWith("https://"),
+    path: "/",
+    maxAge: OAUTH_CONNECT_MAX_AGE,
+  });
+  await signIn(provider, { redirectTo: loginCallback(returnTo) ?? "/" });
 }

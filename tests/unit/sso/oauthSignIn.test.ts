@@ -217,24 +217,26 @@ describe("provider email claims", () => {
 });
 
 describe("oauthSessionDecision", () => {
-  const active = { deactivatedAt: null };
+  const active = { id: "u-1", deactivatedAt: null };
 
   it("is an ordinary sign-in without a session (or a dangling one)", () => {
-    expect(oauthSessionDecision(null, false)).toBe("anonymous");
-    expect(oauthSessionDecision(null, true)).toBe("anonymous");
+    expect(oauthSessionDecision(null, undefined)).toBe("anonymous");
+    expect(oauthSessionDecision(null, "u-1")).toBe("anonymous");
   });
 
-  it("connects a provider to an active session", () => {
-    expect(oauthSessionDecision(active, false)).toBe("connect");
+  it("connects only when this very account asked for it", () => {
+    expect(oauthSessionDecision(active, "u-1")).toBe("connect");
   });
 
-  it("refuses an invitation login once a session turned up (another tab)", () => {
-    expect(oauthSessionDecision(active, true)).toBe("refuse");
+  it("refuses a login that finds a session without the intent", () => {
+    // An invitation's SSO after another tab signed in, for one.
+    expect(oauthSessionDecision(active, undefined)).toBe("refuse");
+    expect(oauthSessionDecision(active, "u-2")).toBe("refuse");
   });
 
   it("refuses a deactivated account's session", () => {
-    expect(oauthSessionDecision({ deactivatedAt: new Date() }, false)).toBe(
-      "refuse",
-    );
+    expect(
+      oauthSessionDecision({ id: "u-1", deactivatedAt: new Date() }, "u-1"),
+    ).toBe("refuse");
   });
 });

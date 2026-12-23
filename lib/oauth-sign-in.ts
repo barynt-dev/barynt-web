@@ -1,28 +1,32 @@
 import { db } from "@/lib/db";
 
 /**
- * Set by `signInWithOAuth` for an SSO login started from an invitation, read
- * by the `signIn` callback (BARY-313). An invitation is accepted signed out;
- * a session that turns up in between (another tab) must not get the
- * invitee's provider attached to it.
+ * Set by `connectOAuth` (account settings) to the id of the account that
+ * asked to connect a provider, read by the `signIn` callback (BARY-313). An
+ * OAuth login that finds a session but no matching intent is refused:
+ * Auth.js would otherwise attach the provider to that session — an
+ * invitation's login, say, after another tab signed in meanwhile.
+ * 15 minutes, as long as Auth.js accepts its own OAuth check cookies.
  */
-export const OAUTH_INVITE_COOKIE = "barynt_oauth_invite";
+export const OAUTH_CONNECT_COOKIE = "barynt_oauth_connect";
+export const OAUTH_CONNECT_MAX_AGE = 15 * 60;
 
 export type OAuthSessionDecision = "anonymous" | "connect" | "refuse";
 
 /**
  * What an OAuth login means given the browser's session: none (or one whose
- * account is gone, which Auth.js treats as none) → an ordinary sign-in;
- * an active one → connecting another provider to it, which Auth.js does
- * itself — except for an invitation's login, or a deactivated account.
+ * account is gone, which Auth.js treats as none) → an ordinary sign-in; an
+ * active one → connecting the provider to it, which Auth.js does itself —
+ * but only if that very account asked for it (`connectFor`), and never for
+ * a deactivated one.
  */
 export function oauthSessionDecision(
-  sessionUser: { deactivatedAt: Date | null } | null,
-  fromInvitation: boolean,
+  sessionUser: { id: string; deactivatedAt: Date | null } | null,
+  connectFor: string | undefined,
 ): OAuthSessionDecision {
   if (!sessionUser) return "anonymous";
-  if (sessionUser.deactivatedAt || fromInvitation) return "refuse";
-  return "connect";
+  if (sessionUser.deactivatedAt) return "refuse";
+  return connectFor === sessionUser.id ? "connect" : "refuse";
 }
 
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
