@@ -18,55 +18,48 @@ mock.module("@/lib/redis", () => ({
 
 import { allowAuthRequest, checkRateLimit } from "@/lib/api/rateLimit";
 
-function reset() {
-  mockIncr.mockReset();
-  mockExpire.mockReset();
-  mockTtl.mockReset();
-  mockExpire.mockResolvedValue(1);
-  mockTtl.mockResolvedValue(60);
-}
-
 describe("checkRateLimit()", () => {
-  beforeEach(reset);
+  beforeEach(() => mockEval.mockReset());
 
-  it("allows the first request and sets the window", async () => {
-    mockIncr.mockResolvedValue(1);
+  it("counts and sets the window in one Redis operation (BARY-321)", async () => {
+    mockEval.mockResolvedValue([1, 60]);
     const { ok, info } = await checkRateLimit("k-1");
     expect(ok).toBe(true);
     expect(info.limit).toBe(120);
     expect(info.remaining).toBe(119);
-    expect(mockExpire).toHaveBeenCalledWith("ratelimit:apikey:k-1", 60);
-  });
-
-  it("does not reset the window on subsequent requests", async () => {
-    mockIncr.mockResolvedValue(2);
-    await checkRateLimit("k-1");
+    expect(mockEval).toHaveBeenCalledTimes(1);
+    const [script, keys, key, window] = mockEval.mock.calls[0];
+    expect(keys).toBe(1);
+    expect(key).toBe("ratelimit:apikey:k-1");
+    expect(window).toBe(60);
+    // A counter without a TTL (-1) gets the window again.
+    expect(script).toContain("if t<0 then redis.call('EXPIRE'");
+    expect(mockIncr).not.toHaveBeenCalled();
     expect(mockExpire).not.toHaveBeenCalled();
   });
 
   it("allows requests up to the limit", async () => {
-    mockIncr.mockResolvedValue(120);
+    mockEval.mockResolvedValue([120, 10]);
     const { ok, info } = await checkRateLimit("k-1");
     expect(ok).toBe(true);
     expect(info.remaining).toBe(0);
   });
 
   it("rejects once the limit is exceeded", async () => {
-    mockIncr.mockResolvedValue(121);
+    mockEval.mockResolvedValue([121, 10]);
     const { ok, info } = await checkRateLimit("k-1");
     expect(ok).toBe(false);
     expect(info.remaining).toBe(0);
   });
 
   it("keys the counter per api key id", async () => {
-    mockIncr.mockResolvedValue(1);
+    mockEval.mockResolvedValue([1, 60]);
     await checkRateLimit("k-2");
-    expect(mockIncr).toHaveBeenCalledWith("ratelimit:apikey:k-2");
+    expect(mockEval.mock.calls[0][2]).toBe("ratelimit:apikey:k-2");
   });
 
-  it("derives resetAt from the current ttl", async () => {
-    mockIncr.mockResolvedValue(5);
-    mockTtl.mockResolvedValue(30);
+  it("derives resetAt from the ttl the script returns", async () => {
+    mockEval.mockResolvedValue([5, 30]);
     const before = Date.now();
     const { info } = await checkRateLimit("k-1");
     expect(info.resetAt).toBeGreaterThanOrEqual(before + 30_000);
@@ -79,9 +72,9 @@ describe("authentication budgets", () => {
   it("counts normalized addresses independently of IPs without storing emails", async () => {
     mockEval
       .mockReset()
-      .mockResolvedValueOnce(1)
-      .mockResolvedValueOnce(4)
-      .mockResolvedValue(1);
+      .mockResolvedValueOnce([1, 60])
+      .mockResolvedValueOnce([4, 60])
+      .mockResolvedValue([1, 60]);
     expect(await allowAuthRequest("send", headers, "Alice@Example.com")).toBe(
       false,
     );
@@ -93,7 +86,7 @@ describe("authentication budgets", () => {
     expect(mockEval.mock.calls[1][2]).not.toContain("@");
   });
   it("limits both OAuth endpoints and code checks", async () => {
-    mockEval.mockReset().mockResolvedValue(121);
+    mockEval.mockReset().mockResolvedValue([121, 60]);
     for (const action of ["register", "token", "verify"] as const) {
       expect(await allowAuthRequest(action, headers)).toBe(false);
     }
@@ -111,7 +104,7 @@ describe("authentication rate-limit boundaries", () => {
       const headers = new Headers({ "x-forwarded-for": "2001:db8::1" });
       mockEval.mockReset();
       for (const count of [limit - 1, limit, limit + 1]) {
-        mockEval.mockResolvedValueOnce(count);
+        mockEval.mockResolvedValueOnce([count, 60]);
         expect(await allowAuthRequest(action, headers)).toBe(count <= limit);
       }
       expect(mockEval.mock.calls[0].slice(1)).toEqual([
@@ -129,12 +122,14 @@ describe("authentication rate-limit boundaries", () => {
     it(`enforces the independent ${action} address budget`, async () => {
       mockEval.mockReset();
       for (const count of [limit - 1, limit, limit + 1]) {
-        mockEval.mockResolvedValueOnce(1).mockResolvedValueOnce(count);
+        mockEval
+          .mockResolvedValueOnce([1, 60])
+          .mockResolvedValueOnce([count, 60]);
         expect(
           await allowAuthRequest(action, new Headers(), "qa@example.org"),
         ).toBe(count <= limit);
       }
-      mockEval.mockResolvedValueOnce(999);
+      mockEval.mockResolvedValueOnce([999, 60]);
       expect(
         await allowAuthRequest(action, new Headers(), "qa@example.org"),
       ).toBe(false);

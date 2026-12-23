@@ -20,6 +20,10 @@ export interface RateLimitInfo {
   resetAt: number;
 }
 
+/** `INCR`, and a window for a counter that has none; answers count and TTL. */
+const COUNT_WITH_WINDOW =
+  "local n=redis.call('INCR',KEYS[1]); local t=redis.call('TTL',KEYS[1]); if t<0 then redis.call('EXPIRE',KEYS[1],ARGV[1]); t=tonumber(ARGV[1]) end; return {n,t}";
+
 function keyFor(apiKeyId: string): string {
   return `ratelimit:apikey:${apiKeyId}`;
 }
@@ -33,13 +37,17 @@ function keyFor(apiKeyId: string): string {
 export async function checkRateLimit(
   apiKeyId: string,
 ): Promise<{ ok: boolean; info: RateLimitInfo }> {
-  const key = keyFor(apiKeyId);
-  const count = await redisClient.incr(key);
-  if (count === 1) {
-    await redisClient.expire(key, WINDOW_SECONDS);
-  }
-  const ttl = await redisClient.ttl(key);
-  const resetAt = Date.now() + Math.max(ttl, 0) * 1000;
+  // One Redis operation (BARY-321): a request that dies between `INCR` and
+  // `EXPIRE` used to leave a counter without a TTL that never reset, and the
+  // key stayed rate-limited for good. A counter found without one (`TTL` -1,
+  // including those left over from before) gets the window again.
+  const [count, ttl] = (await redisClient.eval(
+    COUNT_WITH_WINDOW,
+    1,
+    keyFor(apiKeyId),
+    WINDOW_SECONDS,
+  )) as [number, number];
+  const resetAt = Date.now() + Math.max(Number(ttl), 0) * 1000;
 
   return {
     ok: count <= LIMIT,
@@ -49,12 +57,12 @@ export async function checkRateLimit(
 
 // A single Redis operation gives each counter a TTL even if the request dies.
 async function spend(key: string, limit: number) {
-  const count = await redisClient.eval(
-    "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n",
+  const [count] = (await redisClient.eval(
+    COUNT_WITH_WINDOW,
     1,
     key,
     WINDOW_SECONDS,
-  );
+  )) as [number, number];
   return Number(count) <= limit;
 }
 

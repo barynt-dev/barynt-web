@@ -52,7 +52,7 @@ import {
   updateViewForApi,
 } from "@/features/api-v1/views";
 import { parseIssueFilter } from "@/features/issues/filters/filter";
-import { encodeCursor } from "@/lib/api/cursor";
+import { decodeCursor, encodeCursor } from "@/lib/api/cursor";
 import { pickFields } from "@/lib/api/fields";
 import { attachmentContent } from "@/lib/mcp/attachments";
 import {
@@ -628,15 +628,21 @@ export function registerBaryntTools(server: McpServer): void {
       },
       ctx,
     ) => {
-      const auth = await authorize(ctx, "issues:read");
+      const auth = await authorize(
+        ctx,
+        viewId ? ["issues:read", "views:read"] : "issues:read",
+      );
       if (!auth.ok) return auth.result;
+
+      // `nextCursor` goes out encoded; it comes back the same way (BARY-321).
+      const cursor =
+        filters.cursor === undefined ? undefined : decodeCursor(filters.cursor);
+      if (cursor === null) return invalidBodyResult();
 
       let page: Awaited<ReturnType<typeof listViewIssuesForUser>>;
       if (viewId) {
-        const views = await authorize(ctx, "views:read");
-        if (!views.ok) return views.result;
         page = await listViewIssuesForUser(auth.auth.userId, viewId, {
-          cursor: filters.cursor,
+          cursor,
           take: limit ?? 25,
         });
       } else {
@@ -646,6 +652,7 @@ export function registerBaryntTools(server: McpServer): void {
         if (filter === null) return invalidBodyResult();
         page = await listIssuesForUser(auth.auth.userId, projectId, {
           ...filters,
+          cursor,
           filter,
           fieldFilters: customFieldFilters,
           take: limit ?? 25,
