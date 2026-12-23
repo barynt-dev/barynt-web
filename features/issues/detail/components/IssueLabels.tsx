@@ -26,7 +26,7 @@ interface IssueLabelsProps {
   issue: IssueDetail;
   data: IssueComposerData;
   layout: IssueDetailLayout;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   /** How the chips look, from the widget's settings. */
   config?: IssueWidgetConfig;
   /** As a card, under this name. */
@@ -141,10 +141,16 @@ export function IssueLabels({
     .map((id) => knownLabels.find((l) => l.id === id))
     .filter((l): l is Label => Boolean(l));
 
+  // Which pick is the latest: once its save is done — or failed — the
+  // server's copy is the truth again.
+  const latestPick = useRef(0);
   const toggleLabel = (id: string) => {
     const labels = toggleLabelId(current, id);
+    const pick = ++latestPick.current;
     setPending({ issueId: issue.id, labels });
-    onPatch({ labels });
+    void Promise.resolve(onPatch({ labels })).finally(() => {
+      if (pick === latestPick.current) setPending(null);
+    });
   };
 
   const picker = (trigger: React.ReactElement) => (

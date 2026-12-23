@@ -4,7 +4,9 @@
  * The label picker stays open, so a second pick can come before the first
  * save is back. Built from the issue as the server last sent it, that pick
  * would send a list without the first label and drop it. Built from the
- * pending list, every patch carries all picks so far.
+ * pending list, every patch carries all picks so far. It ends when the
+ * latest pick's save is done or failed (`IssueLabels`), or earlier, once
+ * the server's copy matches it.
  */
 export interface PendingLabels {
   issueId: string;

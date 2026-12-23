@@ -190,7 +190,7 @@ interface CustomIssueBodyProps {
   visibleFields: Set<DetailFieldKey>;
   stacked: boolean;
   sidebarWidth?: number;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   onComment: (body: PMDoc) => Promise<void>;
   onRefresh: () => Promise<void>;
 }

@@ -9,7 +9,7 @@ interface IssueTitleProps {
   title: string;
   /** `!issue.access.canEdit` — without `issue.update.any`/`.own`, plain text, no field. */
   readOnly?: boolean;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }
 
 /** The title — editable directly inline, not through a separate form. */
