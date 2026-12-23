@@ -12,6 +12,7 @@ import {
   formatEstimateValue,
   hoursToEstimate,
 } from "@/features/issues/fields/estimate";
+import { normalizeStoryPoints } from "@/features/issues/fields/story-points";
 import type { IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import type { EstimateUnit, IssueDetail } from "@/types";
@@ -162,7 +163,9 @@ export function IssuePlanning({
                 <ValuePopover<number | null>
                   initialValue={issue.storyPoints}
                   clearable={issue.storyPoints !== null}
-                  onConfirm={(value) => onPatch({ storyPoints: value })}
+                  onConfirm={(value) =>
+                    onPatch({ storyPoints: normalizeStoryPoints(value) })
+                  }
                   onClear={() => onPatch({ storyPoints: null })}
                   close={close}
                 >

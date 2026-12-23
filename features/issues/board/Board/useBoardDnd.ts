@@ -1,3 +1,4 @@
+import { useRouter } from "next/navigation";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { rankBetween } from "@/features/issues/board/rank";
 import { reorderIssue, updateIssue } from "@/features/issues/data/actions";
@@ -18,6 +19,7 @@ import {
 } from "@/features/issues/views/sort";
 import type { FieldDefinition } from "@/lib/custom-fields";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { Issue } from "@/types";
 
 /**
@@ -51,6 +53,8 @@ export function useBoardDnd<T extends Issue>(
   customFields: FieldDefinition[] = [],
 ) {
   const [, startTransition] = useTransition();
+  const reportError = useReportError();
+  const router = useRouter();
 
   // State only for rendering the drop indicator
   const [dragging, setDragging] = useState<string | null>(null);
@@ -287,19 +291,25 @@ export function useBoardDnd<T extends Issue>(
       // never actually suppresses anything (BARY-26). Taken here, after
       // the response comes back, it's guaranteed to be at or after the
       // server's own recording of this same action.
-      await reorderIssue(issue.id, patch.status ?? issue.status, rank);
-      // Every field but the status — from the column's grouping or the
-      // lane's — goes through `updateIssue`; `reorderIssue` only knows
-      // status and rank.
-      const { status: _status, ...rest } = patch;
-      const changed = Object.fromEntries(
-        Object.entries(rest).filter(
-          ([key, value]) => issue[key as keyof Issue] !== value,
-        ),
-      );
-      if (Object.keys(changed).length > 0)
-        await updateIssue(issue.id, changed as IssuePatch);
-      markLocalMutation();
+      try {
+        await reorderIssue(issue.id, patch.status ?? issue.status, rank);
+        // Every field but the status — from the column's grouping or the
+        // lane's — goes through `updateIssue`; `reorderIssue` only knows
+        // status and rank.
+        const { status: _status, ...rest } = patch;
+        const changed = Object.fromEntries(
+          Object.entries(rest).filter(
+            ([key, value]) => issue[key as keyof Issue] !== value,
+          ),
+        );
+        if (Object.keys(changed).length > 0)
+          await updateIssue(issue.id, changed as IssuePatch);
+        markLocalMutation();
+      } catch (error) {
+        reportError(error);
+        // Status and rank may have gone through before the rest failed.
+        router.refresh();
+      }
     });
   };
 

@@ -24,7 +24,7 @@ nobody has looked since the snapshot.
 | [9. Project guests read the full member list](#9-project-guests-read-the-full-member-list-medium) | **partly fixed** in 1.1.4 (BARY-257): guests no longer get other members' email addresses |
 | [14. Open redirect via `callbackUrl`](#14-open-redirect-via-callbackurl-low) | **fixed** in 1.1.4 (BARY-257): login callbacks accept local paths only |
 | [15. `/api/logout` is a state-changing GET](#15-apilogout-is-a-state-changing-get-low) | **fixed** in 1.1.4 (BARY-257): the GET route is gone, stale sessions use the POST logout action |
-| [18. No error boundary](#18-no-error-boundary-every-permissionerror-becomes-a-500-low) | **open**: still no `error.tsx` under `app/` |
+| [18. No error boundary](#18-no-error-boundary-every-permissionerror-becomes-a-500-low) | **fixed** in 1.1.6 (BARY-317): `app/[locale]/error.tsx` and the workspace's own `error.tsx` show `ErrorState` (retry, home); writes in the issue views catch their errors and show a toast (`useReportError`) instead of reaching the boundary |
 | 2, 4, 6–8, 10–13, 16, 17 | not re-checked |
 
 Complements [permissions.md](permissions.md): that document describes how the model is

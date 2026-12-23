@@ -47,9 +47,11 @@ import { remapAttachmentIds } from "@/lib/richtext/attachments";
 import { emptyDoc } from "@/lib/richtext/doc";
 import type { PMDoc } from "@/lib/richtext/types";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
+import { useUI } from "@/lib/ui-store";
 import { randomId } from "@/lib/utils/id";
 import { fullName } from "@/lib/utils/string";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useReportError } from "@/lib/utils/useReportError";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
 import type { Label } from "@/types";
 
@@ -119,6 +121,8 @@ export function CreateIssueModal({
     titleRef.current?.focus();
   }, []);
   const [isPending, startTransition] = useTransition();
+  const reportError = useReportError();
+  const { toast } = useUI();
 
   const [projectId, setProjectId] = useState(initialProjectId);
   const project = projects.find((p) => p.id === projectId);
@@ -283,59 +287,76 @@ export function CreateIssueModal({
   const submit = () => {
     if (!title.trim() || !project) return;
     startTransition(async () => {
-      const { id: issueId } = await createIssue({
-        title: title.trim(),
-        description,
-        status,
-        priority,
-        assignee,
-        labels,
-        type,
-        projectId: project.id,
-        reporterId: me.id,
-        // Only fields of this project: a value picked before switching the
-        // project may belong to a field that no longer applies.
-        fieldValues: Object.fromEntries(
-          fieldsFor(data.customFields, project.id).flatMap((f) =>
-            f.id in fieldValues
-              ? [
-                  [f.id, fieldValues[f.id]],
-                  // A link's own title goes with it.
-                  ...(titleKey(f.id) in fieldValues
-                    ? [[titleKey(f.id), fieldValues[titleKey(f.id)]]]
-                    : []),
-                ]
-              : [],
+      // A failed create keeps the dialog open with everything typed (BARY-317).
+      let issueId: string;
+      try {
+        ({ id: issueId } = await createIssue({
+          title: title.trim(),
+          description,
+          status,
+          priority,
+          assignee,
+          labels,
+          type,
+          projectId: project.id,
+          reporterId: me.id,
+          // Only fields of this project: a value picked before switching the
+          // project may belong to a field that no longer applies.
+          fieldValues: Object.fromEntries(
+            fieldsFor(data.customFields, project.id).flatMap((f) =>
+              f.id in fieldValues
+                ? [
+                    [f.id, fieldValues[f.id]],
+                    // A link's own title goes with it.
+                    ...(titleKey(f.id) in fieldValues
+                      ? [[titleKey(f.id), fieldValues[titleKey(f.id)]]]
+                      : []),
+                  ]
+                : [],
+            ),
           ),
-        ),
-        ...(initialValues.storyPoints != null && {
-          storyPoints: initialValues.storyPoints,
-        }),
-      });
+          ...(initialValues.storyPoints != null && {
+            storyPoints: initialValues.storyPoints,
+          }),
+        }));
+      } catch (error) {
+        reportError(error);
+        return;
+      }
 
-      // Draft images/links only turn into real `Attachment` rows now that
-      // the issue — and with it, an `issueId` to attach them to — exists.
-      if (pendingFiles.current.size > 0 || pendingLinks.current.size > 0) {
-        const idMap = new Map<string, string | null>();
+      // The issue exists from here on: a failed attachment is reported, but
+      // the dialog still closes — sending it again would create a duplicate.
+      let attachmentsFailed = false;
+      try {
+        // Draft images/links only turn into real `Attachment` rows now that
+        // the issue — and with it, an `issueId` to attach them to — exists.
+        if (pendingFiles.current.size > 0 || pendingLinks.current.size > 0) {
+          const idMap = new Map<string, string | null>();
 
-        for (const [draftId, { file, url }] of pendingFiles.current) {
-          const result = await uploadIssueAttachment(issueId, file);
-          idMap.set(draftId, "error" in result ? null : result.attachment.id);
-          URL.revokeObjectURL(url);
+          for (const [draftId, { file, url }] of pendingFiles.current) {
+            const result = await uploadIssueAttachment(issueId, file);
+            idMap.set(draftId, "error" in result ? null : result.attachment.id);
+            URL.revokeObjectURL(url);
+          }
+          for (const [draftId, link] of pendingLinks.current) {
+            const result = await addIssueLinkAttachment(issueId, link);
+            idMap.set(draftId, "error" in result ? null : result.attachment.id);
+          }
+
+          await updateIssue(issueId, {
+            description: remapAttachmentIds(description, idMap),
+          });
+          attachmentsFailed = [...idMap.values()].includes(null);
         }
-        for (const [draftId, link] of pendingLinks.current) {
-          const result = await addIssueLinkAttachment(issueId, link);
-          idMap.set(draftId, "error" in result ? null : result.attachment.id);
-        }
-
-        await updateIssue(issueId, {
-          description: remapAttachmentIds(description, idMap),
-        });
+      } catch (error) {
+        reportError(error);
       }
 
       onCreated?.(issueId);
       router.refresh();
       close();
+      // After `onCreated`, whose "created" toast it replaces.
+      if (attachmentsFailed) toast(t("toast.attachmentsFailed"));
     });
   };
 
