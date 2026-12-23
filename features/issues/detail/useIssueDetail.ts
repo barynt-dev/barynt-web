@@ -81,6 +81,11 @@ export function useIssueDetail({
   // loading it lags behind `activeRef`, and a reload for the old issue must
   // not put it back under the new address (BARY-317).
   const shownRef = useRef(issueRef);
+  // The id of the issue on screen. A save for issue A that finishes after
+  // the switch to B has loaded would otherwise fetch A and show it under
+  // B's address (BARY-317).
+  const shownIdRef = useRef(issue?.id);
+  shownIdRef.current = issue?.id;
 
   const endpoint = useCallback(
     (ref: string) =>
@@ -148,11 +153,17 @@ export function useIssueDetail({
     // Only for the issue on screen, and only if it's still that one when the
     // answer comes back.
     const forRef = shownRef.current;
+    const forId = issue.id;
     // The write before this went through; a failed refresh mustn't make it
     // look failed (a comment would be sent twice) — BARY-317.
     try {
-      const fresh = await load(issue.id);
-      if (fresh && forRef === activeRef.current && forRef === shownRef.current)
+      const fresh = await load(forId);
+      if (
+        fresh &&
+        forId === shownIdRef.current &&
+        forRef === activeRef.current &&
+        forRef === shownRef.current
+      )
         setFetched(fresh);
     } catch (error) {
       console.error(error);

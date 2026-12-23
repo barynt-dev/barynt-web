@@ -879,16 +879,24 @@ export async function createIssue(data: {
   await recordStatusEvent(id, null, data.status);
 
   if (Object.keys(fieldValues).length > 0) {
-    await writeIssueFieldValues(
-      {
-        id,
-        key: lastIssueKey,
-        projectId: data.projectId,
-        project: { workspaceId, prefix },
-      },
-      fieldValues,
-      userId,
-    );
+    try {
+      await writeIssueFieldValues(
+        {
+          id,
+          key: lastIssueKey,
+          projectId: data.projectId,
+          project: { workspaceId, prefix },
+        },
+        fieldValues,
+        userId,
+      );
+    } catch (error) {
+      // The create dialog stays open on an error so it can be sent again —
+      // which would leave this issue behind as a duplicate without its
+      // fields. Take it back instead (BARY-317); the key stays used.
+      await db.issue.delete({ where: { id } }).catch(() => {});
+      throw error;
+    }
   }
 
   if (data.assignee && data.assignee !== userId) {
