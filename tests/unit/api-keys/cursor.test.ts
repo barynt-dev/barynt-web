@@ -15,6 +15,13 @@ describe("cursor", () => {
   it("rejects a garbled cursor", () => {
     expect(decodeCursor("")).toBeNull();
   });
+
+  it("rejects characters outside the base64url alphabet", () => {
+    // Buffer alone would read "aQ!" as "i".
+    expect(decodeCursor("aQ!")).toBeNull();
+    expect(decodeCursor(`${encodeCursor("i-1")}=`)).toBeNull();
+    expect(decodeCursor("a b")).toBeNull();
+  });
 });
 
 describe("parseLimit", () => {
