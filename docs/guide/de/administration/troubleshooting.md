@@ -33,7 +33,7 @@ Einladungen für neue Menschen werden über einen Anmelde-Link angenommen, der p
 Typischerweise nach einem Wechsel des Identitätsanbieters. Siehe „Den Identitätsanbieter wechseln“ unter [Anmeldung und SSO](sso.md).
 
 ### Der Anmelde-Link kommt nicht an
-Prüfe, ob [E-Mail](email.md) eingerichtet ist, schau im Spam-Ordner nach und probiere die Test-Mail unter **Admin → Mail-Vorlagen**.
+Prüfe, ob [E-Mail](email.md) eingerichtet ist, schau im Spam-Ordner nach und probiere die Test-Mail unter **Admin → Mail-Vorlagen**. Lehnt der Mailserver die Nachricht ab oder ist er nicht erreichbar, meldet das Anmeldeformular, dass der Link nicht verschickt werden konnte; den Grund zeigt `barynt logs app`.
 
 ## Zugriff und Berechtigungen
 

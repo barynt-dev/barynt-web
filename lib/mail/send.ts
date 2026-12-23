@@ -10,13 +10,26 @@ import { getTransport } from "@/lib/mail/transport";
 // configuration. Errors are swallowed and only logged — a stumbling email
 // must never block an invitation, a role change, or a status update.
 // Whoever needs to know whether sending even happened checks beforehand
-// with `isMailConfigured()`.
+// with `isMailConfigured()` — or, for a mail that has to arrive, passes
+// `strict` and gets the error.
 
 export interface MailMessage extends MailContent {
   to: string;
 }
 
-export async function sendMail(message: MailMessage): Promise<void> {
+export interface SendMailOptions {
+  /**
+   * Throw instead of swallowing: for a mail the person is waiting for to
+   * get in at all — the magic link's code (BARY-327). Without it, the login
+   * form moves on to "enter the code" for a mail that never arrives.
+   */
+  strict?: boolean;
+}
+
+export async function sendMail(
+  message: MailMessage,
+  { strict = false }: SendMailOptions = {},
+): Promise<void> {
   const config = mailConfig();
   const transport = getTransport();
   if (!config || !transport) {
@@ -24,6 +37,7 @@ export async function sendMail(message: MailMessage): Promise<void> {
       "[mail] SMTP_HOST ist nicht gesetzt — Mail wird nicht verschickt:",
       message.subject,
     );
+    if (strict) throw new Error("SMTP is not configured.");
     return;
   }
 
@@ -37,6 +51,7 @@ export async function sendMail(message: MailMessage): Promise<void> {
     });
   } catch (error) {
     console.error("[mail] Versand fehlgeschlagen:", message.subject, error);
+    if (strict) throw error;
   }
 }
 
