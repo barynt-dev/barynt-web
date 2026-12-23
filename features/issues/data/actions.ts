@@ -893,8 +893,16 @@ export async function createIssue(data: {
     } catch (error) {
       // The create dialog stays open on an error so it can be sent again —
       // which would leave this issue behind as a duplicate without its
-      // fields. Take it back instead (BARY-317); the key stays used.
-      await db.issue.delete({ where: { id } }).catch(() => {});
+      // fields. Take it back instead (BARY-317); the key stays used. Not one
+      // transaction with the create: the field writes read, retry and audit
+      // through `db` themselves. If the database is down for this delete
+      // too, the issue stays — logged, so it can be found.
+      await db.issue.delete({ where: { id } }).catch((cleanup) => {
+        console.error(
+          `[createIssue] could not take back ${prefix}-${lastIssueKey} after a failed field write:`,
+          cleanup,
+        );
+      });
       throw error;
     }
   }
