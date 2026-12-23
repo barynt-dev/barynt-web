@@ -77,6 +77,10 @@ export function useIssueDetail({
   const issue = fetched ?? initialIssue ?? null;
   const activeRef = useRef(issueRef);
   activeRef.current = issueRef;
+  // The address the issue on screen was loaded for. While a switch is still
+  // loading it lags behind `activeRef`, and a reload for the old issue must
+  // not put it back under the new address (BARY-317).
+  const shownRef = useRef(issueRef);
 
   const endpoint = useCallback(
     (ref: string) =>
@@ -120,6 +124,7 @@ export function useIssueDetail({
       .then((fresh) => {
         if (!active) return;
         setIsLoading(false);
+        shownRef.current = issueRef;
         setFetched(fresh);
         setIsMissing(!fresh);
       })
@@ -140,16 +145,20 @@ export function useIssueDetail({
 
   const reload = useCallback(async () => {
     if (!issue) return;
+    // Only for the issue on screen, and only if it's still that one when the
+    // answer comes back.
+    const forRef = shownRef.current;
     // The write before this went through; a failed refresh mustn't make it
     // look failed (a comment would be sent twice) — BARY-317.
     try {
       const fresh = await load(issue.id);
-      if (fresh && activeRef.current === issueRef) setFetched(fresh);
+      if (fresh && forRef === activeRef.current && forRef === shownRef.current)
+        setFetched(fresh);
     } catch (error) {
       console.error(error);
     }
     router.refresh();
-  }, [issue, issueRef, load, router]);
+  }, [issue, load, router]);
 
   const patch = (patch: IssuePatch) => {
     if (!issue) return;

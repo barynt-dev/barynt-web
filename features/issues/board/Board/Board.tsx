@@ -418,6 +418,7 @@ export function Board({
 
   const saveOrder = (next: GroupDef[]) => {
     const entries = groupOrderEntries(next);
+    const previous = order;
     setOrder(entries);
     if (displayInUrl) {
       const params = new URLSearchParams(searchParams.toString());
@@ -428,6 +429,8 @@ export function Board({
         try {
           await onGroupsChange({ groupOrder: entries });
         } catch (error) {
+          // The stored order didn't change, so nothing would resync it.
+          setOrder(previous);
           reportError(error);
         }
         router.refresh();

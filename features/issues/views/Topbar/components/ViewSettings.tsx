@@ -238,11 +238,14 @@ export function ViewSettings({
     : "manual";
 
   const save = (next: Set<string>) => {
+    const previous = hidden;
     setHidden(next);
     startTransition(async () => {
       try {
         await onDisplayChange([...next]);
       } catch (error) {
+        // The stored value didn't change, so nothing would resync it.
+        setHidden(previous);
         reportError(error);
       }
       router.refresh();
@@ -277,6 +280,13 @@ export function ViewSettings({
   useEffect(() => setOrder(groupOrder), [groupOrderKey]);
 
   const saveGroups = (patch: ViewGroupsPatch) => {
+    const previous = {
+      hiddenGroupList,
+      hideEmpty,
+      subIssues,
+      order,
+      hideEmptyLaneList,
+    };
     if (patch.hiddenGroups) setHiddenGroupList(patch.hiddenGroups);
     if (patch.hideEmptyGroups !== undefined)
       setHideEmpty(patch.hideEmptyGroups);
@@ -288,6 +298,12 @@ export function ViewSettings({
       try {
         await onGroupsChange(patch);
       } catch (error) {
+        // The stored values didn't change, so nothing would resync them.
+        setHiddenGroupList(previous.hiddenGroupList);
+        setHideEmpty(previous.hideEmpty);
+        setSubIssues(previous.subIssues);
+        setOrder(previous.order);
+        setHideEmptyLanes(previous.hideEmptyLaneList);
         reportError(error);
       }
       router.refresh();
