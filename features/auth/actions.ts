@@ -117,7 +117,16 @@ export async function acceptInvitation(token: string): Promise<AuthResult> {
 
   let joined = false;
 
-  await db.$transaction(async (tx) => {
+  const claimed = await db.$transaction(async (tx) => {
+    // Claim the token first, the same order `revokeInvitation` locks in:
+    // a revocation running at the same moment waits for this or wins
+    // outright, instead of the two deadlocking (BARY-319).
+    const { count } = await tx.invitation.updateMany({
+      where: { token: invitation.token, acceptedAt: null },
+      data: { acceptedAt: new Date() },
+    });
+    if (count === 0) return false;
+
     const membership = await tx.workspaceMember.findUnique({
       where: {
         workspaceId_userId: {
@@ -144,12 +153,11 @@ export async function acceptInvitation(token: string): Promise<AuthResult> {
       });
       joined = true;
     }
-
-    await tx.invitation.update({
-      where: { token: invitation.token },
-      data: { acceptedAt: new Date() },
-    });
+    return true;
   });
+  // Revoked (or accepted in another tab) since it was read above.
+  if (!claimed)
+    return { error: "This invitation is no longer valid. Ask for a new one." };
 
   if (joined) {
     // Only now does the membership actually exist — the person accepts
