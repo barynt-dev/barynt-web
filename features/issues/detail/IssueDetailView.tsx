@@ -258,7 +258,7 @@ interface IssueDetailViewProps {
  * away with the old one. Remembers which field (by position) had focus and
  * focuses the same one in the next issue's body.
  */
-function useKeepFieldFocus(issueId: string) {
+function useKeepFieldFocus(issueId: string, ready: boolean) {
   const wrap = useRef<HTMLDivElement | null>(null);
   const fieldIndex = useRef<number | null>(null);
   const fields = () =>
@@ -266,15 +266,15 @@ function useKeepFieldFocus(issueId: string) {
       wrap.current?.querySelectorAll<HTMLElement>("[data-field-nav]") ?? [],
     );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs per issue switch
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs per issue switch, and again once its layout has loaded
   useEffect(() => {
     const index = fieldIndex.current;
-    if (index === null) return;
+    if (index === null || !ready) return;
     // Only if focus was lost with the old body, not moved somewhere else.
     if (document.activeElement && document.activeElement !== document.body)
       return;
     fields()[index]?.focus();
-  }, [issueId]);
+  }, [issueId, ready]);
 
   return {
     ref: wrap,
@@ -316,7 +316,6 @@ export function IssueDetailView({
   const project = data.projects.find((p) => p.id === issue.project);
   const identifier = `${project?.prefix ?? "?"}-${issue.key}`;
   // Field visibility (BARY-31) is a per-project setting.
-  const keepFieldFocus = useKeepFieldFocus(issue.id);
   const layoutControls = useIssueLayout(
     issue.project,
     isPanel ? "compact" : "wide",
@@ -324,6 +323,7 @@ export function IssueDetailView({
     project?.hiddenDetailFields,
     data.customFields,
   );
+  const keepFieldFocus = useKeepFieldFocus(issue.id, !layoutControls.loading);
   // A field switched on in the editor counts at once.
   const { visibleFields } = layoutControls;
   const Frame = layoutControls.preview === "compact" ? PhonePreview : Fragment;
