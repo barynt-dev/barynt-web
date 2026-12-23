@@ -2,6 +2,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import { visibleProjectIds } from "@/lib/permissions";
 import type { SearchableIssue } from "@/types";
+import { issueKeyWhere, parseIssueKey } from "./issue-key";
 
 /**
  * Ranked full-text matches for a search string: title (weight A) and
@@ -92,10 +93,9 @@ export async function searchWorkspaceIssues(
   const visible = await visibleProjectIds(workspaceId);
   if (visible.size === 0) return [];
 
-  const keyDigits = query.match(/^(?:[a-z]+-)?(\d{1,9})$/i)?.[1];
-  const key = keyDigits ? Number(keyDigits) : undefined;
+  const keyQuery = parseIssueKey(query);
   const matches = await searchIssueIds(query);
-  if (matches.size === 0 && key === undefined) return [];
+  if (matches.size === 0 && !keyQuery) return [];
 
   const rows = await db.issue.findMany({
     where: {
@@ -103,14 +103,25 @@ export async function searchWorkspaceIssues(
       archivedAt: null,
       OR: [
         ...(matches.size ? [{ id: { in: [...matches.keys()] } }] : []),
-        ...(key !== undefined ? [{ key }] : []),
+        ...(keyQuery ? [issueKeyWhere(keyQuery)] : []),
       ],
     },
-    select: { id: true, key: true, title: true, status: true, projectId: true },
+    select: {
+      id: true,
+      key: true,
+      title: true,
+      status: true,
+      projectId: true,
+      project: { select: { prefix: true } },
+    },
   });
 
-  const rankOf = (row: { id: string; key: number }) =>
-    key !== undefined && row.key === key ? 1000 : (matches.get(row.id) ?? 0);
+  const isKeyMatch = (row: { key: number; project: { prefix: string } }) =>
+    keyQuery !== undefined &&
+    row.key === keyQuery.key &&
+    (!keyQuery.prefix || row.project.prefix === keyQuery.prefix);
+  const rankOf = (row: (typeof rows)[number]) =>
+    isKeyMatch(row) ? 1000 : (matches.get(row.id) ?? 0);
 
   return rows
     .sort((a, b) => rankOf(b) - rankOf(a))
