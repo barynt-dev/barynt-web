@@ -1,11 +1,19 @@
 "use server";
 
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/auth";
+import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { openInvitation } from "@/lib/invitations";
 import { loginCallback } from "@/lib/login-callback";
+import {
+  connectIntent,
+  OAUTH_CONNECT_COOKIE,
+  OAUTH_CONNECT_MAX_AGE,
+} from "@/lib/oauth-sign-in";
 import { enrollInWorkspaceProjects } from "@/lib/project-membership";
 import { getSession } from "@/lib/session";
 
@@ -174,7 +182,59 @@ export async function logout(): Promise<void> {
   await signOut({ redirect: true, redirectTo: "/login" });
 }
 
-/** OAuth login (GitHub/Google). Redirects straight to the provider. */
-export async function signInWithOAuth(provider: string): Promise<void> {
-  await signIn(provider, { redirectTo: "/" });
+/**
+ * Signs out and comes back to `path` (a local path) — for an invitation
+ * opened while signed in with another account, which has to be accepted
+ * signed out (BARY-313).
+ */
+export async function logoutTo(path: string): Promise<void> {
+  await signOut({
+    redirect: true,
+    redirectTo: loginCallback(path) ?? "/login",
+  });
+}
+
+/**
+ * OAuth login (GitHub/Google/OIDC). Redirects straight to the provider and,
+ * after it, back to where the person was headed — an invitation
+ * (`/invite/<token>`, which only joins on that return visit), a deep link,
+ * an MCP authorization request. `loginCallback` keeps it a local path.
+ */
+export async function signInWithOAuth(
+  provider: string,
+  callbackUrl?: string,
+): Promise<void> {
+  const redirectTo = loginCallback(callbackUrl) ?? "/";
+  // An invitation is accepted signed out; its page offers signing out first.
+  if (redirectTo.startsWith("/invite/") && (await getSession()))
+    redirect(redirectTo);
+  // An ordinary sign-in is never a connect: a leftover intent from an
+  // abandoned `connectOAuth` must not turn it into one (BARY-313).
+  (await cookies()).delete(OAUTH_CONNECT_COOKIE);
+  await signIn(provider, { redirectTo });
+}
+
+/**
+ * Connects another provider to the signed-in account (account settings).
+ * The intent cookie tells the `signIn` callback this login is meant for this
+ * account — without it, a login that finds a session is refused (BARY-313).
+ */
+export async function connectOAuth(
+  provider: string,
+  returnTo?: string,
+): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  (await cookies()).set(
+    OAUTH_CONNECT_COOKIE,
+    connectIntent(session.userId, provider),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: appBaseUrl().startsWith("https://"),
+      path: "/",
+      maxAge: OAUTH_CONNECT_MAX_AGE,
+    },
+  );
+  await signIn(provider, { redirectTo: loginCallback(returnTo) ?? "/" });
 }

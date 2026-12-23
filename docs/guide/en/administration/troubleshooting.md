@@ -27,7 +27,7 @@ Passkeys are switched off and there is neither a company login nor email. Switch
 Either the server is **invite-only** (`AUTH_REGISTRATION_ENABLED=false`) and this address has no invitation, or the account has been **deactivated**. Check with the platform administrator, see [Platform administration](platform.md).
 
 ### A new colleague cannot accept their invitation
-Invitations for new people are accepted through a sign-in link sent by email. If the server has no mail setup, it cannot work. Either set up [email](email.md), or send an **invite link** instead (_Workspace settings → Invitations_), which works with a passkey or a company login.
+Invitations for new people are accepted through a sign-in link sent by email, or with the company login if [single sign-on](sso.md) is set up, uses the same address and confirms it (`email_verified`). Without either, it cannot work. Either set up [email](email.md), or send an **invite link** instead (_Workspace settings → Invitations_), which works with a passkey or a company login.
 
 ### "Another account already exists with the same email address"
 Typically after switching identity providers. See "Changing identity providers" in [Sign-in and SSO](sso.md).

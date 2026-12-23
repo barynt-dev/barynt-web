@@ -1414,7 +1414,9 @@
     "accept": "Magic Link senden",
     "haveAccount": "Schon ein Konto?",
     "invalidTitle": "Diese Einladung gilt nicht mehr",
-    "invalidText": "Der Link ist abgelaufen, wurde schon benutzt, oder es gibt ihn nicht. Bitte um eine neue Einladung — oder melde dich an, wenn du bereits ein Konto hast."
+    "invalidText": "Der Link ist abgelaufen, wurde schon benutzt, oder es gibt ihn nicht. Bitte um eine neue Einladung — oder melde dich an, wenn du bereits ein Konto hast.",
+    "otherAccount": "Du bist mit einem anderen Konto angemeldet. Melde dich zuerst ab, um diese Einladung mit {email} anzunehmen.",
+    "signOutAndContinue": "Abmelden und fortfahren"
   },
   "join": {
     "title": "{target} beitreten",

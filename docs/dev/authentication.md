@@ -74,7 +74,7 @@ link that only the server can make (BARY-270):
 - `/login/link?token=…` only *peeks* at the token (`peekLoginLink`). The button
   calls `signIn("login-link")`, whose `authorize` redeems it (`redeemLoginLink`:
   the delete is the claim, so it is single-use). The `signIn` callback still turns
-  away deactivated accounts and writes `auth.login`.
+  away deactivated accounts; the `signIn` event writes `auth.login`.
 - The installer calls the same endpoint right after the first start, so the admin
   account exists before anyone else can open the page.
 
@@ -94,12 +94,40 @@ them all:
 - A **shadow account**: an invitation creates an account with a fixed address
   but no credentials. Auth.js would normally refuse to link an OAuth login to an
   existing address (`OAuthAccountNotLinked`). For an *untouched* shadow account
-  (never verified, no passkey, no provider) nothing can be hijacked, so the callback links it.
+  with an open invitation (never verified, no passkey, no provider, not
+  deactivated, invitation neither accepted nor expired) nothing can be hijacked,
+  so the callback links it — but only when the provider proves the address
+  (`email_verified: true`, or Discord's `verified: true`, and never against an
+  explicit `email_verified: false`; GitHub & co. say nothing and get no link,
+  the magic link still works). The link and its
+  re-check run under a per-account advisory lock. A signed-in person connecting
+  another provider skips all of this; Auth.js attaches it to the session — but
+  only with the intent cookie `barynt_oauth_connect` that `connectOAuth`
+  (account settings) sets to that account and provider (`connectIntent`) for
+  15 minutes. It is single use: the `signIn` callback drops it on every OAuth
+  login, and an ordinary sign-in (`signInWithOAuth`) drops one left over from an
+  abandoned connect, so a later login in that browser can't turn into a
+  connect. Auth.js's own `POST /api/auth/signin/<provider>` is closed
+  (`app/api/auth/[...nextauth]/route.ts`): every sign-in starts in a server
+  action that calls Auth.js in-process, so none can skip that clearing. An OAuth login
+  that finds a session without it (an invitation's SSO after another tab signed
+  in, say) is refused, and so is one from a deactivated account
+  (`oauthSessionDecision`). The invitation page also offers only "sign out and
+  continue" (`logoutTo`) to a browser signed in with another account. The decision lives in
+  `resolveOAuthSignIn` (`lib/oauth-sign-in.ts`), which asks the database by
+  `provider` + `providerAccountId` and then by address: `user.id` can't tell,
+  because @auth/core hands every OAuth profile a random UUID before the callback
+  (BARY-313). The same lookup decides whether an OAuth login is a new account.
+- Single sign-on returns to where the person was headed: `signInWithOAuth`
+  takes the login page's `callbackUrl` (checked by `loginCallback`), and the
+  invitation form passes `/invite/<token>`, whose second visit joins the
+  workspace.
 - **IdP switch.** With `AUTH_OIDC_ALLOW_EMAIL_LINKING=true`, an unknown OIDC
   login is linked to the existing account with the same email. Off by default, and
   only safe if the IdP verifies addresses. An address the account typed in itself
   and never confirmed (`hasUnprovenEmail`, `lib/email-trust.ts`) is never linked:
-  the login is refused (`reason: "unproven_email"`).
+  the login is refused (`reason: "unproven_email"`), and so is one the IdP marks
+  `email_verified: false` (`reason: "unverified_email"`).
 - A genuinely **new account** gets its `handle` and colour in the adapter's
   `createUser`, then `provisionNewUser()` runs (`lib/user-provisioning.ts`): if the
   address's domain is claimed by a workspace, the person joins it immediately.
@@ -107,8 +135,10 @@ them all:
   consuming a single-use CLI proof. `newAccountRole` checks for existing users
   under the same advisory lock and transaction as the insert. Later accounts
   start as members, including accounts created through the CLI.
-- `touchLastSeen()` records "last seen", coarsely, for the admin's list of accounts
-  (`lib/presence.ts`, one write per hour at most).
+- `auth.login` and `touchLastSeen()` run in the `signIn` **event**, after the
+  login went through — the callback runs before Auth.js can still refuse it.
+  "Last seen" is coarse, for the admin's list of accounts (`lib/presence.ts`, one
+  write per hour at most).
 
 A passkey registration needs *some* email for the WebAuthn ceremony. The login
 form sends a placeholder under `@no-email.invalid`, which the adapter discards;

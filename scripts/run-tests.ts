@@ -137,6 +137,8 @@ const SEGMENTS: string[][] = [
   // Sign-in links (BARY-270): mocks `@/auth`, `@/lib/audit` and `@/lib/rbac`
   // away for the CLI endpoint — would leak into the auth tests of segment 0.
   ["tests/unit/login-link"],
+  // SSO sign-in decisions (BARY-313): mocks `@/lib/db` with its own shape.
+  ["tests/unit/sso"],
   ["tests/unit/boardPermissions.test.ts"],
   // Mocks `@/lib/project-membership` away entirely — see CLAUDE.md.
   [
