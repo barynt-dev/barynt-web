@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import NextAuth from "next-auth";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
 import Credentials from "next-auth/providers/credentials";
@@ -23,7 +23,9 @@ import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import {
+  OAUTH_INVITE_COOKIE,
   type OAuthSignInState,
+  oauthSessionDecision,
   providerDeniesEmail,
   resolveOAuthSignIn,
 } from "@/lib/oauth-sign-in";
@@ -198,8 +200,12 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
               select: { deactivatedAt: true },
             })
           : null;
-        if (sessionUser?.deactivatedAt) return false;
-        signedIn = !!sessionUser;
+        const decision = oauthSessionDecision(
+          sessionUser,
+          (await cookies()).has(OAUTH_INVITE_COOKIE),
+        );
+        if (decision === "refuse") return false;
+        signedIn = decision === "connect";
       }
       let oauth: OAuthSignInState | null = null;
       if (isOAuth && account.providerAccountId && !signedIn) {
@@ -308,6 +314,8 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     // registration closed in `createUser`), and its `user.id` is a random
     // stand-in for a provider login it doesn't know yet (BARY-313).
     async signIn({ user, account }) {
+      if (account?.type === "oauth" || account?.type === "oidc")
+        (await cookies()).delete(OAUTH_INVITE_COOKIE);
       if (!user.id || !account?.provider) return;
       await Promise.all([
         recordAudit({

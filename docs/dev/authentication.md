@@ -104,7 +104,11 @@ them all:
   another provider skips all of this; Auth.js attaches it to the session (only a
   session whose account still exists counts; a deactivated one is refused). For
   that reason the invitation page offers only "sign out and continue"
-  (`logoutTo`) to a browser signed in with another account. The decision lives in
+  (`logoutTo`) to a browser signed in with another account, and an SSO login
+  started from an invitation sets the `barynt_oauth_invite` cookie
+  (`signInWithOAuth`, 10 minutes): if a session turns up before the callback
+  (another tab), the callback refuses instead of letting Auth.js attach the
+  invitee's provider to it (`oauthSessionDecision`). The decision lives in
   `resolveOAuthSignIn` (`lib/oauth-sign-in.ts`), which asks the database by
   `provider` + `providerAccountId` and then by address: `user.id` can't tell,
   because @auth/core hands every OAuth profile a random UUID before the callback

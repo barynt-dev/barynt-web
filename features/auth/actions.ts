@@ -1,11 +1,15 @@
 "use server";
 
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/auth";
+import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { openInvitation } from "@/lib/invitations";
 import { loginCallback } from "@/lib/login-callback";
+import { OAUTH_INVITE_COOKIE } from "@/lib/oauth-sign-in";
 import { enrollInWorkspaceProjects } from "@/lib/project-membership";
 import { getSession } from "@/lib/session";
 
@@ -196,5 +200,22 @@ export async function signInWithOAuth(
   provider: string,
   callbackUrl?: string,
 ): Promise<void> {
-  await signIn(provider, { redirectTo: loginCallback(callbackUrl) ?? "/" });
+  const redirectTo = loginCallback(callbackUrl) ?? "/";
+  const jar = await cookies();
+  // An invitation is accepted signed out. Marked for the `signIn` callback,
+  // which refuses it if a session turned up meanwhile (another tab) —
+  // Auth.js would attach the invitee's provider to that account (BARY-313).
+  if (redirectTo.startsWith("/invite/")) {
+    if (await getSession()) redirect(redirectTo);
+    jar.set(OAUTH_INVITE_COOKIE, "1", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: appBaseUrl().startsWith("https://"),
+      path: "/",
+      maxAge: 10 * 60,
+    });
+  } else {
+    jar.delete(OAUTH_INVITE_COOKIE);
+  }
+  await signIn(provider, { redirectTo });
 }

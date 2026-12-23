@@ -20,8 +20,12 @@ mock.module("@/lib/db", () => ({
   },
 }));
 
-const { resolveOAuthSignIn, providerVerifiedEmail, providerDeniesEmail } =
-  await import("@/lib/oauth-sign-in");
+const {
+  resolveOAuthSignIn,
+  providerVerifiedEmail,
+  providerDeniesEmail,
+  oauthSessionDecision,
+} = await import("@/lib/oauth-sign-in");
 
 const account = {
   type: "oidc" as const,
@@ -209,5 +213,28 @@ describe("provider email claims", () => {
     expect(providerDeniesEmail({ email_verified: true })).toBe(false);
     expect(providerDeniesEmail({ login: "anna" })).toBe(false);
     expect(providerDeniesEmail(undefined)).toBe(false);
+  });
+});
+
+describe("oauthSessionDecision", () => {
+  const active = { deactivatedAt: null };
+
+  it("is an ordinary sign-in without a session (or a dangling one)", () => {
+    expect(oauthSessionDecision(null, false)).toBe("anonymous");
+    expect(oauthSessionDecision(null, true)).toBe("anonymous");
+  });
+
+  it("connects a provider to an active session", () => {
+    expect(oauthSessionDecision(active, false)).toBe("connect");
+  });
+
+  it("refuses an invitation login once a session turned up (another tab)", () => {
+    expect(oauthSessionDecision(active, true)).toBe("refuse");
+  });
+
+  it("refuses a deactivated account's session", () => {
+    expect(oauthSessionDecision({ deactivatedAt: new Date() }, false)).toBe(
+      "refuse",
+    );
   });
 });

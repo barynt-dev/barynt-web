@@ -1,4 +1,30 @@
 import { db } from "@/lib/db";
+
+/**
+ * Set by `signInWithOAuth` for an SSO login started from an invitation, read
+ * by the `signIn` callback (BARY-313). An invitation is accepted signed out;
+ * a session that turns up in between (another tab) must not get the
+ * invitee's provider attached to it.
+ */
+export const OAUTH_INVITE_COOKIE = "barynt_oauth_invite";
+
+export type OAuthSessionDecision = "anonymous" | "connect" | "refuse";
+
+/**
+ * What an OAuth login means given the browser's session: none (or one whose
+ * account is gone, which Auth.js treats as none) → an ordinary sign-in;
+ * an active one → connecting another provider to it, which Auth.js does
+ * itself — except for an invitation's login, or a deactivated account.
+ */
+export function oauthSessionDecision(
+  sessionUser: { deactivatedAt: Date | null } | null,
+  fromInvitation: boolean,
+): OAuthSessionDecision {
+  if (!sessionUser) return "anonymous";
+  if (sessionUser.deactivatedAt || fromInvitation) return "refuse";
+  return "connect";
+}
+
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
 
 /** The parts of Auth.js's `account` this needs (OAuth/OIDC only). */
