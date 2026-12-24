@@ -3301,5 +3301,16 @@
     "selectGroup": "{group}: select all",
     "count": "{picked} of {total} selected",
     "noMatches": "Nothing found for “{query}”"
+  },
+  "selectMenu": {
+    "search": "Search…",
+    "noMatches": "No matches"
+  },
+  "labelPicker": {
+    "search": "Search labels…",
+    "chooseColor": "Choose a color for <b>“{name}”</b>",
+    "createInProject": "Create “{name}” in <b>{project}</b>",
+    "createInWorkspace": "Create “{name}” in the workspace",
+    "empty": "No labels yet"
   }
 }

@@ -402,7 +402,7 @@ export function CommandPalette({
       <button
         type="button"
         className={styles.backdrop}
-        aria-label="Close"
+        aria-label={t("actions.close")}
         onClick={onClose}
       />
       <div className={styles.panel}>

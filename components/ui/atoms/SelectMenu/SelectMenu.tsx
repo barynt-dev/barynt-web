@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { SelectEmpty } from "./atoms/SelectAction";
@@ -61,6 +62,7 @@ export function SelectMenu({
   createAction,
   checkMark,
 }: SelectMenuProps) {
+  const t = useTranslations("selectMenu");
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -138,7 +140,7 @@ export function SelectMenu({
           ref={inputRef}
           variant="search"
           size="sm"
-          placeholder={placeholder ?? "Search…"}
+          placeholder={placeholder ?? t("search")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDownCapture={onKeyDownCapture}
@@ -165,7 +167,11 @@ export function SelectMenu({
         ))}
         {filtered.length === 0 &&
           !(createAction && q.trim() !== "") &&
-          (emptyState ? emptyState(q) : <SelectEmpty>No matches</SelectEmpty>)}
+          (emptyState ? (
+            emptyState(q)
+          ) : (
+            <SelectEmpty>{t("noMatches")}</SelectEmpty>
+          ))}
         {createAction &&
           q.trim() !== "" &&
           !items.some(
