@@ -177,7 +177,7 @@ function LinkedStatusCell({
 }: {
   issue: LinkedIssue;
   statuses: Status[];
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }) {
   const t = useTranslations();
   const status = statuses.find((s) => s.id === issue.status);
@@ -235,7 +235,7 @@ function LinkedTitleCell({
   isEditing: boolean;
   onEdit: () => void;
   onDone: () => void;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }) {
   const t = useTranslations();
 
@@ -285,7 +285,7 @@ function IdentifierTitleCell({
   isEditing: boolean;
   onEdit: () => void;
   onDone: () => void;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }) {
   return (
     <span className={styles.tableIdentTitle}>
@@ -308,7 +308,7 @@ function LinkedAssigneeCell({
 }: {
   issue: LinkedIssue;
   members: User[];
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }) {
   const t = useTranslations();
   const assignee = members.find((m) => m.id === issue.assignee) ?? null;

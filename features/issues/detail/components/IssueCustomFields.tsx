@@ -36,7 +36,7 @@ interface Props {
   issue: IssueDetail;
   data: IssueComposerData;
   layout: IssueDetailLayout;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   /** Just this field: a layout's widget shows one field each. */
   only?: string;
 }

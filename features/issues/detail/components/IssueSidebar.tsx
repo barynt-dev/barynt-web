@@ -26,7 +26,7 @@ interface IssueSidebarProps {
    * more cramped than necessary.
    */
   defaultWidth?: number;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   children?: React.ReactNode;
 }
 

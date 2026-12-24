@@ -7,6 +7,12 @@ import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Label as LabelChip } from "@/components/ui/atoms/Label/Label";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { LabelPickerMenu } from "@/features/issues/editor/LabelPickerMenu/LabelPickerMenu";
+import {
+  currentLabels,
+  type PendingLabels,
+  pendingSettled,
+  toggleLabelId,
+} from "@/features/issues/fields/pending-labels";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import type { IssueWidgetConfig } from "@/features/issues/widgets/model/issue-widgets";
 import { useHasOpenModal } from "@/lib/context";
@@ -20,7 +26,7 @@ interface IssueLabelsProps {
   issue: IssueDetail;
   data: IssueComposerData;
   layout: IssueDetailLayout;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   /** How the chips look, from the widget's settings. */
   config?: IssueWidgetConfig;
   /** As a card, under this name. */
@@ -124,17 +130,28 @@ export function IssueLabels({
     ...createdLabels.filter((l) => !labels.some((known) => known.id === l.id)),
   ];
 
+  // The list last sent, until the latest pick is saved — see
+  // `pending-labels.ts` (BARY-325).
+  const [pending, setPending] = useState<PendingLabels | null>(null);
+  const current = currentLabels(pending, issue.id, issue.labels);
+  if (pendingSettled(pending, issue.id)) setPending(null);
+
   const project = projects.find((p) => p.id === issue.project);
-  const issueLabels = issue.labels
+  const issueLabels = current
     .map((id) => knownLabels.find((l) => l.id === id))
     .filter((l): l is Label => Boolean(l));
 
-  const toggleLabel = (id: string) =>
-    onPatch({
-      labels: issue.labels.includes(id)
-        ? issue.labels.filter((x) => x !== id)
-        : [...issue.labels, id],
+  // Which pick is the latest: once its save is done — or failed — the
+  // server's copy is the truth again.
+  const latestPick = useRef(0);
+  const toggleLabel = (id: string) => {
+    const labels = toggleLabelId(current, id);
+    const pick = ++latestPick.current;
+    setPending({ issueId: issue.id, labels });
+    void Promise.resolve(onPatch({ labels })).finally(() => {
+      if (pick === latestPick.current) setPending(null);
     });
+  };
 
   const picker = (trigger: React.ReactElement) => (
     <InlinePicker
@@ -148,7 +165,7 @@ export function IssueLabels({
       {(close) => (
         <LabelPickerMenu
           allLabels={knownLabels}
-          selected={issue.labels}
+          selected={current}
           projectId={issue.project}
           projectName={project?.name ?? ""}
           workspaceId={data.workspaceId}
@@ -178,7 +195,7 @@ export function IssueLabels({
     });
     if (!ok) return;
     // The chip removing itself unmounts once the patch round-trip lands and
-    // `issue.labels` no longer includes it — leaving focus stranded on
+    // the label list no longer includes it — leaving focus stranded on
     // `document.body` if it's still on this chip's own remove button. The add
     // trigger (or a summary's button) is the one thing in this row
     // guaranteed to survive that.
@@ -194,7 +211,7 @@ export function IssueLabels({
   // (the count, or the last chip) sits below the rows; start over when the
   // width or the labels change.
   const previewRef = useRef<HTMLSpanElement>(null);
-  const labelKey = issue.labels.join();
+  const labelKey = current.join();
   const [fit, setFit] = useState(issueLabels.length);
   // Asks for a fresh look without starting over: the styles or the font
   // arrived, or the preview changed size.

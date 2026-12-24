@@ -244,7 +244,7 @@ interface IssueDetailViewProps {
    * swapping to the skeleton, so switching issues keeps the shell in place.
    */
   isLoading?: boolean;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   onComment: (body: PMDoc) => Promise<void>;
   onDelete: () => void;
   /** Refetches the issue — for attachments that are written past the hook. */
