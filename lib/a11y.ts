@@ -28,5 +28,20 @@ export function onActivate<T extends Element = Element>(fn: () => void) {
 export function modKey(): string {
   if (typeof navigator === "undefined") return "Ctrl";
   const platform = navigator.platform || navigator.userAgent;
-  return /Mac|iPhone|iPad|iPod/.test(platform) ? "⌘" : "Strg";
+  return /Mac|iPhone|iPad|iPod/.test(platform)
+    ? "⌘"
+    : ctrlKeyName(
+        typeof document === "undefined"
+          ? undefined
+          : document.documentElement.lang,
+      );
+}
+
+/**
+ * What the Control key is called on a keyboard for this language: "Strg"
+ * on a German one, "Ctrl" everywhere else (BARY-328). `locale` is the UI
+ * language (`<html lang>`, `useLocale()`).
+ */
+export function ctrlKeyName(locale: string | undefined): string {
+  return locale?.toLowerCase().startsWith("de") ? "Strg" : "Ctrl";
 }
