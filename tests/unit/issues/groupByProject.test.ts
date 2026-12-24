@@ -10,6 +10,7 @@ import type { Issue } from "@/types";
 
 const labels = {
   unassigned: "Unassigned",
+  formerMember: "Former member",
   noStoryPoints: "No points",
   noValue: "No value",
 };
@@ -41,5 +42,35 @@ describe("grouping by project (V8)", () => {
     expect(canMoveBetweenGroups("project")).toBe(false);
     expect(canMoveBetweenGroups("status")).toBe(true);
     expect(groupPatch("project", "p1")).toEqual({});
+  });
+});
+
+describe("grouping by assignee (BARY-323)", () => {
+  const member = { id: "u1", firstName: "Ada", lastName: "Lovelace" };
+  const assigned = (id: string, assignee: string | null) =>
+    ({ id, assignee }) as unknown as Issue;
+
+  it("keeps the issues of someone no longer a member in a group", () => {
+    const issues = [
+      assigned("a", "u1"),
+      assigned("b", "gone"),
+      assigned("c", null),
+    ];
+    const defs = groupDefs(
+      "assignee",
+      {
+        statuses: [],
+        priorities: [],
+        issueTypes: [],
+        members: [member as never],
+      },
+      labels,
+      issues,
+    );
+    expect(visibleGroups(defs, issues).map((d) => [d.id, d.label])).toEqual([
+      ["u1", "Ada Lovelace"],
+      ["gone", "Former member"],
+      ["none", "Unassigned"],
+    ]);
   });
 });

@@ -159,6 +159,7 @@
     "updatedByNone": "Not changed yet",
     "createdVia": "Created via {source}",
     "unassigned": "Unassigned",
+    "formerMember": "Former member",
     "none": "None",
     "planning": "Planning",
     "storyPoints": "Story points",

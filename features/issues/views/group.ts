@@ -115,6 +115,8 @@ export interface GroupLookups {
 
 export interface GroupLabels {
   unassigned: string;
+  /** An assignee who is no longer a member (BARY-323). */
+  formerMember: string;
   noStoryPoints: string;
   /** The group of issues without a value in a custom field. */
   noValue: string;
@@ -228,7 +230,18 @@ export function groupDefs(
         color: t.color,
         alwaysShow: true,
       }));
-    case "assignee":
+    case "assignee": {
+      // Removing someone keeps their issues assigned to them. Without a
+      // group of their own those issues would vanish from the grouping
+      // (BARY-323); they gather under "Former member", one per person.
+      const known = new Set(members.map((m) => m.id));
+      const former = [
+        ...new Set(
+          issues
+            .map((i) => i.assignee)
+            .filter((id): id is string => id !== null && !known.has(id)),
+        ),
+      ];
       return [
         ...members.map((m) => ({
           key,
@@ -237,8 +250,15 @@ export function groupDefs(
           member: m,
           alwaysShow: false,
         })),
+        ...former.map((id) => ({
+          key,
+          id,
+          label: labels.formerMember,
+          alwaysShow: false,
+        })),
         { key, id: NONE, label: labels.unassigned, alwaysShow: true },
       ];
+    }
     case "storyPoints": {
       const values = new Set<number>(STORY_POINTS_OPTIONS);
       for (const i of issues)

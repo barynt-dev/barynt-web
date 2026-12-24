@@ -51,6 +51,7 @@ import {
 } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import {
+  canMoveBetweenGroups,
   type GroupKey,
   groupDefs,
   groupField,
@@ -287,6 +288,7 @@ export function ListView({
     },
     {
       unassigned: t("fields.unassigned"),
+      formerMember: t("fields.formerMember"),
       noStoryPoints: t("fields.noStoryPoints"),
       noValue: t("customFields.noValue"),
     },
@@ -878,7 +880,7 @@ export function ListView({
             linkProps={issueOpen.linkProps(identifier(issue))}
             compact={isCompact}
             members={members}
-            moveTargets={shownDefs}
+            moveTargets={canMoveBetweenGroups(groupKey) ? shownDefs : undefined}
             currentGroupId={rowGroupOf(issue) ?? groupIdOf(issue, groupKey)}
             onMoveTo={(groupId) => moveRow(issue, groupId)}
             onOpen={() => issueOpen.open(identifier(issue))}
