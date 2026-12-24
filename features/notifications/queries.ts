@@ -19,10 +19,11 @@ function scopeWhere(filter: NotificationFilter) {
 /**
  * The logged-in user's inbox in the active workspace, newest first.
  *
- * `project`/`issue` are consistent on every row: `Notification.projectId`
- * is always the issue's project for issue events, so the single `project`
- * relation supplies everything `identifier` (`PREFIX-KEY`) needs, without
- * additionally going through `issue.project`.
+ * For an issue event, project and `identifier` (`PREFIX-KEY`) come from the
+ * issue's *current* project: an issue moved to another project gets a new
+ * key there, and the old prefix with the new number would name a different
+ * issue (BARY-326). `moveIssueToProject` also carries the rows along; this
+ * covers rows written before that.
  */
 export const getNotifications = cache(
   async (
@@ -48,29 +49,36 @@ export const getNotifications = cache(
         actorLabel: true,
         text: true,
         project: { select: { slug: true, name: true, prefix: true } },
-        issue: { select: { key: true, title: true, status: true } },
+        issue: {
+          select: {
+            key: true,
+            title: true,
+            status: true,
+            project: { select: { slug: true, name: true, prefix: true } },
+          },
+        },
       },
     });
 
-    return rows.map((row) => ({
-      id: row.id,
-      type: row.type as NotificationEvent,
-      createdAt: row.createdAt.getTime(),
-      read: row.readAt !== null,
-      actorLabel: row.actorLabel,
-      text: row.text,
-      project: row.project
-        ? { slug: row.project.slug, name: row.project.name }
-        : null,
-      issue:
-        row.issue && row.project
+    return rows.map((row) => {
+      const project = row.issue?.project ?? row.project;
+      return {
+        id: row.id,
+        type: row.type as NotificationEvent,
+        createdAt: row.createdAt.getTime(),
+        read: row.readAt !== null,
+        actorLabel: row.actorLabel,
+        text: row.text,
+        project: project ? { slug: project.slug, name: project.name } : null,
+        issue: row.issue
           ? {
-              identifier: `${row.project.prefix}-${row.issue.key}`,
+              identifier: `${row.issue.project.prefix}-${row.issue.key}`,
               title: row.issue.title,
               status: row.issue.status,
             }
           : null,
-    }));
+      };
+    });
   },
 );
 
