@@ -46,6 +46,12 @@ interface SelectMenuProps {
    * glance in a long list. Off by default: existing menus keep the bold row.
    */
   checkMark?: boolean;
+  /**
+   * For long labels with a short code as hint (issues and their keys): the
+   * label takes the room and wraps onto a second line, the hint stays small
+   * and whole beside it, and a row shows its full label on hover (BARY-315).
+   */
+  longLabels?: boolean;
 }
 
 export function SelectMenu({
@@ -60,6 +66,7 @@ export function SelectMenu({
   emptyState,
   createAction,
   checkMark,
+  longLabels,
 }: SelectMenuProps) {
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -77,8 +84,13 @@ export function SelectMenu({
         ?.focus();
   }, [searchable]);
 
-  const filtered = items.filter((it) =>
-    it.label.toLowerCase().includes(q.toLowerCase()),
+  // The hint counts too: an issue is found by its key ("WEB-12"), a person
+  // by their address.
+  const needle = q.toLowerCase();
+  const filtered = items.filter(
+    (it) =>
+      it.label.toLowerCase().includes(needle) ||
+      !!it.hint?.toLowerCase().includes(needle),
   );
 
   const isSel = (v: string | number | null) =>
@@ -151,6 +163,7 @@ export function SelectMenu({
         onKeyDownCapture={onKeyDownCapture}
         role="listbox"
         aria-multiselectable={multi}
+        data-long-labels={longLabels || undefined}
       >
         {filtered.map((it) => (
           <SelectItem
@@ -161,6 +174,7 @@ export function SelectMenu({
             onClose={onClose}
             multi={multi}
             checkMark={checkMark}
+            showTitle={longLabels}
           />
         ))}
         {filtered.length === 0 &&
