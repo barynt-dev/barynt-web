@@ -1503,6 +1503,12 @@ export async function moveIssueToProject(
         field: { projectId: { not: null, notIn: [projectId] } },
       },
     }),
+    // Inbox rows about this issue follow it: their project makes the
+    // `PREFIX-KEY` they show and link (BARY-326).
+    db.notification.updateMany({
+      where: { issueId: id },
+      data: { projectId },
+    }),
   ]);
 
   const from = issueRef(issue);

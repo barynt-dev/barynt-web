@@ -21,6 +21,7 @@ const fieldValueFindMany = mock(
 );
 const fieldValueCreateMany = mock();
 const transaction = mock(async (ops: unknown[]) => Promise.all(ops));
+const notificationUpdateMany = mock(async () => ({ count: 0 }));
 
 mock.module("@/lib/db", () => ({
   db: {
@@ -41,6 +42,7 @@ mock.module("@/lib/db", () => ({
       createMany: fieldValueCreateMany,
     },
     $transaction: transaction,
+    notification: { updateMany: notificationUpdateMany },
     project: { update: projectUpdate, findUnique: projectFindUnique },
     label: { findMany: labelFindMany },
     status: { findMany: mock(async () => []), findUnique: mock() },
@@ -215,6 +217,11 @@ describe("moveIssueToProject()", () => {
         issueId: "i1",
         field: { projectId: { not: null, notIn: ["p2"] } },
       },
+    });
+    // Inbox rows follow the issue, so they show its new key (BARY-326).
+    expect(notificationUpdateMany).toHaveBeenCalledWith({
+      where: { issueId: "i1" },
+      data: { projectId: "p2" },
     });
   });
 
