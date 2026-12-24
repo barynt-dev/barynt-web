@@ -38,7 +38,7 @@ The **Display** button on the right opens a small menu. Your choices are remembe
 | Setting | What it does |
 | --- | --- |
 | **Board / List** | Switches the layout. |
-| **Columns / Grouping** | Group by _Status_ (the default), _Priority_, _Type_, _Assignee_ or _Story points_. On the workspace board you can also group by _Project_. |
+| **Columns / Grouping** | Group by _Status_ (the default), _Priority_, _Type_, _Assignee_ or _Story points_. On the workspace board you can also group by _Project_; issues there can't be moved between projects by dragging or with _Move to_. Issues of someone who has left stay assigned and show under _Former member_. |
 | **Swimlanes** | A second grouping as horizontal rows, for instance columns by status and one lane per person. A tall lane scrolls on its own, and its title stays in view while you scroll. |
 | **Ordering** | _Default_ (your manual ranking), or sort by priority, type, status, story points, due date, time estimate, last update, creation date, title or assignee, ascending or descending. |
 | **Shown groups** | Hide columns you do not need, such as Backlog, and re-order the others. |

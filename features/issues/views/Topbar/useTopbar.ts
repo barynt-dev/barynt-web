@@ -360,7 +360,10 @@ export function useTopbar({
 
   function setGroup(key: GroupKey) {
     pushParams((p) => {
-      if (key === "status") p.delete("group");
+      // Only the effective default may leave the address: with "priority"
+      // as one's own default, dropping `?group=status` would fall back to
+      // priority, and "Status" could never be picked (BARY-323).
+      if (key === defaultGrouping) p.delete("group");
       else p.set("group", key);
       // Lanes by the same field as the columns would only repeat them.
       if (p.get("lanes") === key) p.delete("lanes");

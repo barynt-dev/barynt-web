@@ -115,6 +115,8 @@ export interface GroupLookups {
 
 export interface GroupLabels {
   unassigned: string;
+  /** An assignee who is no longer a member (BARY-323). */
+  formerMember: string;
   noStoryPoints: string;
   /** The group of issues without a value in a custom field. */
   noValue: string;
@@ -228,7 +230,18 @@ export function groupDefs(
         color: t.color,
         alwaysShow: true,
       }));
-    case "assignee":
+    case "assignee": {
+      // Removing someone keeps their issues assigned to them. Without a
+      // group of their own those issues would vanish from the grouping
+      // (BARY-323); they gather under "Former member", one per person.
+      const known = new Set(members.map((m) => m.id));
+      const former = [
+        ...new Set(
+          issues
+            .map((i) => i.assignee)
+            .filter((id): id is string => id !== null && !known.has(id)),
+        ),
+      ];
       return [
         ...members.map((m) => ({
           key,
@@ -237,8 +250,15 @@ export function groupDefs(
           member: m,
           alwaysShow: false,
         })),
+        ...former.map((id) => ({
+          key,
+          id,
+          label: labels.formerMember,
+          alwaysShow: false,
+        })),
         { key, id: NONE, label: labels.unassigned, alwaysShow: true },
       ];
+    }
     case "storyPoints": {
       const values = new Set<number>(STORY_POINTS_OPTIONS);
       for (const i of issues)
@@ -270,6 +290,20 @@ export function groupDefs(
  *  projects (V8): that's a move with a new key, not a field change. */
 export function canMoveBetweenGroups(key: GroupKey): boolean {
   return key !== "project";
+}
+
+/**
+ * Whether an issue may be moved *into* group `id`: not into a former
+ * member's group (BARY-323) — that would assign it to someone no longer in
+ * the workspace, and notify them. Their issues stay where they are until
+ * moved out.
+ */
+export function canMoveInto(
+  key: GroupKey,
+  id: string,
+  members: { id: string }[],
+): boolean {
+  return key !== "assignee" || id === NONE || members.some((m) => m.id === id);
 }
 
 /** The groups to actually draw: always-shown ones plus any with issues. */
