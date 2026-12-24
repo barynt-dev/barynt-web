@@ -292,6 +292,20 @@ export function canMoveBetweenGroups(key: GroupKey): boolean {
   return key !== "project";
 }
 
+/**
+ * Whether an issue may be moved *into* group `id`: not into a former
+ * member's group (BARY-323) — that would assign it to someone no longer in
+ * the workspace, and notify them. Their issues stay where they are until
+ * moved out.
+ */
+export function canMoveInto(
+  key: GroupKey,
+  id: string,
+  members: { id: string }[],
+): boolean {
+  return key !== "assignee" || id === NONE || members.some((m) => m.id === id);
+}
+
 /** The groups to actually draw: always-shown ones plus any with issues. */
 export function visibleGroups(defs: GroupDef[], issues: Issue[]): GroupDef[] {
   const key = defs[0]?.key ?? "status";

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   canMoveBetweenGroups,
+  canMoveInto,
   groupDefs,
   groupIdOf,
   groupPatch,
@@ -72,5 +73,16 @@ describe("grouping by assignee (BARY-323)", () => {
       ["gone", "Former member"],
       ["none", "Unassigned"],
     ]);
+  });
+});
+
+describe("canMoveInto (BARY-323)", () => {
+  const members = [{ id: "u1" }];
+
+  it("refuses a former member's group, nothing else", () => {
+    expect(canMoveInto("assignee", "gone", members)).toBe(false);
+    expect(canMoveInto("assignee", "u1", members)).toBe(true);
+    expect(canMoveInto("assignee", "none", members)).toBe(true);
+    expect(canMoveInto("status", "gone", members)).toBe(true);
   });
 });

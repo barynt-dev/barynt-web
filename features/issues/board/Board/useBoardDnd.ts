@@ -4,6 +4,7 @@ import { reorderIssue, updateIssue } from "@/features/issues/data/actions";
 import type { IssuePatch } from "@/features/issues/types";
 import {
   canMoveBetweenGroups,
+  canMoveInto,
   type GroupKey,
   groupField,
   groupIdOf,
@@ -236,6 +237,18 @@ export function useBoardDnd<T extends Issue>(
       intoLane &&
       !canMoveBetweenGroups(laneKey) &&
       laneId !== groupIdOf(issue, laneKey)
+    )
+      return;
+    // Not into a former member's column or lane.
+    if (
+      groupId !== groupIdOf(issue, groupKey) &&
+      !canMoveInto(groupKey, groupId, sortLookups.members)
+    )
+      return;
+    if (
+      intoLane &&
+      laneId !== groupIdOf(issue, laneKey) &&
+      !canMoveInto(laneKey, laneId, sortLookups.members)
     )
       return;
     // Column and lane together: "In Progress" in Lena's lane is status In
