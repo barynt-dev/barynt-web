@@ -49,7 +49,8 @@ interface SelectMenuProps {
   /**
    * For long labels with a short code as hint (issues and their keys): the
    * label takes the room and wraps onto a second line, the hint stays small
-   * and whole beside it, and a row shows its full label on hover (BARY-315).
+   * and whole beside it, a row shows its full label on hover, and the search
+   * matches the hint too (BARY-315).
    */
   longLabels?: boolean;
 }
@@ -84,13 +85,14 @@ export function SelectMenu({
         ?.focus();
   }, [searchable]);
 
-  // The hint counts too: an issue is found by its key ("WEB-12"), a person
-  // by their address.
+  // With long labels the hint is a code worth searching: an issue is found
+  // by its key ("WEB-12"). Elsewhere a hint is a description ("Template")
+  // that would match every row.
   const needle = q.toLowerCase();
   const filtered = items.filter(
     (it) =>
       it.label.toLowerCase().includes(needle) ||
-      !!it.hint?.toLowerCase().includes(needle),
+      (!!longLabels && !!it.hint?.toLowerCase().includes(needle)),
   );
 
   const isSel = (v: string | number | null) =>
