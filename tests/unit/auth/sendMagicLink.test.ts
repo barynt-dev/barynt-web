@@ -1,10 +1,16 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { AuthError } from "next-auth";
 
 const mockSignIn = mock();
 
 mock.module("@/lib/db", () => ({ db: {} }));
 mock.module("@/auth", () => ({ signIn: mockSignIn, signOut: mock() }));
+// The SMTP server's answer to `verify()`; `send.test.ts`, which tests the
+// real transport, runs in its own process.
+const mockVerify = mock();
+mock.module("@/lib/mail/transport", () => ({
+  getTransport: () => ({ verify: mockVerify }),
+}));
 
 import { sendMagicLink } from "@/features/auth/actions";
 
@@ -18,6 +24,13 @@ function authErrorOfType(type: string): AuthError {
 describe("sendMagicLink()", () => {
   beforeEach(() => {
     mockSignIn.mockReset();
+    mockVerify.mockReset();
+    mockVerify.mockResolvedValue(true);
+    process.env.SMTP_HOST = "smtp.example.com";
+  });
+
+  afterEach(() => {
+    delete process.env.SMTP_HOST;
   });
 
   it("rejects an empty address without ever calling next-auth", async () => {
@@ -41,6 +54,28 @@ describe("sendMagicLink()", () => {
     mockSignIn.mockRejectedValue(authErrorOfType("AccessDenied"));
     const result = await sendMagicLink("unknown@example.com");
     expect(result).toEqual({ ok: true });
+  });
+
+  // A real address gets the send error while SMTP is down; a denied one
+  // must get the same answer then, or the outage tells them apart.
+  it("fails a denied request like a real one while SMTP is down", async () => {
+    mockSignIn.mockRejectedValue(authErrorOfType("AccessDenied"));
+    mockVerify.mockRejectedValue(new Error("ECONNREFUSED"));
+    const result = await sendMagicLink("unknown@example.com");
+    expect(result).toEqual({
+      error: "Could not send the magic link. Please try again.",
+    });
+  });
+
+  // Without SMTP there is no mail provider; Auth.js's redirect for an
+  // unknown provider would otherwise read as success.
+  it("fails without SMTP instead of reporting a link that never goes out", async () => {
+    delete process.env.SMTP_HOST;
+    const result = await sendMagicLink("person@example.com");
+    expect(result).toEqual({
+      error: "Could not send the magic link. Please try again.",
+    });
+    expect(mockSignIn).not.toHaveBeenCalled();
   });
 
   it("still surfaces a genuine, unrelated failure", async () => {

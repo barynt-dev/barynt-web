@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { headers } from "next/headers";
-import NextAuth from "next-auth";
+import NextAuth, { AuthError } from "next-auth";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
 import Credentials from "next-auth/providers/credentials";
 import Nodemailer from "next-auth/providers/nodemailer";
@@ -57,6 +57,11 @@ function generateMagicCode(): string {
     code += MAGIC_CODE_ALPHABET[randomInt(MAGIC_CODE_ALPHABET.length)];
   }
   return code;
+}
+
+/** The magic link's mail didn't go out — `sendMagicLink` reports it. */
+class MagicLinkSendError extends AuthError {
+  static type = "EmailSignInError" as const;
 }
 
 // next-auth's WebAuthn provider requires an `email` in the request for a
@@ -442,7 +447,21 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
                 code: token,
                 expiresInMinutes: 15,
               });
-              await sendMail({ to: identifier, subject, html, text });
+              // Strict: a failed send has to fail the request, so the form
+              // says so instead of asking for a code that never comes
+              // (BARY-327). As an `AuthError`: anything else Auth.js turns
+              // into an error-page redirect, which `signIn(…, { redirect:
+              // false })` hands back like a success.
+              try {
+                await sendMail(
+                  { to: identifier, subject, html, text },
+                  { strict: true },
+                );
+              } catch (error) {
+                throw new MagicLinkSendError("Sending the magic link failed.", {
+                  cause: error,
+                });
+              }
             },
           }),
         ]

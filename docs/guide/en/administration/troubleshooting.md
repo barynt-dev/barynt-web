@@ -33,7 +33,7 @@ Invitations for new people are accepted through a sign-in link sent by email. If
 Typically after switching identity providers. See "Changing identity providers" in [Sign-in and SSO](sso.md).
 
 ### The sign-in link does not arrive
-Check that [email](email.md) is set up, look in the spam folder, and try the test mail in **Admin → Mail templates**.
+Check that [email](email.md) is set up, look in the spam folder, and try the test mail in **Admin → Mail templates**. If the mail server rejects the message or cannot be reached, the sign-in form says the link could not be sent; `barynt logs app` shows the reason.
 
 ## Access and permissions
 

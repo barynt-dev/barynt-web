@@ -72,4 +72,26 @@ describe("sendMail()", () => {
 
     await expect(sendMail(MESSAGE)).resolves.toBeUndefined();
   });
+
+  it("throws a send error in strict mode", async () => {
+    mockMailConfig.mockReturnValue({
+      host: "smtp.example.com",
+      port: 587,
+      secure: false,
+      from: "Barynt <no-reply@smtp.example.com>",
+    });
+    mockGetTransport.mockReturnValue({ sendMail: mockSendMail });
+    mockSendMail.mockRejectedValue(new Error("535 auth failed"));
+
+    await expect(sendMail(MESSAGE, { strict: true })).rejects.toThrow(
+      "535 auth failed",
+    );
+  });
+
+  it("throws without SMTP in strict mode", async () => {
+    mockMailConfig.mockReturnValue(null);
+    mockGetTransport.mockReturnValue(null);
+
+    await expect(sendMail(MESSAGE, { strict: true })).rejects.toThrow();
+  });
 });

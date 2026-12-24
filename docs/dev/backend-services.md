@@ -29,7 +29,7 @@ local Mailpit setting would otherwise make `isMailConfigured()` true mid-test.
 | --- | --- |
 | `lib/mail/config.ts` | Reads the variables; `isMailConfigured()`. |
 | `lib/mail/transport.ts` | The nodemailer transport, reused while the config is unchanged. |
-| `lib/mail/send.ts` | `sendMail()`: swallows errors, does nothing without config. |
+| `lib/mail/send.ts` | `sendMail()`: swallows errors, does nothing without config. `{ strict: true }` throws instead, for the magic link (BARY-327): the login form then says the mail failed rather than asking for a code that never arrives. `mailReachable()` checks the SMTP server without sending: a magic link denied in invite-only mode fails like a real one while SMTP is down, so the outage doesn't reveal which addresses have an account. |
 | `lib/mail/templates/*.ts` | One pure function per occasion: `(Input) → { subject, html, text }`, no DB access. `layout.ts` holds the frame, footer and table/alert helpers; `html.ts` the escaping. |
 | `lib/mail/overrides.ts` | Templates an admin edited (`MailTemplate`) override the defaults. |
 | `lib/mail/index.ts` | Barrel plus `sendInvitationEmail()` and `sendMemberRemovedEmail()`, which load what they need themselves. |
