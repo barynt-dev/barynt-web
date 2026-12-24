@@ -6,10 +6,14 @@ import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { openInvitation } from "@/lib/invitations";
 import { loginCallback } from "@/lib/login-callback";
+import { mailConfig } from "@/lib/mail/config";
+import { mailReachable } from "@/lib/mail/send";
 import { enrollInWorkspaceProjects } from "@/lib/project-membership";
 import { getSession } from "@/lib/session";
 
 type AuthResult = { redirectTo: string } | { error: string };
+
+const SEND_FAILED = "Could not send the magic link. Please try again.";
 
 /**
  * Sends the magic sign-in link. Also works for a pre-created, invited
@@ -30,7 +34,13 @@ type AuthResult = { redirectTo: string } | { error: string };
  * just at the login form but for this trickle-down case too. Reported to
  * the caller the same way either way — `{ ok: true }` — and only a genuine,
  * unrelated failure (SMTP down, provider misconfigured) still surfaces as
- * an error.
+ * an error. While SMTP is down a real address gets that error, so a denied
+ * one checks the SMTP server and fails the same way (BARY-327).
+ *
+ * Without SMTP the mail provider isn't registered at all (`auth.ts`), and
+ * Auth.js answers a sign-in with an unknown provider by a redirect that
+ * `redirect: false` hands back like a success — so that case is caught
+ * before it gets there.
  */
 export async function sendMagicLink(
   email: string,
@@ -38,6 +48,9 @@ export async function sendMagicLink(
 ): Promise<{ ok: true } | { error: string }> {
   const trimmed = email.trim().toLowerCase();
   if (!trimmed) return { error: "Please enter your email address." };
+  // `mailConfig()`, not `isMailConfigured()`: a test mocking the `@/lib/mail`
+  // barrel replaces that one in the same process.
+  if (!mailConfig()) return { error: SEND_FAILED };
 
   try {
     await signIn("nodemailer", {
@@ -47,8 +60,9 @@ export async function sendMagicLink(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      if (error.type === "AccessDenied") return { ok: true };
-      return { error: "Could not send the magic link. Please try again." };
+      if (error.type === "AccessDenied")
+        return (await mailReachable()) ? { ok: true } : { error: SEND_FAILED };
+      return { error: SEND_FAILED };
     }
     throw error;
   }

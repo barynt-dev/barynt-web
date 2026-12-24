@@ -55,4 +55,21 @@ export async function sendMail(
   }
 }
 
+/**
+ * Whether the SMTP server answers right now — without sending anything.
+ * For a path that sends no mail but must fail the same way as one that
+ * does while SMTP is down (BARY-327: the magic link for an unknown address
+ * in invite-only mode).
+ */
+export async function mailReachable(): Promise<boolean> {
+  const transport = getTransport();
+  if (!transport) return false;
+  try {
+    await transport.verify();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export { isMailConfigured } from "@/lib/mail/config";
