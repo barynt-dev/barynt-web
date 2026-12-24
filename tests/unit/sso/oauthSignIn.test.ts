@@ -26,6 +26,7 @@ const {
   providerDeniesEmail,
   oauthSessionDecision,
   connectIntent,
+  trustNewOAuthEmail,
 } = await import("@/lib/oauth-sign-in");
 
 const account = {
@@ -250,5 +251,53 @@ describe("oauthSessionDecision", () => {
         intent,
       ),
     ).toBe("refuse");
+  });
+});
+
+describe("trustNewOAuthEmail (BARY-329)", () => {
+  const email = "ada@example.com";
+
+  it("trusts an address the provider confirmed", () => {
+    expect(
+      trustNewOAuthEmail(
+        { email: "Ada@Example.com", email_verified: true },
+        "google",
+        email,
+        false,
+      ),
+    ).toBe(true);
+  });
+
+  it("doesn't trust an address without a confirmation", () => {
+    expect(trustNewOAuthEmail({ email }, "github", email, false)).toBe(false);
+    expect(
+      trustNewOAuthEmail(
+        { email, email_verified: false },
+        "google",
+        email,
+        false,
+      ),
+    ).toBe(false);
+  });
+
+  it("doesn't trust a confirmation of another address", () => {
+    expect(
+      trustNewOAuthEmail(
+        { email: "eve@example.com", email_verified: true },
+        "google",
+        email,
+        false,
+      ),
+    ).toBe(false);
+  });
+
+  it("trusts the company OIDC when the operator vouches for it, unless it denies", () => {
+    expect(trustNewOAuthEmail({ email }, "oidc", email, true)).toBe(true);
+    expect(trustNewOAuthEmail({ email }, "oidc", email, false)).toBe(false);
+    expect(
+      trustNewOAuthEmail({ email, email_verified: false }, "oidc", email, true),
+    ).toBe(false);
+    // Only the company OIDC, not any provider.
+    expect(trustNewOAuthEmail({ email }, "github", email, true)).toBe(false);
   });
 });
