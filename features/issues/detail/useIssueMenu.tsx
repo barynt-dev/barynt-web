@@ -18,6 +18,7 @@ import {
   setIssueWatching,
 } from "@/features/issues/data/actions";
 import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
+import { dueDateFormat } from "@/features/issues/fields/due-date";
 import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { IssueLayoutControls } from "@/features/issues/widgets/edit/IssueLayoutControls";
@@ -279,6 +280,8 @@ export function useIssueMenu({
               )
             : tr("relations.relatesTo"),
       date: (ms) => format.dateTime(new Date(ms), { dateStyle: "medium" }),
+      dueDate: (ms) =>
+        format.dateTime(new Date(ms), dueDateFormat({ dateStyle: "medium" })),
       archived: t("mdArchived"),
     });
 

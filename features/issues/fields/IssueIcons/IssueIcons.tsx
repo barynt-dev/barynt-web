@@ -2,6 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useFormatter } from "next-intl";
+import { dueDateFormat, isOverdue } from "@/features/issues/fields/due-date";
 import styles from "./issueIcons.module.scss";
 
 /**
@@ -96,18 +97,21 @@ export function StoryPointsBadge({
 // ---- Due date badge: calendar + short date, red once the day has passed ----
 export function DueDateBadge({
   dueDate,
+  closed = false,
   size = 12,
 }: {
-  /** Epoch ms. */
+  /** Epoch ms, midnight UTC of the day (`due-date.ts`). */
   dueDate: number;
+  /** A done issue is never overdue. */
+  closed?: boolean;
   size?: number;
 }) {
   const format = useFormatter();
-  const overdue = dueDate < Date.now();
+  const overdue = isOverdue(dueDate, closed);
   return (
     <span
       className={overdue ? `${styles.tag} ${styles.overdue}` : styles.tag}
-      title={format.dateTime(dueDate, { dateStyle: "long" })}
+      title={format.dateTime(dueDate, dueDateFormat({ dateStyle: "long" }))}
     >
       <Icon
         icon="lucide:calendar"
@@ -115,7 +119,10 @@ export function DueDateBadge({
         className={styles.icon}
         aria-hidden="true"
       />
-      {format.dateTime(dueDate, { month: "short", day: "numeric" })}
+      {format.dateTime(
+        dueDate,
+        dueDateFormat({ month: "short", day: "numeric" }),
+      )}
     </span>
   );
 }

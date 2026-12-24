@@ -122,6 +122,7 @@ export function Board({
     labels: composer.labels,
     issueTypes: composer.issueTypes,
     customFields: composer.customFields,
+    statuses,
   };
   const t = useTranslations();
   const { toast } = useUI();

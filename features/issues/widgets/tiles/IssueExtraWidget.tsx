@@ -16,6 +16,10 @@ import {
   setIssueWatching,
 } from "@/features/issues/data/actions";
 import {
+  dueDateFormat,
+  todayAsDueDate,
+} from "@/features/issues/fields/due-date";
+import {
   PriorityIcon,
   StatusIcon,
   TypeIcon,
@@ -520,9 +524,7 @@ function Countdown({
   const t = useTranslations("issueWidgets");
   const format = useFormatter();
   if (issue.dueDate === null) return <Empty>{t("noDueDate")}</Empty>;
-  const now = new Date();
-  // Due dates are stored as midnight UTC of their day.
-  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const today = todayAsDueDate();
   const days = Math.round((issue.dueDate - today) / DAY);
   const closed = isClosed(data, issue.status);
   const span = Math.max(1, issue.dueDate - issue.created);
@@ -541,7 +543,7 @@ function Countdown({
   const percentFirst = config?.progressFigure === "percent";
   const shape = config?.barStyle === "ring" ? "ring" : "bar";
   const date = (at: number) =>
-    format.dateTime(at, { day: "numeric", month: "short", timeZone: "UTC" });
+    format.dateTime(at, dueDateFormat({ day: "numeric", month: "short" }));
   const left = closed
     ? t("countdownDone")
     : days === 0

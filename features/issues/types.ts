@@ -26,6 +26,8 @@ export interface IssueLookups {
   issueTypes: IssueType[];
   /** Active custom fields, for the chips on a card. */
   customFields: FieldDefinition[];
+  /** For the card's due date: a done issue is never overdue. */
+  statuses?: Status[];
 }
 
 /**
