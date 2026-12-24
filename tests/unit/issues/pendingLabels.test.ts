@@ -26,11 +26,11 @@ describe("pending labels (BARY-325)", () => {
     ).toEqual(["a"]);
   });
 
-  it("settles once the server caught up, not on an intermediate state", () => {
-    const pending = { issueId: "i1", labels: ["bug", "ui"] };
-    expect(pendingSettled(pending, "i1", ["bug"])).toBe(false);
-    expect(pendingSettled(pending, "i1", ["bug", "ui"])).toBe(true);
-    expect(pendingSettled(pending, "i2", [])).toBe(true);
-    expect(pendingSettled(null, "i1", [])).toBe(false);
+  it("settles only for another issue, not when the server's copy matches", () => {
+    // Toggled on and off: matches the original [] while both saves are out.
+    const pending = { issueId: "i1", labels: [] };
+    expect(pendingSettled(pending, "i1")).toBe(false);
+    expect(pendingSettled(pending, "i2")).toBe(true);
+    expect(pendingSettled(null, "i1")).toBe(false);
   });
 });

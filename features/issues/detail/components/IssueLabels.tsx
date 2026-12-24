@@ -130,11 +130,11 @@ export function IssueLabels({
     ...createdLabels.filter((l) => !labels.some((known) => known.id === l.id)),
   ];
 
-  // The list last sent, until the server's copy catches up — see
+  // The list last sent, until the latest pick is saved — see
   // `pending-labels.ts` (BARY-325).
   const [pending, setPending] = useState<PendingLabels | null>(null);
   const current = currentLabels(pending, issue.id, issue.labels);
-  if (pendingSettled(pending, issue.id, issue.labels)) setPending(null);
+  if (pendingSettled(pending, issue.id)) setPending(null);
 
   const project = projects.find((p) => p.id === issue.project);
   const issueLabels = current

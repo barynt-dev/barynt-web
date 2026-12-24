@@ -128,15 +128,22 @@ export function useIssueDetail({
 
   // Only the refetch started last may set the issue: two quick writes each
   // refetch, and the first answer can come back after the second — with
-  // the state from before the second write (BARY-325).
+  // the state from before the second write (BARY-325). A refetch that a
+  // newer one overtook settles only with that newer one, so whoever awaits
+  // it (a `patch()`) sees its own write on screen once it resolves.
   const reloadSeq = useRef(0);
-  const reload = useCallback(async () => {
-    if (!issue) return;
+  const latestReload = useRef<Promise<void>>(Promise.resolve());
+  const reload = useCallback((): Promise<void> => {
+    if (!issue) return Promise.resolve();
     const seq = ++reloadSeq.current;
-    const fresh = await load(issue.id);
-    if (fresh && activeRef.current === issueRef && seq === reloadSeq.current)
-      setFetched(fresh);
-    router.refresh();
+    const run = (async (): Promise<void> => {
+      const fresh = await load(issue.id);
+      if (seq !== reloadSeq.current) return latestReload.current;
+      if (fresh && activeRef.current === issueRef) setFetched(fresh);
+      router.refresh();
+    })();
+    latestReload.current = run;
+    return run;
   }, [issue, issueRef, load, router]);
 
   const patch = (patch: IssuePatch) =>
