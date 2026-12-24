@@ -53,7 +53,7 @@ Klicke auf eine Eigenschaft, um sie zu ändern, oder fahre über die Aufgabe und
 
 Drei optionale Felder helfen beim Planen. Sie sind standardmäßig aus und lassen sich pro Projekt unter _Projekteinstellungen → Felder_ einschalten, siehe [Projekteinstellungen](../administration/project-settings.md).
 
-- Das **Fälligkeitsdatum** ist ein Kalendertag. Es speist die Zahl der _überfälligen_ Aufgaben im Dashboard und die Fälligkeitsfilter.
+- Das **Fälligkeitsdatum** ist ein Kalendertag: Alle sehen denselben Tag, egal in welcher Zeitzone. Eine offene Aufgabe gilt ab dem Folgetag als überfällig; am Fälligkeitstag selbst ist sie bald fällig. Es speist die Zahl der _überfälligen_ Aufgaben im Dashboard und die Fälligkeitsfilter.
 - **Story Points** sind eine ganze Zahl, meist 1, 2, 3, 5, 8 oder 13, für Teams, die in Punkten schätzen.
 - Die **Zeitschätzung** ist eine Dauer. Du kannst sie in Stunden, Tagen, Wochen, Monaten oder Jahren eingeben, und Barynt merkt sich die Einheit, die du benutzt hast.
 

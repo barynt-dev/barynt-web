@@ -636,7 +636,7 @@ export function ListView({
       case "dueDate":
         return (issue) =>
           isFieldVisible(issue, "dueDate") ? (
-            <DueDateCell issue={issue} />
+            <DueDateCell issue={issue} statuses={statuses} />
           ) : null;
       case "created":
         return (issue) => <CreatedCell issue={issue} />;

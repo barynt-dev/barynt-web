@@ -15,6 +15,8 @@ export interface IssueMarkdownWords {
   field: (key: string) => string;
   relation: (type: string, direction: "outgoing" | "incoming") => string;
   date: (ms: number) => string;
+  /** The due date's day (stored as midnight UTC); `date` if left out. */
+  dueDate?: (ms: number) => string;
   archived: string;
 }
 
@@ -111,7 +113,9 @@ export function issueToMarkdown(
             .join(", ") || null
         );
       case "dueDate":
-        return issue.dueDate ? words.date(issue.dueDate) : null;
+        return issue.dueDate
+          ? (words.dueDate ?? words.date)(issue.dueDate)
+          : null;
       case "storyPoints":
         return issue.storyPoints != null ? String(issue.storyPoints) : null;
       case "estimateHours":

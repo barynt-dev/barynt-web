@@ -53,7 +53,7 @@ Click a property to change it, or hover the issue and use the single-key shortcu
 
 Three optional fields help with planning. They are off by default and can be switched on per project under _Project settings → Fields_, see [Project settings](../administration/project-settings.md).
 
-- **Due date** is a calendar day. It powers the _overdue_ numbers on the dashboard and the due-date filters.
+- **Due date** is a calendar day: everyone sees the same day, whatever their time zone. An open issue counts as overdue from the day after; on the due day itself it is due soon. It powers the _overdue_ numbers on the dashboard and the due-date filters.
 - **Story points** is a whole number, typically 1, 2, 3, 5, 8 or 13, for teams that estimate in points.
 - **Time estimate** is a duration. You can type it in hours, days, weeks, months or years, and Barynt remembers the unit you used.
 
