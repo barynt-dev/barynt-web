@@ -17,7 +17,7 @@ A workspace is the home of one team or company. Its settings live under **Worksp
 
 ## Join automatically by company domain
 
-Under **Domain auto-join** you can enter the domain of your company, for example `nimbus.io`. Anyone who then creates an account with an address on that domain **joins this workspace automatically** as a Member, without an invitation. People who already have an account are not affected.
+Under **Domain auto-join** you can enter the domain of your company, for example `nimbus.io`. Anyone who then creates an account with an address on that domain **joins this workspace automatically** as a Member, without an invitation. People who already have an account are not affected. The address has to be proven: by a sign-in link, or by a login provider that confirms it (Google, or your company login when `AUTH_OIDC_ALLOW_EMAIL_LINKING` is on). An account created through a provider that doesn't confirm addresses (GitHub and similar) doesn't join automatically. Send that person an invite link; an email invitation works once they have signed in with a sign-in link, which confirms the address.
 
 > [!WARNING]
 > Barynt does not verify that the domain is yours. Only add domains that your company really owns, and remember that anyone who can receive mail on that domain can get in. For a more controlled setup, use [invitations](members.md) instead.

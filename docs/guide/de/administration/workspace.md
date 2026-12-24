@@ -17,7 +17,7 @@ Ein Workspace ist das Zuhause eines Teams oder einer Firma. Seine Einstellungen 
 
 ## Automatisch über die Firmen-Domain beitreten
 
-Unter **Domain-Auto-Join** kannst du die Domain deiner Firma eintragen, zum Beispiel `nimbus.io`. Wer dann ein Konto mit einer Adresse auf dieser Domain anlegt, **tritt diesem Workspace automatisch bei**, als Member und ohne Einladung. Menschen, die schon ein Konto haben, sind nicht betroffen.
+Unter **Domain-Auto-Join** kannst du die Domain deiner Firma eintragen, zum Beispiel `nimbus.io`. Wer dann ein Konto mit einer Adresse auf dieser Domain anlegt, **tritt diesem Workspace automatisch bei**, als Member und ohne Einladung. Menschen, die schon ein Konto haben, sind nicht betroffen. Die Adresse muss dabei bewiesen sein: durch einen Anmeldelink oder einen Login-Anbieter, der sie bestätigt (Google, oder euer Firmen-Login, wenn `AUTH_OIDC_ALLOW_EMAIL_LINKING` an ist). Ein Konto, das über einen Anbieter ohne solche Bestätigung entsteht (GitHub und ähnliche), tritt nicht automatisch bei. Schick dieser Person einen Einladungslink; eine Einladung per E-Mail klappt, sobald sie sich einmal per Anmeldelink angemeldet und damit die Adresse bestätigt hat.
 
 > [!WARNING]
 > Barynt prüft nicht, ob die Domain dir gehört. Trage nur Domains ein, die deiner Firma wirklich gehören, und bedenke, dass jeder, der Post auf dieser Domain empfangen kann, hineinkommt. Für eine kontrolliertere Lösung nutze lieber [Einladungen](members.md).
