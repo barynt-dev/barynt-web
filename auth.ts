@@ -28,6 +28,7 @@ import {
   oauthSessionDecision,
   providerDeniesEmail,
   resolveOAuthSignIn,
+  trustNewOAuthEmail,
 } from "@/lib/oauth-sign-in";
 import { touchLastSeen } from "@/lib/presence";
 import { systemRoleId } from "@/lib/rbac";
@@ -108,6 +109,12 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
         : { firstName: "", lastName: "" };
       // After waiting for the lock, the next statement must see the
       // preceding transaction's insert even on a stricter database default.
+      // A magic link proves the address (`emailVerified` set, also by the
+      // CLI's login link); a provider login doesn't by itself. Until
+      // `events.signIn` has seen the provider confirm it, the address
+      // counts as unconfirmed and joins no workspace by its domain
+      // (BARY-329). A passkey registration carries no address.
+      const proven = data.emailVerified != null;
       const user = await db.$transaction(
         async (tx) => {
           const platformRoleKey = await newAccountRole(
@@ -122,6 +129,7 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
               lastName,
               email,
               emailVerified: data.emailVerified,
+              emailSelfAdded: email !== null && !proven,
               image: data.image,
               handle,
               color: pickUserColor(),
@@ -131,7 +139,7 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
         },
         { isolationLevel: "ReadCommitted" },
       );
-      if (email) {
+      if (email && proven) {
         await provisionNewUser(db, { userId: user.id, email });
       }
       return user as AdapterUser;
@@ -320,10 +328,31 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     // before @auth/core can still refuse it (`OAuthAccountNotLinked`,
     // registration closed in `createUser`), and its `user.id` is a random
     // stand-in for a provider login it doesn't know yet (BARY-313).
-    async signIn({ user, account }) {
-      if (account?.type === "oauth" || account?.type === "oidc")
-        (await cookies()).delete(OAUTH_CONNECT_COOKIE);
+    async signIn({ user, account, profile, isNewUser }) {
+      const isOAuth = account?.type === "oauth" || account?.type === "oidc";
+      if (isOAuth) (await cookies()).delete(OAUTH_CONNECT_COOKIE);
       if (!user.id || !account?.provider) return;
+      // A new account from a provider login: only now, with the provider's
+      // profile at hand, is it known whether the address is proven — then
+      // it counts as confirmed and joins by its domain (BARY-329,
+      // `createUser` held both back).
+      if (
+        isOAuth &&
+        isNewUser &&
+        user.email &&
+        trustNewOAuthEmail(
+          profile,
+          account.provider,
+          user.email,
+          oidcEmailLinkingEnabled,
+        )
+      ) {
+        await db.user.update({
+          where: { id: user.id },
+          data: { emailSelfAdded: false },
+        });
+        await provisionNewUser(db, { userId: user.id, email: user.email });
+      }
       await Promise.all([
         recordAudit({
           action: "auth.login",

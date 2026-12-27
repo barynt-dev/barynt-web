@@ -90,6 +90,31 @@ export function providerVerifiedEmail(
 }
 
 /**
+ * Whether a brand-new account's address, taken from this provider login,
+ * counts as proven (BARY-329): the provider confirmed it, and it is the
+ * address the account got. For the company OIDC also when the operator
+ * vouches for the IdP (`AUTH_OIDC_ALLOW_EMAIL_LINKING`) and it doesn't say
+ * otherwise — Entra ID and others send no `email_verified` at all. Without
+ * that, the account gets no domain auto-join and its address stays
+ * unconfirmed until a magic link proves it.
+ */
+export function trustNewOAuthEmail(
+  profile: unknown,
+  provider: string,
+  email: string,
+  oidcVouched: boolean,
+): boolean {
+  const claimed = claim(profile, "email");
+  if (
+    typeof claimed !== "string" ||
+    claimed.trim().toLowerCase() !== email.trim().toLowerCase()
+  )
+    return false;
+  if (providerVerifiedEmail(profile, provider)) return true;
+  return provider === "oidc" && oidcVouched && !providerDeniesEmail(profile);
+}
+
+/**
  * The provider says outright that the address is *not* verified — only an
  * explicit claim counts, its absence doesn't. For the OIDC email-linking
  * switch, whose operator vouches for the IdP in general.

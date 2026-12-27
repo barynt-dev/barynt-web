@@ -131,6 +131,13 @@ them all:
 - A genuinely **new account** gets its `handle` and colour in the adapter's
   `createUser`, then `provisionNewUser()` runs (`lib/user-provisioning.ts`): if the
   address's domain is claimed by a workspace, the person joins it immediately.
+  Only for a proven address (BARY-329): a magic link (`emailVerified` set) is
+  proof; a provider login isn't by itself. `createUser` creates such an account
+  with `emailSelfAdded: true` and no auto-join, and `events.signIn`
+  (`isNewUser`, with the provider's profile) lifts both when
+  `trustNewOAuthEmail` holds: the provider confirmed this very address, or it
+  is the company OIDC with `AUTH_OIDC_ALLOW_EMAIL_LINKING` on and no
+  `email_verified: false`.
   Only the internal login-link route can bootstrap an empty installation after
   consuming a single-use CLI proof. `newAccountRole` checks for existing users
   under the same advisory lock and transaction as the insert. Later accounts
