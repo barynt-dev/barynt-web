@@ -182,8 +182,8 @@ async function issueContext(id: string) {
  */
 /**
  * Who hears about a comment or a status change: the given people
- * (assignee, reporter), plus whoever watches the issue and can still see
- * it, minus whoever opted out (`IssueWatch`).
+ * (assignee, reporter) and whoever watches the issue — each only while
+ * they can still see it — minus whoever opted out (`IssueWatch`).
  */
 async function issueRecipients(
   issueId: string,
@@ -197,16 +197,20 @@ async function issueRecipients(
   const muted = new Set(
     watches.filter((w) => !w.watching).map((w) => w.userId),
   );
-  const watchers = await Promise.all(
-    watches
-      .filter((w) => w.watching)
-      .map(async ({ userId }) =>
-        (await can(userId, "project.view", { projectId })) ? userId : null,
-      ),
+  const candidates = [
+    ...new Set([
+      ...people,
+      ...watches.filter((w) => w.watching).map((w) => w.userId),
+    ]),
+  ].filter((userId): userId is string => !!userId && !muted.has(userId));
+  // Everyone, not just watchers: an issue moved into a private project
+  // mustn't keep telling its reporter or assignee about it (BARY-332).
+  const visible = await Promise.all(
+    candidates.map(async (userId) =>
+      (await can(userId, "project.view", { projectId })) ? userId : null,
+    ),
   );
-  return [...new Set([...people, ...watchers])].filter(
-    (userId): userId is string => !!userId && !muted.has(userId),
-  );
+  return visible.filter((userId): userId is string => userId !== null);
 }
 
 async function notifyStatusChange(
@@ -339,16 +343,36 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
 }
 
 /**
- * Only someone still in the workspace can be given an issue: a removed
- * member's issues stay theirs, but nothing new goes to them — no assignment
- * and no mail about an issue they can no longer open (BARY-323).
+ * Who can be given an issue: someone in the workspace, or a member of the
+ * issue's project (an existing account invited to the project only). A
+ * removed member's issues stay theirs, but nothing new goes to them — no
+ * assignment and no mail about an issue they can no longer open (BARY-323,
+ * BARY-332).
  */
-async function requireAssignable(userId: string, workspaceId: string) {
+async function isAssignable(
+  userId: string,
+  workspaceId: string,
+  projectId: string,
+): Promise<boolean> {
   const member = await db.workspaceMember.findFirst({
     where: { userId, workspaceId },
     select: { userId: true },
   });
-  if (!member) throw new PermissionError("issue.assign");
+  if (member) return true;
+  const projectMember = await db.projectMember.findFirst({
+    where: { userId, projectId },
+    select: { userId: true },
+  });
+  return projectMember !== null;
+}
+
+async function requireAssignable(
+  userId: string,
+  workspaceId: string,
+  projectId: string,
+) {
+  if (!(await isAssignable(userId, workspaceId, projectId)))
+    throw new PermissionError("issue.assign");
 }
 
 export async function updateIssue(id: string, patch: IssuePatch) {
@@ -369,7 +393,11 @@ export async function updateIssue(id: string, patch: IssuePatch) {
   if (patch.assignee !== undefined) {
     await requirePermission("issue.assign", ctx);
     if (patch.assignee && patch.assignee !== issue.assigneeId)
-      await requireAssignable(patch.assignee, issue.project.workspaceId);
+      await requireAssignable(
+        patch.assignee,
+        issue.project.workspaceId,
+        issue.projectId,
+      );
   }
   if (patch.labels !== undefined)
     patch = {
@@ -434,7 +462,8 @@ export async function updateIssue(id: string, patch: IssuePatch) {
   if (
     patch.assignee &&
     patch.assignee !== issue.assigneeId &&
-    patch.assignee !== actorId
+    patch.assignee !== actorId &&
+    (await can(patch.assignee, "project.view", ctx))
   ) {
     await notify({
       userId: patch.assignee,
@@ -842,7 +871,7 @@ export async function createIssue(data: {
       select: { workspaceId: true },
     });
     if (!project) throw new PermissionError("issue.create");
-    await requireAssignable(data.assignee, project.workspaceId);
+    await requireAssignable(data.assignee, project.workspaceId, data.projectId);
   }
 
   // A value that doesn't fit stops the whole creation here, before a key is
@@ -929,7 +958,11 @@ export async function createIssue(data: {
     }
   }
 
-  if (data.assignee && data.assignee !== userId) {
+  if (
+    data.assignee &&
+    data.assignee !== userId &&
+    (await can(data.assignee, "project.view", { projectId: data.projectId }))
+  ) {
     await notify({
       userId: data.assignee,
       type: "assigned",
@@ -1301,7 +1334,18 @@ async function createCopy(
     options.description === false
       ? toDoc(null)
       : (source.description as unknown as PMDoc);
-  const assigneeId = options.assignee === false ? null : source.assigneeId;
+  // Not to someone who has left: the copy would be new work for them, with
+  // a mail about it (BARY-332).
+  const assigneeId =
+    options.assignee !== false &&
+    source.assigneeId &&
+    (await isAssignable(
+      source.assigneeId,
+      source.project.workspaceId,
+      source.projectId,
+    ))
+      ? source.assigneeId
+      : null;
   const fieldValues = await db.issueFieldValue.findMany({
     where: { issueId: sourceId },
     select: { fieldId: true, value: true, title: true },
@@ -1348,7 +1392,11 @@ async function createCopy(
     );
   await db.$transaction(writes);
   await recordStatusEvent(id, null, source.status);
-  if (assigneeId && assigneeId !== actorId)
+  if (
+    assigneeId &&
+    assigneeId !== actorId &&
+    (await can(assigneeId, "project.view", { projectId: source.projectId }))
+  )
     await notify({
       userId: assigneeId,
       type: "assigned",
@@ -1855,7 +1903,9 @@ export async function addComment(
   const replyRecipientId =
     parentAuthorId &&
     parentAuthorId !== userId &&
-    !mentioned.has(parentAuthorId)
+    !mentioned.has(parentAuthorId) &&
+    // Not about a project they can no longer see (BARY-332).
+    (await can(parentAuthorId, "project.view", { projectId: issue.projectId }))
       ? parentAuthorId
       : null;
   if (replyRecipientId) {
