@@ -32,6 +32,7 @@ import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { isClosedCategory } from "@/lib/status-category";
 import { useUI } from "@/lib/ui-store";
 import { fullName } from "@/lib/utils/string";
+import { useReportError } from "@/lib/utils/useReportError";
 import type {
   IssueDetail,
   IssueRelationKind,
@@ -802,6 +803,7 @@ export function IssueRelations({
 }: IssueRelationsProps) {
   const t = useTranslations();
   const { toast } = useUI();
+  const reportError = useReportError();
   const { canEdit } = issue.access;
   const includesSubIssues = section !== "relations";
   const includesRelations = section !== "subIssues";
@@ -898,12 +900,16 @@ export function IssueRelations({
     </button>
   );
 
+  // A thrown error (offline, refused) shows like any other failed save
+  // instead of closing the picker without a word (BARY-334).
   const run = async (fn: () => Promise<ActionResult>) => {
     setBusy(true);
     try {
       const result = await fn();
       if ("error" in result) toast(result.error);
       else await onRefresh();
+    } catch (error) {
+      reportError(error);
     } finally {
       setBusy(false);
     }
@@ -916,6 +922,8 @@ export function IssueRelations({
     try {
       await updateIssue(id, patch);
       await onRefresh();
+    } catch (error) {
+      reportError(error);
     } finally {
       setBusy(false);
     }

@@ -251,7 +251,6 @@ interface IssueDetailViewProps {
   onRefresh: () => Promise<void>;
 }
 
-/** Pure rendering — everything that writes comes in as a callback. */
 /**
  * j/k switch the issue "without moving field focus" (see `useFieldNav`) —
  * but the body is keyed by the issue (BARY-316), so the focused field goes
@@ -291,6 +290,7 @@ function useKeepFieldFocus(issueId: string, ready: boolean) {
   };
 }
 
+/** Pure rendering — everything that writes comes in as a callback. */
 export function IssueDetailView({
   issue,
   issueRef,

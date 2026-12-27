@@ -242,7 +242,9 @@ export function ViewSettings({
     setHidden(next);
     startTransition(async () => {
       try {
-        await onDisplayChange([...next]);
+        const result = await onDisplayChange([...next]);
+        // A refused save comes back as a value, not a throw.
+        if ("error" in result) throw new Error(result.error);
       } catch (error) {
         // The stored value didn't change, so nothing would resync it.
         setHidden(previous);
@@ -296,7 +298,8 @@ export function ViewSettings({
       setHideEmptyLanes(patch.hideEmptyLanes);
     startTransition(async () => {
       try {
-        await onGroupsChange(patch);
+        const result = await onGroupsChange(patch);
+        if ("error" in result) throw new Error(result.error);
       } catch (error) {
         // The stored values didn't change, so nothing would resync them.
         setHiddenGroupList(previous.hiddenGroupList);
