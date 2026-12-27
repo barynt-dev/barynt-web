@@ -30,8 +30,14 @@ export default async function LocaleRootPage({
   // (`onboardedAt` is set immediately there).
   if (!user.onboardedAt) redirect(`/${locale}/onboarding`);
 
+  // Only a workspace they can enter: a suspended one or an invitation not
+  // yet accepted would only end on "not found" (BARY-320).
   const membership = await db.workspaceMember.findFirst({
-    where: { userId: session.userId },
+    where: {
+      userId: session.userId,
+      pending: false,
+      workspace: { suspended: false },
+    },
     select: { workspaceId: true },
   });
 
