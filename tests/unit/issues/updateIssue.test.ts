@@ -25,6 +25,10 @@ const mockPriorityFindUnique = mock();
 const mockIssueTypeFindUnique = mock();
 const mockLabelFindMany = mock();
 
+// Nobody is a project-only member unless a test says otherwise.
+const mockProjectMemberFindFirst = mock(
+  async (_args: unknown) => null as unknown,
+);
 // Every assignee is still in the workspace unless a test says otherwise.
 const mockMemberFindFirst = mock(
   async (_args: unknown) => ({ userId: "member" }) as unknown,
@@ -33,6 +37,7 @@ const mockMemberFindFirst = mock(
 mock.module("@/lib/db", () => ({
   db: {
     workspaceMember: { findFirst: mockMemberFindFirst },
+    projectMember: { findFirst: mockProjectMemberFindFirst },
     issue: { findUnique: mockIssueFindUnique, update: mockIssueUpdate },
     user: { findUnique: mockUserFindUnique },
     auditLog: { create: mockAuditCreate },
@@ -54,7 +59,11 @@ mock.module("@/lib/db", () => ({
 const mockRequirePermissionOr = mock(async () => ACTOR);
 const mockRequirePermission = mock(async () => ACTOR);
 
+// Who can see the project — every recipient unless a test says otherwise.
+const mockCan = mock(async (..._args: unknown[]) => true);
+
 mock.module("@/lib/permissions", () => ({
+  can: mockCan,
   requirePermission: mockRequirePermission,
   requirePermissionOr: mockRequirePermissionOr,
   hasPermission: mock(async () => true),
@@ -137,10 +146,14 @@ function reset() {
     mockIssueTypeFindUnique,
     mockLabelFindMany,
     mockMemberFindFirst,
+    mockProjectMemberFindFirst,
+    mockCan,
   ]) {
     m.mockReset();
   }
   mockMemberFindFirst.mockResolvedValue({ userId: "member" });
+  mockProjectMemberFindFirst.mockResolvedValue(null);
+  mockCan.mockResolvedValue(true);
   mockIssueUpdate.mockResolvedValue({});
   mockAuditCreate.mockResolvedValue({});
   mockRequirePermissionOr.mockResolvedValue(ACTOR);
@@ -186,6 +199,24 @@ describe("updateIssue() — assignee still a member (BARY-323)", () => {
     expect(mockMemberFindFirst.mock.calls[0]?.[0]).toMatchObject({
       where: { userId: "u-gone", workspaceId: "ws1" },
     });
+  });
+
+  it("accepts a member of the issue's project who isn't in the workspace (BARY-332)", async () => {
+    mockMemberFindFirst.mockResolvedValue(null);
+    mockProjectMemberFindFirst.mockResolvedValue({ userId: "u-proj" });
+
+    await updateIssue(ID, { assignee: "u-proj" });
+    expect(mockIssueUpdate).toHaveBeenCalled();
+    expect(mockProjectMemberFindFirst.mock.calls[0]?.[0]).toMatchObject({
+      where: { userId: "u-proj", projectId: "p1" },
+    });
+  });
+
+  it("doesn't notify an assignee who can't see the project (BARY-332)", async () => {
+    mockCan.mockResolvedValue(false);
+
+    await updateIssue(ID, { assignee: "u-ada" });
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 
   it("doesn't check an unchanged or cleared assignee", async () => {

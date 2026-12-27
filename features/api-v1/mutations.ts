@@ -268,8 +268,9 @@ export interface CreateIssueInput {
 }
 
 /**
- * Only someone still in the project's workspace can be given an issue — a
- * removed member keeps their old issues but gets no new ones (BARY-323).
+ * Who can be given an issue: someone in the project's workspace, or a
+ * member of the project itself — a removed member keeps their old issues
+ * but gets no new ones (BARY-323, BARY-332).
  */
 async function isAssignable(
   assigneeId: string,
@@ -282,7 +283,12 @@ async function isAssignable(
     },
     select: { userId: true },
   });
-  return member !== null;
+  if (member) return true;
+  const projectMember = await db.projectMember.findFirst({
+    where: { userId: assigneeId, projectId },
+    select: { userId: true },
+  });
+  return projectMember !== null;
 }
 
 export async function createIssueForUser(

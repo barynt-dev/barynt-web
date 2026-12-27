@@ -46,6 +46,7 @@ mock.module("@/lib/db", () => ({
 }));
 
 mock.module("@/lib/permissions", () => ({
+  can: mock(async () => true),
   requirePermission: mock(async () => "u1"),
   requirePermissionOr: mock(async () => "u1"),
   hasPermission: mock(async () => true),
