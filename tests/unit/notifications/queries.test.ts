@@ -133,11 +133,11 @@ describe("getNotifications()", () => {
     mockNotificationFindMany.mockResolvedValue([
       {
         id: "n-1",
-        type: "assigned",
+        type: "comment",
         createdAt: new Date(),
         readAt: null,
         actorLabel: "Ada",
-        text: "",
+        text: "The offer is 4.2M",
         // Moved from Web into the private project Secret.
         project: { slug: "web", name: "Web", prefix: "WEB" },
         issue: {
@@ -157,6 +157,8 @@ describe("getNotifications()", () => {
     const [row] = await getNotifications(WS, "all");
     expect(row.project).toBeNull();
     expect(row.issue).toBeNull();
+    // The comment preview is the issue's content too (BARY-338).
+    expect(row.text).toBe("");
     expect(mockAccessible).toHaveBeenCalledWith(ME, WS);
   });
 

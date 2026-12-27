@@ -219,6 +219,31 @@ describe("updateIssue() — assignee still a member (BARY-323)", () => {
     expect(mockNotify).not.toHaveBeenCalled();
   });
 
+  it("mentions in the description only notify who can see the project (BARY-338)", async () => {
+    mockCan.mockImplementation(
+      async (...args: unknown[]) => args[0] === "u-in",
+    );
+    const mention = (id: string) => ({ type: "mention", attrs: { id } });
+
+    await updateIssue(ID, {
+      description: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [mention("u-in"), mention("u-out")],
+          },
+        ],
+      },
+    });
+    const sent = mockNotify.mock.calls.flatMap(([arg]) =>
+      (Array.isArray(arg) ? arg : [arg]).map(
+        (n: { userId: string }) => n.userId,
+      ),
+    );
+    expect(sent).toEqual(["u-in"]);
+  });
+
   it("doesn't check an unchanged or cleared assignee", async () => {
     mockMemberFindFirst.mockResolvedValue(null);
     mockIssueFindUnique.mockResolvedValue(issue({ assigneeId: "u-gone" }));

@@ -1,5 +1,6 @@
 import { translateApiFields } from "@/features/custom-fields/api";
 import { writeIssueFieldValues } from "@/features/custom-fields/values";
+import { parseDueDateInput } from "@/features/issues/fields/due-date";
 import "server-only";
 import {
   type ApiAttachment,
@@ -106,7 +107,16 @@ async function notifyMentions(
   },
   actorId: string,
 ): Promise<void> {
-  const recipients = ids.filter((userId) => userId !== actorId);
+  // Only who can see the project: a mention in a private project would
+  // otherwise send its preview to someone outside it (BARY-338).
+  const allowed = await Promise.all(
+    ids.map(
+      async (userId) =>
+        userId !== actorId &&
+        (await can(userId, "project.view", { projectId: ctx.projectId })),
+    ),
+  );
+  const recipients = ids.filter((_, i) => allowed[i]);
   if (recipients.length === 0) return;
   await notify(
     recipients.map((userId) => ({
@@ -146,30 +156,6 @@ async function closedPatch(
   if (await isClosedStatus(next))
     return before.closedAt ? {} : { closedAt: new Date() };
   return before.closedAt ? { closedAt: null } : {};
-}
-
-/** Parses a `dueDate` input string (ISO 8601) into a `Date`. `null`/`undefined`
- *  both mean "no due date" — `createIssueForUser` doesn't need to tell them
- *  apart (a brand-new issue has no "before" state either way);
- *  `updateIssueForUser` only calls this once it has already checked
- *  `patch.dueDate !== undefined`, so there `undefined` never reaches here.
- *  The literal `"invalid"` return lets the caller turn an unparseable
- *  string into a 422 rather than silently storing `Invalid Date`. */
-export function parseDueDateInput(
-  value: string | null | undefined,
-): Date | null | "invalid" {
-  if (value === undefined || value === null) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "invalid";
-  // A due date is a calendar day, stored as midnight UTC (BARY-322/335).
-  // The day as written wins over any time part: "2026-12-26T23:00-05:00"
-  // is due on the 26th, not on the UTC day that moment falls in.
-  const day = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return day
-    ? new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])))
-    : new Date(
-        Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-      );
 }
 
 /** Same shape as `parseDueDateInput` — `undefined` means "not sent",
