@@ -2208,14 +2208,6 @@ export function CustomIssueBody({
                     />
                   </button>
                 )}
-                {overdue && (
-                  <span
-                    className={styles.issueWidgetOverdue}
-                    suppressHydrationWarning
-                  >
-                    {t("issueLayout.overdue")}
-                  </span>
-                )}
               </header>
             )}
             {/* Always wrapped, so entering edit mode never remounts a field
@@ -2226,18 +2218,40 @@ export function CustomIssueBody({
             >
               <ShortcutsPausedContext.Provider value={editing}>
                 {(() => {
+                  const value = renderField(
+                    field,
+                    active &&
+                      selected &&
+                      (!tabDrag?.outside || region !== tabDrag.source),
+                    ownHead || relationCard ? name : undefined,
+                    !singleTab && isIssueLayoutTab(region),
+                    headed,
+                  );
                   const content = (
                     <>
-                      {renderField(
-                        field,
-                        active &&
-                          selected &&
-                          (!tabDrag?.outside || region !== tabDrag.source),
-                        ownHead || relationCard ? name : undefined,
-                        !singleTab && isIssueLayoutTab(region),
-                        headed,
+                      {/* Beside the date, not in the name: there it cut
+                          "Fälligkeitsdatum" short (BARY-331). */}
+                      {/* Date and "1 day ago" stay together; the badge
+                          goes beside them, or under both. */}
+                      {overdue ? (
+                        <div className={styles.issueWidgetDue}>
+                          <div>
+                            {value}
+                            {renderExtra(field)}
+                          </div>
+                          <span
+                            className={styles.issueWidgetOverdue}
+                            suppressHydrationWarning
+                          >
+                            {t("issueLayout.overdue")}
+                          </span>
+                        </div>
+                      ) : (
+                        <>
+                          {value}
+                          {renderExtra(field)}
+                        </>
                       )}
-                      {renderExtra(field)}
                     </>
                   );
                   // A single value: tile, name and value on one line.
@@ -2249,7 +2263,6 @@ export function CustomIssueBody({
                         data={data}
                         name={name}
                         heroIcon={entry.config?.heroIcon}
-                        overdue={overdue}
                       >
                         {content}
                       </IssuePropertyCard>
