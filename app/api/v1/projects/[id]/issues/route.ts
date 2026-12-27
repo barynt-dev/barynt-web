@@ -49,13 +49,21 @@ export async function GET(
     );
   }
 
+  const cursor = parseCursor(url.searchParams);
+  if (cursor === null) {
+    return withRateLimitHeaders(
+      NextResponse.json({ error: { code: "invalid_cursor" } }, { status: 422 }),
+      info,
+    );
+  }
+
   const page = await listIssuesForUser(auth.userId, id, {
     filter,
     status: url.searchParams.get("status") ?? undefined,
     assignee: url.searchParams.get("assignee") ?? undefined,
     q: url.searchParams.get("q") ?? undefined,
     fieldFilters,
-    cursor: parseCursor(url.searchParams),
+    cursor,
     take,
   });
   if (!page) return notFoundJson();

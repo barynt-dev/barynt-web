@@ -1,3 +1,4 @@
+import { issueKeyWhere, parseIssueKey } from "@/features/issues/data/issue-key";
 import { narrowFieldValue } from "@/lib/custom-fields";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { StatusCategory } from "@/lib/status-category";
@@ -81,13 +82,6 @@ const DATE_COLUMN = {
   created: "created",
   updated: "updated",
 } as const;
-
-/** The issue number a search may also mean: `ORB-12` or `12`. Capped at
- *  nine digits so nothing exceeds the column's int range. */
-function issueKeyOf(q: string): number | undefined {
-  const digits = q.match(/^(?:[a-z]+-)?(\d{1,9})$/i)?.[1];
-  return digits ? Number(digits) : undefined;
-}
 
 function list<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
@@ -322,10 +316,10 @@ async function ruleWhere(
       const q = typeof value === "string" ? value.trim() : "";
       if (!q) return null;
       // "By title or ID": full-text matches, plus the issue number itself.
-      const key = issueKeyOf(q);
+      const key = parseIssueKey(q);
       const ids = await ctx.searchIds(q);
       return {
-        OR: [{ id: { in: ids } }, ...(key !== undefined ? [{ key }] : [])],
+        OR: [{ id: { in: ids } }, ...(key ? [issueKeyWhere(key)] : [])],
       };
     }
   }

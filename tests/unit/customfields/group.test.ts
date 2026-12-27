@@ -54,7 +54,12 @@ const issue = (fieldValues: Issue["fieldValues"]) =>
     fieldValues,
   }) as unknown as Issue;
 
-const labels = { unassigned: "-", noStoryPoints: "-", noValue: "No value" };
+const labels = {
+  unassigned: "-",
+  formerMember: "Former member",
+  noStoryPoints: "-",
+  noValue: "No value",
+};
 const lookups = {
   statuses: [],
   priorities: [],

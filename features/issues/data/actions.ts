@@ -337,6 +337,19 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
   });
 }
 
+/**
+ * Only someone still in the workspace can be given an issue: a removed
+ * member's issues stay theirs, but nothing new goes to them — no assignment
+ * and no mail about an issue they can no longer open (BARY-323).
+ */
+async function requireAssignable(userId: string, workspaceId: string) {
+  const member = await db.workspaceMember.findFirst({
+    where: { userId, workspaceId },
+    select: { userId: true },
+  });
+  if (!member) throw new PermissionError("issue.assign");
+}
+
 export async function updateIssue(id: string, patch: IssuePatch) {
   const issue = await issueContext(id);
   const ctx = { projectId: issue.projectId };
@@ -351,6 +364,8 @@ export async function updateIssue(id: string, patch: IssuePatch) {
   // (Re-)assigning an issue additionally requires the assign permission.
   if (patch.assignee !== undefined) {
     await requirePermission("issue.assign", ctx);
+    if (patch.assignee && patch.assignee !== issue.assigneeId)
+      await requireAssignable(patch.assignee, issue.project.workspaceId);
   }
   if (patch.labels !== undefined)
     patch = {
@@ -816,8 +831,15 @@ export async function createIssue(data: {
     projectId: data.projectId,
   });
 
-  if (data.assignee != null)
+  if (data.assignee != null) {
     await requirePermission("issue.assign", { projectId: data.projectId });
+    const project = await db.project.findUnique({
+      where: { id: data.projectId },
+      select: { workspaceId: true },
+    });
+    if (!project) throw new PermissionError("issue.create");
+    await requireAssignable(data.assignee, project.workspaceId);
+  }
 
   // A value that doesn't fit stops the whole creation here, before a key is
   // claimed — otherwise a rejected field would leave an issue without it.
@@ -1502,6 +1524,12 @@ export async function moveIssueToProject(
         issueId: id,
         field: { projectId: { not: null, notIn: [projectId] } },
       },
+    }),
+    // Inbox rows about this issue follow it: their project makes the
+    // `PREFIX-KEY` they show and link (BARY-326).
+    db.notification.updateMany({
+      where: { issueId: id },
+      data: { projectId },
     }),
   ]);
 

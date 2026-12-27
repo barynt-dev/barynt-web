@@ -178,7 +178,13 @@ describe("resendInvitation()", () => {
 });
 
 describe("revokeInvitation()", () => {
-  beforeEach(reset);
+  beforeEach(() => {
+    reset();
+    // Default situation: the open token is still there, the person sits
+    // in the workspace as a pending member from the invitation.
+    mockInvitationDeleteMany.mockResolvedValue({ count: 1 });
+    mockWorkspaceMemberFindUnique.mockResolvedValue({ pending: true });
+  });
 
   it("rejects when nobody is logged in", async () => {
     mockCurrentUserId.mockResolvedValue(null);
@@ -199,16 +205,31 @@ describe("revokeInvitation()", () => {
     expect(await revokeInvitation(TOKEN)).toEqual({
       error: "You are not allowed to manage invitations here.",
     });
-    expect(mockInvitationDelete).not.toHaveBeenCalled();
+    expect(mockInvitationDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it("claims the still-open token and touches nothing when it is gone", async () => {
+    // Accepted or revoked between the read and the transaction.
+    mockInvitationDeleteMany.mockResolvedValue({ count: 0 });
+
+    expect(await revokeInvitation(TOKEN)).toEqual({
+      error: "This invitation no longer exists.",
+    });
+    expect(mockInvitationDeleteMany).toHaveBeenCalledWith({
+      where: { token: TOKEN, acceptedAt: null },
+    });
+    expect(mockWorkspaceMemberDeleteMany).not.toHaveBeenCalled();
+    expect(mockProjectMemberDeleteMany).not.toHaveBeenCalled();
+    expect(mockUserDelete).not.toHaveBeenCalled();
   });
 
   it("deletes the token and memberships and then the shadow account", async () => {
-    // Default situation: no password, no remaining memberships.
+    // No password, no remaining memberships.
     const result = await revokeInvitation(TOKEN);
 
     expect(result).toEqual({ ok: true });
-    expect(mockInvitationDelete).toHaveBeenCalledWith({
-      where: { token: TOKEN },
+    expect(mockInvitationDeleteMany).toHaveBeenCalledWith({
+      where: { token: TOKEN, acceptedAt: null },
     });
     expect(mockWorkspaceMemberDeleteMany).toHaveBeenCalledWith({
       where: { workspaceId: WS, userId: INVITEE },
@@ -217,6 +238,19 @@ describe("revokeInvitation()", () => {
       where: { userId: INVITEE, project: { workspaceId: WS } },
     });
     expect(mockUserDelete).toHaveBeenCalledWith({ where: { id: INVITEE } });
+  });
+
+  it("keeps an active workspace membership and only drops the token", async () => {
+    // Joined on another path meanwhile — that access isn't the invitation's.
+    mockWorkspaceMemberFindUnique.mockResolvedValue({ pending: false });
+
+    const result = await revokeInvitation(TOKEN);
+
+    expect(result).toEqual({ ok: true });
+    expect(mockInvitationDeleteMany).toHaveBeenCalled();
+    expect(mockWorkspaceMemberDeleteMany).not.toHaveBeenCalled();
+    expect(mockProjectMemberDeleteMany).not.toHaveBeenCalled();
+    expect(mockUserDelete).not.toHaveBeenCalled();
   });
 
   it("leaves the account in place when it has a passkey", async () => {
@@ -242,7 +276,7 @@ describe("revokeInvitation()", () => {
     expect(mockUserDelete).not.toHaveBeenCalled();
   });
 
-  it("cleans up the same rows for a project guest, without a workspace membership", async () => {
+  it("removes only the invited project row for a guest", async () => {
     mockInvitationFindUnique.mockResolvedValue({
       workspaceId: WS,
       projectId: "p-1",
@@ -250,17 +284,36 @@ describe("revokeInvitation()", () => {
       acceptedAt: null,
       user: { email: "gast@example.com" },
     });
-    mockWorkspaceMemberDeleteMany.mockResolvedValue({ count: 0 });
+    mockWorkspaceMemberFindUnique.mockResolvedValue(null);
 
     const result = await revokeInvitation(TOKEN);
 
     expect(result).toEqual({ ok: true });
-    expect(mockWorkspaceMemberDeleteMany).toHaveBeenCalledWith({
-      where: { workspaceId: WS, userId: INVITEE },
-    });
+    expect(mockWorkspaceMemberDeleteMany).not.toHaveBeenCalled();
+    expect(mockProjectMemberDeleteMany).toHaveBeenCalledTimes(1);
     expect(mockProjectMemberDeleteMany).toHaveBeenCalledWith({
-      where: { userId: INVITEE, project: { workspaceId: WS } },
+      where: { userId: INVITEE, projectId: "p-1" },
     });
     expect(mockUserDelete).toHaveBeenCalled();
+  });
+
+  it("keeps a guest's rows in other projects, and with them the account", async () => {
+    mockInvitationFindUnique.mockResolvedValue({
+      workspaceId: WS,
+      projectId: "p-1",
+      userId: INVITEE,
+      acceptedAt: null,
+      user: { email: "gast@example.com" },
+    });
+    mockWorkspaceMemberFindUnique.mockResolvedValue(null);
+    // Added to a second project on its own.
+    mockProjectMemberCount.mockResolvedValue(1);
+
+    await revokeInvitation(TOKEN);
+
+    expect(mockProjectMemberDeleteMany).toHaveBeenCalledWith({
+      where: { userId: INVITEE, projectId: "p-1" },
+    });
+    expect(mockUserDelete).not.toHaveBeenCalled();
   });
 });

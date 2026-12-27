@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@iconify/react";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { ColorPicker } from "@/components/ui/atoms/ColorPicker/ColorPicker";
 import {
@@ -36,6 +37,7 @@ export function LabelPickerMenu({
   onClose,
   keepOpen,
 }: Props) {
+  const t = useTranslations("labelPicker");
   const [pending, setPending] = useState<{
     name: string;
     scope: "project" | "workspace";
@@ -79,7 +81,10 @@ export function LabelPickerMenu({
             <Icon icon="lucide:arrow-left" width={14} />
           </button>
           <span>
-            Choose a color for <strong>"{pending.name}"</strong>
+            {t.rich("chooseColor", {
+              name: pending.name,
+              b: (chunks) => <strong>{chunks}</strong>,
+            })}
           </span>
         </div>
         <div className={styles.colorGrid}>
@@ -93,7 +98,7 @@ export function LabelPickerMenu({
     <SelectMenu
       multi
       searchable
-      placeholder="Search labels…"
+      placeholder={t("search")}
       value={selected}
       onPick={(v) => {
         onPick(v as string);
@@ -105,26 +110,30 @@ export function LabelPickerMenu({
         label: l.name,
         icon: <LabelIcon color={l.color} />,
       }))}
-      emptyState={(q) =>
-        q.trim() ? (
-          <>
-            <SelectAction
-              icon={<Icon icon="lucide:plus" width={14} />}
-              onClick={() => setPending({ name: q.trim(), scope: "project" })}
-            >
-              Create "{q.trim()}" in <strong>{projectName}</strong>
-            </SelectAction>
-            <SelectAction
-              icon={<Icon icon="lucide:plus" width={14} />}
-              onClick={() => setPending({ name: q.trim(), scope: "workspace" })}
-            >
-              Create "{q.trim()}" in the workspace
-            </SelectAction>
-          </>
-        ) : (
-          <SelectEmpty>No labels yet</SelectEmpty>
-        )
-      }
+      // Offered whenever no label has exactly this name — not only when
+      // nothing matches: "UI" can be created while "Build" exists
+      // (BARY-328).
+      createAction={(name) => (
+        <>
+          <SelectAction
+            icon={<Icon icon="lucide:plus" width={14} />}
+            onClick={() => setPending({ name, scope: "project" })}
+          >
+            {t.rich("createInProject", {
+              name,
+              project: projectName,
+              b: (chunks) => <strong>{chunks}</strong>,
+            })}
+          </SelectAction>
+          <SelectAction
+            icon={<Icon icon="lucide:plus" width={14} />}
+            onClick={() => setPending({ name, scope: "workspace" })}
+          >
+            {t("createInWorkspace", { name })}
+          </SelectAction>
+        </>
+      )}
+      emptyState={() => <SelectEmpty>{t("empty")}</SelectEmpty>}
     />
   );
 }
