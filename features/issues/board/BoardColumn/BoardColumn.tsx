@@ -128,7 +128,10 @@ export function BoardColumn({
   // column grouped by project names one.
   const createProjectId =
     projectId ?? (group.key === "project" ? group.id : undefined);
+  // Not in a former member's column: the new issue would be assigned to
+  // someone who left the workspace (BARY-323).
   const canCreate =
+    !group.former &&
     createProjectId !== undefined &&
     composer.creatableProjectIds.includes(createProjectId);
   // A new issue starts in the column it's created in — a priority column

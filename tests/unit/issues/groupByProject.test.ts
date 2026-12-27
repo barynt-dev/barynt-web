@@ -73,6 +73,28 @@ describe("grouping by assignee (BARY-323)", () => {
       ["gone", "Former member"],
       ["none", "Unassigned"],
     ]);
+    expect(defs.find((d) => d.id === "gone")?.former).toBe(true);
+    expect(defs.find((d) => d.id === "u1")?.former).toBeUndefined();
+  });
+
+  it("numbers several former members' groups so they can be told apart", () => {
+    const issues = [assigned("a", "gone1"), assigned("b", "gone2")];
+    const defs = groupDefs(
+      "assignee",
+      {
+        statuses: [],
+        priorities: [],
+        issueTypes: [],
+        members: [member as never],
+      },
+      labels,
+      issues,
+    );
+    expect(visibleGroups(defs, issues).map((d) => [d.id, d.label])).toEqual([
+      ["gone1", "Former member 1"],
+      ["gone2", "Former member 2"],
+      ["none", "Unassigned"],
+    ]);
   });
 });
 

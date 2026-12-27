@@ -132,6 +132,8 @@ export interface GroupDef {
   icon?: string | null;
   imageUrl?: string | null;
   member?: User;
+  /** An assignee who has left the workspace: nothing new goes here (BARY-323). */
+  former?: boolean;
   /** Shown even when empty (a workflow status, a priority) — the rest only with issues. */
   alwaysShow: boolean;
 }
@@ -233,7 +235,8 @@ export function groupDefs(
     case "assignee": {
       // Removing someone keeps their issues assigned to them. Without a
       // group of their own those issues would vanish from the grouping
-      // (BARY-323); they gather under "Former member", one per person.
+      // (BARY-323); they gather under "Former member", one per person
+      // (numbered when there are several).
       const known = new Set(members.map((m) => m.id));
       const former = [
         ...new Set(
@@ -250,10 +253,15 @@ export function groupDefs(
           member: m,
           alwaysShow: false,
         })),
-        ...former.map((id) => ({
+        // Numbered when there are several, so the columns can be told apart.
+        ...former.map((id, i) => ({
           key,
           id,
-          label: labels.formerMember,
+          label:
+            former.length > 1
+              ? `${labels.formerMember} ${i + 1}`
+              : labels.formerMember,
+          former: true,
           alwaysShow: false,
         })),
         { key, id: NONE, label: labels.unassigned, alwaysShow: true },
