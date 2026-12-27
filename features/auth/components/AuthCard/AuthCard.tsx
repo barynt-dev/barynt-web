@@ -21,6 +21,8 @@ interface AuthCardProps {
   /** Overrides the display name of individual providers — for OIDC, whose
    *  name comes from `AUTH_OIDC_NAME` instead of the fixed brand list. */
   oauthLabels?: Record<string, string>;
+  /** Where single sign-on leads back to afterwards (a local path). */
+  callbackUrl?: string;
   /** Additional sign-in method (e.g. a passkey button) — sits between the
    *  submit button and the OAuth providers, but shares no styling with them
    *  (different condition, different ceremony flow). */
@@ -41,6 +43,7 @@ export function AuthCard({
   onSubmit,
   oauthProviders = [],
   oauthLabels,
+  callbackUrl,
   extra,
   children,
 }: AuthCardProps) {
@@ -106,7 +109,11 @@ export function AuthCard({
                     return (
                       <form
                         key={provider}
-                        action={signInWithOAuth.bind(null, provider)}
+                        action={signInWithOAuth.bind(
+                          null,
+                          provider,
+                          callbackUrl,
+                        )}
                       >
                         <Button
                           type="submit"
@@ -125,7 +132,7 @@ export function AuthCard({
                     <form
                       key={provider}
                       className={styles.oauthForm}
-                      action={signInWithOAuth.bind(null, provider)}
+                      action={signInWithOAuth.bind(null, provider, callbackUrl)}
                     >
                       <Button
                         type="submit"
