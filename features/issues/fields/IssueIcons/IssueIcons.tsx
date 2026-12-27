@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTimeZone } from "next-intl";
 import { dueDateFormat, isOverdue } from "@/features/issues/fields/due-date";
 import styles from "./issueIcons.module.scss";
 
@@ -107,7 +107,7 @@ export function DueDateBadge({
   size?: number;
 }) {
   const format = useFormatter();
-  const overdue = isOverdue(dueDate, closed);
+  const overdue = isOverdue(dueDate, closed, new Date(), useTimeZone());
   return (
     <span
       className={overdue ? `${styles.tag} ${styles.overdue}` : styles.tag}

@@ -46,4 +46,15 @@ describe("due dates (BARY-322)", () => {
     expect(isDueSoon(DUE + 4 * DAY, false, 3, DUE_DAY_EVENING)).toBe(false);
     expect(isDueSoon(DUE, true, 3, DUE_DAY_EVENING)).toBe(false);
   });
+
+  it("takes the account's day when given its zone", () => {
+    // 23:30 UTC on 24 Dec: already the 25th in Berlin, still the 24th in
+    // New York.
+    const now = new Date(Date.UTC(2026, 11, 24, 23, 30));
+    expect(todayAsDueDate(now, "Europe/Berlin")).toBe(Date.UTC(2026, 11, 25));
+    expect(todayAsDueDate(now, "America/New_York")).toBe(DUE);
+    expect(isOverdue(DUE, false, now, "Europe/Berlin")).toBe(true);
+    expect(isOverdue(DUE, false, now, "America/New_York")).toBe(false);
+    expect(isDueSoon(DUE, false, 3, now, "America/New_York")).toBe(true);
+  });
 });

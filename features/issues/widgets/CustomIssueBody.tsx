@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useSearchParams } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -478,11 +478,12 @@ export function CustomIssueBody({
   const closed = (status: string) =>
     isClosedCategory(data.statuses.find((s) => s.id === status)?.category);
 
+  const timeZone = useTimeZone();
   /** The due date seen from today: how far off, and whether it has passed. */
   function dueState() {
     if (issue.dueDate === null) return;
     const due = new Date(issue.dueDate);
-    const today = new Date(todayAsDueDate());
+    const today = new Date(todayAsDueDate(new Date(), timeZone));
     return {
       hint: format.relativeTime(due, { now: today, unit: "day" }),
       overdue: due < today && !closed(issue.status),

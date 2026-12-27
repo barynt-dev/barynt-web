@@ -37,6 +37,8 @@ export interface NoticeContext {
   /** Status id → category, to tell open from closed. */
   categories: ReadonlyMap<string, StatusCategory | undefined>;
   now: number;
+  /** The account's zone, for which day "today" is (BARY-322). */
+  timeZone?: string;
 }
 
 /** Stored for "nobody" in an assignee rule. */
@@ -86,7 +88,7 @@ function holds(
     case "overdue":
       return (
         issue.dueDate !== null &&
-        isOverdue(issue.dueDate, !open, new Date(context.now))
+        isOverdue(issue.dueDate, !open, new Date(context.now), context.timeZone)
       );
     case "dueSoon":
       return (
@@ -96,6 +98,7 @@ function holds(
           !open,
           NOTICE_DUE_SOON_DAYS,
           new Date(context.now),
+          context.timeZone,
         )
       );
     case "noDueDate":

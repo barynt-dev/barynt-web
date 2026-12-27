@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import {
   type ComponentType,
   type CSSProperties,
@@ -523,8 +523,9 @@ function Countdown({
 }: IssueProps & { config: IssueWidgetConfig | undefined }) {
   const t = useTranslations("issueWidgets");
   const format = useFormatter();
+  const timeZone = useTimeZone();
   if (issue.dueDate === null) return <Empty>{t("noDueDate")}</Empty>;
-  const today = todayAsDueDate();
+  const today = todayAsDueDate(new Date(), timeZone);
   const days = Math.round((issue.dueDate - today) / DAY);
   const closed = isClosed(data, issue.status);
   const span = Math.max(1, issue.dueDate - issue.created);
@@ -1346,6 +1347,7 @@ function Notice({
 }) {
   const t = useTranslations("issueWidgets");
   const fold = useCardCollapse();
+  const timeZone = useTimeZone();
   const key = `barynt:notice:${issue.id}:${field}:${noticeFingerprint(config)}`;
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
@@ -1378,6 +1380,7 @@ function Notice({
     {
       categories: new Map(data.statuses.map((s) => [s.id, s.category])),
       now: Date.now(),
+      timeZone,
     },
     new Date().toLocaleDateString("sv-SE"),
   );
