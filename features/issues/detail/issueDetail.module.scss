@@ -4805,6 +4805,13 @@
   /* Room for the tallest: the name above a large value. */
   height: 5rem;
 
+  /* An overdue date wraps its badge under date and hint on a narrow
+     tile: it grows rather than spill into the next row (BARY-331). */
+  &[data-overdue] {
+    height: auto;
+    min-height: 5rem;
+  }
+
   /* A card is the frame itself: it fills the height. Its width decides
      how much room the tile and the padding take (below). */
   > .issueWidgetBody:has(> .propertyCard) {
@@ -5498,6 +5505,6 @@
    them (BARY-331). */
 .issuePropertyGroup.issuePropertyGroup[data-orientation="horizontal"]
   > .issuePropertyGroupList
-  > .issueLayoutField[data-layout-kind="property"] {
+  > .issueLayoutField.issueLayoutField[data-layout-kind="property"] {
   align-content: start;
 }
