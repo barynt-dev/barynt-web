@@ -8,6 +8,7 @@ import {
   type Measure,
   type Widget,
 } from "@/features/dashboard/widgets/widgets";
+import { todayAsDueDate } from "@/features/issues/fields/due-date";
 import type { IssueFilter } from "@/features/issues/filters/filter";
 import {
   filterToParams,
@@ -38,13 +39,13 @@ export function metricWhere(ctx: Ctx, metric: KpiMetric): Where {
     case "cycleTime":
       return { closedAt: inWindow };
     case "overdue":
-      return { ...open, dueDate: { lt: todayStart() } };
+      return { ...open, dueDate: { lt: todayStart(ctx.timeZone) } };
     case "dueSoon":
       return {
         ...open,
         dueDate: {
-          gte: todayStart(),
-          lt: new Date(todayStart().getTime() + 7 * DAY),
+          gte: todayStart(ctx.timeZone),
+          lt: new Date(todayStart(ctx.timeZone).getTime() + 7 * DAY),
         },
       };
     case "unassigned":
@@ -158,10 +159,10 @@ export function metricParams(ctx: Ctx, metric: KpiMetric): [string, string][] {
   }
 }
 
-export const todayStart = () => {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-};
+/** Today as a stored due date (midnight UTC of the viewer's day,
+ *  BARY-322/335) — what "overdue" and "due soon" compare against. */
+export const todayStart = (timeZone?: string) =>
+  new Date(todayAsDueDate(new Date(), timeZone));
 
 // ── Time series helpers ─────────────────────────────────────────────────────
 

@@ -102,6 +102,7 @@ const mockTransaction = mock(
 );
 
 const db = {
+  userPreferences: { findUnique: mock(async () => null) },
   issue: {
     findUnique: mockIssueFindUnique,
     findMany: mockIssueFindMany,

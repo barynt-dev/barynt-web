@@ -40,5 +40,6 @@ export function parseCursor(
   searchParams: URLSearchParams,
 ): string | null | undefined {
   const raw = searchParams.get("cursor");
-  return raw ? decodeCursor(raw) : undefined;
+  // `?cursor=` (empty) is a broken cursor too, not "no cursor".
+  return raw === null ? undefined : decodeCursor(raw);
 }

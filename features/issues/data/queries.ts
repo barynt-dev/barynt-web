@@ -7,6 +7,7 @@ export {
   type IssueFilters,
   type IssueListOptions,
   resolveUrlFilter,
+  timeZoneOf,
 } from "./issue-list";
 export {
   getIssueTypes,

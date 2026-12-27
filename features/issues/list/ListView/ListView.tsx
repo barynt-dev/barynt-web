@@ -836,8 +836,14 @@ export function ListView({
     // A row that ends up in a different group takes on that group's value
     // (its status, priority, …) — the same action as dragging on the board.
     onDrop: ({ row, groupId, fromGroupId, previous, next }) => {
-      // Not into a former member's group (BARY-323).
-      if (groupId !== fromGroupId && !canMoveInto(groupKey, groupId, members))
+      // Not into a former member's group (BARY-323), and not across
+      // groups that can't be changed by a move (projects, BARY-335) —
+      // the drop would only reorder, with the row snapping back.
+      if (
+        groupId !== fromGroupId &&
+        (!canMoveBetweenGroups(groupKey) ||
+          !canMoveInto(groupKey, groupId, members))
+      )
         return;
       const rank = rankBetween(previous, next);
       const patch = groupMovePatch(

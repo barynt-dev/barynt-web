@@ -105,7 +105,7 @@ Legt ein Issue an. Ersteller ist immer der Besitzer des Tokens, nie ein Feld im 
 | `type` | `string` |  | Ein Issue-Typ-Key. Standard "feature". |
 | `customFields` | `object` |  | Custom field values by field key, e.g. {"customer": "Acme"}. A choice by id or label; null clears a value. A label that matches no choice adds one if the field allows its own values (allowCustomOptions). A date field takes YYYY-MM-DD, an ISO date-time with a zone (stored in UTC) or HH:mm, depending on its dateMode. See GET /api/v1/projects/{id}/custom-fields. Responses carry the values under customFields; a choice comes as {id, label}. |
 | `parentId` | `string \| null` |  | Macht das neue Issue gleich zum Sub-Issue dieses Issues. |
-| `dueDate` | `string \| null` |  | ISO-8601-Datum, z. B. "2026-09-20". |
+| `dueDate` | `string \| null` |  | ISO-8601-Datum, z. B. "2026-09-20". Eine Uhrzeit wird ignoriert, es zählt der geschriebene Tag. |
 | `storyPoints` | `integer \| null` |  | Meist ein Fibonacci-Wert (1/2/3/5/8/13), wird aber nicht erzwungen. |
 | `estimateHours` | `number \| null` |  | In Stunden, z. B. 2.5. |
 | `estimateUnit` | `"hours" \| "days" \| "weeks" \| "months" \| "years" \| null` |  | In welcher Einheit estimateHours eingegeben wurde. Standard "hours" — nur ein Anzeige-Hinweis, die Bedeutung von estimateHours ändert sich nicht. |
@@ -277,7 +277,7 @@ Scope: `issues:write`
 | `type` | `string` |  | Ein Issue-Typ-Key. |
 | `customFields` | `object` |  | Custom field values by field key, e.g. {"customer": "Acme"}. A choice by id or label; null clears a value. A label that matches no choice adds one if the field allows its own values (allowCustomOptions). A date field takes YYYY-MM-DD, an ISO date-time with a zone (stored in UTC) or HH:mm, depending on its dateMode. See GET /api/v1/projects/{id}/custom-fields. Responses carry the values under customFields; a choice comes as {id, label}. |
 | `parentId` | `string \| null` |  | Setzt das übergeordnete Issue (Sub-Issue von); null entfernt es. Abgelehnt (422), wenn dadurch ein Kreis entstünde. |
-| `dueDate` | `string \| null` |  | ISO-8601-Datum, z. B. "2026-09-20"; null entfernt es. |
+| `dueDate` | `string \| null` |  | ISO-8601-Datum, z. B. "2026-09-20" (eine Uhrzeit wird ignoriert); null entfernt es. |
 | `storyPoints` | `integer \| null` |  | Meist ein Fibonacci-Wert (1/2/3/5/8/13), wird aber nicht erzwungen. |
 | `estimateHours` | `number \| null` |  | In Stunden, z. B. 2.5. null entfernt die Schätzung (und estimateUnit mit). |
 | `estimateUnit` | `"hours" \| "days" \| "weeks" \| "months" \| "years" \| null` |  | Ändert nur die Anzeige-Einheit von estimateHours, unabhängig davon, ob sich estimateHours in derselben Anfrage ändert. Fehlt es bei einem neuen estimateHours, gilt "hours". |
