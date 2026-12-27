@@ -49,5 +49,15 @@ export default async function IssuePage({
   const layout = await loadIssueLayout(issue.project);
 
   // Locale-free — this page navigates via next-intl (auto-prefixed).
-  return <IssueDetailPage issue={issue} data={data} initialLayout={layout} />;
+  // Keyed: a link from one issue page to another keeps this route mounted,
+  // and the client state (an open draft, the last fetched copy) belongs to
+  // the issue it was made for (BARY-316).
+  return (
+    <IssueDetailPage
+      key={issue.id}
+      issue={issue}
+      data={data}
+      initialLayout={layout}
+    />
+  );
 }
