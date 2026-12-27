@@ -6,6 +6,7 @@ import type {
   NotificationRow,
 } from "@/features/notifications/types";
 import { db } from "@/lib/db";
+import { accessibleProjectIds } from "@/lib/permissions";
 import { getSession } from "@/lib/session";
 
 /** How `NotificationFilter` translates into an additional `where` condition
@@ -24,6 +25,9 @@ function scopeWhere(filter: NotificationFilter) {
  * key there, and the old prefix with the new number would name a different
  * issue (BARY-326). `moveIssueToProject` also carries the rows along; this
  * covers rows written before that.
+ *
+ * A project the reader can't see (the issue went to a private project they
+ * aren't in, or they left one) names nothing: no project, no key, no title.
  */
 export const getNotifications = cache(
   async (
@@ -33,35 +37,41 @@ export const getNotifications = cache(
     const session = await getSession();
     if (!session) return [];
 
-    const rows = await db.notification.findMany({
-      where: {
-        userId: session.userId,
-        workspaceId,
-        ...scopeWhere(filter),
-      },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      select: {
-        id: true,
-        type: true,
-        createdAt: true,
-        readAt: true,
-        actorLabel: true,
-        text: true,
-        project: { select: { slug: true, name: true, prefix: true } },
-        issue: {
-          select: {
-            key: true,
-            title: true,
-            status: true,
-            project: { select: { slug: true, name: true, prefix: true } },
+    const [rows, visible] = await Promise.all([
+      db.notification.findMany({
+        where: {
+          userId: session.userId,
+          workspaceId,
+          ...scopeWhere(filter),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          type: true,
+          createdAt: true,
+          readAt: true,
+          actorLabel: true,
+          text: true,
+          project: { select: { slug: true, name: true, prefix: true } },
+          issue: {
+            select: {
+              key: true,
+              title: true,
+              status: true,
+              project: {
+                select: { id: true, slug: true, name: true, prefix: true },
+              },
+            },
           },
         },
-      },
-    });
+      }),
+      accessibleProjectIds(session.userId, workspaceId),
+    ]);
 
     return rows.map((row) => {
-      const project = row.issue?.project ?? row.project;
+      const hidden = row.issue && !visible.has(row.issue.project.id);
+      const project = hidden ? null : (row.issue?.project ?? row.project);
       return {
         id: row.id,
         type: row.type as NotificationEvent,
@@ -70,13 +80,14 @@ export const getNotifications = cache(
         actorLabel: row.actorLabel,
         text: row.text,
         project: project ? { slug: project.slug, name: project.name } : null,
-        issue: row.issue
-          ? {
-              identifier: `${row.issue.project.prefix}-${row.issue.key}`,
-              title: row.issue.title,
-              status: row.issue.status,
-            }
-          : null,
+        issue:
+          row.issue && !hidden
+            ? {
+                identifier: `${row.issue.project.prefix}-${row.issue.key}`,
+                title: row.issue.title,
+                status: row.issue.status,
+              }
+            : null,
       };
     });
   },

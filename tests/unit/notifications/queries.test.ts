@@ -15,6 +15,12 @@ mock.module("@/lib/db", () => ({
 const mockGetSession = mock();
 mock.module("@/lib/session", () => ({ getSession: mockGetSession }));
 
+// The projects the reader can see: all of these unless a test says otherwise.
+const mockAccessible = mock(async () => new Set(["p-core", "p-web", "p-app"]));
+mock.module("@/lib/permissions", () => ({
+  accessibleProjectIds: mockAccessible,
+}));
+
 import {
   getNotifications,
   getUnreadNotificationCount,
@@ -28,12 +34,14 @@ function reset() {
     mockNotificationFindMany,
     mockNotificationCount,
     mockGetSession,
+    mockAccessible,
   ]) {
     m.mockReset();
   }
   mockGetSession.mockResolvedValue({ userId: ME });
   mockNotificationFindMany.mockResolvedValue([]);
   mockNotificationCount.mockResolvedValue(0);
+  mockAccessible.mockResolvedValue(new Set(["p-core", "p-web", "p-app"]));
 }
 
 beforeEach(reset);
@@ -81,7 +89,7 @@ describe("getNotifications()", () => {
           key: 42,
           title: "Login kaputt",
           status: "todo",
-          project: { slug: "core", name: "Core", prefix: "COR" },
+          project: { id: "p-core", slug: "core", name: "Core", prefix: "COR" },
         },
       },
     ]);
@@ -110,7 +118,7 @@ describe("getNotifications()", () => {
           key: 7,
           title: "Login kaputt",
           status: "todo",
-          project: { slug: "app", name: "App", prefix: "APP" },
+          project: { id: "p-app", slug: "app", name: "App", prefix: "APP" },
         },
       },
     ]);
@@ -118,6 +126,38 @@ describe("getNotifications()", () => {
     const [row] = await getNotifications(WS, "all");
     expect(row.issue?.identifier).toBe("APP-7");
     expect(row.project).toEqual({ slug: "app", name: "App" });
+  });
+
+  it("names nothing of an issue now in a project the reader can't see", async () => {
+    mockAccessible.mockResolvedValue(new Set(["p-web"]));
+    mockNotificationFindMany.mockResolvedValue([
+      {
+        id: "n-1",
+        type: "assigned",
+        createdAt: new Date(),
+        readAt: null,
+        actorLabel: "Ada",
+        text: "",
+        // Moved from Web into the private project Secret.
+        project: { slug: "web", name: "Web", prefix: "WEB" },
+        issue: {
+          key: 3,
+          title: "Acquisition plan",
+          status: "todo",
+          project: {
+            id: "p-secret",
+            slug: "secret",
+            name: "Secret",
+            prefix: "SEC",
+          },
+        },
+      },
+    ]);
+
+    const [row] = await getNotifications(WS, "all");
+    expect(row.project).toBeNull();
+    expect(row.issue).toBeNull();
+    expect(mockAccessible).toHaveBeenCalledWith(ME, WS);
   });
 
   it("reads a set readAt as read", async () => {
