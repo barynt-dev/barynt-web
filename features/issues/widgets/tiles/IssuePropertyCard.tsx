@@ -31,8 +31,6 @@ interface Props {
   name: string;
   /** The value's own symbol in the tile, in place of the field's. */
   heroIcon?: boolean;
-  /** A due date that has passed: marked beside the name. */
-  overdue?: boolean;
   /** The value, as the field draws it. */
   children: React.ReactNode;
 }
@@ -48,7 +46,6 @@ export function IssuePropertyCard({
   data,
   name,
   heroIcon,
-  overdue,
   children,
 }: Props) {
   const t = useTranslations();
@@ -76,17 +73,7 @@ export function IssuePropertyCard({
         )}
       </span>
       <div className={styles.propertyCardBody}>
-        <span className={styles.propertyCardName}>
-          {name}
-          {overdue && (
-            <span
-              className={styles.issueWidgetOverdue}
-              suppressHydrationWarning
-            >
-              {t("issueLayout.overdue")}
-            </span>
-          )}
-        </span>
+        <span className={styles.propertyCardName}>{name}</span>
         <div className={styles.propertyCardValue}>{children}</div>
       </div>
     </section>

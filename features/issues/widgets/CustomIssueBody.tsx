@@ -2208,14 +2208,6 @@ export function CustomIssueBody({
                     />
                   </button>
                 )}
-                {overdue && (
-                  <span
-                    className={styles.issueWidgetOverdue}
-                    suppressHydrationWarning
-                  >
-                    {t("issueLayout.overdue")}
-                  </span>
-                )}
               </header>
             )}
             {/* Always wrapped, so entering edit mode never remounts a field
@@ -2226,16 +2218,31 @@ export function CustomIssueBody({
             >
               <ShortcutsPausedContext.Provider value={editing}>
                 {(() => {
+                  const value = renderField(
+                    field,
+                    active &&
+                      selected &&
+                      (!tabDrag?.outside || region !== tabDrag.source),
+                    ownHead || relationCard ? name : undefined,
+                    !singleTab && isIssueLayoutTab(region),
+                    headed,
+                  );
                   const content = (
                     <>
-                      {renderField(
-                        field,
-                        active &&
-                          selected &&
-                          (!tabDrag?.outside || region !== tabDrag.source),
-                        ownHead || relationCard ? name : undefined,
-                        !singleTab && isIssueLayoutTab(region),
-                        headed,
+                      {/* Beside the date, not in the name: there it cut
+                          "Fälligkeitsdatum" short (BARY-331). */}
+                      {overdue ? (
+                        <div className={styles.issueWidgetDue}>
+                          {value}
+                          <span
+                            className={styles.issueWidgetOverdue}
+                            suppressHydrationWarning
+                          >
+                            {t("issueLayout.overdue")}
+                          </span>
+                        </div>
+                      ) : (
+                        value
                       )}
                       {renderExtra(field)}
                     </>
@@ -2249,7 +2256,6 @@ export function CustomIssueBody({
                         data={data}
                         name={name}
                         heroIcon={entry.config?.heroIcon}
-                        overdue={overdue}
                       >
                         {content}
                       </IssuePropertyCard>
