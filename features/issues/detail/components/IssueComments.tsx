@@ -400,22 +400,30 @@ export function IssueCommentField({
     }
   };
 
+  // Every comment action shows a failure instead of dropping it silently
+  // or letting it reach the error page (BARY-317).
   const editComment = async (commentId: string, value: PMDoc) => {
-    // After the await — see the comment in useBoardDnd.ts's onDrop for why:
-    // the server timestamps its own record on receipt, always later than
-    // anything marked before the request is even sent.
-    await updateComment(commentId, value);
-    markLocalMutation();
-    await onRefresh();
+    try {
+      // After the await — see the comment in useBoardDnd.ts's onDrop for
+      // why: the server timestamps its own record on receipt, always later
+      // than anything marked before the request is even sent.
+      await updateComment(commentId, value);
+      markLocalMutation();
+      await onRefresh();
+    } catch (error) {
+      reportError(error);
+    }
   };
 
   const removeComment = (commentId: string) => {
     // No confirmation dialog — the same convention as "delete task"
     // (`IssueDetailActions.tsx`): immediate, no detour.
-    deleteComment(commentId).then(() => {
-      markLocalMutation();
-      onRefresh();
-    });
+    deleteComment(commentId)
+      .then(() => {
+        markLocalMutation();
+        return onRefresh();
+      })
+      .catch(reportError);
   };
 
   const replyToComment = async (parentId: string, value: PMDoc) => {
@@ -424,11 +432,24 @@ export function IssueCommentField({
     await onRefresh();
   };
 
+  /** A reply sent from a thread: reported here, then rethrown so the
+   *  thread keeps the text to send again. */
+  const replyInThread = async (parentId: string, value: PMDoc) => {
+    try {
+      await replyToComment(parentId, value);
+    } catch (error) {
+      reportError(error);
+      throw error;
+    }
+  };
+
   const toggleReaction = (commentId: string, emoji: string) => {
-    toggleCommentReaction(commentId, emoji).then(() => {
-      markLocalMutation();
-      onRefresh();
-    });
+    toggleCommentReaction(commentId, emoji)
+      .then(() => {
+        markLocalMutation();
+        return onRefresh();
+      })
+      .catch(reportError);
   };
 
   const copyLink = (commentId: string) => {
@@ -559,7 +580,7 @@ export function IssueCommentField({
             attachmentHandlers={attachmentHandlers}
             onEdit={editComment}
             onDelete={removeComment}
-            onReply={replyToComment}
+            onReply={replyInThread}
             onToggleReaction={toggleReaction}
             onCopyLink={copyLink}
           />
