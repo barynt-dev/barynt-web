@@ -3694,13 +3694,14 @@
   color: var(--on-surface-variant);
 }
 
-/* The date with "Overdue" right beside it (BARY-331): the name above or
-   beside keeps all its room. The badge wraps under a date that has none. */
+/* The date (with its "1 day ago") and "Overdue" right beside it
+   (BARY-331): the name above or beside keeps all its room. Without room
+   the badge wraps under both. */
 .issueWidgetDue {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.125rem;
+  align-items: flex-start;
+  gap: 0.375rem 0.125rem;
   min-width: 0;
 
   > :first-child {
@@ -3713,6 +3714,11 @@
      that much and the date gets cut. */
   .valueBtn {
     margin-inline-end: 0.375rem;
+  }
+
+  /* On the date's line while beside it. */
+  > .issueWidgetOverdue {
+    margin-block-start: 0.25rem;
   }
 }
 

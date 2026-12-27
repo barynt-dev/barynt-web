@@ -2231,9 +2231,14 @@ export function CustomIssueBody({
                     <>
                       {/* Beside the date, not in the name: there it cut
                           "Fälligkeitsdatum" short (BARY-331). */}
+                      {/* Date and "1 day ago" stay together; the badge
+                          goes beside them, or under both. */}
                       {overdue ? (
                         <div className={styles.issueWidgetDue}>
-                          {value}
+                          <div>
+                            {value}
+                            {renderExtra(field)}
+                          </div>
                           <span
                             className={styles.issueWidgetOverdue}
                             suppressHydrationWarning
@@ -2242,9 +2247,11 @@ export function CustomIssueBody({
                           </span>
                         </div>
                       ) : (
-                        value
+                        <>
+                          {value}
+                          {renderExtra(field)}
+                        </>
                       )}
-                      {renderExtra(field)}
                     </>
                   );
                   // A single value: tile, name and value on one line.
