@@ -118,6 +118,7 @@ function reset() {
   mockWorkspaceMemberCount.mockResolvedValue(0);
   mockProjectMemberCount.mockResolvedValue(0);
   mockUserFindUnique.mockResolvedValue({
+    emailVerified: null,
     _count: { authenticators: 0, accounts: 0 },
   });
   mockUserDelete.mockResolvedValue({});
@@ -256,6 +257,15 @@ describe("revokeInvitation()", () => {
   it("leaves the account in place when it has a passkey", async () => {
     mockUserFindUnique.mockResolvedValue({
       _count: { authenticators: 1, accounts: 0 },
+    });
+    await revokeInvitation(TOKEN);
+    expect(mockUserDelete).not.toHaveBeenCalled();
+  });
+
+  it("leaves the account in place when it signed in by magic link (BARY-333)", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      emailVerified: new Date(),
+      _count: { authenticators: 0, accounts: 0 },
     });
     await revokeInvitation(TOKEN);
     expect(mockUserDelete).not.toHaveBeenCalled();

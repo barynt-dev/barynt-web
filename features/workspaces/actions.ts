@@ -1436,12 +1436,17 @@ export async function revokeInvitation(
       tx.user.findUnique({
         where: { id: userId },
         select: {
+          emailVerified: true,
           _count: { select: { authenticators: true, accounts: true } },
         },
       }),
     ]);
+    // A magic link leaves no provider account and no passkey, only a
+    // confirmed address: someone who signed in that way has a real account
+    // (BARY-333).
     const neverSetUp =
       user !== null &&
+      user.emailVerified === null &&
       user._count.authenticators === 0 &&
       user._count.accounts === 0;
     if (wsCount === 0 && pmCount === 0 && neverSetUp) {

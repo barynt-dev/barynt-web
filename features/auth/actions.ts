@@ -56,6 +56,11 @@ export async function sendMagicLink(
 ): Promise<{ ok: true } | { error: string }> {
   const trimmed = email.trim().toLowerCase();
   if (!trimmed) return { error: "Please enter your email address." };
+  // One "@" with something on both sides. Auth.js's own normalizer throws a
+  // plain error otherwise, which `redirect: false` hands back like a success
+  // — the form would wait for a code that never comes (BARY-333).
+  if (!/^[^\s@]+@[^\s@]+$/.test(trimmed))
+    return { error: "Please enter a valid email address." };
   // `mailConfig()`, not `isMailConfigured()`: a test mocking the `@/lib/mail`
   // barrel replaces that one in the same process.
   if (!mailConfig()) return { error: SEND_FAILED };
