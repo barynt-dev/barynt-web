@@ -81,7 +81,7 @@ interface IssueStackedBodyProps {
   visibleFields: Set<DetailFieldKey>;
   /** A phone groups the attributes into one collapsible list up front. */
   isPhone: boolean;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   onComment: (body: PMDoc) => Promise<void>;
   onRefresh: () => Promise<void>;
 }

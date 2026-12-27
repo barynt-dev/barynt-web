@@ -23,7 +23,7 @@ interface IssueDescriptionProps {
   data: IssueEditorData;
   /** `!issue.access.canEdit` — without `issue.update.any`/`.own`, display only, no editor. */
   readOnly?: boolean;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   /**
    * Refetches the issue — an attachment upload/delete goes through its own
    * server actions instead of `onPatch`; the panel isn't tied to any server

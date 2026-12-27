@@ -137,6 +137,9 @@ const SEGMENTS: string[][] = [
   // Sign-in links (BARY-270): mocks `@/auth`, `@/lib/audit` and `@/lib/rbac`
   // away for the CLI endpoint — would leak into the auth tests of segment 0.
   ["tests/unit/login-link"],
+  // REST/MCP issue listing (BARY-321): mocks `@/lib/permissions`, the
+  // custom-field API and the issue queries away.
+  ["tests/unit/api-issues"],
   ["tests/unit/boardPermissions.test.ts"],
   // Mocks `@/lib/project-membership` away entirely — see CLAUDE.md.
   [

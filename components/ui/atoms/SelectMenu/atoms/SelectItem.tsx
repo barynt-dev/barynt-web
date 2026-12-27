@@ -11,6 +11,8 @@ interface SelectItemProps {
   onClose?: () => void;
   multi?: boolean;
   checkMark?: boolean;
+  /** The full label as a tooltip, for one that may be cut off. */
+  showTitle?: boolean;
 }
 
 function SelectItem({
@@ -20,6 +22,7 @@ function SelectItem({
   onClose,
   multi,
   checkMark,
+  showTitle,
 }: SelectItemProps) {
   return (
     <button
@@ -36,6 +39,7 @@ function SelectItem({
       }`}
       // Lets `SelectMenu`'s Up/Down/Tab roving find every item in one query.
       data-select-item
+      title={showTitle ? it.label : undefined}
       onClick={() => {
         onPick(it.value);
         if (!multi) onClose?.();
@@ -43,7 +47,7 @@ function SelectItem({
     >
       {it.icon}
       <span className={styles.label}>{it.label}</span>
-      {it.hint && <span className="faint">{it.hint}</span>}
+      {it.hint && <span className={`faint ${styles.hint}`}>{it.hint}</span>}
       {checkMark && isSel(it.value) && (
         <Icon
           icon="lucide:check"

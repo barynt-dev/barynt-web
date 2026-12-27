@@ -52,6 +52,7 @@ import { randomId } from "@/lib/utils/id";
 import { fullName } from "@/lib/utils/string";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { useReportError } from "@/lib/utils/useReportError";
+import { useSubmitLock } from "@/lib/utils/useSubmitLock";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
 import type { Label } from "@/types";
 
@@ -123,6 +124,7 @@ export function CreateIssueModal({
   const [isPending, startTransition] = useTransition();
   const reportError = useReportError();
   const { toast } = useUI();
+  const submitLock = useSubmitLock(isPending);
 
   const [projectId, setProjectId] = useState(initialProjectId);
   const project = projects.find((p) => p.id === projectId);
@@ -285,7 +287,7 @@ export function CreateIssueModal({
   const typeColor = (id: string) => issueTypes.find((x) => x.id === id)?.color;
 
   const submit = () => {
-    if (!title.trim() || !project) return;
+    if (!title.trim() || !project || !submitLock.acquire()) return;
     startTransition(async () => {
       // A failed create keeps the dialog open with everything typed (BARY-317).
       let issueId: string;
