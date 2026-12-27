@@ -335,14 +335,33 @@ export function CreateIssueModal({
         if (pendingFiles.current.size > 0 || pendingLinks.current.size > 0) {
           const idMap = new Map<string, string | null>();
 
+          // One failing upload (a dropped connection throws) is that file
+          // missing, not the whole step: the rest still go up and the
+          // description is still remapped (BARY-334).
           for (const [draftId, { file, url }] of pendingFiles.current) {
-            const result = await uploadIssueAttachment(issueId, file);
-            idMap.set(draftId, "error" in result ? null : result.attachment.id);
+            try {
+              const result = await uploadIssueAttachment(issueId, file);
+              idMap.set(
+                draftId,
+                "error" in result ? null : result.attachment.id,
+              );
+            } catch (error) {
+              console.error(error);
+              idMap.set(draftId, null);
+            }
             URL.revokeObjectURL(url);
           }
           for (const [draftId, link] of pendingLinks.current) {
-            const result = await addIssueLinkAttachment(issueId, link);
-            idMap.set(draftId, "error" in result ? null : result.attachment.id);
+            try {
+              const result = await addIssueLinkAttachment(issueId, link);
+              idMap.set(
+                draftId,
+                "error" in result ? null : result.attachment.id,
+              );
+            } catch (error) {
+              console.error(error);
+              idMap.set(draftId, null);
+            }
           }
 
           await updateIssue(issueId, {
@@ -351,7 +370,11 @@ export function CreateIssueModal({
           attachmentsFailed = [...idMap.values()].includes(null);
         }
       } catch (error) {
-        reportError(error);
+        // Only the description update is left in here. The issue exists:
+        // "try again" would make a second one, so it's the attachments
+        // message, not the save error.
+        console.error(error);
+        attachmentsFailed = true;
       }
 
       onCreated?.(issueId);

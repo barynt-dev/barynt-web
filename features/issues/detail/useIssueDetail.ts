@@ -155,15 +155,16 @@ export function useIssueDetail({
   // newer one overtook settles only with that newer one, so whoever awaits
   // it (a `patch()`) sees its own write on screen once it resolves.
   const reloadSeq = useRef(0);
-  const latestReload = useRef<Promise<void>>(Promise.resolve());
-  const reload = useCallback((): Promise<void> => {
-    if (!issue) return Promise.resolve();
+  const latestReload = useRef<Promise<boolean>>(Promise.resolve(true));
+  /** Resolves `false` when the fresh copy couldn't be loaded. */
+  const reload = useCallback((): Promise<boolean> => {
+    if (!issue) return Promise.resolve(true);
     const seq = ++reloadSeq.current;
     // Only for the issue on screen, and only if it's still that one when the
     // answer comes back.
     const forRef = shownRef.current;
     const forId = issue.id;
-    const run = (async (): Promise<void> => {
+    const run = (async (): Promise<boolean> => {
       // The write before this went through; a failed refresh mustn't make it
       // look failed (a comment would be sent twice) — BARY-317.
       let fresh: IssueDetail | null = null;
@@ -181,6 +182,7 @@ export function useIssueDetail({
       )
         setFetched(fresh);
       router.refresh();
+      return fresh !== null;
     })();
     latestReload.current = run;
     return run;
@@ -196,7 +198,16 @@ export function useIssueDetail({
         try {
           await updateIssue(issue.id, patch);
           markLocalMutation();
-          await reload();
+          const loaded = await reload();
+          // Saved, but the fresh copy didn't come: the labels just written
+          // are the truth now. Without them the picker's next pick would
+          // start from the old list and drop this one (BARY-334).
+          const { labels } = patch;
+          if (!loaded && labels)
+            setFetched((prev) => {
+              const base = prev ?? issue;
+              return base.id === issue.id ? { ...base, labels } : prev;
+            });
         } catch (error) {
           reportError(error);
         } finally {
@@ -233,6 +244,8 @@ export function useIssueDetail({
     patch,
     comment,
     remove,
-    refresh: reload,
+    refresh: async () => {
+      await reload();
+    },
   };
 }

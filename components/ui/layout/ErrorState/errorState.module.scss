@@ -1,3 +1,5 @@
+@use "breakpoints" as bp;
+
 .page {
   flex: 1;
   display: flex;
@@ -49,6 +51,9 @@
 }
 
 .home {
+  display: inline-flex;
+  align-items: center;
+  @include bp.touch-target;
   color: var(--on-surface-variant);
   font-size: var(--text-sm);
   text-decoration: none;

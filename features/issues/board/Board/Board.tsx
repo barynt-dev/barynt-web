@@ -432,7 +432,8 @@ export function Board({
     } else if (onGroupsChange) {
       startOrderTransition(async () => {
         try {
-          await onGroupsChange({ groupOrder: entries });
+          const result = await onGroupsChange({ groupOrder: entries });
+          if ("error" in result) throw new Error(result.error);
         } catch (error) {
           // The stored order didn't change, so nothing would resync it.
           setOrder(previous);
