@@ -51,7 +51,7 @@ If everyone in your company has an address on the same domain, you can let the w
 _Workspace settings → Invitations_ also lists everyone who was invited but has not accepted yet: the address, who invited them, when and when it expires. For each one you can:
 
 - **Resend:** creates a new link and a new 14 days.
-- **Revoke:** the link stops working. If the account only existed for this invitation, it is removed as well.
+- **Revoke:** the link stops working, and the access the invitation created is removed. If the person has meanwhile become an active workspace member another way, that access stays; for a guest, projects they were added to independently stay. If the account only existed for this invitation, it is removed as well.
 
 ## Changing and removing
 
