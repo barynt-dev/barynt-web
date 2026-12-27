@@ -385,8 +385,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "cursor",
             type: "string",
             desc: {
-              en: "From the previous page's `nextCursor`.",
-              de: "Der `nextCursor` der vorigen Seite.",
+              en: "From the previous page's `nextCursor`. 422 invalid_cursor if it isn't one.",
+              de: "Der `nextCursor` der vorigen Seite. 422 invalid_cursor, wenn es keiner ist.",
             },
           },
           {
@@ -1515,8 +1515,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "cursor",
             type: "string",
             desc: {
-              en: "From the previous page's `nextCursor`.",
-              de: "Der `nextCursor` der vorigen Seite.",
+              en: "From the previous page's `nextCursor`. 422 invalid_cursor if it isn't one.",
+              de: "Der `nextCursor` der vorigen Seite. 422 invalid_cursor, wenn es keiner ist.",
             },
           },
           {
@@ -1757,7 +1757,7 @@ export const API_DOC_ERRORS: ApiDocError[] = [
   { status: 401, code: "unauthorized" },
   { status: 403, code: "insufficient_scope / forbidden" },
   { status: 404, code: null },
-  { status: 422, code: "invalid_body / invalid_filter" },
+  { status: 422, code: "invalid_body / invalid_filter / invalid_cursor" },
   { status: 429, code: "rate_limited" },
 ];
 
