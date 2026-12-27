@@ -24,6 +24,7 @@ import {
   StoryPointsBadge,
   TypeIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
+import { normalizeStoryPoints } from "@/features/issues/fields/story-points";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { isClosedCategory } from "@/lib/status-category";
 import type {
@@ -186,7 +187,9 @@ export function StoryPointsCell({ issue }: { issue: IssueDetail }) {
         <ValuePopover<number | null>
           initialValue={issue.storyPoints}
           clearable={issue.storyPoints !== null}
-          onConfirm={(value) => patch({ storyPoints: value })}
+          onConfirm={(value) =>
+            patch({ storyPoints: normalizeStoryPoints(value) })
+          }
           onClear={() => patch({ storyPoints: null })}
           close={close}
         >

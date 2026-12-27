@@ -220,7 +220,10 @@ export function EditableRichText({
   const commit = () => {
     setIsEditing(false);
     const next = JSON.stringify(draft);
-    if (next !== committed.current) {
+    // Also when it still differs from what's stored: a save that failed
+    // (BARY-317) left `committed` ahead of the value, and "Save" again must
+    // send it again rather than do nothing.
+    if (next !== committed.current || next !== JSON.stringify(toDoc(value))) {
       committed.current = next;
       onCommit(draft);
     }

@@ -58,6 +58,7 @@ import type { PMDoc } from "@/lib/richtext/types";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { fullName } from "@/lib/utils/string";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { Comment, User } from "@/types";
 import { LayoutNameInput } from "../../widgets/settings/LayoutNameInput";
 import { useCardCollapse } from "../../widgets/tiles/useCardCollapse";
@@ -220,6 +221,7 @@ export function IssueCommentField({
   const searchParams = useSearchParams();
   const [body, setBody] = useState<PMDoc>(emptyDoc);
   const [isSending, setIsSending] = useState(false);
+  const reportError = useReportError();
   // Increments on every submitted comment and remounts the editor via this.
   // Without it, ProseMirror would keep its old content — `value` is only
   // its initial value as far as it's concerned.
@@ -390,27 +392,38 @@ export function IssueCommentField({
       setRound((r) => r + 1);
       setReplyToState(null);
       stopWriting();
+    } catch (error) {
+      // The text stays in the composer to send again (BARY-317).
+      reportError(error);
     } finally {
       setIsSending(false);
     }
   };
 
+  // Every comment action shows a failure instead of dropping it silently
+  // or letting it reach the error page (BARY-317).
   const editComment = async (commentId: string, value: PMDoc) => {
-    // After the await — see the comment in useBoardDnd.ts's onDrop for why:
-    // the server timestamps its own record on receipt, always later than
-    // anything marked before the request is even sent.
-    await updateComment(commentId, value);
-    markLocalMutation();
-    await onRefresh();
+    try {
+      // After the await — see the comment in useBoardDnd.ts's onDrop for
+      // why: the server timestamps its own record on receipt, always later
+      // than anything marked before the request is even sent.
+      await updateComment(commentId, value);
+      markLocalMutation();
+      await onRefresh();
+    } catch (error) {
+      reportError(error);
+    }
   };
 
   const removeComment = (commentId: string) => {
     // No confirmation dialog — the same convention as "delete task"
     // (`IssueDetailActions.tsx`): immediate, no detour.
-    deleteComment(commentId).then(() => {
-      markLocalMutation();
-      onRefresh();
-    });
+    deleteComment(commentId)
+      .then(() => {
+        markLocalMutation();
+        return onRefresh();
+      })
+      .catch(reportError);
   };
 
   const replyToComment = async (parentId: string, value: PMDoc) => {
@@ -419,11 +432,24 @@ export function IssueCommentField({
     await onRefresh();
   };
 
+  /** A reply sent from a thread: reported here, then rethrown so the
+   *  thread keeps the text to send again. */
+  const replyInThread = async (parentId: string, value: PMDoc) => {
+    try {
+      await replyToComment(parentId, value);
+    } catch (error) {
+      reportError(error);
+      throw error;
+    }
+  };
+
   const toggleReaction = (commentId: string, emoji: string) => {
-    toggleCommentReaction(commentId, emoji).then(() => {
-      markLocalMutation();
-      onRefresh();
-    });
+    toggleCommentReaction(commentId, emoji)
+      .then(() => {
+        markLocalMutation();
+        return onRefresh();
+      })
+      .catch(reportError);
   };
 
   const copyLink = (commentId: string) => {
@@ -554,7 +580,7 @@ export function IssueCommentField({
             attachmentHandlers={attachmentHandlers}
             onEdit={editComment}
             onDelete={removeComment}
-            onReply={replyToComment}
+            onReply={replyInThread}
             onToggleReaction={toggleReaction}
             onCopyLink={copyLink}
           />

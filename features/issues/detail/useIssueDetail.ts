@@ -10,6 +10,7 @@ import {
 import type { IssueEditorData, IssuePatch } from "@/features/issues/types";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import type { PMDoc } from "@/lib/richtext/types";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { IssueDetail } from "@/types";
 
 interface UseIssueDetailOptions {
@@ -73,9 +74,19 @@ export function useIssueDetail({
   const [isMissing, setIsMissing] = useState(false);
   const [isLoading, setIsLoading] = useState(!initialIssue);
   const [, startTransition] = useTransition();
+  const reportError = useReportError();
   const issue = fetched ?? initialIssue ?? null;
   const activeRef = useRef(issueRef);
   activeRef.current = issueRef;
+  // The address the issue on screen was loaded for. While a switch is still
+  // loading it lags behind `activeRef`, and a reload for the old issue must
+  // not put it back under the new address (BARY-317).
+  const shownRef = useRef(issueRef);
+  // The id of the issue on screen. A save for issue A that finishes after
+  // the switch to B has loaded would otherwise fetch A and show it under
+  // B's address (BARY-317).
+  const shownIdRef = useRef(issue?.id);
+  shownIdRef.current = issue?.id;
 
   const endpoint = useCallback(
     (ref: string) =>
@@ -115,12 +126,24 @@ export function useIssueDetail({
     // that's quietly wrong is worse than a moment of "loading further".
     setIsLoading(true);
     setIsMissing(false);
-    load(issueRef).then((fresh) => {
-      if (!active) return;
-      setIsLoading(false);
-      setFetched(fresh);
-      setIsMissing(!fresh);
-    });
+    load(issueRef)
+      .then((fresh) => {
+        if (!active) return;
+        setIsLoading(false);
+        shownRef.current = issueRef;
+        setFetched(fresh);
+        setIsMissing(!fresh);
+      })
+      // Offline or a server error: not a skeleton forever (BARY-317).
+      .catch((error) => {
+        if (!active) return;
+        console.error(error);
+        setIsLoading(false);
+        // Not the previous issue under the next one's address: edits would
+        // still go to it.
+        setFetched(null);
+        setIsMissing(true);
+      });
     return () => {
       active = false;
     };
@@ -136,15 +159,32 @@ export function useIssueDetail({
   const reload = useCallback((): Promise<void> => {
     if (!issue) return Promise.resolve();
     const seq = ++reloadSeq.current;
+    // Only for the issue on screen, and only if it's still that one when the
+    // answer comes back.
+    const forRef = shownRef.current;
+    const forId = issue.id;
     const run = (async (): Promise<void> => {
-      const fresh = await load(issue.id);
+      // The write before this went through; a failed refresh mustn't make it
+      // look failed (a comment would be sent twice) — BARY-317.
+      let fresh: IssueDetail | null = null;
+      try {
+        fresh = await load(forId);
+      } catch (error) {
+        console.error(error);
+      }
       if (seq !== reloadSeq.current) return latestReload.current;
-      if (fresh && activeRef.current === issueRef) setFetched(fresh);
+      if (
+        fresh &&
+        forId === shownIdRef.current &&
+        forRef === activeRef.current &&
+        forRef === shownRef.current
+      )
+        setFetched(fresh);
       router.refresh();
     })();
     latestReload.current = run;
     return run;
-  }, [issue, issueRef, load, router]);
+  }, [issue, load, router]);
 
   const patch = (patch: IssuePatch) =>
     new Promise<void>((resolve) => {
@@ -157,6 +197,8 @@ export function useIssueDetail({
           await updateIssue(issue.id, patch);
           markLocalMutation();
           await reload();
+        } catch (error) {
+          reportError(error);
         } finally {
           resolve();
         }
@@ -173,10 +215,14 @@ export function useIssueDetail({
   const remove = () => {
     if (!issue) return;
     startTransition(async () => {
-      await deleteIssue(issue.id);
-      markLocalMutation();
-      onDeleted();
-      router.refresh();
+      try {
+        await deleteIssue(issue.id);
+        markLocalMutation();
+        onDeleted();
+        router.refresh();
+      } catch (error) {
+        reportError(error);
+      }
     });
   };
 

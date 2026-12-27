@@ -1299,6 +1299,13 @@
     "home": "Go to homepage",
     "back": "Go back"
   },
+  "errorPage": {
+    "title": "Something went wrong",
+    "description": "This page ran into an error. Your last change may not have been saved.",
+    "retry": "Try again",
+    "home": "Go to homepage",
+    "reference": "Reference: {digest}"
+  },
   "noWorkspace": {
     "title": "No workspace available",
     "text": "Your account isn't in a workspace yet, and new workspaces can't be created on this server. Ask an administrator to invite you."
@@ -1569,7 +1576,9 @@
     "copiedTitle": "Issue title copied",
     "copiedId": "{id} copied",
     "copiedLink": "Link copied",
-    "copyFailed": "Couldn't copy to the clipboard"
+    "copyFailed": "Couldn't copy to the clipboard",
+    "saveFailed": "Couldn't save. Please try again.",
+    "attachmentsFailed": "Some attachments couldn't be added."
   },
   "issues": {
     "detailProperties": "Properties",

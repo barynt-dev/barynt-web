@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { updateIssue } from "@/features/issues/data/actions";
+import { useReportError } from "@/lib/utils/useReportError";
 
 /**
  * Writes a partial change to an issue and refreshes the view afterward.
@@ -14,11 +15,16 @@ import { updateIssue } from "@/features/issues/data/actions";
 export function useIssuePatch(issueId: string) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const reportError = useReportError();
 
   const patch = (data: Parameters<typeof updateIssue>[1]) =>
     startTransition(async () => {
-      await updateIssue(issueId, data);
-      router.refresh();
+      try {
+        await updateIssue(issueId, data);
+        router.refresh();
+      } catch (error) {
+        reportError(error);
+      }
     });
 
   return { patch, isPending };
