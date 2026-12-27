@@ -86,7 +86,7 @@
     "unrs-resolver"
   ],
   "overrides": {
-    "mysql2": "3.23.1",
+    "mysql2": "3.27.0",
     "deepmerge-ts": "8.0.0",
     "pg": "8.23.1",
     "@types/pg": "8.23.1",
