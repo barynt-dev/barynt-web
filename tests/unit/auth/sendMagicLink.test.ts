@@ -42,6 +42,15 @@ describe("sendMagicLink()", () => {
     expect(mockSignIn).not.toHaveBeenCalled();
   });
 
+  it("rejects an address that isn't one, without calling next-auth (BARY-333)", async () => {
+    for (const bad of ["alice", "a@@b", "@example.com", "alice@"]) {
+      expect(await sendMagicLink(bad)).toEqual({
+        error: "Please enter a valid email address.",
+      });
+    }
+    expect(mockSignIn).not.toHaveBeenCalled();
+  });
+
   it("reports success for an allowed request", async () => {
     mockSignIn.mockResolvedValue(undefined);
     const result = await sendMagicLink("person@example.com");
