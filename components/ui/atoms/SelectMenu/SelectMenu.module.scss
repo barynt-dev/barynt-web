@@ -146,6 +146,12 @@
   height: auto;
   min-height: 2.125rem;
   padding-block: 0.375rem;
+  /* This selector outweighs the touch target above: set it again. */
+  @include bp.touch-target;
+
+  @include bp.phone {
+    min-height: var(--touch-min);
+  }
 
   & > .label {
     flex: 1;
