@@ -743,6 +743,7 @@ export function DisplayPanel({
       state.groupLookups,
       {
         unassigned: t("fields.unassigned"),
+        formerMember: t("fields.formerMember"),
         noStoryPoints: t("fields.noStoryPoints"),
         noValue: t("customFields.noValue"),
       },

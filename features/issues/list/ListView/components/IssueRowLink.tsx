@@ -16,7 +16,8 @@ interface IssueRowLinkProps {
   /** Phone/tablet: a long press opens the quick-action sheet instead. */
   compact: boolean;
   members: User[];
-  moveTargets: GroupDef[];
+  /** Left out where a move isn't possible (grouped by project). */
+  moveTargets?: GroupDef[];
   currentGroupId: string;
   onMoveTo: (groupId: string) => void;
   onOpen: () => void;

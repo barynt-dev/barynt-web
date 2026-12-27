@@ -51,6 +51,8 @@ import {
 } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import {
+  canMoveBetweenGroups,
+  canMoveInto,
   type GroupKey,
   groupDefs,
   groupField,
@@ -287,6 +289,7 @@ export function ListView({
     },
     {
       unassigned: t("fields.unassigned"),
+      formerMember: t("fields.formerMember"),
       noStoryPoints: t("fields.noStoryPoints"),
       noValue: t("customFields.noValue"),
     },
@@ -407,6 +410,7 @@ export function ListView({
   /** "Move to…" from the quick-action sheet: the end of the target group. */
   const moveRow = (issue: IssueDetail, groupId: string) => {
     if (groupIdsOf(issue, groupKey).includes(groupId)) return;
+    if (!canMoveInto(groupKey, groupId, members)) return;
     const target = groups.find((g) => g.id === groupId);
     if (!target) return;
     const rows = target.rows.filter((r) => r.id !== issue.id);
@@ -820,6 +824,9 @@ export function ListView({
     // A row that ends up in a different group takes on that group's value
     // (its status, priority, …) — the same action as dragging on the board.
     onDrop: ({ row, groupId, fromGroupId, previous, next }) => {
+      // Not into a former member's group (BARY-323).
+      if (groupId !== fromGroupId && !canMoveInto(groupKey, groupId, members))
+        return;
       const rank = rankBetween(previous, next);
       const patch = groupMovePatch(
         row,
@@ -878,7 +885,11 @@ export function ListView({
             linkProps={issueOpen.linkProps(identifier(issue))}
             compact={isCompact}
             members={members}
-            moveTargets={shownDefs}
+            moveTargets={
+              canMoveBetweenGroups(groupKey)
+                ? shownDefs.filter((d) => canMoveInto(groupKey, d.id, members))
+                : undefined
+            }
             currentGroupId={rowGroupOf(issue) ?? groupIdOf(issue, groupKey)}
             onMoveTo={(groupId) => moveRow(issue, groupId)}
             onOpen={() => issueOpen.open(identifier(issue))}

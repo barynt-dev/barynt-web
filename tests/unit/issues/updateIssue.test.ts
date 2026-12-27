@@ -25,8 +25,14 @@ const mockPriorityFindUnique = mock();
 const mockIssueTypeFindUnique = mock();
 const mockLabelFindMany = mock();
 
+// Every assignee is still in the workspace unless a test says otherwise.
+const mockMemberFindFirst = mock(
+  async (_args: unknown) => ({ userId: "member" }) as unknown,
+);
+
 mock.module("@/lib/db", () => ({
   db: {
+    workspaceMember: { findFirst: mockMemberFindFirst },
     issue: { findUnique: mockIssueFindUnique, update: mockIssueUpdate },
     user: { findUnique: mockUserFindUnique },
     auditLog: { create: mockAuditCreate },
@@ -130,9 +136,11 @@ function reset() {
     mockPriorityFindUnique,
     mockIssueTypeFindUnique,
     mockLabelFindMany,
+    mockMemberFindFirst,
   ]) {
     m.mockReset();
   }
+  mockMemberFindFirst.mockResolvedValue({ userId: "member" });
   mockIssueUpdate.mockResolvedValue({});
   mockAuditCreate.mockResolvedValue({});
   mockRequirePermissionOr.mockResolvedValue(ACTOR);
@@ -166,6 +174,29 @@ function reset() {
       })),
   );
 }
+
+describe("updateIssue() — assignee still a member (BARY-323)", () => {
+  beforeEach(reset);
+
+  it("refuses to assign someone who left the workspace", async () => {
+    mockMemberFindFirst.mockResolvedValue(null);
+
+    await expect(updateIssue(ID, { assignee: "u-gone" })).rejects.toThrow();
+    expect(mockIssueUpdate).not.toHaveBeenCalled();
+    expect(mockMemberFindFirst.mock.calls[0]?.[0]).toMatchObject({
+      where: { userId: "u-gone", workspaceId: "ws1" },
+    });
+  });
+
+  it("doesn't check an unchanged or cleared assignee", async () => {
+    mockMemberFindFirst.mockResolvedValue(null);
+    mockIssueFindUnique.mockResolvedValue(issue({ assigneeId: "u-gone" }));
+
+    await updateIssue(ID, { assignee: "u-gone" });
+    await updateIssue(ID, { assignee: null });
+    expect(mockMemberFindFirst).not.toHaveBeenCalled();
+  });
+});
 
 describe("updateIssue() — Audit log", () => {
   beforeEach(reset);
