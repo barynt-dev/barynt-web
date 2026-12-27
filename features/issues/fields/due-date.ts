@@ -59,3 +59,27 @@ export function isDueSoon(
   const today = todayAsDueDate(now, timeZone);
   return !closed && dueDate >= today && dueDate <= today + days * DAY;
 }
+
+/** Parses a `dueDate` input string (ISO 8601) into a `Date`. `null`/`undefined`
+ *  both mean "no due date" — `createIssueForUser` doesn't need to tell them
+ *  apart (a brand-new issue has no "before" state either way);
+ *  `updateIssueForUser` only calls this once it has already checked
+ *  `patch.dueDate !== undefined`, so there `undefined` never reaches here.
+ *  The literal `"invalid"` return lets the caller turn an unparseable
+ *  string into a 422 rather than silently storing `Invalid Date`. */
+export function parseDueDateInput(
+  value: string | null | undefined,
+): Date | null | "invalid" {
+  if (value === undefined || value === null) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "invalid";
+  // A due date is a calendar day, stored as midnight UTC (BARY-322/335).
+  // The day as written wins over any time part: "2026-12-26T23:00-05:00"
+  // is due on the 26th, not on the UTC day that moment falls in.
+  const day = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return day
+    ? new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])))
+    : new Date(
+        Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+      );
+}

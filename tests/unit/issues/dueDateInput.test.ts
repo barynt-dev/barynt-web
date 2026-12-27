@@ -1,8 +1,5 @@
-import { describe, expect, it, mock } from "bun:test";
-
-mock.module("@/lib/db", () => ({ db: {} }));
-
-const { parseDueDateInput } = await import("@/features/api-v1/mutations");
+import { describe, expect, it } from "bun:test";
+import { parseDueDateInput } from "@/features/issues/fields/due-date";
 
 const day = (d: number) => new Date(Date.UTC(2026, 11, d));
 
