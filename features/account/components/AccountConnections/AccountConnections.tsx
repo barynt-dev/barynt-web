@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/layout/SettingsList/SettingsList";
 import { disconnectAccount } from "@/features/account/actions";
 import type { AccountConnectionsView } from "@/features/account/types";
-import { signInWithOAuth } from "@/features/auth/actions";
-import { useRouter } from "@/i18n/navigation";
+import { connectOAuth } from "@/features/auth/actions";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { authProviderMeta } from "@/lib/auth-providers/meta";
 import styles from "./accountConnections.module.scss";
 
@@ -35,6 +35,7 @@ export function AccountConnections({
 }: AccountConnectionsView) {
   const t = useTranslations();
   const router = useRouter();
+  const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState("");
 
@@ -88,7 +89,7 @@ export function AccountConnections({
             <Button
               variant="outline"
               disabled={isPending}
-              onClick={() => signInWithOAuth(account.provider)}
+              onClick={() => connectOAuth(account.provider, pathname)}
             >
               {t("account.connect")}
             </Button>

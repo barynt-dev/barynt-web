@@ -31,8 +31,16 @@ export async function GET(
   const { id } = await params;
   const url = new URL(req.url);
   const fields = url.searchParams.get("fields");
+  const cursor = parseCursor(url.searchParams);
+  if (cursor === null) {
+    return withRateLimitHeaders(
+      NextResponse.json({ error: { code: "invalid_cursor" } }, { status: 422 }),
+      info,
+    );
+  }
+
   const page = await listViewIssuesForUser(auth.userId, id, {
-    cursor: parseCursor(url.searchParams),
+    cursor,
     take: parseLimit(url.searchParams),
   });
   if (!page) return withRateLimitHeaders(notFoundJson(), info);

@@ -15,6 +15,8 @@ import {
 import type { IssueComposerData, IssueLookups } from "@/features/issues/types";
 import { GroupIcon } from "@/features/issues/views/GroupIcon/GroupIcon";
 import {
+  canMoveBetweenGroups,
+  canMoveInto,
   type GroupDef,
   type GroupKey,
   groupDefs,
@@ -183,6 +185,7 @@ export function Board({
     },
     {
       unassigned: t("fields.unassigned"),
+      formerMember: t("fields.formerMember"),
       noStoryPoints: t("fields.noStoryPoints"),
       noValue: t("customFields.noValue"),
     },
@@ -250,6 +253,7 @@ export function Board({
         },
         {
           unassigned: t("fields.unassigned"),
+          formerMember: t("fields.formerMember"),
           noStoryPoints: t("fields.noStoryPoints"),
           noValue: t("customFields.noValue"),
         },
@@ -776,7 +780,15 @@ export function Board({
         onCardOpenInNewTab={(issue) =>
           issueOpen.openPageInNewTab(identifier(issue))
         }
-        moveTargets={groups}
+        // Not across projects: a move there isn't a field change, and the
+        // sheet would report one that never happens (BARY-323).
+        moveTargets={
+          canMoveBetweenGroups(groupKey)
+            ? groups.filter((g) =>
+                canMoveInto(groupKey, g.id, composer.members),
+              )
+            : undefined
+        }
         onCardMoveTo={moveCard}
         columnDrag={
           canMoveColumns && variant !== "cell"

@@ -39,7 +39,8 @@ export interface IssueDetailState {
    * of dropping to the skeleton and back for every switch.
    */
   isLoading: boolean;
-  patch: (patch: IssuePatch) => void;
+  /** Resolves once the write and the refetch after it are done — or failed. */
+  patch: (patch: IssuePatch) => Promise<void>;
   comment: (body: PMDoc) => Promise<void>;
   remove: () => void;
   /**
@@ -125,24 +126,42 @@ export function useIssueDetail({
     };
   }, [issueRef, initialIssue, load]);
 
-  const reload = useCallback(async () => {
-    if (!issue) return;
-    const fresh = await load(issue.id);
-    if (fresh && activeRef.current === issueRef) setFetched(fresh);
-    router.refresh();
+  // Only the refetch started last may set the issue: two quick writes each
+  // refetch, and the first answer can come back after the second — with
+  // the state from before the second write (BARY-325). A refetch that a
+  // newer one overtook settles only with that newer one, so whoever awaits
+  // it (a `patch()`) sees its own write on screen once it resolves.
+  const reloadSeq = useRef(0);
+  const latestReload = useRef<Promise<void>>(Promise.resolve());
+  const reload = useCallback((): Promise<void> => {
+    if (!issue) return Promise.resolve();
+    const seq = ++reloadSeq.current;
+    const run = (async (): Promise<void> => {
+      const fresh = await load(issue.id);
+      if (seq !== reloadSeq.current) return latestReload.current;
+      if (fresh && activeRef.current === issueRef) setFetched(fresh);
+      router.refresh();
+    })();
+    latestReload.current = run;
+    return run;
   }, [issue, issueRef, load, router]);
 
-  const patch = (patch: IssuePatch) => {
-    if (!issue) return;
-    startTransition(async () => {
-      // After the await — see the comment in useBoardDnd.ts's onDrop for
-      // why: the server timestamps its own record on receipt, always
-      // later than anything marked before the request is even sent.
-      await updateIssue(issue.id, patch);
-      markLocalMutation();
-      await reload();
+  const patch = (patch: IssuePatch) =>
+    new Promise<void>((resolve) => {
+      if (!issue) return resolve();
+      startTransition(async () => {
+        // After the await — see the comment in useBoardDnd.ts's onDrop for
+        // why: the server timestamps its own record on receipt, always
+        // later than anything marked before the request is even sent.
+        try {
+          await updateIssue(issue.id, patch);
+          markLocalMutation();
+          await reload();
+        } finally {
+          resolve();
+        }
+      });
     });
-  };
 
   const comment = async (body: PMDoc) => {
     if (!issue) return;

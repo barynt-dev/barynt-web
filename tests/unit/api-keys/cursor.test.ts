@@ -15,6 +15,13 @@ describe("cursor", () => {
   it("rejects a garbled cursor", () => {
     expect(decodeCursor("")).toBeNull();
   });
+
+  it("rejects characters outside the base64url alphabet", () => {
+    // Buffer alone would read "aQ!" as "i".
+    expect(decodeCursor("aQ!")).toBeNull();
+    expect(decodeCursor(`${encodeCursor("i-1")}=`)).toBeNull();
+    expect(decodeCursor("a b")).toBeNull();
+  });
 });
 
 describe("parseLimit", () => {
@@ -46,5 +53,9 @@ describe("parseCursor", () => {
     const id = "clx0123456789";
     const params = new URLSearchParams({ cursor: encodeCursor(id) });
     expect(parseCursor(params)).toBe(id);
+  });
+
+  it("returns null for a cursor encodeCursor didn't make (BARY-321)", () => {
+    expect(parseCursor(new URLSearchParams({ cursor: "aQ!" }))).toBeNull();
   });
 });

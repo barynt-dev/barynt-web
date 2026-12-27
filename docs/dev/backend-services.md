@@ -78,8 +78,10 @@ How it works:
 ## Redis
 
 Used for exactly one thing: the **per-key request counter** of the REST API and MCP
-(`lib/api/rateLimit.ts`). A fixed window per key: `INCR`, `EXPIRE` 60 seconds on the
-first hit, 120 requests allowed. Every response carries `X-RateLimit-*`; the rejected
+(`lib/api/rateLimit.ts`). A fixed window per key: `INCR`, and `EXPIRE` 60 seconds for
+a counter without a TTL, in one Lua script, so a request that dies halfway can't leave
+a counter that never resets; 120 requests allowed. An MCP call that needs two scopes
+(`list_issues` with a saved view) is counted once. Every response carries `X-RateLimit-*`; the rejected
 ones `Retry-After`. Rejected requests still count.
 
 The web app does not touch Redis, so a Redis outage affects API and MCP calls only.

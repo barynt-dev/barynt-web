@@ -49,7 +49,7 @@ interface IssueDetailPageViewProps {
   data: IssueComposerData;
   /** Target of the back arrow and the project step in the breadcrumb path. */
   backHref: string;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   onComment: (body: PMDoc) => Promise<void>;
   onDelete: () => void;
   /** Refetches the issue — for attachments that are written past the hook. */

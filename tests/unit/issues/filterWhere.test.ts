@@ -193,7 +193,14 @@ describe("toIssueWhere", () => {
     ).toEqual({ AND: [{ OR: [{ id: { in: ["i1", "i2"] } }] }] });
     expect(
       await one({ field: "text", is: "contains", value: "ORB-12" }),
-    ).toEqual({ AND: [{ OR: [{ id: { in: [] } }, { key: 12 }] }] });
+    ).toEqual({
+      AND: [
+        { OR: [{ id: { in: [] } }, { key: 12, project: { prefix: "ORB" } }] },
+      ],
+    });
+    expect(await one({ field: "text", is: "contains", value: "12" })).toEqual({
+      AND: [{ OR: [{ id: { in: [] } }, { key: 12 }] }],
+    });
   });
 
   it("finds a piece of text in the title, description or a comment", async () => {

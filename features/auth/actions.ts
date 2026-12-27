@@ -1,13 +1,21 @@
 "use server";
 
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/auth";
+import { appBaseUrl } from "@/lib/app-url";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { openInvitation } from "@/lib/invitations";
 import { loginCallback } from "@/lib/login-callback";
 import { mailConfig } from "@/lib/mail/config";
 import { mailReachable } from "@/lib/mail/send";
+import {
+  connectIntent,
+  OAUTH_CONNECT_COOKIE,
+  OAUTH_CONNECT_MAX_AGE,
+} from "@/lib/oauth-sign-in";
 import { enrollInWorkspaceProjects } from "@/lib/project-membership";
 import { getSession } from "@/lib/session";
 
@@ -71,6 +79,29 @@ export async function sendMagicLink(
 }
 
 /**
+ * Where to go if `userId` already accepted this invitation, else `null`.
+ */
+async function acceptedBy(
+  token: string,
+  userId: string,
+): Promise<{ redirectTo: string } | null> {
+  const already = await db.invitation.findUnique({
+    where: { token },
+    select: {
+      userId: true,
+      workspaceId: true,
+      acceptedAt: true,
+      workspace: { select: { suspended: true } },
+    },
+  });
+  return already?.acceptedAt &&
+    already.userId === userId &&
+    !already.workspace.suspended
+    ? { redirectTo: `/${already.workspaceId}` }
+    : null;
+}
+
+/**
  * Finalizes an invitation after the person has signed in (magic link — for a
  * pre-created account the only way, see `sendMagicLink`; afterward they can
  * set up a passkey in their own settings, like anyone else).
@@ -101,22 +132,8 @@ export async function acceptInvitation(token: string): Promise<AuthResult> {
     // (double invocation via React's dev strict mode on server components, a
     // repeated page load, the back button), the enrollment is long since
     // done — same success, no second write.
-    const already = await db.invitation.findUnique({
-      where: { token },
-      select: {
-        userId: true,
-        workspaceId: true,
-        acceptedAt: true,
-        workspace: { select: { suspended: true } },
-      },
-    });
-    if (
-      already?.acceptedAt &&
-      already.userId === session.userId &&
-      !already.workspace.suspended
-    ) {
-      return { redirectTo: `/${already.workspaceId}` };
-    }
+    const done = await acceptedBy(token, session.userId);
+    if (done) return done;
     // Unknown, expired, already used by someone else, or workspace
     // suspended — one message for every case, so this endpoint isn't an
     // oracle for valid tokens.
@@ -131,7 +148,16 @@ export async function acceptInvitation(token: string): Promise<AuthResult> {
 
   let joined = false;
 
-  await db.$transaction(async (tx) => {
+  const claimed = await db.$transaction(async (tx) => {
+    // Claim the token first, the same order `revokeInvitation` locks in:
+    // a revocation running at the same moment waits for this or wins
+    // outright, instead of the two deadlocking (BARY-319).
+    const { count } = await tx.invitation.updateMany({
+      where: { token: invitation.token, acceptedAt: null },
+      data: { acceptedAt: new Date() },
+    });
+    if (count === 0) return false;
+
     const membership = await tx.workspaceMember.findUnique({
       where: {
         workspaceId_userId: {
@@ -158,12 +184,16 @@ export async function acceptInvitation(token: string): Promise<AuthResult> {
       });
       joined = true;
     }
-
-    await tx.invitation.update({
-      where: { token: invitation.token },
-      data: { acceptedAt: new Date() },
-    });
+    return true;
   });
+  // Accepted in another tab at the same moment — the same success — or
+  // revoked since it was read above.
+  if (!claimed)
+    return (
+      (await acceptedBy(token, session.userId)) ?? {
+        error: "This invitation is no longer valid. Ask for a new one.",
+      }
+    );
 
   if (joined) {
     // Only now does the membership actually exist — the person accepts
@@ -188,7 +218,59 @@ export async function logout(): Promise<void> {
   await signOut({ redirect: true, redirectTo: "/login" });
 }
 
-/** OAuth login (GitHub/Google). Redirects straight to the provider. */
-export async function signInWithOAuth(provider: string): Promise<void> {
-  await signIn(provider, { redirectTo: "/" });
+/**
+ * Signs out and comes back to `path` (a local path) — for an invitation
+ * opened while signed in with another account, which has to be accepted
+ * signed out (BARY-313).
+ */
+export async function logoutTo(path: string): Promise<void> {
+  await signOut({
+    redirect: true,
+    redirectTo: loginCallback(path) ?? "/login",
+  });
+}
+
+/**
+ * OAuth login (GitHub/Google/OIDC). Redirects straight to the provider and,
+ * after it, back to where the person was headed — an invitation
+ * (`/invite/<token>`, which only joins on that return visit), a deep link,
+ * an MCP authorization request. `loginCallback` keeps it a local path.
+ */
+export async function signInWithOAuth(
+  provider: string,
+  callbackUrl?: string,
+): Promise<void> {
+  const redirectTo = loginCallback(callbackUrl) ?? "/";
+  // An invitation is accepted signed out; its page offers signing out first.
+  if (redirectTo.startsWith("/invite/") && (await getSession()))
+    redirect(redirectTo);
+  // An ordinary sign-in is never a connect: a leftover intent from an
+  // abandoned `connectOAuth` must not turn it into one (BARY-313).
+  (await cookies()).delete(OAUTH_CONNECT_COOKIE);
+  await signIn(provider, { redirectTo });
+}
+
+/**
+ * Connects another provider to the signed-in account (account settings).
+ * The intent cookie tells the `signIn` callback this login is meant for this
+ * account — without it, a login that finds a session is refused (BARY-313).
+ */
+export async function connectOAuth(
+  provider: string,
+  returnTo?: string,
+): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  (await cookies()).set(
+    OAUTH_CONNECT_COOKIE,
+    connectIntent(session.userId, provider),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: appBaseUrl().startsWith("https://"),
+      path: "/",
+      maxAge: OAUTH_CONNECT_MAX_AGE,
+    },
+  );
+  await signIn(provider, { redirectTo: loginCallback(returnTo) ?? "/" });
 }
