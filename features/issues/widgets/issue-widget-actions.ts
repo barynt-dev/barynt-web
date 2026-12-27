@@ -1,6 +1,8 @@
 "use server";
 
+import { getTimeZone } from "next-intl/server";
 import { z } from "zod";
+import { todayAsDueDate } from "@/features/issues/fields/due-date";
 import {
   ISSUE_KPI_METRICS,
   ISSUE_LIST_SOURCES,
@@ -159,8 +161,14 @@ async function metricWhere(
       return { ...open, status: { in: statuses.map(({ id }) => id) } };
     }
     case "overdue":
-      // Due dates carry only their day: overdue from the day after.
-      return { ...open, dueDate: { lt: new Date(now - (now % DAY)) } };
+      // Due dates carry only their day: overdue from the day after — the
+      // account's day, as the badge counts it (BARY-322).
+      return {
+        ...open,
+        dueDate: {
+          lt: new Date(todayAsDueDate(new Date(now), await getTimeZone())),
+        },
+      };
     case "unassigned":
       return { ...open, assigneeId: null };
     case "closedWeek":

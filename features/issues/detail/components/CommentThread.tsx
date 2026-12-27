@@ -148,6 +148,8 @@ export function CommentThread({
       await onReply(replyTo, body);
       setBody(emptyDoc());
       setReplyTo(null);
+    } catch {
+      // `onReply` has shown the error; the text stays to send again.
     } finally {
       setIsSending(false);
     }

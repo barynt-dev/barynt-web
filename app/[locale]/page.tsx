@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import { getMyPreferences } from "@/features/account/queries";
 import { StaleSession } from "@/features/auth/components/StaleSession";
 import { startViewTarget } from "@/features/views/queries";
+import { NoWorkspace } from "@/features/workspaces/components/NoWorkspace/NoWorkspace";
 import { db } from "@/lib/db";
+import { invitationPath } from "@/lib/invitations";
 import { getSession } from "@/lib/session";
 import { canCreateWorkspace, getSystemSettings } from "@/lib/system-settings";
 import { joinWorkspaceAsMember } from "@/lib/user-provisioning";
@@ -29,8 +31,14 @@ export default async function LocaleRootPage({
   // (`onboardedAt` is set immediately there).
   if (!user.onboardedAt) redirect(`/${locale}/onboarding`);
 
+  // Only a workspace they can enter: a suspended one or an invitation not
+  // yet accepted would only end on "not found" (BARY-320).
   const membership = await db.workspaceMember.findFirst({
-    where: { userId: session.userId },
+    where: {
+      userId: session.userId,
+      pending: false,
+      workspace: { suspended: false },
+    },
     select: { workspaceId: true },
   });
 
@@ -60,12 +68,42 @@ export default async function LocaleRootPage({
       select: { id: true, suspended: true },
     });
     if (defaultWorkspace && !defaultWorkspace.suspended) {
+      // Invited there but not yet accepted (signed in without the link):
+      // a second membership row would fail on its key (BARY-333). The
+      // invitation is the way in — it sets `acceptedAt` and the role.
+      const pending = await db.workspaceMember.findUnique({
+        where: {
+          workspaceId_userId: {
+            workspaceId: defaultWorkspace.id,
+            userId: session.userId,
+          },
+        },
+        select: { pending: true },
+      });
+      if (pending) {
+        const invitation = await db.invitation.findFirst({
+          where: {
+            userId: session.userId,
+            workspaceId: defaultWorkspace.id,
+            acceptedAt: null,
+            expires: { gt: new Date() },
+          },
+          orderBy: { createdAt: "desc" },
+          select: { token: true },
+        });
+        if (invitation)
+          redirect(`/${locale}${invitationPath(invitation.token)}`);
+        return <NoWorkspace />;
+      }
       await joinWorkspaceAsMember(db, {
         workspaceId: defaultWorkspace.id,
         userId: session.userId,
       });
       redirect(`/${locale}/${defaultWorkspace.id}`);
     }
+    // The default is suspended or gone, and creating one is off:
+    // `/create-workspace` would only send the account back here (BARY-320).
+    return <NoWorkspace />;
   }
 
   redirect(`/${locale}/create-workspace`);

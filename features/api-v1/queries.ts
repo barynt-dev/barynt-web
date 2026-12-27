@@ -565,25 +565,37 @@ export async function listIssuesForUser(
     fieldWhere = resolved;
   }
 
-  const rows = await db.issue.findMany({
-    where: {
-      ...(options.filter
-        ? await toIssueWhere(options.filter, await filterContext(userId))
-        : {}),
-      projectId,
-      ...(!namesArchive(options.filter) && { archivedAt: null }),
-      ...(fieldWhere.length > 0 ? { AND: fieldWhere } : {}),
-      ...(options.status ? { status: options.status } : {}),
-      ...(options.assignee ? { assigneeId: options.assignee } : {}),
-      ...(options.q
-        ? {
+  // One `AND` list (BARY-321): spread side by side, the filter tree's own
+  // `AND`/`OR` was overwritten by the custom-field filters and the text
+  // search, and the tree silently stopped filtering.
+  const conditions: Prisma.IssueWhereInput[] = [
+    { projectId },
+    ...(options.filter
+      ? [await toIssueWhere(options.filter, await filterContext(userId))]
+      : []),
+    ...(!namesArchive(options.filter) ? [{ archivedAt: null }] : []),
+    ...fieldWhere,
+    ...(options.status ? [{ status: options.status }] : []),
+    ...(options.assignee ? [{ assigneeId: options.assignee }] : []),
+    ...(options.q
+      ? [
+          {
             OR: [
-              { title: { contains: options.q, mode: "insensitive" } },
-              { descriptionText: { contains: options.q, mode: "insensitive" } },
+              { title: { contains: options.q, mode: "insensitive" as const } },
+              {
+                descriptionText: {
+                  contains: options.q,
+                  mode: "insensitive" as const,
+                },
+              },
             ],
-          }
-        : {}),
-    },
+          },
+        ]
+      : []),
+  ];
+
+  const rows = await db.issue.findMany({
+    where: { AND: conditions },
     select: issueSelect,
     orderBy: [{ created: "desc" }, { id: "desc" }],
     ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),

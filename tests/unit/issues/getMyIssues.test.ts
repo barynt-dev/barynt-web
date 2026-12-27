@@ -11,6 +11,7 @@ mock.module("@/lib/db", () => ({
     user: { findMany: mock() },
     label: { findMany: mock() },
     project: { findMany: mock() },
+    userPreferences: { findUnique: mock(async () => null) },
     $queryRaw: mock(),
   },
 }));
@@ -157,7 +158,10 @@ describe("getMyIssues()", () => {
 
     await getMyIssues("u-1", "ws-1", { q: "FUX-12" });
 
-    expect(lastWhere().OR).toEqual([{ id: { in: ["i-1"] } }, { key: 12 }]);
+    expect(lastWhere().OR).toEqual([
+      { id: { in: ["i-1"] } },
+      { key: 12, project: { prefix: "FUX" } },
+    ]);
   });
 
   it("doesn't add a key match for a query that isn't a number or `PREFIX-number`", async () => {

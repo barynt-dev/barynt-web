@@ -20,7 +20,9 @@ import type { ApiAuthResult } from "@/lib/api-auth";
  */
 export async function authorize(
   ctx: ServerContext,
-  scope: ApiScope,
+  // Several scopes for one call are charged once against the rate limit
+  // (BARY-321): `list_issues` with a saved view needs two.
+  scope: ApiScope | ApiScope[],
 ): Promise<
   { ok: true; auth: ApiAuthResult } | { ok: false; result: CallToolResult }
 > {
@@ -49,12 +51,15 @@ export async function authorize(
     };
   }
 
-  if (!info.scopes.includes(scope)) {
+  const missing = (Array.isArray(scope) ? scope : [scope]).find(
+    (s) => !info.scopes.includes(s),
+  );
+  if (missing) {
     return {
       ok: false,
       result: errorResult(
         "insufficient_scope",
-        `This API key is missing the "${scope}" scope.`,
+        `This API key is missing the "${missing}" scope.`,
       ),
     };
   }

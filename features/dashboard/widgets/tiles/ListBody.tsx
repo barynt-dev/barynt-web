@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import type { CSSProperties } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { ActivityFeed } from "@/features/audit/components/ActivityFeed/ActivityFeed";
@@ -11,6 +11,7 @@ import type {
   WidgetData,
 } from "@/features/dashboard/widgets/types";
 import { shownElements } from "@/features/dashboard/widgets/widgets";
+import { todayAsDueDate } from "@/features/issues/fields/due-date";
 import { PriorityIcon } from "@/features/issues/fields/IssueIcons/IssueIcons";
 import { Link } from "@/i18n/navigation";
 import { useTimeAgo } from "@/lib/utils/useTimeAgo";
@@ -55,6 +56,8 @@ function Issues({
   const t = useTranslations("widgets");
   const timeAgo = useTimeAgo();
   const format = useFormatter();
+  // The account's day, the same on server and client (BARY-322).
+  const today = todayAsDueDate(new Date(), useTimeZone());
   const attention = data.type === "attention";
 
   if (data.issues.length === 0) {
@@ -92,13 +95,7 @@ function Issues({
     elements.find((e) => e.kind === "col_dueDate")?.style === "relative";
   /** "heute", "in 3 T.", "vor 2 T." */
   const dueFromNow = (ms: number) => {
-    const today = new Date();
-    const start = Date.UTC(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate(),
-    );
-    const days = Math.round((ms - start) / 86_400_000);
+    const days = Math.round((ms - today) / 86_400_000);
     return days >= 0 ? t("dueIn", { days }) : t("dueAgo", { days: -days });
   };
   const column = (kind: string, issue: DashboardIssue) => {
@@ -157,7 +154,7 @@ function Issues({
   };
   const overdueDays = (issue: DashboardIssue) =>
     issue.dueDate
-      ? Math.max(1, Math.round((Date.now() - issue.dueDate) / 86_400_000))
+      ? Math.max(1, Math.round((today - issue.dueDate) / 86_400_000))
       : 0;
 
   return (

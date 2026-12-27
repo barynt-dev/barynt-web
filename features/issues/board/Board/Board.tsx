@@ -15,6 +15,8 @@ import {
 import type { IssueComposerData, IssueLookups } from "@/features/issues/types";
 import { GroupIcon } from "@/features/issues/views/GroupIcon/GroupIcon";
 import {
+  canMoveBetweenGroups,
+  canMoveInto,
   type GroupDef,
   type GroupKey,
   groupDefs,
@@ -33,6 +35,7 @@ import { useHasOpenModal } from "@/lib/context";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { startPointerDrag } from "@/lib/utils/pointerDrag";
+import { useReportError } from "@/lib/utils/useReportError";
 import { useShiftScroll } from "@/lib/utils/useShiftScroll";
 import type { IssueDetail, Status } from "@/types";
 import styles from "./board.module.scss";
@@ -122,9 +125,11 @@ export function Board({
     labels: composer.labels,
     issueTypes: composer.issueTypes,
     customFields: composer.customFields,
+    statuses,
   };
   const t = useTranslations();
   const { toast } = useUI();
+  const reportError = useReportError();
   const issueOpen = useIssueOpen(composer.workspaceId);
   const hasOpenModal = useHasOpenModal();
 
@@ -183,6 +188,7 @@ export function Board({
     },
     {
       unassigned: t("fields.unassigned"),
+      formerMember: t("fields.formerMember"),
       noStoryPoints: t("fields.noStoryPoints"),
       noValue: t("customFields.noValue"),
     },
@@ -250,6 +256,7 @@ export function Board({
         },
         {
           unassigned: t("fields.unassigned"),
+          formerMember: t("fields.formerMember"),
           noStoryPoints: t("fields.noStoryPoints"),
           noValue: t("customFields.noValue"),
         },
@@ -416,6 +423,7 @@ export function Board({
 
   const saveOrder = (next: GroupDef[]) => {
     const entries = groupOrderEntries(next);
+    const previous = order;
     setOrder(entries);
     if (displayInUrl) {
       const params = new URLSearchParams(searchParams.toString());
@@ -423,7 +431,14 @@ export function Board({
       router.push(`${pathname}?${params.toString()}`, { scroll: false });
     } else if (onGroupsChange) {
       startOrderTransition(async () => {
-        await onGroupsChange({ groupOrder: entries });
+        try {
+          const result = await onGroupsChange({ groupOrder: entries });
+          if ("error" in result) throw new Error(result.error);
+        } catch (error) {
+          // The stored order didn't change, so nothing would resync it.
+          setOrder(previous);
+          reportError(error);
+        }
         router.refresh();
       });
     }
@@ -776,7 +791,15 @@ export function Board({
         onCardOpenInNewTab={(issue) =>
           issueOpen.openPageInNewTab(identifier(issue))
         }
-        moveTargets={groups}
+        // Not across projects: a move there isn't a field change, and the
+        // sheet would report one that never happens (BARY-323).
+        moveTargets={
+          canMoveBetweenGroups(groupKey)
+            ? groups.filter((g) =>
+                canMoveInto(groupKey, g.id, composer.members),
+              )
+            : undefined
+        }
         onCardMoveTo={moveCard}
         columnDrag={
           canMoveColumns && variant !== "cell"

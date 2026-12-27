@@ -1,3 +1,5 @@
+import { issueKeyWhere, parseIssueKey } from "@/features/issues/data/issue-key";
+import { todayAsDueDate } from "@/features/issues/fields/due-date";
 import { narrowFieldValue } from "@/lib/custom-fields";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { StatusCategory } from "@/lib/status-category";
@@ -26,6 +28,10 @@ export interface FilterContext {
   userId: string | null;
   /** The moment relative dates are measured from. */
   now: Date;
+  /** The viewer's zone (account setting). A due date is a calendar day
+   *  (midnight UTC, BARY-322): "today" and "overdue" are that person's day,
+   *  not the server's. Without it, the runtime's own zone. */
+  timeZone?: string;
   /** Ids of the statuses in these categories (`statusCategory` rules). */
   statusIdsIn: (categories: StatusCategory[]) => Promise<string[]>;
   /** Full-text matches for a search (`text` rules). */
@@ -47,32 +53,64 @@ function dayStart(date: Date, days = 0): Date {
   return d;
 }
 
+/**
+ * Day arithmetic for one date column. `created`/`updated` are moments and
+ * keep the runtime's local days; `dueDate` is a calendar day stored as
+ * midnight UTC, so its days are UTC days and "today" is the viewer's.
+ */
+interface Days {
+  today: Date;
+  /** Midnight of `day`, `n` days on. */
+  shift: (day: Date, n: number) => Date;
+  /** `YYYY-MM-DD` as midnight of that day. */
+  of: (y: number, m: number, d: number) => Date;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function daysFor(
+  column: "dueDate" | "created" | "updated",
+  ctx: FilterContext,
+): Days {
+  if (column === "dueDate")
+    return {
+      today: new Date(todayAsDueDate(ctx.now, ctx.timeZone)),
+      shift: (day, n) => new Date(day.getTime() + n * DAY),
+      of: (y, m, d) => new Date(Date.UTC(y, m - 1, d)),
+    };
+  return {
+    today: dayStart(ctx.now),
+    shift: dayStart,
+    of: (y, m, d) => new Date(y, m - 1, d),
+  };
+}
+
 /** `[from, to)` for a relative range — either end may be open. */
 function relativeRange(
   token: RelativeDate,
-  now: Date,
+  { today, shift }: Days,
 ): { gte?: Date; lt?: Date } {
-  const today = dayStart(now);
   switch (token) {
     case "overdue":
       return { lt: today };
     case "today":
-      return { gte: today, lt: dayStart(now, 1) };
+      return { gte: today, lt: shift(today, 1) };
     case "next_7_days":
-      return { gte: today, lt: dayStart(now, 7) };
+      return { gte: today, lt: shift(today, 7) };
     case "last_7_days":
-      return { gte: dayStart(now, -6), lt: dayStart(now, 1) };
+      return { gte: shift(today, -6), lt: shift(today, 1) };
     case "last_30_days":
-      return { gte: dayStart(now, -29), lt: dayStart(now, 1) };
+      return { gte: shift(today, -29), lt: shift(today, 1) };
   }
 }
 
-/** `today` or `YYYY-MM-DD` as local midnight; `null` for anything else. */
-function parseDay(value: string, now: Date): Date | null {
-  if (value === "today") return dayStart(now);
+/** `today` or `YYYY-MM-DD` as midnight of that day; `null` for anything
+ *  else. */
+function parseDay(value: string, days: Days): Date | null {
+  if (value === "today") return days.today;
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const d = days.of(Number(m[1]), Number(m[2]), Number(m[3]));
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
@@ -81,13 +119,6 @@ const DATE_COLUMN = {
   created: "created",
   updated: "updated",
 } as const;
-
-/** The issue number a search may also mean: `ORB-12` or `12`. Capped at
- *  nine digits so nothing exceeds the column's int range. */
-function issueKeyOf(q: string): number | undefined {
-  const digits = q.match(/^(?:[a-z]+-)?(\d{1,9})$/i)?.[1];
-  return digits ? Number(digits) : undefined;
-}
 
 function list<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
@@ -279,17 +310,18 @@ async function ruleWhere(
       if (is === "empty") return field === "dueDate" ? { dueDate: null } : null;
       if (is === "notEmpty")
         return field === "dueDate" ? { dueDate: { not: null } } : null;
+      const days = daysFor(column, ctx);
       if (is === "within") {
         if (typeof value !== "string") return null;
-        return { [column]: relativeRange(value as RelativeDate, ctx.now) };
+        return { [column]: relativeRange(value as RelativeDate, days) };
       }
-      const day = typeof value === "string" ? parseDay(value, ctx.now) : null;
+      const day = typeof value === "string" ? parseDay(value, days) : null;
       if (!day) return null;
       // "Before the 14th" ends at the start of the 14th; "after the 14th"
       // starts at the start of the 15th — the day itself belongs to neither.
       return is === "before"
         ? { [column]: { lt: day } }
-        : { [column]: { gte: dayStart(day, 1) } };
+        : { [column]: { gte: days.shift(day, 1) } };
     }
 
     case "archived":
@@ -322,10 +354,10 @@ async function ruleWhere(
       const q = typeof value === "string" ? value.trim() : "";
       if (!q) return null;
       // "By title or ID": full-text matches, plus the issue number itself.
-      const key = issueKeyOf(q);
+      const key = parseIssueKey(q);
       const ids = await ctx.searchIds(q);
       return {
-        OR: [{ id: { in: ids } }, ...(key !== undefined ? [{ key }] : [])],
+        OR: [{ id: { in: ids } }, ...(key ? [issueKeyWhere(key)] : [])],
       };
     }
   }

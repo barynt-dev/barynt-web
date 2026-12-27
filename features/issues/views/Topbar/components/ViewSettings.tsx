@@ -49,6 +49,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useModal } from "@/lib/context";
 import type { FieldDefinition } from "@/lib/custom-fields";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useReportError } from "@/lib/utils/useReportError";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import { FilterOptions } from "./FilterPopup";
 import { GroupOrderList } from "./GroupOrderList";
@@ -210,6 +211,7 @@ export function ViewSettings({
 }: ViewSettingsProps) {
   const t = useTranslations();
   const router = useRouter();
+  const reportError = useReportError();
   const [isPending, startTransition] = useTransition();
   const [hidden, setHidden] = useState(
     () => new Set(hiddenFields.filter(isCardFieldEntry)),
@@ -236,9 +238,18 @@ export function ViewSettings({
     : "manual";
 
   const save = (next: Set<string>) => {
+    const previous = hidden;
     setHidden(next);
     startTransition(async () => {
-      await onDisplayChange([...next]);
+      try {
+        const result = await onDisplayChange([...next]);
+        // A refused save comes back as a value, not a throw.
+        if ("error" in result) throw new Error(result.error);
+      } catch (error) {
+        // The stored value didn't change, so nothing would resync it.
+        setHidden(previous);
+        reportError(error);
+      }
       router.refresh();
     });
   };
@@ -271,6 +282,13 @@ export function ViewSettings({
   useEffect(() => setOrder(groupOrder), [groupOrderKey]);
 
   const saveGroups = (patch: ViewGroupsPatch) => {
+    const previous = {
+      hiddenGroupList,
+      hideEmpty,
+      subIssues,
+      order,
+      hideEmptyLaneList,
+    };
     if (patch.hiddenGroups) setHiddenGroupList(patch.hiddenGroups);
     if (patch.hideEmptyGroups !== undefined)
       setHideEmpty(patch.hideEmptyGroups);
@@ -279,7 +297,18 @@ export function ViewSettings({
     if (patch.hideEmptyLanes !== undefined)
       setHideEmptyLanes(patch.hideEmptyLanes);
     startTransition(async () => {
-      await onGroupsChange(patch);
+      try {
+        const result = await onGroupsChange(patch);
+        if ("error" in result) throw new Error(result.error);
+      } catch (error) {
+        // The stored values didn't change, so nothing would resync them.
+        setHiddenGroupList(previous.hiddenGroupList);
+        setHideEmpty(previous.hideEmpty);
+        setSubIssues(previous.subIssues);
+        setOrder(previous.order);
+        setHideEmptyLanes(previous.hideEmptyLaneList);
+        reportError(error);
+      }
       router.refresh();
     });
   };
@@ -743,6 +772,7 @@ export function DisplayPanel({
       state.groupLookups,
       {
         unassigned: t("fields.unassigned"),
+        formerMember: t("fields.formerMember"),
         noStoryPoints: t("fields.noStoryPoints"),
         noValue: t("customFields.noValue"),
       },

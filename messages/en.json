@@ -159,6 +159,7 @@
     "updatedByNone": "Not changed yet",
     "createdVia": "Created via {source}",
     "unassigned": "Unassigned",
+    "formerMember": "Not in workspace",
     "none": "None",
     "planning": "Planning",
     "storyPoints": "Story points",
@@ -1298,6 +1299,17 @@
     "home": "Go to homepage",
     "back": "Go back"
   },
+  "errorPage": {
+    "title": "Something went wrong",
+    "description": "This page ran into an error. Your last change may not have been saved.",
+    "retry": "Try again",
+    "home": "Go to homepage",
+    "reference": "Reference: {digest}"
+  },
+  "noWorkspace": {
+    "title": "No workspace available",
+    "text": "Your account isn't in a workspace yet, and new workspaces can't be created on this server. Ask an administrator to invite you."
+  },
   "inbox": {
     "scope": {
       "all": "All",
@@ -1414,7 +1426,9 @@
     "accept": "Send magic link",
     "haveAccount": "Already have an account?",
     "invalidTitle": "This invitation is no longer valid",
-    "invalidText": "The link has expired, was already used, or does not exist. Ask for a new invitation — or sign in if you already have an account."
+    "invalidText": "The link has expired, was already used, or does not exist. Ask for a new invitation — or sign in if you already have an account.",
+    "otherAccount": "You're signed in with another account. Sign out first to accept this invitation with {email}.",
+    "signOutAndContinue": "Sign out and continue"
   },
   "join": {
     "title": "Join {target}",
@@ -1562,7 +1576,9 @@
     "copiedTitle": "Issue title copied",
     "copiedId": "{id} copied",
     "copiedLink": "Link copied",
-    "copyFailed": "Couldn't copy to the clipboard"
+    "copyFailed": "Couldn't copy to the clipboard",
+    "saveFailed": "Couldn't save. Please try again.",
+    "attachmentsFailed": "Some attachments couldn't be added."
   },
   "issues": {
     "detailProperties": "Properties",
@@ -3301,5 +3317,16 @@
     "selectGroup": "{group}: select all",
     "count": "{picked} of {total} selected",
     "noMatches": "Nothing found for “{query}”"
+  },
+  "selectMenu": {
+    "search": "Search…",
+    "noMatches": "No matches"
+  },
+  "labelPicker": {
+    "search": "Search labels…",
+    "chooseColor": "Choose a color for <b>“{name}”</b>",
+    "createInProject": "Create “{name}” in <b>{project}</b>",
+    "createInWorkspace": "Create “{name}” in the workspace",
+    "empty": "No labels yet"
   }
 }

@@ -22,6 +22,7 @@ import {
   ESTIMATE_UNIT_ABBR,
   hoursToEstimate,
 } from "@/features/issues/fields/estimate";
+import { normalizeStoryPoints } from "@/features/issues/fields/story-points";
 import { sanitizeListColumns } from "@/features/issues/list/list-columns";
 import type { IssuePatch } from "@/features/issues/types";
 import { sanitizeGroupOrder } from "@/features/issues/views/group-order";
@@ -181,8 +182,8 @@ async function issueContext(id: string) {
  */
 /**
  * Who hears about a comment or a status change: the given people
- * (assignee, reporter), plus whoever watches the issue and can still see
- * it, minus whoever opted out (`IssueWatch`).
+ * (assignee, reporter) and whoever watches the issue — each only while
+ * they can still see it — minus whoever opted out (`IssueWatch`).
  */
 async function issueRecipients(
   issueId: string,
@@ -196,16 +197,20 @@ async function issueRecipients(
   const muted = new Set(
     watches.filter((w) => !w.watching).map((w) => w.userId),
   );
-  const watchers = await Promise.all(
-    watches
-      .filter((w) => w.watching)
-      .map(async ({ userId }) =>
-        (await can(userId, "project.view", { projectId })) ? userId : null,
-      ),
+  const candidates = [
+    ...new Set([
+      ...people,
+      ...watches.filter((w) => w.watching).map((w) => w.userId),
+    ]),
+  ].filter((userId): userId is string => !!userId && !muted.has(userId));
+  // Everyone, not just watchers: an issue moved into a private project
+  // mustn't keep telling its reporter or assignee about it (BARY-332).
+  const visible = await Promise.all(
+    candidates.map(async (userId) =>
+      (await can(userId, "project.view", { projectId })) ? userId : null,
+    ),
   );
-  return [...new Set([...people, ...watchers])].filter(
-    (userId): userId is string => !!userId && !muted.has(userId),
-  );
+  return visible.filter((userId): userId is string => userId !== null);
 }
 
 async function notifyStatusChange(
@@ -252,7 +257,16 @@ async function notifyMentions(
   },
   actorId: string,
 ): Promise<void> {
-  const recipients = ids.filter((userId) => userId !== actorId);
+  // Only who can see the project: a mention in a private project would
+  // otherwise send its preview to someone outside it (BARY-338).
+  const allowed = await Promise.all(
+    ids.map(
+      async (userId) =>
+        userId !== actorId &&
+        (await can(userId, "project.view", { projectId: ctx.projectId })),
+    ),
+  );
+  const recipients = ids.filter((_, i) => allowed[i]);
   if (recipients.length === 0) return;
   await notify(
     recipients.map((userId) => ({
@@ -337,6 +351,39 @@ async function changeBoardPosition(id: string, status: string, rank?: number) {
   });
 }
 
+/**
+ * Who can be given an issue: someone in the workspace, or a member of the
+ * issue's project (an existing account invited to the project only). A
+ * removed member's issues stay theirs, but nothing new goes to them — no
+ * assignment and no mail about an issue they can no longer open (BARY-323,
+ * BARY-332).
+ */
+async function isAssignable(
+  userId: string,
+  workspaceId: string,
+  projectId: string,
+): Promise<boolean> {
+  const member = await db.workspaceMember.findFirst({
+    where: { userId, workspaceId },
+    select: { userId: true },
+  });
+  if (member) return true;
+  const projectMember = await db.projectMember.findFirst({
+    where: { userId, projectId },
+    select: { userId: true },
+  });
+  return projectMember !== null;
+}
+
+async function requireAssignable(
+  userId: string,
+  workspaceId: string,
+  projectId: string,
+) {
+  if (!(await isAssignable(userId, workspaceId, projectId)))
+    throw new PermissionError("issue.assign");
+}
+
 export async function updateIssue(id: string, patch: IssuePatch) {
   const issue = await issueContext(id);
   const ctx = { projectId: issue.projectId };
@@ -348,9 +395,18 @@ export async function updateIssue(id: string, patch: IssuePatch) {
       ownerIds: [issue.reporterId, issue.assigneeId],
     },
   ]);
+  // A whole number or nothing — the column is an `Int` (BARY-317).
+  if (patch.storyPoints !== undefined)
+    patch = { ...patch, storyPoints: normalizeStoryPoints(patch.storyPoints) };
   // (Re-)assigning an issue additionally requires the assign permission.
   if (patch.assignee !== undefined) {
     await requirePermission("issue.assign", ctx);
+    if (patch.assignee && patch.assignee !== issue.assigneeId)
+      await requireAssignable(
+        patch.assignee,
+        issue.project.workspaceId,
+        issue.projectId,
+      );
   }
   if (patch.labels !== undefined)
     patch = {
@@ -415,7 +471,8 @@ export async function updateIssue(id: string, patch: IssuePatch) {
   if (
     patch.assignee &&
     patch.assignee !== issue.assigneeId &&
-    patch.assignee !== actorId
+    patch.assignee !== actorId &&
+    (await can(patch.assignee, "project.view", ctx))
   ) {
     await notify({
       userId: patch.assignee,
@@ -816,8 +873,15 @@ export async function createIssue(data: {
     projectId: data.projectId,
   });
 
-  if (data.assignee != null)
+  if (data.assignee != null) {
     await requirePermission("issue.assign", { projectId: data.projectId });
+    const project = await db.project.findUnique({
+      where: { id: data.projectId },
+      select: { workspaceId: true },
+    });
+    if (!project) throw new PermissionError("issue.create");
+    await requireAssignable(data.assignee, project.workspaceId, data.projectId);
+  }
 
   // A value that doesn't fit stops the whole creation here, before a key is
   // claimed — otherwise a rejected field would leave an issue without it.
@@ -866,7 +930,7 @@ export async function createIssue(data: {
       reporterId: userId,
       rank: Date.now(),
       dueDate: data.dueDate ? new Date(data.dueDate) : null,
-      storyPoints: data.storyPoints ?? null,
+      storyPoints: normalizeStoryPoints(data.storyPoints),
       estimateHours: data.estimateHours ?? null,
       estimateUnit:
         data.estimateHours != null ? (data.estimateUnit ?? "hours") : null,
@@ -875,19 +939,39 @@ export async function createIssue(data: {
   await recordStatusEvent(id, null, data.status);
 
   if (Object.keys(fieldValues).length > 0) {
-    await writeIssueFieldValues(
-      {
-        id,
-        key: lastIssueKey,
-        projectId: data.projectId,
-        project: { workspaceId, prefix },
-      },
-      fieldValues,
-      userId,
-    );
+    try {
+      await writeIssueFieldValues(
+        {
+          id,
+          key: lastIssueKey,
+          projectId: data.projectId,
+          project: { workspaceId, prefix },
+        },
+        fieldValues,
+        userId,
+      );
+    } catch (error) {
+      // The create dialog stays open on an error so it can be sent again —
+      // which would leave this issue behind as a duplicate without its
+      // fields. Take it back instead (BARY-317); the key stays used. Not one
+      // transaction with the create: the field writes read, retry and audit
+      // through `db` themselves. If the database is down for this delete
+      // too, the issue stays — logged, so it can be found.
+      await db.issue.delete({ where: { id } }).catch((cleanup) => {
+        console.error(
+          `[createIssue] could not take back ${prefix}-${lastIssueKey} after a failed field write:`,
+          cleanup,
+        );
+      });
+      throw error;
+    }
   }
 
-  if (data.assignee && data.assignee !== userId) {
+  if (
+    data.assignee &&
+    data.assignee !== userId &&
+    (await can(data.assignee, "project.view", { projectId: data.projectId }))
+  ) {
     await notify({
       userId: data.assignee,
       type: "assigned",
@@ -1259,7 +1343,18 @@ async function createCopy(
     options.description === false
       ? toDoc(null)
       : (source.description as unknown as PMDoc);
-  const assigneeId = options.assignee === false ? null : source.assigneeId;
+  // Not to someone who has left: the copy would be new work for them, with
+  // a mail about it (BARY-332).
+  const assigneeId =
+    options.assignee !== false &&
+    source.assigneeId &&
+    (await isAssignable(
+      source.assigneeId,
+      source.project.workspaceId,
+      source.projectId,
+    ))
+      ? source.assigneeId
+      : null;
   const fieldValues = await db.issueFieldValue.findMany({
     where: { issueId: sourceId },
     select: { fieldId: true, value: true, title: true },
@@ -1306,7 +1401,11 @@ async function createCopy(
     );
   await db.$transaction(writes);
   await recordStatusEvent(id, null, source.status);
-  if (assigneeId && assigneeId !== actorId)
+  if (
+    assigneeId &&
+    assigneeId !== actorId &&
+    (await can(assigneeId, "project.view", { projectId: source.projectId }))
+  )
     await notify({
       userId: assigneeId,
       type: "assigned",
@@ -1502,6 +1601,12 @@ export async function moveIssueToProject(
         issueId: id,
         field: { projectId: { not: null, notIn: [projectId] } },
       },
+    }),
+    // Inbox rows about this issue follow it: their project makes the
+    // `PREFIX-KEY` they show and link (BARY-326).
+    db.notification.updateMany({
+      where: { issueId: id },
+      data: { projectId },
     }),
   ]);
 
@@ -1807,7 +1912,9 @@ export async function addComment(
   const replyRecipientId =
     parentAuthorId &&
     parentAuthorId !== userId &&
-    !mentioned.has(parentAuthorId)
+    !mentioned.has(parentAuthorId) &&
+    // Not about a project they can no longer see (BARY-332).
+    (await can(parentAuthorId, "project.view", { projectId: issue.projectId }))
       ? parentAuthorId
       : null;
   if (replyRecipientId) {

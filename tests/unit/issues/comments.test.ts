@@ -34,6 +34,7 @@ const mockRequirePermission = mock(async () => ACTOR);
 const mockRequirePermissionOr = mock(async () => ACTOR);
 class MockPermissionError extends Error {}
 mock.module("@/lib/permissions", () => ({
+  can: mock(async () => true),
   requirePermission: mockRequirePermission,
   requirePermissionOr: mockRequirePermissionOr,
   PermissionError: MockPermissionError,

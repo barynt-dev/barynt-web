@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { ValuePopover } from "@/features/issues/editor/ValuePopover/ValuePopover";
+import { dueDateFormat } from "@/features/issues/fields/due-date";
 import {
   ESTIMATE_UNIT_MESSAGE_KEY,
   ESTIMATE_UNITS,
@@ -12,6 +13,7 @@ import {
   formatEstimateValue,
   hoursToEstimate,
 } from "@/features/issues/fields/estimate";
+import { normalizeStoryPoints } from "@/features/issues/fields/story-points";
 import type { IssuePatch } from "@/features/issues/types";
 import type { DetailFieldKey } from "@/features/projects/detail-fields";
 import type { EstimateUnit, IssueDetail } from "@/types";
@@ -24,7 +26,7 @@ interface IssuePlanningProps {
   /** Which of dueDate/storyPoints/estimateHours this project's settings
    *  show (BARY-31, `visibleDetailFields()`). */
   visibleFields: Set<DetailFieldKey>;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }
 
 /** Labeled row: name on the left, value on the right — same shape as
@@ -91,7 +93,10 @@ export function IssuePlanning({
                     data-empty={issue.dueDate === null || undefined}
                   >
                     {issue.dueDate !== null
-                      ? format.dateTime(issue.dueDate, { dateStyle: "medium" })
+                      ? format.dateTime(
+                          issue.dueDate,
+                          dueDateFormat({ dateStyle: "medium" }),
+                        )
                       : t("fields.noDueDate")}
                   </span>
                 </button>
@@ -129,7 +134,10 @@ export function IssuePlanning({
                 data-empty={issue.dueDate === null || undefined}
               >
                 {issue.dueDate !== null
-                  ? format.dateTime(issue.dueDate, { dateStyle: "medium" })
+                  ? format.dateTime(
+                      issue.dueDate,
+                      dueDateFormat({ dateStyle: "medium" }),
+                    )
                   : t("fields.noDueDate")}
               </span>
             </span>
@@ -162,7 +170,9 @@ export function IssuePlanning({
                 <ValuePopover<number | null>
                   initialValue={issue.storyPoints}
                   clearable={issue.storyPoints !== null}
-                  onConfirm={(value) => onPatch({ storyPoints: value })}
+                  onConfirm={(value) =>
+                    onPatch({ storyPoints: normalizeStoryPoints(value) })
+                  }
                   onClear={() => onPatch({ storyPoints: null })}
                   close={close}
                 >

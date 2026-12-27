@@ -124,6 +124,7 @@ export default async function InvitePage({
       email={invitation.email}
       oauthProviders={enabledOAuthProviders}
       oidcLabel={oidcProviderName}
+      signedInAsOther={!!session}
     />
   );
 }

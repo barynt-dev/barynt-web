@@ -159,6 +159,7 @@
     "updatedByNone": "Noch nicht geändert",
     "createdVia": "Erstellt über {source}",
     "unassigned": "Nicht zugewiesen",
+    "formerMember": "Nicht im Workspace",
     "none": "Keine",
     "planning": "Planung",
     "storyPoints": "Story Points",
@@ -1298,6 +1299,17 @@
     "home": "Zur Startseite",
     "back": "Zurück"
   },
+  "errorPage": {
+    "title": "Etwas ist schiefgelaufen",
+    "description": "Auf dieser Seite ist ein Fehler aufgetreten. Deine letzte Änderung wurde eventuell nicht gespeichert.",
+    "retry": "Erneut versuchen",
+    "home": "Zur Startseite",
+    "reference": "Referenz: {digest}"
+  },
+  "noWorkspace": {
+    "title": "Kein Workspace verfügbar",
+    "text": "Dein Konto gehört noch zu keinem Workspace, und auf diesem Server können keine neuen Workspaces angelegt werden. Bitte eine Administratorin oder einen Administrator, dich einzuladen."
+  },
   "inbox": {
     "scope": {
       "all": "Alle",
@@ -1414,7 +1426,9 @@
     "accept": "Magic Link senden",
     "haveAccount": "Schon ein Konto?",
     "invalidTitle": "Diese Einladung gilt nicht mehr",
-    "invalidText": "Der Link ist abgelaufen, wurde schon benutzt, oder es gibt ihn nicht. Bitte um eine neue Einladung — oder melde dich an, wenn du bereits ein Konto hast."
+    "invalidText": "Der Link ist abgelaufen, wurde schon benutzt, oder es gibt ihn nicht. Bitte um eine neue Einladung — oder melde dich an, wenn du bereits ein Konto hast.",
+    "otherAccount": "Du bist mit einem anderen Konto angemeldet. Melde dich zuerst ab, um diese Einladung mit {email} anzunehmen.",
+    "signOutAndContinue": "Abmelden und fortfahren"
   },
   "join": {
     "title": "{target} beitreten",
@@ -1562,7 +1576,9 @@
     "copiedTitle": "Issue-Titel kopiert",
     "copiedId": "{id} kopiert",
     "copiedLink": "Link kopiert",
-    "copyFailed": "Kopieren fehlgeschlagen"
+    "copyFailed": "Kopieren fehlgeschlagen",
+    "saveFailed": "Speichern fehlgeschlagen. Bitte versuche es erneut.",
+    "attachmentsFailed": "Einige Anhänge konnten nicht hinzugefügt werden."
   },
   "issues": {
     "detailProperties": "Eigenschaften",
@@ -3301,5 +3317,16 @@
     "selectGroup": "{group}: alle auswählen",
     "count": "{picked} von {total} gewählt",
     "noMatches": "Nichts gefunden für „{query}“"
+  },
+  "selectMenu": {
+    "search": "Suchen…",
+    "noMatches": "Keine Treffer"
+  },
+  "labelPicker": {
+    "search": "Labels suchen…",
+    "chooseColor": "Farbe für <b>„{name}“</b> wählen",
+    "createInProject": "„{name}“ in <b>{project}</b> anlegen",
+    "createInWorkspace": "„{name}“ im Workspace anlegen",
+    "empty": "Noch keine Labels"
   }
 }

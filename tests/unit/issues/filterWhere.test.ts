@@ -8,6 +8,8 @@ import {
 // A Wednesday, mid-afternoon local time.
 const NOW = new Date(2026, 9, 14, 15, 30);
 const day = (d: number) => new Date(2026, 9, d);
+// Due dates are calendar days stored as midnight UTC (BARY-322/335).
+const dueDay = (d: number) => new Date(Date.UTC(2026, 9, d));
 
 const ctx: FilterContext = {
   userId: "me",
@@ -148,22 +150,45 @@ describe("toIssueWhere", () => {
   it("resolves relative date ranges against now", async () => {
     expect(
       await one({ field: "dueDate", is: "within", value: "overdue" }),
-    ).toEqual({ AND: [{ dueDate: { lt: day(14) } }] });
+    ).toEqual({ AND: [{ dueDate: { lt: dueDay(14) } }] });
     expect(
       await one({ field: "dueDate", is: "within", value: "today" }),
-    ).toEqual({ AND: [{ dueDate: { gte: day(14), lt: day(15) } }] });
+    ).toEqual({ AND: [{ dueDate: { gte: dueDay(14), lt: dueDay(15) } }] });
     expect(
       await one({ field: "dueDate", is: "within", value: "next_7_days" }),
-    ).toEqual({ AND: [{ dueDate: { gte: day(14), lt: day(21) } }] });
+    ).toEqual({ AND: [{ dueDate: { gte: dueDay(14), lt: dueDay(21) } }] });
     expect(
       await one({ field: "created", is: "within", value: "last_7_days" }),
     ).toEqual({ AND: [{ created: { gte: day(8), lt: day(15) } }] });
   });
 
+  it("measures due dates by the viewer's day, in their zone (BARY-335)", async () => {
+    // 23:30 UTC on the 14th: already the 15th in Berlin, still the 14th
+    // in New York.
+    const late = new Date(Date.UTC(2026, 9, 14, 23, 30));
+    const overdue: FilterRule = {
+      field: "dueDate",
+      is: "within",
+      value: "overdue",
+    };
+    expect(
+      await one(overdue, { ...ctx, now: late, timeZone: "Europe/Berlin" }),
+    ).toEqual({ AND: [{ dueDate: { lt: dueDay(15) } }] });
+    expect(
+      await one(overdue, { ...ctx, now: late, timeZone: "America/New_York" }),
+    ).toEqual({ AND: [{ dueDate: { lt: dueDay(14) } }] });
+    expect(
+      await one(
+        { field: "dueDate", is: "after", value: "today" },
+        { ...ctx, now: late, timeZone: "Europe/Berlin" },
+      ),
+    ).toEqual({ AND: [{ dueDate: { gte: dueDay(16) } }] });
+  });
+
   it("excludes the named day itself for before/after", async () => {
     expect(
       await one({ field: "dueDate", is: "before", value: "2026-10-20" }),
-    ).toEqual({ AND: [{ dueDate: { lt: day(20) } }] });
+    ).toEqual({ AND: [{ dueDate: { lt: dueDay(20) } }] });
     expect(
       await one({ field: "updated", is: "after", value: "today" }),
     ).toEqual({ AND: [{ updated: { gte: day(15) } }] });
@@ -193,7 +218,14 @@ describe("toIssueWhere", () => {
     ).toEqual({ AND: [{ OR: [{ id: { in: ["i1", "i2"] } }] }] });
     expect(
       await one({ field: "text", is: "contains", value: "ORB-12" }),
-    ).toEqual({ AND: [{ OR: [{ id: { in: [] } }, { key: 12 }] }] });
+    ).toEqual({
+      AND: [
+        { OR: [{ id: { in: [] } }, { key: 12, project: { prefix: "ORB" } }] },
+      ],
+    });
+    expect(await one({ field: "text", is: "contains", value: "12" })).toEqual({
+      AND: [{ OR: [{ id: { in: [] } }, { key: 12 }] }],
+    });
   });
 
   it("finds a piece of text in the title, description or a comment", async () => {

@@ -65,4 +65,4 @@ Passe Betreff, Überschrift und Einleitung jeder E-Mail an, die Barynt verschick
 Zwei Regeln für den ganzen Server:
 
 - **Anlegen von Workspaces erlauben.** Ist es ausgeschaltet, kann niemand einen neuen Workspace beginnen. Menschen ohne Workspace werden stattdessen dem **Standard-Workspace** hinzugefügt, den du in der zweiten Einstellung wählst. Das ist die richtige Einrichtung für eine Firma mit einem Workspace, in dem alle am selben Ort landen sollen.
-- **Standard-Workspace.** Wo Konten ohne Workspace landen, sobald das Anlegen aus ist. Bis du einen wählst, bleibt das Anlegen faktisch eingeschaltet.
+- **Standard-Workspace.** Wo Konten ohne Workspace landen, sobald das Anlegen aus ist. Bis du einen wählst, bleibt das Anlegen faktisch eingeschaltet. Solange der Standard-Workspace gesperrt ist, sehen diese Konten stattdessen den Hinweis „Kein Workspace verfügbar“.

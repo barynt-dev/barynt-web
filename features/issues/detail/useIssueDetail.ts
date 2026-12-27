@@ -10,6 +10,7 @@ import {
 import type { IssueEditorData, IssuePatch } from "@/features/issues/types";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import type { PMDoc } from "@/lib/richtext/types";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { IssueDetail } from "@/types";
 
 interface UseIssueDetailOptions {
@@ -39,7 +40,8 @@ export interface IssueDetailState {
    * of dropping to the skeleton and back for every switch.
    */
   isLoading: boolean;
-  patch: (patch: IssuePatch) => void;
+  /** Resolves once the write and the refetch after it are done — or failed. */
+  patch: (patch: IssuePatch) => Promise<void>;
   comment: (body: PMDoc) => Promise<void>;
   remove: () => void;
   /**
@@ -72,9 +74,19 @@ export function useIssueDetail({
   const [isMissing, setIsMissing] = useState(false);
   const [isLoading, setIsLoading] = useState(!initialIssue);
   const [, startTransition] = useTransition();
+  const reportError = useReportError();
   const issue = fetched ?? initialIssue ?? null;
   const activeRef = useRef(issueRef);
   activeRef.current = issueRef;
+  // The address the issue on screen was loaded for. While a switch is still
+  // loading it lags behind `activeRef`, and a reload for the old issue must
+  // not put it back under the new address (BARY-317).
+  const shownRef = useRef(issueRef);
+  // The id of the issue on screen. A save for issue A that finishes after
+  // the switch to B has loaded would otherwise fetch A and show it under
+  // B's address (BARY-317).
+  const shownIdRef = useRef(issue?.id);
+  shownIdRef.current = issue?.id;
 
   const endpoint = useCallback(
     (ref: string) =>
@@ -114,35 +126,95 @@ export function useIssueDetail({
     // that's quietly wrong is worse than a moment of "loading further".
     setIsLoading(true);
     setIsMissing(false);
-    load(issueRef).then((fresh) => {
-      if (!active) return;
-      setIsLoading(false);
-      setFetched(fresh);
-      setIsMissing(!fresh);
-    });
+    load(issueRef)
+      .then((fresh) => {
+        if (!active) return;
+        setIsLoading(false);
+        shownRef.current = issueRef;
+        setFetched(fresh);
+        setIsMissing(!fresh);
+      })
+      // Offline or a server error: not a skeleton forever (BARY-317).
+      .catch((error) => {
+        if (!active) return;
+        console.error(error);
+        setIsLoading(false);
+        // Not the previous issue under the next one's address: edits would
+        // still go to it.
+        setFetched(null);
+        setIsMissing(true);
+      });
     return () => {
       active = false;
     };
   }, [issueRef, initialIssue, load]);
 
-  const reload = useCallback(async () => {
-    if (!issue) return;
-    const fresh = await load(issue.id);
-    if (fresh && activeRef.current === issueRef) setFetched(fresh);
-    router.refresh();
-  }, [issue, issueRef, load, router]);
+  // Only the refetch started last may set the issue: two quick writes each
+  // refetch, and the first answer can come back after the second — with
+  // the state from before the second write (BARY-325). A refetch that a
+  // newer one overtook settles only with that newer one, so whoever awaits
+  // it (a `patch()`) sees its own write on screen once it resolves.
+  const reloadSeq = useRef(0);
+  const latestReload = useRef<Promise<boolean>>(Promise.resolve(true));
+  /** Resolves `false` when the fresh copy couldn't be loaded. */
+  const reload = useCallback((): Promise<boolean> => {
+    if (!issue) return Promise.resolve(true);
+    const seq = ++reloadSeq.current;
+    // Only for the issue on screen, and only if it's still that one when the
+    // answer comes back.
+    const forRef = shownRef.current;
+    const forId = issue.id;
+    const run = (async (): Promise<boolean> => {
+      // The write before this went through; a failed refresh mustn't make it
+      // look failed (a comment would be sent twice) — BARY-317.
+      let fresh: IssueDetail | null = null;
+      try {
+        fresh = await load(forId);
+      } catch (error) {
+        console.error(error);
+      }
+      if (seq !== reloadSeq.current) return latestReload.current;
+      if (
+        fresh &&
+        forId === shownIdRef.current &&
+        forRef === activeRef.current &&
+        forRef === shownRef.current
+      )
+        setFetched(fresh);
+      router.refresh();
+      return fresh !== null;
+    })();
+    latestReload.current = run;
+    return run;
+  }, [issue, load, router]);
 
-  const patch = (patch: IssuePatch) => {
-    if (!issue) return;
-    startTransition(async () => {
-      // After the await — see the comment in useBoardDnd.ts's onDrop for
-      // why: the server timestamps its own record on receipt, always
-      // later than anything marked before the request is even sent.
-      await updateIssue(issue.id, patch);
-      markLocalMutation();
-      await reload();
+  const patch = (patch: IssuePatch) =>
+    new Promise<void>((resolve) => {
+      if (!issue) return resolve();
+      startTransition(async () => {
+        // After the await — see the comment in useBoardDnd.ts's onDrop for
+        // why: the server timestamps its own record on receipt, always
+        // later than anything marked before the request is even sent.
+        try {
+          await updateIssue(issue.id, patch);
+          markLocalMutation();
+          const loaded = await reload();
+          // Saved, but the fresh copy didn't come: the labels just written
+          // are the truth now. Without them the picker's next pick would
+          // start from the old list and drop this one (BARY-334).
+          const { labels } = patch;
+          if (!loaded && labels)
+            setFetched((prev) => {
+              const base = prev ?? issue;
+              return base.id === issue.id ? { ...base, labels } : prev;
+            });
+        } catch (error) {
+          reportError(error);
+        } finally {
+          resolve();
+        }
+      });
     });
-  };
 
   const comment = async (body: PMDoc) => {
     if (!issue) return;
@@ -154,10 +226,14 @@ export function useIssueDetail({
   const remove = () => {
     if (!issue) return;
     startTransition(async () => {
-      await deleteIssue(issue.id);
-      markLocalMutation();
-      onDeleted();
-      router.refresh();
+      try {
+        await deleteIssue(issue.id);
+        markLocalMutation();
+        onDeleted();
+        router.refresh();
+      } catch (error) {
+        reportError(error);
+      }
     });
   };
 
@@ -168,6 +244,8 @@ export function useIssueDetail({
     patch,
     comment,
     remove,
-    refresh: reload,
+    refresh: async () => {
+      await reload();
+    },
   };
 }

@@ -10,6 +10,7 @@ import { SelectMenu } from "@/components/ui/atoms/SelectMenu/SelectMenu";
 import { Stamp } from "@/components/ui/atoms/Stamp/Stamp";
 import { useIssuePatch } from "@/features/issues/editor/useIssuePatch";
 import { ValuePopover } from "@/features/issues/editor/ValuePopover/ValuePopover";
+import { dueDateFormat } from "@/features/issues/fields/due-date";
 import {
   ESTIMATE_UNIT_ABBR,
   formatEstimateValue,
@@ -23,7 +24,9 @@ import {
   StoryPointsBadge,
   TypeIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
+import { normalizeStoryPoints } from "@/features/issues/fields/story-points";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
+import { isClosedCategory } from "@/lib/status-category";
 import type {
   Issue,
   IssueDetail,
@@ -184,7 +187,9 @@ export function StoryPointsCell({ issue }: { issue: IssueDetail }) {
         <ValuePopover<number | null>
           initialValue={issue.storyPoints}
           clearable={issue.storyPoints !== null}
-          onConfirm={(value) => patch({ storyPoints: value })}
+          onConfirm={(value) =>
+            patch({ storyPoints: normalizeStoryPoints(value) })
+          }
           onClear={() => patch({ storyPoints: null })}
           close={close}
         >
@@ -207,14 +212,24 @@ export function StoryPointsCell({ issue }: { issue: IssueDetail }) {
   );
 }
 
-export function DueDateCell({ issue }: { issue: IssueDetail }) {
+export function DueDateCell({
+  issue,
+  statuses,
+}: {
+  issue: IssueDetail;
+  /** A done issue is never overdue. */
+  statuses: Status[];
+}) {
   const t = useTranslations();
   const format = useFormatter();
   const { patch } = useIssuePatch(issue.id);
+  const closed = isClosedCategory(
+    statuses.find((s) => s.id === issue.status)?.category,
+  );
 
   if (!issue.access.canEdit) {
     return issue.dueDate !== null ? (
-      <DueDateBadge dueDate={issue.dueDate} />
+      <DueDateBadge dueDate={issue.dueDate} closed={closed} />
     ) : null;
   }
 
@@ -228,13 +243,16 @@ export function DueDateCell({ issue }: { issue: IssueDetail }) {
           className={styles.tagBtn}
           title={
             issue.dueDate !== null
-              ? format.dateTime(issue.dueDate, { dateStyle: "long" })
+              ? format.dateTime(
+                  issue.dueDate,
+                  dueDateFormat({ dateStyle: "long" }),
+                )
               : t("fields.dueDate")
           }
           aria-label={t("fields.dueDate")}
         >
           {issue.dueDate !== null ? (
-            <DueDateBadge dueDate={issue.dueDate} />
+            <DueDateBadge dueDate={issue.dueDate} closed={closed} />
           ) : (
             <span className={styles.empty}>—</span>
           )}

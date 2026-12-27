@@ -8,6 +8,7 @@ import {
   TargetLabel,
 } from "@/features/audit/components/AuditLog/AuditLog";
 import { mergeActivity } from "@/features/issues/activity/activity";
+import { dueDateFormat } from "@/features/issues/fields/due-date";
 import {
   ESTIMATE_UNIT_MESSAGE_KEY,
   formatEstimateValue,
@@ -148,10 +149,15 @@ export function IssuePrintDocument({
     [t("fields.updated"), dateTime(issue.updated)],
     ...(visible.has("dueDate")
       ? [
-          [t("fields.dueDate"), issue.dueDate ? date(issue.dueDate) : none] as [
-            string,
-            ReactNode,
-          ],
+          [
+            t("fields.dueDate"),
+            issue.dueDate
+              ? format.dateTime(
+                  issue.dueDate,
+                  dueDateFormat({ dateStyle: "medium" }),
+                )
+              : none,
+          ] as [string, ReactNode],
         ]
       : []),
     ...(visible.has("storyPoints")

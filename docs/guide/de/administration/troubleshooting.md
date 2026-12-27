@@ -27,13 +27,13 @@ Passkeys sind abgeschaltet, und es gibt weder Firmen-Login noch E-Mail. Schalte 
 Entweder ist der Server **nur auf Einladung** (`AUTH_REGISTRATION_ENABLED=false`) und diese Adresse hat keine Einladung, oder das Konto wurde **deaktiviert**. Frag die Plattform-Administration, siehe [Plattform-Verwaltung](platform.md).
 
 ### Ein neuer Kollege kann seine Einladung nicht annehmen
-Einladungen für neue Menschen werden über einen Anmelde-Link angenommen, der per E-Mail kommt. Hat der Server keine Mail-Einrichtung, kann das nicht funktionieren. Richte entweder [E-Mail](email.md) ein oder schicke stattdessen einen **Einladungslink** (_Workspace Einstellungen → Einladungen_), der mit einem Passkey oder einem Firmen-Login funktioniert.
+Einladungen für neue Menschen werden über einen Anmelde-Link angenommen, der per E-Mail kommt, oder mit dem Firmen-Login, wenn [Single Sign-on](sso.md) eingerichtet ist, dieselbe Adresse liefert und sie als bestätigt meldet (`email_verified`). Ohne beides kann das nicht funktionieren. Richte entweder [E-Mail](email.md) ein oder schicke stattdessen einen **Einladungslink** (_Workspace Einstellungen → Einladungen_), der mit einem Passkey oder einem Firmen-Login funktioniert.
 
 ### „Another account already exists with the same email address“
 Typischerweise nach einem Wechsel des Identitätsanbieters. Siehe „Den Identitätsanbieter wechseln“ unter [Anmeldung und SSO](sso.md).
 
 ### Der Anmelde-Link kommt nicht an
-Prüfe, ob [E-Mail](email.md) eingerichtet ist, schau im Spam-Ordner nach und probiere die Test-Mail unter **Admin → Mail-Vorlagen**.
+Prüfe, ob [E-Mail](email.md) eingerichtet ist, schau im Spam-Ordner nach und probiere die Test-Mail unter **Admin → Mail-Vorlagen**. Lehnt der Mailserver die Nachricht ab oder ist er nicht erreichbar, meldet das Anmeldeformular, dass der Link nicht verschickt werden konnte; den Grund zeigt `barynt logs app`.
 
 ## Zugriff und Berechtigungen
 

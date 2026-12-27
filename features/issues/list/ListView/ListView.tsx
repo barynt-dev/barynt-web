@@ -51,6 +51,8 @@ import {
 } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import {
+  canMoveBetweenGroups,
+  canMoveInto,
   type GroupKey,
   groupDefs,
   groupField,
@@ -74,6 +76,7 @@ import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { useUI } from "@/lib/ui-store";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useReportError } from "@/lib/utils/useReportError";
 import type { IssueDetail } from "@/types";
 import { ColumnPicker } from "./components/ColumnPicker";
 import { ColumnTools } from "./components/ColumnTools";
@@ -222,6 +225,7 @@ export function ListView({
   const searchParams = useSearchParams();
   const issueOpen = useIssueOpen(composer.workspaceId);
   const [, startTransition] = useTransition();
+  const reportError = useReportError();
   // Collapsed groups are purely a view concern — nothing the URL or the
   // server would need to know about.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -244,8 +248,12 @@ export function ListView({
   const saveTitle = (issue: IssueDetail, title: string) =>
     startTransition(async () => {
       applyPatch({ id: issue.id, title });
-      await updateIssue(issue.id, { title });
-      router.refresh();
+      try {
+        await updateIssue(issue.id, { title });
+        router.refresh();
+      } catch (error) {
+        reportError(error);
+      }
     });
 
   const toggleGroup = (id: string) =>
@@ -287,6 +295,7 @@ export function ListView({
     },
     {
       unassigned: t("fields.unassigned"),
+      formerMember: t("fields.formerMember"),
       noStoryPoints: t("fields.noStoryPoints"),
       noValue: t("customFields.noValue"),
     },
@@ -407,6 +416,7 @@ export function ListView({
   /** "Move to…" from the quick-action sheet: the end of the target group. */
   const moveRow = (issue: IssueDetail, groupId: string) => {
     if (groupIdsOf(issue, groupKey).includes(groupId)) return;
+    if (!canMoveInto(groupKey, groupId, members)) return;
     const target = groups.find((g) => g.id === groupId);
     if (!target) return;
     const rows = target.rows.filter((r) => r.id !== issue.id);
@@ -421,9 +431,15 @@ export function ListView({
     toast(t("issues.movedTo", { group: target.label ?? "" }));
     startTransition(async () => {
       applyPatch(optimisticMove(issue, patch, rank));
-      await reorderIssue(issue.id, patch.status ?? issue.status, rank);
-      if (groupKey !== "status") await updateIssue(issue.id, patch);
-      router.refresh();
+      try {
+        await reorderIssue(issue.id, patch.status ?? issue.status, rank);
+        if (groupKey !== "status") await updateIssue(issue.id, patch);
+        router.refresh();
+      } catch (error) {
+        reportError(error);
+        // Status and rank may have gone through before the rest failed.
+        router.refresh();
+      }
     });
   };
 
@@ -636,7 +652,7 @@ export function ListView({
       case "dueDate":
         return (issue) =>
           isFieldVisible(issue, "dueDate") ? (
-            <DueDateCell issue={issue} />
+            <DueDateCell issue={issue} statuses={statuses} />
           ) : null;
       case "created":
         return (issue) => <CreatedCell issue={issue} />;
@@ -820,6 +836,15 @@ export function ListView({
     // A row that ends up in a different group takes on that group's value
     // (its status, priority, …) — the same action as dragging on the board.
     onDrop: ({ row, groupId, fromGroupId, previous, next }) => {
+      // Not into a former member's group (BARY-323), and not across
+      // groups that can't be changed by a move (projects, BARY-335) —
+      // the drop would only reorder, with the row snapping back.
+      if (
+        groupId !== fromGroupId &&
+        (!canMoveBetweenGroups(groupKey) ||
+          !canMoveInto(groupKey, groupId, members))
+      )
+        return;
       const rank = rankBetween(previous, next);
       const patch = groupMovePatch(
         row,
@@ -830,9 +855,15 @@ export function ListView({
       );
       startTransition(async () => {
         applyPatch(optimisticMove(row, patch, rank));
-        await reorderIssue(row.id, patch.status ?? row.status, rank);
-        if (groupKey !== "status") await updateIssue(row.id, patch);
-        router.refresh();
+        try {
+          await reorderIssue(row.id, patch.status ?? row.status, rank);
+          if (groupKey !== "status") await updateIssue(row.id, patch);
+          router.refresh();
+        } catch (error) {
+          reportError(error);
+          // Status and rank may have gone through before the rest failed.
+          router.refresh();
+        }
       });
     },
   });
@@ -878,7 +909,11 @@ export function ListView({
             linkProps={issueOpen.linkProps(identifier(issue))}
             compact={isCompact}
             members={members}
-            moveTargets={shownDefs}
+            moveTargets={
+              canMoveBetweenGroups(groupKey)
+                ? shownDefs.filter((d) => canMoveInto(groupKey, d.id, members))
+                : undefined
+            }
             currentGroupId={rowGroupOf(issue) ?? groupIdOf(issue, groupKey)}
             onMoveTo={(groupId) => moveRow(issue, groupId)}
             onOpen={() => issueOpen.open(identifier(issue))}

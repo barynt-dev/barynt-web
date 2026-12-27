@@ -23,7 +23,7 @@ interface IssueDescriptionProps {
   data: IssueEditorData;
   /** `!issue.access.canEdit` — without `issue.update.any`/`.own`, display only, no editor. */
   readOnly?: boolean;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   /**
    * Refetches the issue — an attachment upload/delete goes through its own
    * server actions instead of `onPatch`; the panel isn't tied to any server
@@ -40,7 +40,14 @@ interface IssueDescriptionProps {
  * visible even without content — otherwise there'd be no place for content
  * to be created in the first place.
  */
-export function IssueDescription({
+export function IssueDescription(props: IssueDescriptionProps) {
+  // One editor per issue: switching to the next issue while this one's
+  // editor is open must not carry its draft over, where "Save" would write
+  // it into the other issue (BARY-317).
+  return <IssueDescriptionEditor key={props.issueId} {...props} />;
+}
+
+function IssueDescriptionEditor({
   issueId,
   description,
   data,

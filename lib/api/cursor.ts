@@ -14,13 +14,15 @@ export function encodeCursor(id: string): string {
   return Buffer.from(id, "utf8").toString("base64url");
 }
 
+/**
+ * The id inside a cursor, or `null` for anything `encodeCursor` didn't
+ * produce. `Buffer` decodes base64url leniently (it skips characters
+ * outside the alphabet: `aQ!` reads as `i`), so the result is checked by
+ * encoding it again (BARY-321).
+ */
 export function decodeCursor(cursor: string): string | null {
-  try {
-    const id = Buffer.from(cursor, "base64url").toString("utf8");
-    return id || null;
-  } catch {
-    return null;
-  }
+  const id = Buffer.from(cursor, "base64url").toString("utf8");
+  return id && encodeCursor(id) === cursor ? id : null;
 }
 
 export function parseLimit(searchParams: URLSearchParams): number {
@@ -29,7 +31,15 @@ export function parseLimit(searchParams: URLSearchParams): number {
   return Math.min(Math.floor(raw), MAX_LIMIT);
 }
 
-export function parseCursor(searchParams: URLSearchParams): string | undefined {
+/**
+ * The `cursor` query parameter: `undefined` when absent (the first page),
+ * `null` when it isn't a cursor — the route answers 422 then instead of
+ * quietly starting over at page one (BARY-321), as MCP already does.
+ */
+export function parseCursor(
+  searchParams: URLSearchParams,
+): string | null | undefined {
   const raw = searchParams.get("cursor");
-  return raw ? (decodeCursor(raw) ?? undefined) : undefined;
+  // `?cursor=` (empty) is a broken cursor too, not "no cursor".
+  return raw === null ? undefined : decodeCursor(raw);
 }

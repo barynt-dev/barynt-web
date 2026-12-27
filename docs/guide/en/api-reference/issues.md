@@ -31,7 +31,7 @@ List issues in a project, newest first, cursor-paginated.
 | `q` | `string` |  | Case-insensitive substring match against title and description. |
 | `filter` | `string (JSON)` |  | A filter tree as JSON, URL-encoded — e.g. `{"op":"and","rules":[{"field":"priority","is":"gte","value":3}]}`. "@me" means you. How it works: [Filters](filters.md). 422 invalid_filter if it isn't a valid tree. |
 | `fields` | `string` |  | Comma-separated allowlist, e.g. "id,title,status" — trims the response to just those keys ("id" always included). |
-| `cursor` | `string` |  | From the previous page's `nextCursor`. |
+| `cursor` | `string` |  | From the previous page's `nextCursor`. 422 invalid_cursor if it isn't one. |
 | `limit` | `integer` |  | Page size, 1–100. Default 25. |
 
 **Example**
@@ -105,7 +105,7 @@ Create an issue. The reporter is always the token's owner, never a body field.
 | `type` | `string` |  | An issue type key. Default "feature". |
 | `customFields` | `object` |  | Custom field values by field key, e.g. {"customer": "Acme"}. A choice by id or label; null clears a value. A label that matches no choice adds one if the field allows its own values (allowCustomOptions). A date field takes YYYY-MM-DD, an ISO date-time with a zone (stored in UTC) or HH:mm, depending on its dateMode. See GET /api/v1/projects/{id}/custom-fields. Responses carry the values under customFields; a choice comes as {id, label}. |
 | `parentId` | `string \| null` |  | Makes the new issue a sub-issue of this one right away. |
-| `dueDate` | `string \| null` |  | ISO 8601 date, e.g. "2026-09-20". |
+| `dueDate` | `string \| null` |  | ISO 8601 date, e.g. "2026-09-20". A time part is ignored: the day as written counts. |
 | `storyPoints` | `integer \| null` |  | Typically a Fibonacci value (1/2/3/5/8/13), not enforced. |
 | `estimateHours` | `number \| null` |  | Normalized to hours, e.g. 2.5. |
 | `estimateUnit` | `"hours" \| "days" \| "weeks" \| "months" \| "years" \| null` |  | Which unit estimateHours was entered in. Default "hours" — a display hint only, doesn't change what estimateHours means. |
@@ -277,7 +277,7 @@ Update an issue. Every field is optional — send only what changes. Re-assignin
 | `type` | `string` |  | An issue type key. |
 | `customFields` | `object` |  | Custom field values by field key, e.g. {"customer": "Acme"}. A choice by id or label; null clears a value. A label that matches no choice adds one if the field allows its own values (allowCustomOptions). A date field takes YYYY-MM-DD, an ISO date-time with a zone (stored in UTC) or HH:mm, depending on its dateMode. See GET /api/v1/projects/{id}/custom-fields. Responses carry the values under customFields; a choice comes as {id, label}. |
 | `parentId` | `string \| null` |  | Sets the issue's parent (sub-issue of); null clears it. Rejected (422) if it would create a cycle. |
-| `dueDate` | `string \| null` |  | ISO 8601 date, e.g. "2026-09-20"; null clears it. |
+| `dueDate` | `string \| null` |  | ISO 8601 date, e.g. "2026-09-20" (a time part is ignored); null clears it. |
 | `storyPoints` | `integer \| null` |  | Typically a Fibonacci value (1/2/3/5/8/13), not enforced. |
 | `estimateHours` | `number \| null` |  | Normalized to hours, e.g. 2.5. null clears it (and estimateUnit with it). |
 | `estimateUnit` | `"hours" \| "days" \| "weeks" \| "months" \| "years" \| null` |  | Relabels estimateHours's display unit, independent of whether estimateHours itself changes in the same request. Omitted alongside a new estimateHours defaults to "hours". |

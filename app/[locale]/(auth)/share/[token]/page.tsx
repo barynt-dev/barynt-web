@@ -16,6 +16,7 @@ import {
   type PublicFieldValue,
   resolvePublicLink,
 } from "@/features/issues/data/shared-issue";
+import { dueDateFormat } from "@/features/issues/fields/due-date";
 import {
   ESTIMATE_UNIT_MESSAGE_KEY,
   formatEstimateValue,
@@ -181,7 +182,10 @@ export default async function SharedIssuePage({
       icon: FIELD_ICONS.dueDate,
       label: t("fields.dueDate"),
       value: planning.dueDate
-        ? format.dateTime(planning.dueDate, { dateStyle: "medium" })
+        ? format.dateTime(
+            planning.dueDate,
+            dueDateFormat({ dateStyle: "medium" }),
+          )
         : null,
     },
     planning.storyPoints !== undefined && {

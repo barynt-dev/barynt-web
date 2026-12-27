@@ -25,8 +25,19 @@ const mockPriorityFindUnique = mock();
 const mockIssueTypeFindUnique = mock();
 const mockLabelFindMany = mock();
 
+// Nobody is a project-only member unless a test says otherwise.
+const mockProjectMemberFindFirst = mock(
+  async (_args: unknown) => null as unknown,
+);
+// Every assignee is still in the workspace unless a test says otherwise.
+const mockMemberFindFirst = mock(
+  async (_args: unknown) => ({ userId: "member" }) as unknown,
+);
+
 mock.module("@/lib/db", () => ({
   db: {
+    workspaceMember: { findFirst: mockMemberFindFirst },
+    projectMember: { findFirst: mockProjectMemberFindFirst },
     issue: { findUnique: mockIssueFindUnique, update: mockIssueUpdate },
     user: { findUnique: mockUserFindUnique },
     auditLog: { create: mockAuditCreate },
@@ -48,7 +59,11 @@ mock.module("@/lib/db", () => ({
 const mockRequirePermissionOr = mock(async () => ACTOR);
 const mockRequirePermission = mock(async () => ACTOR);
 
+// Who can see the project — every recipient unless a test says otherwise.
+const mockCan = mock(async (..._args: unknown[]) => true);
+
 mock.module("@/lib/permissions", () => ({
+  can: mockCan,
   requirePermission: mockRequirePermission,
   requirePermissionOr: mockRequirePermissionOr,
   hasPermission: mock(async () => true),
@@ -130,9 +145,15 @@ function reset() {
     mockPriorityFindUnique,
     mockIssueTypeFindUnique,
     mockLabelFindMany,
+    mockMemberFindFirst,
+    mockProjectMemberFindFirst,
+    mockCan,
   ]) {
     m.mockReset();
   }
+  mockMemberFindFirst.mockResolvedValue({ userId: "member" });
+  mockProjectMemberFindFirst.mockResolvedValue(null);
+  mockCan.mockResolvedValue(true);
   mockIssueUpdate.mockResolvedValue({});
   mockAuditCreate.mockResolvedValue({});
   mockRequirePermissionOr.mockResolvedValue(ACTOR);
@@ -166,6 +187,72 @@ function reset() {
       })),
   );
 }
+
+describe("updateIssue() — assignee still a member (BARY-323)", () => {
+  beforeEach(reset);
+
+  it("refuses to assign someone who left the workspace", async () => {
+    mockMemberFindFirst.mockResolvedValue(null);
+
+    await expect(updateIssue(ID, { assignee: "u-gone" })).rejects.toThrow();
+    expect(mockIssueUpdate).not.toHaveBeenCalled();
+    expect(mockMemberFindFirst.mock.calls[0]?.[0]).toMatchObject({
+      where: { userId: "u-gone", workspaceId: "ws1" },
+    });
+  });
+
+  it("accepts a member of the issue's project who isn't in the workspace (BARY-332)", async () => {
+    mockMemberFindFirst.mockResolvedValue(null);
+    mockProjectMemberFindFirst.mockResolvedValue({ userId: "u-proj" });
+
+    await updateIssue(ID, { assignee: "u-proj" });
+    expect(mockIssueUpdate).toHaveBeenCalled();
+    expect(mockProjectMemberFindFirst.mock.calls[0]?.[0]).toMatchObject({
+      where: { userId: "u-proj", projectId: "p1" },
+    });
+  });
+
+  it("doesn't notify an assignee who can't see the project (BARY-332)", async () => {
+    mockCan.mockResolvedValue(false);
+
+    await updateIssue(ID, { assignee: "u-ada" });
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
+
+  it("mentions in the description only notify who can see the project (BARY-338)", async () => {
+    mockCan.mockImplementation(
+      async (...args: unknown[]) => args[0] === "u-in",
+    );
+    const mention = (id: string) => ({ type: "mention", attrs: { id } });
+
+    await updateIssue(ID, {
+      description: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [mention("u-in"), mention("u-out")],
+          },
+        ],
+      },
+    });
+    const sent = mockNotify.mock.calls.flatMap(([arg]) =>
+      (Array.isArray(arg) ? arg : [arg]).map(
+        (n: { userId: string }) => n.userId,
+      ),
+    );
+    expect(sent).toEqual(["u-in"]);
+  });
+
+  it("doesn't check an unchanged or cleared assignee", async () => {
+    mockMemberFindFirst.mockResolvedValue(null);
+    mockIssueFindUnique.mockResolvedValue(issue({ assigneeId: "u-gone" }));
+
+    await updateIssue(ID, { assignee: "u-gone" });
+    await updateIssue(ID, { assignee: null });
+    expect(mockMemberFindFirst).not.toHaveBeenCalled();
+  });
+});
 
 describe("updateIssue() — Audit log", () => {
   beforeEach(reset);
