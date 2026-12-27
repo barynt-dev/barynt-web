@@ -58,4 +58,8 @@ describe("parseCursor", () => {
   it("returns null for a cursor encodeCursor didn't make (BARY-321)", () => {
     expect(parseCursor(new URLSearchParams({ cursor: "aQ!" }))).toBeNull();
   });
+
+  it("returns null for an empty cursor, not the first page (BARY-335)", () => {
+    expect(parseCursor(new URLSearchParams({ cursor: "" }))).toBeNull();
+  });
 });

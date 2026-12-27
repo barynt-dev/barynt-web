@@ -500,8 +500,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "dueDate",
             type: "string | null",
             desc: {
-              en: 'ISO 8601 date, e.g. "2026-09-20".',
-              de: 'ISO-8601-Datum, z. B. "2026-09-20".',
+              en: 'ISO 8601 date, e.g. "2026-09-20". A time part is ignored: the day as written counts.',
+              de: 'ISO-8601-Datum, z. B. "2026-09-20". Eine Uhrzeit wird ignoriert, es zählt der geschriebene Tag.',
             },
           },
           {
@@ -710,8 +710,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             name: "dueDate",
             type: "string | null",
             desc: {
-              en: 'ISO 8601 date, e.g. "2026-09-20"; null clears it.',
-              de: 'ISO-8601-Datum, z. B. "2026-09-20"; null entfernt es.',
+              en: 'ISO 8601 date, e.g. "2026-09-20" (a time part is ignored); null clears it.',
+              de: 'ISO-8601-Datum, z. B. "2026-09-20" (eine Uhrzeit wird ignoriert); null entfernt es.',
             },
           },
           {

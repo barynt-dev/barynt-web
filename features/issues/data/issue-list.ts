@@ -157,14 +157,29 @@ export async function resolveUrlFilter(
   );
 }
 
+/** The account's own zone (Appearance), for days that are that person's —
+ *  "overdue", "due today" (BARY-335). `undefined`: the runtime's zone. */
+export async function timeZoneOf(
+  userId: string | null,
+): Promise<string | undefined> {
+  if (!userId) return undefined;
+  const row = await db.userPreferences.findUnique({
+    where: { userId },
+    select: { timeZone: true },
+  });
+  return row?.timeZone ?? undefined;
+}
+
 /** The live lookups `toIssueWhere` needs: the viewer for `@me`, statuses by
  *  category, full-text search. */
 /** How filters resolve — `@me` is the signed-in person, or `userId` when
  *  someone else's request is answered (the public API, BARY-172). */
 export async function filterContext(userId?: string): Promise<FilterContext> {
+  const viewer = userId ?? (await currentUserId());
   return {
-    userId: userId ?? (await currentUserId()),
+    userId: viewer,
     now: new Date(),
+    timeZone: await timeZoneOf(viewer),
     statusIdsIn: async (categories) =>
       (
         await db.status.findMany({

@@ -11,6 +11,7 @@ mock.module("@/lib/db", () => ({
     user: { findMany: mock() },
     label: { findMany: mock() },
     project: { findMany: mock() },
+    userPreferences: { findUnique: mock(async () => null) },
     $queryRaw: mock(),
   },
 }));

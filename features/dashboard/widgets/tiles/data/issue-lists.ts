@@ -26,7 +26,7 @@ export async function attention(
   // Ordered by a field, the list simply follows it; "urgency" (the
   // default) ranks by the reason below (BARY-182).
   const byField = sort !== undefined && sort !== "urgency";
-  const today = todayStart();
+  const today = todayStart(ctx.timeZone);
   const staleBefore = new Date(Date.now() - STALE_DAYS * DAY);
   const scoped: Where = {
     AND: [

@@ -135,14 +135,16 @@ async function kpiValue(
     case "inReview":
       return stock(await count({ status: "in_review" }));
     case "overdue":
-      return stock(await count({ ...open, dueDate: { lt: todayStart() } }));
+      return stock(
+        await count({ ...open, dueDate: { lt: todayStart(ctx.timeZone) } }),
+      );
     case "dueSoon":
       return stock(
         await count({
           ...open,
           dueDate: {
-            gte: todayStart(),
-            lt: new Date(todayStart().getTime() + 7 * DAY),
+            gte: todayStart(ctx.timeZone),
+            lt: new Date(todayStart(ctx.timeZone).getTime() + 7 * DAY),
           },
         }),
       );

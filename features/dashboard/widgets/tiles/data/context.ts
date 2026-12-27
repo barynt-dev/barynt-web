@@ -9,6 +9,7 @@ import {
   getIssueTypes,
   getPriorities,
   getStatuses,
+  timeZoneOf,
 } from "@/features/issues/data/queries";
 import type { IssueFilter } from "@/features/issues/filters/filter";
 import type { SlugLookups } from "@/features/issues/filters/filter-url";
@@ -138,6 +139,8 @@ export interface Ctx {
   /** The board this dashboard's numbers come from: the project's, or the
    *  workspace's across projects. */
   boardBase: string;
+  /** The viewer's zone — whose day "overdue" and "due soon" mean. */
+  timeZone?: string;
   /** Id → slug lookups for writing filters into an address — loaded on
    *  first use. */
   slugs: () => Promise<SlugLookups>;
@@ -157,7 +160,7 @@ export async function buildCtx(
   scope: DashboardScope,
 ): Promise<Ctx> {
   const window = windowFor(range);
-  const [statuses, priorities, types, projects, viewWhere, fields] =
+  const [statuses, priorities, types, projects, viewWhere, fields, timeZone] =
     await Promise.all([
       getStatuses(resolved.workspaceId),
       getPriorities(resolved.workspaceId),
@@ -171,6 +174,7 @@ export async function buildCtx(
         where: { workspaceId: resolved.workspaceId },
         select: { id: true, key: true, type: true, options: true },
       }),
+      timeZoneOf(userId),
     ]);
   const ids = (cats: string[]) =>
     statuses.filter((s) => cats.includes(s.category)).map((s) => s.id);
@@ -210,6 +214,7 @@ export async function buildCtx(
     userId,
     scope,
     targetKey: `${target.kind}:${target.id}`,
+    timeZone,
     boardBase:
       resolved.projectId && place.slug
         ? projectPath(resolved.workspaceId, place.slug, "")
