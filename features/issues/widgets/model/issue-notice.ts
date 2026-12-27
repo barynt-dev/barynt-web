@@ -3,11 +3,12 @@
  * date, and whether the issue is closed. Pure, so the layout editor, the
  * issue and the tests all ask the same question.
  */
+
+import { isDueSoon, isOverdue } from "@/features/issues/fields/due-date";
 import { isClosedCategory, type StatusCategory } from "@/lib/status-category";
 import type { IssueNoticeRule, IssueWidgetConfig } from "./issue-widgets";
 import { isIssueNoticeValueRule } from "./issue-widgets";
 
-const DAY = 86_400_000;
 /** "Due soon" means within this many days. */
 export const NOTICE_DUE_SOON_DAYS = 3;
 
@@ -36,6 +37,8 @@ export interface NoticeContext {
   /** Status id → category, to tell open from closed. */
   categories: ReadonlyMap<string, StatusCategory | undefined>;
   now: number;
+  /** The account's zone, for which day "today" is (BARY-322). */
+  timeZone?: string;
 }
 
 /** Stored for "nobody" in an assignee rule. */
@@ -83,13 +86,20 @@ function holds(
   }
   switch (rule.field) {
     case "overdue":
-      return open && issue.dueDate !== null && issue.dueDate < context.now;
+      return (
+        issue.dueDate !== null &&
+        isOverdue(issue.dueDate, !open, new Date(context.now), context.timeZone)
+      );
     case "dueSoon":
       return (
-        open &&
         issue.dueDate !== null &&
-        issue.dueDate >= context.now &&
-        issue.dueDate <= context.now + NOTICE_DUE_SOON_DAYS * DAY
+        isDueSoon(
+          issue.dueDate,
+          !open,
+          NOTICE_DUE_SOON_DAYS,
+          new Date(context.now),
+          context.timeZone,
+        )
       );
     case "noDueDate":
       return issue.dueDate === null;

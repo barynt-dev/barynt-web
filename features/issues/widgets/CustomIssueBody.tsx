@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useSearchParams } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/atoms/Button/Button";
 import { SegmentedControl } from "@/components/ui/atoms/SegmentedControl/SegmentedControl";
 import { useConfirm } from "@/components/ui/layout/ConfirmDialog/ConfirmDialog";
 import { Tab, Tabs } from "@/components/ui/layout/Tabs/Tabs";
+import { todayAsDueDate } from "@/features/issues/fields/due-date";
 import type { IssueComposerData, IssuePatch } from "@/features/issues/types";
 import {
   ISSUE_GROUP_ICONS,
@@ -477,15 +478,12 @@ export function CustomIssueBody({
   const closed = (status: string) =>
     isClosedCategory(data.statuses.find((s) => s.id === status)?.category);
 
+  const timeZone = useTimeZone();
   /** The due date seen from today: how far off, and whether it has passed. */
   function dueState() {
     if (issue.dueDate === null) return;
     const due = new Date(issue.dueDate);
-    const now = new Date();
-    // Due dates are stored as midnight UTC of their day.
-    const today = new Date(
-      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()),
-    );
+    const today = new Date(todayAsDueDate(new Date(), timeZone));
     return {
       hint: format.relativeTime(due, { now: today, unit: "day" }),
       overdue: due < today && !closed(issue.status),

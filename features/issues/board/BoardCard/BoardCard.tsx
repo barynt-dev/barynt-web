@@ -25,6 +25,7 @@ import type { GroupDef } from "@/features/issues/views/group";
 import { visibleDetailFields } from "@/features/projects/detail-fields";
 import { onActivate } from "@/lib/a11y";
 import { useModal } from "@/lib/context";
+import { isClosedCategory } from "@/lib/status-category";
 import { useLongPress } from "@/lib/utils/useLongPress";
 import {
   COMPACT_QUERY,
@@ -93,7 +94,7 @@ export function BoardCard({
   issue,
   projectId,
   showProject,
-  lookups: { members, projects, labels, issueTypes, customFields },
+  lookups: { members, projects, labels, issueTypes, customFields, statuses },
   hiddenCardFields,
   isDragging,
   isActive,
@@ -382,7 +383,12 @@ export function BoardCard({
           <StoryPointsBadge points={issue.storyPoints} />
         )}
         {showField("dueDate") && issue.dueDate !== null && (
-          <DueDateBadge dueDate={issue.dueDate} />
+          <DueDateBadge
+            dueDate={issue.dueDate}
+            closed={isClosedCategory(
+              statuses?.find((s) => s.id === issue.status)?.category,
+            )}
+          />
         )}
         <Stamp className={styles.time} ts={issue.updated} />
         {issue.comments.length > 0 && (

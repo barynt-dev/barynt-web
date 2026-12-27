@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, mock } from "bun:test";
+import { todayAsDueDate } from "@/features/issues/fields/due-date";
 
 let signedIn = true;
 let allowed = true;
@@ -50,6 +51,13 @@ mock.module("@/lib/session", () => ({
   getSession: async () => (signedIn ? { userId: "me" } : null),
 }));
 mock.module("@/lib/permissions", () => ({ can: async () => allowed }));
+// The account's zone, far east of UTC: its "today" is often a day ahead.
+const ZONE = "Pacific/Kiritimati";
+const realIntlServer = await import("next-intl/server");
+mock.module("next-intl/server", () => ({
+  ...realIntlServer,
+  getTimeZone: async () => ZONE,
+}));
 
 const { loadIssueWidgetList, loadIssueWidgetNumber } = await import(
   "@/features/issues/widgets/issue-widget-actions"
@@ -159,9 +167,9 @@ it("counts each number by its own rule, always within the project", async () => 
     closedAt: null;
   };
   expect(overdue.closedAt).toBeNull();
-  // From the start of today (UTC): a due date of today isn't overdue yet.
-  expect(overdue.dueDate.lt.getTime() % 86_400_000).toBe(0);
-  expect(overdue.dueDate.lt.getTime()).toBeLessThanOrEqual(Date.now());
+  // From the start of the account's today (BARY-322): a due date of today
+  // isn't overdue yet.
+  expect(overdue.dueDate.lt.getTime()).toBe(todayAsDueDate(new Date(), ZONE));
 
   const week = (await where("closedWeek")) as { closedAt: { gte: Date } };
   const ago = Date.now() - week.closedAt.gte.getTime();

@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { InlinePicker } from "@/components/ui/atoms/InlinePicker/InlinePicker";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { ValuePopover } from "@/features/issues/editor/ValuePopover/ValuePopover";
+import { dueDateFormat } from "@/features/issues/fields/due-date";
 import {
   ESTIMATE_UNIT_MESSAGE_KEY,
   ESTIMATE_UNITS,
@@ -91,7 +92,10 @@ export function IssuePlanning({
                     data-empty={issue.dueDate === null || undefined}
                   >
                     {issue.dueDate !== null
-                      ? format.dateTime(issue.dueDate, { dateStyle: "medium" })
+                      ? format.dateTime(
+                          issue.dueDate,
+                          dueDateFormat({ dateStyle: "medium" }),
+                        )
                       : t("fields.noDueDate")}
                   </span>
                 </button>
@@ -129,7 +133,10 @@ export function IssuePlanning({
                 data-empty={issue.dueDate === null || undefined}
               >
                 {issue.dueDate !== null
-                  ? format.dateTime(issue.dueDate, { dateStyle: "medium" })
+                  ? format.dateTime(
+                      issue.dueDate,
+                      dueDateFormat({ dateStyle: "medium" }),
+                    )
                   : t("fields.noDueDate")}
               </span>
             </span>
