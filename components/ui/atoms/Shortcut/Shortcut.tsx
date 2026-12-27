@@ -1,6 +1,8 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { Fragment, useEffect, useState } from "react";
+import { ctrlKeyName } from "@/lib/a11y";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { formatShortcut } from "@/lib/shortcuts/format";
 import { useHasKeyboard } from "@/lib/shortcuts/useHasKeyboard";
@@ -24,7 +26,7 @@ interface ShortcutProps {
 
 /**
  * Renders one or more shortcut specs as `<kbd>` badges, platform-aware
- * (⌘ vs Strg).
+ * (⌘ vs Ctrl, "Strg" in German).
  *
  * Server-rendered with the non-Mac labels — `formatShortcut`'s platform
  * check needs `navigator`, which doesn't exist yet on the server, and
@@ -47,15 +49,19 @@ export function Shortcut({ keys, className, raw }: ShortcutProps) {
   // would misparse as a second, empty spec — with a shorter `combos` than
   // `specs` for exactly one render, i.e. a missing-key warning.
   const specsKey = JSON.stringify(specs);
+  // From the UI language, so server and client agree on the first paint.
+  const ctrl = ctrlKeyName(useLocale());
   const [combos, setCombos] = useState(() =>
-    specs.map((spec) => formatShortcut(spec, false)),
+    specs.map((spec) => formatShortcut(spec, false, ctrl)),
   );
 
   useEffect(() => {
     setCombos(
-      (JSON.parse(specsKey) as string[]).map((spec) => formatShortcut(spec)),
+      (JSON.parse(specsKey) as string[]).map((spec) =>
+        formatShortcut(spec, undefined, ctrl),
+      ),
     );
-  }, [specsKey]);
+  }, [specsKey, ctrl]);
 
   // Nothing to press them on (a phone, a bare tablet): no badge at all.
   if (!hasKeyboard) return null;

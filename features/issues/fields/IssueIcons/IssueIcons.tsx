@@ -1,7 +1,7 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import styles from "./issueIcons.module.scss";
 
 /**
@@ -80,8 +80,9 @@ export function StoryPointsBadge({
   points: number;
   size?: number;
 }) {
+  const t = useTranslations("fields");
   return (
-    <span className={styles.tag} title="Story points">
+    <span className={styles.tag} title={t("storyPoints")}>
       <Icon
         icon="lucide:hash"
         width={size}
