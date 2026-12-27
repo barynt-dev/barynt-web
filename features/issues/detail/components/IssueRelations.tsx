@@ -139,6 +139,10 @@ function refOf(issue: SearchableIssue, projects: Project[]): string {
   return `${projects.find((p) => p.id === issue.project)?.prefix ?? "?"}-${issue.key}`;
 }
 
+/** Issue titles are long, and the title is what people recognise an issue
+ *  by — not its key (BARY-315). */
+const ISSUE_PICKER_WIDTH = 420;
+
 export function toItems(
   candidates: SearchableIssue[],
   excludeIds: Set<string>,
@@ -636,6 +640,7 @@ function AddRelationMenu({
   return (
     <SelectMenu
       searchable
+      longLabels
       placeholder={t("relations.searchPlaceholder")}
       value={null}
       items={toItems(
@@ -992,7 +997,7 @@ export function IssueRelations({
 
   const subIssuePicker = canEdit && (
     <InlinePicker
-      width={260}
+      width={ISSUE_PICKER_WIDTH}
       align={inTab ? "start" : "end"}
       stop
       open={addSubIssueOpen}
@@ -1008,6 +1013,7 @@ export function IssueRelations({
       {(close) => (
         <SelectMenu
           searchable
+          longLabels
           placeholder={t("relations.searchPlaceholder")}
           value={null}
           items={toItems(
@@ -1048,7 +1054,7 @@ export function IssueRelations({
 
   const relationPicker = canEdit && (
     <InlinePicker
-      width={240}
+      width={ISSUE_PICKER_WIDTH}
       align={inTab ? "start" : "end"}
       stop
       open={addRelationOpen}
