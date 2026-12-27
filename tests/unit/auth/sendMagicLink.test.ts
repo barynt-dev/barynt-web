@@ -13,6 +13,7 @@ mock.module("@/lib/mail/transport", () => ({
 }));
 
 import { sendMagicLink } from "@/features/auth/actions";
+import { resetMailReachable } from "@/lib/mail/send";
 
 function authErrorOfType(type: string): AuthError {
   const err = new AuthError("test");
@@ -26,6 +27,8 @@ describe("sendMagicLink()", () => {
     mockSignIn.mockReset();
     mockVerify.mockReset();
     mockVerify.mockResolvedValue(true);
+    // `verify()`'s answer is kept for a minute; each test asks afresh.
+    resetMailReachable();
     process.env.SMTP_HOST = "smtp.example.com";
   });
 
