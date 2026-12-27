@@ -257,7 +257,16 @@ async function notifyMentions(
   },
   actorId: string,
 ): Promise<void> {
-  const recipients = ids.filter((userId) => userId !== actorId);
+  // Only who can see the project: a mention in a private project would
+  // otherwise send its preview to someone outside it (BARY-338).
+  const allowed = await Promise.all(
+    ids.map(
+      async (userId) =>
+        userId !== actorId &&
+        (await can(userId, "project.view", { projectId: ctx.projectId })),
+    ),
+  );
+  const recipients = ids.filter((_, i) => allowed[i]);
   if (recipients.length === 0) return;
   await notify(
     recipients.map((userId) => ({

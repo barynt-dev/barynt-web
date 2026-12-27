@@ -27,7 +27,8 @@ function scopeWhere(filter: NotificationFilter) {
  * covers rows written before that.
  *
  * A project the reader can't see (the issue went to a private project they
- * aren't in, or they left one) names nothing: no project, no key, no title.
+ * aren't in, or they left one) names nothing: no project, no key, no title,
+ * no preview text.
  */
 export const getNotifications = cache(
   async (
@@ -78,7 +79,8 @@ export const getNotifications = cache(
         createdAt: row.createdAt.getTime(),
         read: row.readAt !== null,
         actorLabel: row.actorLabel,
-        text: row.text,
+        // The preview is the issue's content too (BARY-338).
+        text: hidden ? "" : row.text,
         project: project ? { slug: project.slug, name: project.name } : null,
         issue:
           row.issue && !hidden
