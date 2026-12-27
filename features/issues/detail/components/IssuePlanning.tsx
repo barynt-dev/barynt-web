@@ -24,7 +24,7 @@ interface IssuePlanningProps {
   /** Which of dueDate/storyPoints/estimateHours this project's settings
    *  show (BARY-31, `visibleDetailFields()`). */
   visibleFields: Set<DetailFieldKey>;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }
 
 /** Labeled row: name on the left, value on the right — same shape as
