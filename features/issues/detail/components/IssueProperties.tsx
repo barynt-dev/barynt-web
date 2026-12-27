@@ -29,7 +29,7 @@ interface IssuePropertiesProps {
   /** Which of type/status/priority/assignee this project's settings show
    *  (BARY-31, `visibleDetailFields()`). */
   visibleFields: Set<DetailFieldKey>;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
   /** The pinned bar under the header (`IssueStackedBody`): one row, the
    *  labels only for screen readers, no keyboard shortcuts — those stay
    *  with the full block, so "s" doesn't open two pickers. */

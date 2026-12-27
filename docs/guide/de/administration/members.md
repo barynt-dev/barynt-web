@@ -51,7 +51,7 @@ Haben alle in deiner Firma eine Adresse auf derselben Domain, kann der Workspace
 _Workspace Einstellungen → Einladungen_ listet auch alle, die eingeladen wurden, aber noch nicht angenommen haben: die Adresse, wer eingeladen hat, wann und wann sie abläuft. Für jede kannst du:
 
 - **Erneut senden:** erzeugt einen neuen Link und neue 14 Tage.
-- **Zurückziehen:** Der Link wird ungültig. Entstand das Konto nur für diese Einladung, wird es ebenfalls entfernt.
+- **Zurückziehen:** Der Link wird ungültig, und der Zugang, den die Einladung angelegt hat, wird entfernt. Ist die Person inzwischen auf anderem Weg aktives Mitglied des Workspace, bleibt dieser Zugang; bei einem Gast bleiben Projekte, zu denen er unabhängig davon hinzugefügt wurde. Entstand das Konto nur für diese Einladung, wird es ebenfalls entfernt.
 
 ## Ändern und entfernen
 

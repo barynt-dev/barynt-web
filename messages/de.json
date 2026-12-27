@@ -159,6 +159,7 @@
     "updatedByNone": "Noch nicht geändert",
     "createdVia": "Erstellt über {source}",
     "unassigned": "Nicht zugewiesen",
+    "formerMember": "Ehemaliges Mitglied",
     "none": "Keine",
     "planning": "Planung",
     "storyPoints": "Story Points",
@@ -1297,6 +1298,10 @@
     "description": "Prüfe die Adresse oder öffne die Startseite. Vielleicht wurde die Seite verschoben.",
     "home": "Zur Startseite",
     "back": "Zurück"
+  },
+  "noWorkspace": {
+    "title": "Kein Workspace verfügbar",
+    "text": "Dein Konto gehört noch zu keinem Workspace, und auf diesem Server können keine neuen Workspaces angelegt werden. Bitte eine Administratorin oder einen Administrator, dich einzuladen."
   },
   "inbox": {
     "scope": {
@@ -3303,5 +3308,16 @@
     "selectGroup": "{group}: alle auswählen",
     "count": "{picked} von {total} gewählt",
     "noMatches": "Nichts gefunden für „{query}“"
+  },
+  "selectMenu": {
+    "search": "Suchen…",
+    "noMatches": "Keine Treffer"
+  },
+  "labelPicker": {
+    "search": "Labels suchen…",
+    "chooseColor": "Farbe für <b>„{name}“</b> wählen",
+    "createInProject": "„{name}“ in <b>{project}</b> anlegen",
+    "createInWorkspace": "„{name}“ im Workspace anlegen",
+    "empty": "Noch keine Labels"
   }
 }

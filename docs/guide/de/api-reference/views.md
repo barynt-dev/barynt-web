@@ -176,7 +176,7 @@ Die Issues einer View, so wie du sie in der App siehst: ihr Filter mit deinem @m
 | Name | Typ | Pflicht | Beschreibung |
 | --- | --- | --- | --- |
 | `fields` | `string` |  | Kommagetrennte Liste der Felder, die zurückkommen sollen. |
-| `cursor` | `string` |  | Der `nextCursor` der vorigen Seite. |
+| `cursor` | `string` |  | Der `nextCursor` der vorigen Seite. 422 invalid_cursor, wenn es keiner ist. |
 | `limit` | `integer` |  | Seitengröße 1–100. Standard 25. |
 
 **Beispiel**

@@ -6,7 +6,7 @@ const mockTx = {
   workspaceMember: { findUnique: mock(), update: mock() },
   project: { findMany: mock() },
   projectMember: { createMany: mock() },
-  invitation: { update: mock() },
+  invitation: { updateMany: mock() },
 };
 
 const mockTransaction = mock();
@@ -68,6 +68,9 @@ function reset() {
     },
   });
   mockTx.project.findMany.mockResolvedValue([{ id: "p-1" }]);
+
+  mockTx.invitation.updateMany.mockReset();
+  mockTx.invitation.updateMany.mockResolvedValue({ count: 1 });
 
   mockTransaction.mockReset();
   mockTransaction.mockImplementation(
@@ -141,9 +144,32 @@ describe("acceptInvitation() — setting up access", () => {
 
   it("consumes the token", async () => {
     await acceptInvitation("tok");
-    const call = mockTx.invitation.update.mock.calls[0][0];
-    expect(call.where).toEqual({ token: "tok" });
+    const call = mockTx.invitation.updateMany.mock.calls[0][0];
+    expect(call.where).toEqual({ token: "tok", acceptedAt: null });
     expect(call.data.acceptedAt).toBeInstanceOf(Date);
+  });
+
+  it("joins nothing when the token was revoked meanwhile", async () => {
+    mockTx.invitation.updateMany.mockResolvedValue({ count: 0 });
+    expect(await acceptInvitation("tok")).toEqual({
+      error: "This invitation is no longer valid. Ask for a new one.",
+    });
+    expect(mockTx.workspaceMember.update).not.toHaveBeenCalled();
+    expect(mockAuditLogCreate).not.toHaveBeenCalled();
+  });
+
+  it("is the same success when another tab accepted it at the same moment", async () => {
+    mockTx.invitation.updateMany.mockResolvedValue({ count: 0 });
+    mockInvitationFindUnique
+      .mockResolvedValueOnce(VALID_ROW)
+      .mockResolvedValueOnce({
+        userId: "u-1",
+        workspaceId: "acme",
+        acceptedAt: new Date(),
+        workspace: { suspended: false },
+      });
+    expect(await acceptInvitation("tok")).toEqual({ redirectTo: "/acme" });
+    expect(mockTx.workspaceMember.update).not.toHaveBeenCalled();
   });
 
   it("sends them into the workspace", async () => {
@@ -174,7 +200,7 @@ describe("acceptInvitation() — project guest", () => {
 
     expect(mockTx.workspaceMember.update).not.toHaveBeenCalled();
     expect(mockTx.projectMember.createMany).not.toHaveBeenCalled();
-    expect(mockTx.invitation.update).toHaveBeenCalled();
+    expect(mockTx.invitation.updateMany).toHaveBeenCalled();
     expect(mockAuditLogCreate).not.toHaveBeenCalled();
   });
 

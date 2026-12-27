@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/atoms/Input/Input";
 import { SelectEmpty } from "./atoms/SelectAction";
@@ -46,6 +47,13 @@ interface SelectMenuProps {
    * glance in a long list. Off by default: existing menus keep the bold row.
    */
   checkMark?: boolean;
+  /**
+   * For long labels with a short code as hint (issues and their keys): the
+   * label takes the room and wraps onto a second line, the hint stays small
+   * and whole beside it, a row shows its full label on hover, and the search
+   * matches the hint too (BARY-315).
+   */
+  longLabels?: boolean;
 }
 
 export function SelectMenu({
@@ -60,7 +68,9 @@ export function SelectMenu({
   emptyState,
   createAction,
   checkMark,
+  longLabels,
 }: SelectMenuProps) {
+  const t = useTranslations("selectMenu");
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -77,8 +87,14 @@ export function SelectMenu({
         ?.focus();
   }, [searchable]);
 
-  const filtered = items.filter((it) =>
-    it.label.toLowerCase().includes(q.toLowerCase()),
+  // With long labels the hint is a code worth searching: an issue is found
+  // by its key ("WEB-12"). Elsewhere a hint is a description ("Template")
+  // that would match every row.
+  const needle = q.toLowerCase();
+  const filtered = items.filter(
+    (it) =>
+      it.label.toLowerCase().includes(needle) ||
+      (!!longLabels && !!it.hint?.toLowerCase().includes(needle)),
   );
 
   const isSel = (v: string | number | null) =>
@@ -138,7 +154,7 @@ export function SelectMenu({
           ref={inputRef}
           variant="search"
           size="sm"
-          placeholder={placeholder ?? "Search…"}
+          placeholder={placeholder ?? t("search")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDownCapture={onKeyDownCapture}
@@ -151,6 +167,7 @@ export function SelectMenu({
         onKeyDownCapture={onKeyDownCapture}
         role="listbox"
         aria-multiselectable={multi}
+        data-long-labels={longLabels || undefined}
       >
         {filtered.map((it) => (
           <SelectItem
@@ -161,11 +178,16 @@ export function SelectMenu({
             onClose={onClose}
             multi={multi}
             checkMark={checkMark}
+            showTitle={longLabels}
           />
         ))}
         {filtered.length === 0 &&
           !(createAction && q.trim() !== "") &&
-          (emptyState ? emptyState(q) : <SelectEmpty>No matches</SelectEmpty>)}
+          (emptyState ? (
+            emptyState(q)
+          ) : (
+            <SelectEmpty>{t("noMatches")}</SelectEmpty>
+          ))}
         {createAction &&
           q.trim() !== "" &&
           !items.some(

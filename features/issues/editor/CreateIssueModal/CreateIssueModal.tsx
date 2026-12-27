@@ -50,6 +50,7 @@ import { useShortcut } from "@/lib/shortcuts/useShortcut";
 import { randomId } from "@/lib/utils/id";
 import { fullName } from "@/lib/utils/string";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
+import { useSubmitLock } from "@/lib/utils/useSubmitLock";
 import { useSubmitShortcut } from "@/lib/utils/useSubmitShortcut";
 import type { Label } from "@/types";
 
@@ -119,6 +120,7 @@ export function CreateIssueModal({
     titleRef.current?.focus();
   }, []);
   const [isPending, startTransition] = useTransition();
+  const submitLock = useSubmitLock(isPending);
 
   const [projectId, setProjectId] = useState(initialProjectId);
   const project = projects.find((p) => p.id === projectId);
@@ -281,7 +283,7 @@ export function CreateIssueModal({
   const typeColor = (id: string) => issueTypes.find((x) => x.id === id)?.color;
 
   const submit = () => {
-    if (!title.trim() || !project) return;
+    if (!title.trim() || !project || !submitLock.acquire()) return;
     startTransition(async () => {
       const { id: issueId } = await createIssue({
         title: title.trim(),

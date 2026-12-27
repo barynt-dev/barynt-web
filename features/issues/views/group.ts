@@ -115,6 +115,8 @@ export interface GroupLookups {
 
 export interface GroupLabels {
   unassigned: string;
+  /** An assignee who is no longer a member (BARY-323). */
+  formerMember: string;
   noStoryPoints: string;
   /** The group of issues without a value in a custom field. */
   noValue: string;
@@ -130,6 +132,8 @@ export interface GroupDef {
   icon?: string | null;
   imageUrl?: string | null;
   member?: User;
+  /** An assignee who has left the workspace: nothing new goes here (BARY-323). */
+  former?: boolean;
   /** Shown even when empty (a workflow status, a priority) — the rest only with issues. */
   alwaysShow: boolean;
 }
@@ -228,7 +232,19 @@ export function groupDefs(
         color: t.color,
         alwaysShow: true,
       }));
-    case "assignee":
+    case "assignee": {
+      // Removing someone keeps their issues assigned to them. Without a
+      // group of their own those issues would vanish from the grouping
+      // (BARY-323); they gather under "Former member", one per person
+      // (numbered when there are several).
+      const known = new Set(members.map((m) => m.id));
+      const former = [
+        ...new Set(
+          issues
+            .map((i) => i.assignee)
+            .filter((id): id is string => id !== null && !known.has(id)),
+        ),
+      ];
       return [
         ...members.map((m) => ({
           key,
@@ -237,8 +253,20 @@ export function groupDefs(
           member: m,
           alwaysShow: false,
         })),
+        // Numbered when there are several, so the columns can be told apart.
+        ...former.map((id, i) => ({
+          key,
+          id,
+          label:
+            former.length > 1
+              ? `${labels.formerMember} ${i + 1}`
+              : labels.formerMember,
+          former: true,
+          alwaysShow: false,
+        })),
         { key, id: NONE, label: labels.unassigned, alwaysShow: true },
       ];
+    }
     case "storyPoints": {
       const values = new Set<number>(STORY_POINTS_OPTIONS);
       for (const i of issues)
@@ -270,6 +298,20 @@ export function groupDefs(
  *  projects (V8): that's a move with a new key, not a field change. */
 export function canMoveBetweenGroups(key: GroupKey): boolean {
   return key !== "project";
+}
+
+/**
+ * Whether an issue may be moved *into* group `id`: not into a former
+ * member's group (BARY-323) — that would assign it to someone no longer in
+ * the workspace, and notify them. Their issues stay where they are until
+ * moved out.
+ */
+export function canMoveInto(
+  key: GroupKey,
+  id: string,
+  members: { id: string }[],
+): boolean {
+  return key !== "assignee" || id === NONE || members.some((m) => m.id === id);
 }
 
 /** The groups to actually draw: always-shown ones plus any with issues. */

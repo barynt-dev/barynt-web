@@ -139,6 +139,9 @@ const SEGMENTS: string[][] = [
   ["tests/unit/login-link"],
   // SSO sign-in decisions (BARY-313): mocks `@/lib/db` with its own shape.
   ["tests/unit/sso"],
+  // REST/MCP issue listing (BARY-321): mocks `@/lib/permissions`, the
+  // custom-field API and the issue queries away.
+  ["tests/unit/api-issues"],
   ["tests/unit/boardPermissions.test.ts"],
   // Mocks `@/lib/project-membership` away entirely — see CLAUDE.md.
   [

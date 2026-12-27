@@ -1,4 +1,4 @@
-import { modKey } from "@/lib/a11y";
+import { ctrlKeyName, modKey } from "@/lib/a11y";
 
 /**
  * Symbols for keys whose event name isn't what should show on screen.
@@ -18,8 +18,8 @@ const SYMBOLS: Record<string, string> = {
   right: "→",
 };
 
-function keyLabel(token: string, mac: boolean): string {
-  if (token === "mod") return mac ? "⌘" : "Strg";
+function keyLabel(token: string, mac: boolean, ctrl: string): string {
+  if (token === "mod") return mac ? "⌘" : ctrl;
   if (token === "alt") return mac ? "⌥" : "Alt";
   const symbol = SYMBOLS[token];
   if (symbol) return symbol;
@@ -32,11 +32,16 @@ function keyLabel(token: string, mac: boolean): string {
  *
  * `mac` defaults to the live platform check (`modKey()`) — pass it
  * explicitly for a deterministic first server-rendered paint (see
- * `Shortcut`, which corrects it again once mounted) or in tests.
+ * `Shortcut`, which corrects it again once mounted) or in tests. `ctrl` is
+ * the Control key's name in the UI language (`ctrlKeyName`), by default
+ * read from `<html lang>`.
  */
 export function formatShortcut(
   spec: string,
   mac: boolean = modKey() === "⌘",
+  ctrl: string = ctrlKeyName(
+    typeof document === "undefined" ? undefined : document.documentElement.lang,
+  ),
 ): string[] {
-  return spec.split("+").map((token) => keyLabel(token, mac));
+  return spec.split("+").map((token) => keyLabel(token, mac, ctrl));
 }

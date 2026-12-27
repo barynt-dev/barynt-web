@@ -139,6 +139,10 @@ function refOf(issue: SearchableIssue, projects: Project[]): string {
   return `${projects.find((p) => p.id === issue.project)?.prefix ?? "?"}-${issue.key}`;
 }
 
+/** Issue titles are long, and the title is what people recognise an issue
+ *  by — not its key (BARY-315). */
+const ISSUE_PICKER_WIDTH = 420;
+
 export function toItems(
   candidates: SearchableIssue[],
   excludeIds: Set<string>,
@@ -177,7 +181,7 @@ function LinkedStatusCell({
 }: {
   issue: LinkedIssue;
   statuses: Status[];
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }) {
   const t = useTranslations();
   const status = statuses.find((s) => s.id === issue.status);
@@ -235,7 +239,7 @@ function LinkedTitleCell({
   isEditing: boolean;
   onEdit: () => void;
   onDone: () => void;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }) {
   const t = useTranslations();
 
@@ -285,7 +289,7 @@ function IdentifierTitleCell({
   isEditing: boolean;
   onEdit: () => void;
   onDone: () => void;
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }) {
   return (
     <span className={styles.tableIdentTitle}>
@@ -308,7 +312,7 @@ function LinkedAssigneeCell({
 }: {
   issue: LinkedIssue;
   members: User[];
-  onPatch: (patch: IssuePatch) => void;
+  onPatch: (patch: IssuePatch) => void | Promise<void>;
 }) {
   const t = useTranslations();
   const assignee = members.find((m) => m.id === issue.assignee) ?? null;
@@ -636,6 +640,7 @@ function AddRelationMenu({
   return (
     <SelectMenu
       searchable
+      longLabels
       placeholder={t("relations.searchPlaceholder")}
       value={null}
       items={toItems(
@@ -992,7 +997,7 @@ export function IssueRelations({
 
   const subIssuePicker = canEdit && (
     <InlinePicker
-      width={260}
+      width={ISSUE_PICKER_WIDTH}
       align={inTab ? "start" : "end"}
       stop
       open={addSubIssueOpen}
@@ -1008,6 +1013,7 @@ export function IssueRelations({
       {(close) => (
         <SelectMenu
           searchable
+          longLabels
           placeholder={t("relations.searchPlaceholder")}
           value={null}
           items={toItems(
@@ -1048,7 +1054,7 @@ export function IssueRelations({
 
   const relationPicker = canEdit && (
     <InlinePicker
-      width={240}
+      width={ISSUE_PICKER_WIDTH}
       align={inTab ? "start" : "end"}
       stop
       open={addRelationOpen}

@@ -267,6 +267,24 @@ export interface CreateIssueInput {
   customFields?: Record<string, unknown>;
 }
 
+/**
+ * Only someone still in the project's workspace can be given an issue — a
+ * removed member keeps their old issues but gets no new ones (BARY-323).
+ */
+async function isAssignable(
+  assigneeId: string,
+  projectId: string,
+): Promise<boolean> {
+  const member = await db.workspaceMember.findFirst({
+    where: {
+      userId: assigneeId,
+      workspace: { projects: { some: { id: projectId } } },
+    },
+    select: { userId: true },
+  });
+  return member !== null;
+}
+
 export async function createIssueForUser(
   userId: string,
   projectId: string,
@@ -289,6 +307,11 @@ export async function createIssueForUser(
     !(await can(userId, "issue.assign", { projectId }))
   )
     return fail(404);
+  if (
+    input.assignee != null &&
+    !(await isAssignable(input.assignee, projectId))
+  )
+    return fail(422);
 
   const title = input.title?.trim();
   if (!title) return fail(422);
@@ -507,6 +530,12 @@ export async function updateIssueForUser(
   ) {
     return fail(404);
   }
+  if (
+    patch.assignee &&
+    patch.assignee !== issue.assigneeId &&
+    !(await isAssignable(patch.assignee, issue.projectId))
+  )
+    return fail(422);
 
   if (patch.parentId) {
     const invalid = await validateParentId(
