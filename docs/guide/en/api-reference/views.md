@@ -176,7 +176,7 @@ The issues a view shows, as you'd see them in the app: its filter with your @me,
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `fields` | `string` |  | Comma-separated allowlist of fields to return. |
-| `cursor` | `string` |  | From the previous page's `nextCursor`. |
+| `cursor` | `string` |  | From the previous page's `nextCursor`. 422 invalid_cursor if it isn't one. |
 | `limit` | `integer` |  | Page size, 1–100. Default 25. |
 
 **Example**

@@ -31,7 +31,7 @@ List issues in a project, newest first, cursor-paginated.
 | `q` | `string` |  | Case-insensitive substring match against title and description. |
 | `filter` | `string (JSON)` |  | A filter tree as JSON, URL-encoded — e.g. `{"op":"and","rules":[{"field":"priority","is":"gte","value":3}]}`. "@me" means you. How it works: [Filters](filters.md). 422 invalid_filter if it isn't a valid tree. |
 | `fields` | `string` |  | Comma-separated allowlist, e.g. "id,title,status" — trims the response to just those keys ("id" always included). |
-| `cursor` | `string` |  | From the previous page's `nextCursor`. |
+| `cursor` | `string` |  | From the previous page's `nextCursor`. 422 invalid_cursor if it isn't one. |
 | `limit` | `integer` |  | Page size, 1–100. Default 25. |
 
 **Example**

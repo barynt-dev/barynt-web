@@ -31,7 +31,7 @@ Listet die Issues eines Projekts, neueste zuerst, seitenweise mit Cursor.
 | `q` | `string` |  | Teilstring-Suche in Titel und Beschreibung, ohne Groß-/Kleinschreibung. |
 | `filter` | `string (JSON)` |  | Ein Filterbaum als JSON, URL-kodiert — z. B. `{"op":"and","rules":[{"field":"priority","is":"gte","value":3}]}`. "@me" bist du. Wie das geht: [Filter](filters.md). 422 invalid_filter, wenn es kein gültiger Baum ist. |
 | `fields` | `string` |  | Kommagetrennte Liste, z. B. "id,title,status" — die Antwort enthält nur diese Felder ("id" ist immer dabei). |
-| `cursor` | `string` |  | Der `nextCursor` der vorigen Seite. |
+| `cursor` | `string` |  | Der `nextCursor` der vorigen Seite. 422 invalid_cursor, wenn es keiner ist. |
 | `limit` | `integer` |  | Seitengröße 1–100. Standard 25. |
 
 **Beispiel**

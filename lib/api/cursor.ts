@@ -31,7 +31,14 @@ export function parseLimit(searchParams: URLSearchParams): number {
   return Math.min(Math.floor(raw), MAX_LIMIT);
 }
 
-export function parseCursor(searchParams: URLSearchParams): string | undefined {
+/**
+ * The `cursor` query parameter: `undefined` when absent (the first page),
+ * `null` when it isn't a cursor — the route answers 422 then instead of
+ * quietly starting over at page one (BARY-321), as MCP already does.
+ */
+export function parseCursor(
+  searchParams: URLSearchParams,
+): string | null | undefined {
   const raw = searchParams.get("cursor");
-  return raw ? (decodeCursor(raw) ?? undefined) : undefined;
+  return raw ? decodeCursor(raw) : undefined;
 }

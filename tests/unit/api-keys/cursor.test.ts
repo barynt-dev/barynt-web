@@ -54,4 +54,8 @@ describe("parseCursor", () => {
     const params = new URLSearchParams({ cursor: encodeCursor(id) });
     expect(parseCursor(params)).toBe(id);
   });
+
+  it("returns null for a cursor encodeCursor didn't make (BARY-321)", () => {
+    expect(parseCursor(new URLSearchParams({ cursor: "aQ!" }))).toBeNull();
+  });
 });
