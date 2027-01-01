@@ -129,18 +129,22 @@ them all:
   first in the `signIn` callback, for the clicked link only (not the send).
   `unprovenKind` knows two claims: **self-added** (`hasUnprovenEmail`: typed in
   with `addEmail`, or from a provider that didn't verify it) and **provider**
-  (a provider login, `emailVerified` empty: every provider account from before
-  BARY-329, verified or not). A browser signed in to the holding account
+  (`User.emailLegacyUnproven`: every provider account from before BARY-329,
+  verified or not, that nothing confirmed; set by the BARY-330 migration, a flag
+  of its own because provider logins can be disconnected). A browser signed in to the holding account
   confirms either (`confirm`, the account page's **Confirm** button,
   `sendEmailConfirmation`). From any other browser a self-added address comes
   off that account (`released`, audit `auth.email.released` with the account
   as target), and the lookups after it see an unknown address: a new account if
   registration allows, a refusal otherwise. A provider claim is refused instead
-  (`auth.login.failed`, `reason: "unproven_email"`): most are real owners, and
-  taking the address would strand them. The adapter's `updateUser` has the last
+  (`auth.login.failed`, `reason: "unproven_email"`, login page
+  `?error=UnconfirmedEmail` pointing to Account → Security): most are real
+  owners, and taking the address would strand them. The adapter's `updateUser` has the last
   word (`mayConfirmEmail`): Auth.js confirms with an update of `emailVerified`
   alone on the account it looks up *after* the callback, so a claim made in
-  between can't be confirmed by anyone but its signed-in owner. To keep the
+  between can't be confirmed by anyone but its signed-in owner, and `addEmail`
+  only writes while the account has no address (two adds at once can't swap
+  the address under a confirmation). To keep the
   provider claim to old rows, a provider-proven address now also sets
   `emailVerified` (`events.signIn`, and the shadow-account link below). Linking
   an invitation's shadow account also needs the provider's `email` claim to be

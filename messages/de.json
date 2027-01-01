@@ -1405,6 +1405,7 @@
     "codeInvalid": "Dieser Code ist ungültig oder abgelaufen. Fordere einen neuen Link an.",
     "signInError": "Anmeldung fehlgeschlagen. Bitte versuch es erneut.",
     "accessDenied": "Zugriff verweigert. Bitte eine Einladung von einer Administratorin oder einem Administrator anfragen.",
+    "unconfirmedEmail": "Diese Adresse ist für ihr Konto noch nicht bestätigt. Melde dich an wie sonst auch (Passkey oder Anbieter) und bestätige sie dann unter Konto → Sicherheit.",
     "resendCode": "Code erneut senden",
     "resendWait": "Erneut senden in {seconds} s",
     "backToLogin": "Zurück zur Anmeldung",

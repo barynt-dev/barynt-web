@@ -40,7 +40,9 @@ export default async function LoginPage({
   // `pages.error`) — e.g. an expired or already-used magic-link code,
   // redeemed via the code path on this page. `AccessDenied` is what the
   // `signIn` callback in `auth.ts` produces for a blocked new-account
-  // creation (`AUTH_REGISTRATION_ENABLED=false`) or a deactivated account.
+  // creation (`AUTH_REGISTRATION_ENABLED=false`) or a deactivated account;
+  // `UnconfirmedEmail` a magic link to an old provider account's address
+  // nothing confirmed yet (BARY-330, `lib/magic-link-claim.ts`).
   let initialError: string | undefined;
   if (error) {
     const t = await getTranslations("login");
@@ -49,7 +51,9 @@ export default async function LoginPage({
         ? t("codeInvalid")
         : error === "AccessDenied"
           ? t("accessDenied")
-          : t("signInError");
+          : error === "UnconfirmedEmail"
+            ? t("unconfirmedEmail")
+            : t("signInError");
   }
 
   return (

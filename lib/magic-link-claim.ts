@@ -13,11 +13,12 @@ import { hasUnprovenEmail } from "@/lib/email-trust";
  *
  * - **self-added** (`hasUnprovenEmail`): typed in with `addEmail`, or taken
  *   from a provider login that didn't verify it (since BARY-329).
- * - **provider, legacy**: an account with a provider login and an address
- *   nothing ever confirmed (`emailVerified` empty). Before BARY-329 every
- *   provider login created one of these, verified or not, with
- *   `emailSelfAdded: false`; since BARY-330 a provider-proven address also
- *   sets `emailVerified`, so only those old rows are left.
+ * - **provider, legacy** (`emailLegacyUnproven`): before BARY-329 every
+ *   provider login created its account with the provider's address as is,
+ *   verified or not, and `emailSelfAdded: false`. The BARY-330 migration
+ *   marks those nothing ever confirmed — a flag of its own, because the
+ *   provider logins themselves can be disconnected. Later provider logins
+ *   set `emailSelfAdded` (unverified) or `emailVerified` (verified).
  *
  * The answer:
  *
@@ -46,16 +47,16 @@ export type UnprovenKind = "self-added" | "provider" | null;
 export const MAGIC_LINK_TRUST_SELECT = {
   emailVerified: true,
   emailSelfAdded: true,
-  accounts: { select: { id: true }, take: 1 },
+  emailLegacyUnproven: true,
 } as const;
 
 export function unprovenKind(user: {
   emailVerified: Date | null;
   emailSelfAdded: boolean;
-  accounts: { id: string }[];
+  emailLegacyUnproven: boolean;
 }): UnprovenKind {
   if (hasUnprovenEmail(user)) return "self-added";
-  if (user.emailVerified === null && user.accounts.length > 0)
+  if (user.emailLegacyUnproven && user.emailVerified === null)
     return "provider";
   return null;
 }

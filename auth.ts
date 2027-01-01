@@ -257,7 +257,9 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
               target,
               meta: { reason: "unproven_email", provider: "nodemailer" },
             });
-            return false;
+            // Not the generic "ask for an invitation": the owner signs in the
+            // way they usually do and confirms it there.
+            return "/login?error=UnconfirmedEmail";
           }
         }
       }

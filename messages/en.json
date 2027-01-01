@@ -1405,6 +1405,7 @@
     "codeInvalid": "This code is invalid or has expired. Request a new link.",
     "signInError": "Sign-in failed. Please try again.",
     "accessDenied": "Access denied. Ask an administrator for an invitation.",
+    "unconfirmedEmail": "This address isn't confirmed for its account yet. Sign in the way you usually do (passkey or provider), then confirm it under Account → Security.",
     "resendCode": "Resend code",
     "resendWait": "Resend in {seconds}s",
     "backToLogin": "Back to sign in",

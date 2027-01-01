@@ -419,10 +419,16 @@ export async function addEmail(email: string): Promise<Result> {
   });
   if (taken) return { error: "This email address is already in use." };
 
-  await db.user.update({
-    where: { id: session.userId },
+  // Only while the account still has no address: two adds at once must not
+  // both pass the check above, the second replacing the first — a magic
+  // link's confirmation of the one would then land on the other (BARY-330).
+  const { count } = await db.user.updateMany({
+    where: { id: session.userId, email: null },
     data: { email: trimmed, emailVerified: null, emailSelfAdded: true },
   });
+  if (count === 0) {
+    return { error: "This account already has an email address." };
+  }
 
   revalidatePath("/", "layout");
   return { ok: true };

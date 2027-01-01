@@ -4,12 +4,17 @@ import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const mockUserFindUnique = mock();
 const mockUserUpdate = mock();
+const mockUserUpdateMany = mock();
 const mockAccountDeleteMany = mock();
 const mockAuthenticatorDelete = mock();
 
 mock.module("@/lib/db", () => ({
   db: {
-    user: { findUnique: mockUserFindUnique, update: mockUserUpdate },
+    user: {
+      findUnique: mockUserFindUnique,
+      update: mockUserUpdate,
+      updateMany: mockUserUpdateMany,
+    },
     account: { deleteMany: mockAccountDeleteMany },
     authenticator: { delete: mockAuthenticatorDelete },
   },
@@ -37,6 +42,7 @@ function reset() {
   for (const m of [
     mockUserFindUnique,
     mockUserUpdate,
+    mockUserUpdateMany,
     mockAccountDeleteMany,
     mockAuthenticatorDelete,
     mockGetSession,
@@ -116,7 +122,7 @@ describe("removePasskey()", () => {
 
   it("rejects a passkey belonging to someone else", async () => {
     mockUserFindUnique.mockResolvedValue({
-      accounts: [],
+      emailLegacyUnproven: false,
       authenticators: [{ credentialID: "cred-2" }],
     });
     expect(await removePasskey("cred-1")).toEqual({
@@ -164,17 +170,27 @@ describe("addEmail() (BARY-248)", () => {
     mockUserFindUnique
       .mockResolvedValueOnce({ email: null }) // own account
       .mockResolvedValueOnce(null); // address not taken
-    mockUserUpdate.mockResolvedValue({});
+    mockUserUpdateMany.mockResolvedValue({ count: 1 });
 
     expect(await addEmail(" Ada@Example.com ")).toEqual({ ok: true });
-    expect(mockUserUpdate).toHaveBeenCalledWith({
-      where: { id: ME },
+    expect(mockUserUpdateMany).toHaveBeenCalledWith({
+      where: { id: ME, email: null },
       data: {
         email: "ada@example.com",
         emailVerified: null,
         emailSelfAdded: true,
       },
     });
+  });
+
+  // Two adds at once: the second must not replace the first (BARY-330).
+  it("refuses when an address landed in the meantime", async () => {
+    mockUserFindUnique
+      .mockResolvedValueOnce({ email: null })
+      .mockResolvedValueOnce(null);
+    mockUserUpdateMany.mockResolvedValue({ count: 0 });
+
+    expect(await addEmail("ada@example.com")).toHaveProperty("error");
   });
 });
 
@@ -186,7 +202,7 @@ describe("sendEmailConfirmation() (BARY-330)", () => {
       email: "me@example.com",
       emailSelfAdded: true,
       emailVerified: null,
-      accounts: [],
+      emailLegacyUnproven: false,
     });
     mockSendMagicLink.mockResolvedValue({ ok: true });
 
@@ -204,7 +220,7 @@ describe("sendEmailConfirmation() (BARY-330)", () => {
       email: "me@example.com",
       emailSelfAdded: true,
       emailVerified: new Date(),
-      accounts: [],
+      emailLegacyUnproven: false,
     });
 
     const result = await sendEmailConfirmation("/ws/account/security");
@@ -218,7 +234,7 @@ describe("sendEmailConfirmation() (BARY-330)", () => {
       email: "me@example.com",
       emailSelfAdded: false,
       emailVerified: null,
-      accounts: [{ id: "a1" }],
+      emailLegacyUnproven: true,
     });
     mockSendMagicLink.mockResolvedValue({ error: "Sending failed." });
 

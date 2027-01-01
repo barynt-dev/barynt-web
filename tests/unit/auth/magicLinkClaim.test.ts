@@ -18,7 +18,7 @@ function holder(overrides: Record<string, unknown> = {}) {
     id: "attacker",
     emailSelfAdded: true,
     emailVerified: null,
-    accounts: [],
+    emailLegacyUnproven: false,
     ...overrides,
   };
 }
@@ -85,12 +85,14 @@ describe("resolveMagicLinkClaim (BARY-330)", () => {
 
 describe("legacy provider accounts (BARY-330)", () => {
   const legacy = () =>
-    holder({ id: "oauth", emailSelfAdded: false, accounts: [{ id: "a1" }] });
+    holder({ id: "oauth", emailSelfAdded: false, emailLegacyUnproven: true });
 
-  it("counts an unconfirmed address with a provider login as unproven", () => {
+  it("counts a marked, unconfirmed provider address as unproven", () => {
     expect(unprovenKind(legacy())).toBe("provider");
     expect(unprovenKind({ ...legacy(), emailVerified: new Date() })).toBeNull();
-    expect(unprovenKind({ ...legacy(), accounts: [] })).toBeNull();
+    expect(
+      unprovenKind({ ...legacy(), emailLegacyUnproven: false }),
+    ).toBeNull();
     expect(unprovenKind(holder())).toBe("self-added");
   });
 

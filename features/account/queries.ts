@@ -169,7 +169,8 @@ export const getMySecurity = cache(
         email: true,
         emailVerified: true,
         emailSelfAdded: true,
-        accounts: { select: { id: true, provider: true } },
+        emailLegacyUnproven: true,
+        accounts: { select: { provider: true } },
         authenticators: {
           select: {
             credentialID: true,
