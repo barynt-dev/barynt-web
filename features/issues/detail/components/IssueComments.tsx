@@ -57,6 +57,7 @@ import {
   clearDraftIf,
   issueDraftKey,
   loadDraft,
+  onDraftChange,
   saveDraft,
 } from "@/lib/richtext/drafts";
 import { toPreview } from "@/lib/richtext/text";
@@ -316,6 +317,19 @@ export function IssueCommentField({
     // The editor takes `value` only when it mounts.
     setRound((r) => r + 1);
   }, [draftKey]);
+  // A second comment widget of this issue wrote, sent or emptied the draft:
+  // a resting composer here follows, so it can't offer (and send) a comment
+  // that's already gone. An open one is being typed in — it keeps its text.
+  const isOpenRef = useRef(false);
+  useEffect(
+    () =>
+      onDraftChange(draftKey, (doc) => {
+        if (isOpenRef.current) return;
+        setCommentBody(doc ?? emptyDoc());
+        setRound((r) => r + 1);
+      }),
+    [draftKey],
+  );
 
   const attachmentHandlers = makeAttachmentHandlers(
     issueId,
@@ -414,6 +428,10 @@ export function IssueCommentField({
     }
   };
   const isEmpty = isEmptyDoc(body);
+  // What the composer holds right now, for a send that finishes later.
+  const bodyRef = useRef(body);
+  bodyRef.current = body;
+  isOpenRef.current = isOpen;
   const setReplyTo = (id: string | null) => {
     setReplyToState(id);
     if (!replyInComposer) return;
@@ -430,12 +448,15 @@ export function IssueCommentField({
     try {
       if (sentTo) await replyToComment(sentTo.id, sent);
       else await onSubmit(sent);
-      if (sentTo) setReply(null);
-      else {
-        // Only what was sent: a newer draft typed meanwhile stays.
-        clearDraftIf(draftKey, sent);
-        setCommentBody((current) => (current === sent ? emptyDoc() : current));
-      }
+      if (sentTo)
+        setReply((current) =>
+          current?.to === sentTo.id && current.doc === sent ? null : current,
+        );
+      else clearDraftIf(draftKey, sent);
+      // Typed on (or switched to another reply) while it was sending: that
+      // text is newer than what went out, and stays where it is.
+      if (bodyRef.current !== sent) return;
+      if (!sentTo) setCommentBody(emptyDoc());
       setRound((r) => r + 1);
       setReplyToState(null);
       stopWriting();

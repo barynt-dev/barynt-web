@@ -12,9 +12,9 @@ import { onActivate } from "@/lib/a11y";
 import { isEmptyDoc, toDoc } from "@/lib/richtext/doc";
 import {
   clearDraft,
-  DRAFT_CLEARED_EVENT,
-  isDraftClearedEvent,
+  clearDraftIf,
   loadDraft,
+  onDraftChange,
   sameDoc,
   saveDraft,
 } from "@/lib/richtext/drafts";
@@ -195,15 +195,13 @@ export function EditableRichText({
     if (stored && !sameDoc(stored, toDoc(value))) setStoredDraft(stored);
     else clearDraft(draftKey);
   }, [draftKey]);
-  // Another field with the same draft (a second description widget) saved
-  // or discarded it: this one's notice goes too.
+  // Another field with the same draft (a second description widget) edited,
+  // saved or discarded it: a notice shown here follows, and goes with it.
   useEffect(() => {
     if (!draftKey) return;
-    const onCleared = (event: Event) => {
-      if (isDraftClearedEvent(event, draftKey)) setStoredDraft(null);
-    };
-    window.addEventListener(DRAFT_CLEARED_EVENT, onCleared);
-    return () => window.removeEventListener(DRAFT_CLEARED_EVENT, onCleared);
+    return onDraftChange(draftKey, (doc) =>
+      setStoredDraft((shown) => (shown && doc ? doc : null)),
+    );
   }, [draftKey]);
   // The draft is kept through a save, and goes once the saved value holds
   // it: a save that fails leaves it there, to come back to.
@@ -215,6 +213,20 @@ export function EditableRichText({
   const dropDraft = () => {
     if (draftKey) clearDraft(draftKey);
     setStoredDraft(null);
+  };
+  // "Discard" on the notice: only the draft it shows, not a newer one
+  // another field has written since.
+  const discardStored = () => {
+    if (draftKey && storedDraft) clearDraftIf(draftKey, storedDraft);
+    setStoredDraft(null);
+  };
+  // "Continue": the latest draft, read again.
+  const resumeStored = () => {
+    const latest = (draftKey && loadDraft(draftKey)) || null;
+    setStoredDraft(null);
+    if (!latest) return;
+    setDraft(latest);
+    setIsEditing(true);
   };
 
   // A new value from outside wins; it's ignored while editing, otherwise an
@@ -307,18 +319,10 @@ export function EditableRichText({
         {storedDraft && draftLabels && (
           <div className={styles.draftNotice} role="status">
             <span>{draftLabels.notice}</span>
-            <Button
-              variant="text"
-              size="sm"
-              onClick={() => {
-                setDraft(storedDraft);
-                setStoredDraft(null);
-                setIsEditing(true);
-              }}
-            >
+            <Button variant="text" size="sm" onClick={resumeStored}>
               {draftLabels.resume}
             </Button>
-            <Button variant="text" size="sm" onClick={dropDraft}>
+            <Button variant="text" size="sm" onClick={discardStored}>
               {draftLabels.discard}
             </Button>
           </div>

@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   clearDraft,
   clearDraftIf,
-  DRAFT_CLEARED_EVENT,
-  isDraftClearedEvent,
   issueDraftKey,
   loadDraft,
+  onDraftChange,
+  sameDoc,
   saveDraft,
 } from "@/lib/richtext/drafts";
 import type { PMDoc } from "@/lib/richtext/types";
@@ -89,18 +89,44 @@ describe("rich-text drafts (BARY-340)", () => {
     expect(loadDraft(key)).toBeNull();
   });
 
-  it("announces a cleared draft to other fields", () => {
+  it("tells every field about a written or removed draft", () => {
     const key = issueDraftKey.description("u1", "i1");
-    const seen: boolean[] = [];
-    (window as unknown as EventTarget).addEventListener(
-      DRAFT_CLEARED_EVENT,
-      (event) => {
-        seen.push(isDraftClearedEvent(event, key));
-        seen.push(isDraftClearedEvent(event, "other"));
-      },
-    );
+    const seen: (PMDoc | null)[] = [];
+    const off = onDraftChange(key, (d) => seen.push(d));
+    const offOther = onDraftChange("other", () => seen.push(doc("wrong")));
     saveDraft(key, doc("x"));
     clearDraft(key);
-    expect(seen).toEqual([true, false]);
+    off();
+    offOther();
+    saveDraft(key, doc("after"));
+    expect(seen).toEqual([doc("x"), null]);
+  });
+
+  it("compares content across a database round trip", () => {
+    // JSONB reorders keys; attachments come back with signed URLs.
+    const sent: PMDoc = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "hi" }] },
+        { type: "attachment", attrs: { id: "a1", width: null } },
+      ],
+    };
+    const loaded = {
+      content: [
+        { content: [{ text: "hi", type: "text" }], type: "paragraph" },
+        {
+          attrs: {
+            width: null,
+            url: "https://s3/x?sig",
+            name: "x.png",
+            id: "a1",
+          },
+          type: "attachment",
+        },
+      ],
+      type: "doc",
+    };
+    expect(sameDoc(sent, loaded)).toBe(true);
+    expect(sameDoc(sent, doc("hi"))).toBe(false);
   });
 });
