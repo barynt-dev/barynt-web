@@ -158,7 +158,10 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
               email,
               emailVerified: data.emailVerified,
               emailSelfAdded: email !== null && !proven,
-              image: data.image,
+              // Only a provider's picture. A magic link hands in whatever
+              // row held the address before — after a release (BARY-330),
+              // the claimant's, whose avatar the mailbox owner must not get.
+              image: proven ? null : data.image,
               handle,
               color: pickUserColor(),
               platformRoleId: systemRoleId("PLATFORM", platformRoleKey),

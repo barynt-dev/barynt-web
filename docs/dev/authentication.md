@@ -130,8 +130,9 @@ them all:
   `unprovenKind` knows two claims: **self-added** (`hasUnprovenEmail`: typed in
   with `addEmail`, or from a provider that didn't verify it) and **provider**
   (`User.emailLegacyUnproven`: every provider account from before BARY-329,
-  verified or not, that nothing confirmed; set by the BARY-330 migration, a flag
-  of its own because provider logins can be disconnected). A browser signed in to the holding account
+  verified or not, that nothing confirmed, also those whose provider login was
+  since disconnected beside a passkey; set by the BARY-330 migration, a flag of
+  its own because provider logins can be disconnected). A browser signed in to the holding account
   confirms either (`confirm`, the account page's **Confirm** button,
   `sendEmailConfirmation`). From any other browser a self-added address comes
   off that account (`released`, audit `auth.email.released` with the account

@@ -24,8 +24,10 @@ export default async function LoginPage({
 
   // Already signed in? Then away from the login page to the target page.
   // Without the session check, a redirect loop with the proxy would result.
+  // Except to say why a magic link was refused (BARY-330): that browser may
+  // well be signed in to some other account.
   const session = await getSession();
-  if (session) redirect(callbackUrl ?? "/");
+  if (session && error !== "UnconfirmedEmail") redirect(callbackUrl ?? "/");
 
   if (!(await db.user.findFirst({ select: { id: true } }))) {
     const t = await getTranslations("login");
