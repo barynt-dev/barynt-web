@@ -48,11 +48,15 @@ export function sameDoc(a: unknown, b: unknown): boolean {
 }
 
 function announce(key: string, doc: PMDoc | null) {
-  window.dispatchEvent(
-    new CustomEvent<DraftChange>(DRAFT_CHANGED_EVENT, {
-      detail: { key: PREFIX + key, doc },
-    }),
-  );
+  try {
+    window.dispatchEvent(
+      new CustomEvent<DraftChange>(DRAFT_CHANGED_EVENT, {
+        detail: { key: PREFIX + key, doc },
+      }),
+    );
+  } catch {
+    // Nobody to tell.
+  }
 }
 
 /** Calls `fn` whenever the draft under `key` is written (with it) or removed
@@ -84,26 +88,27 @@ export function loadDraft(key: string): PMDoc | null {
   }
 }
 
-/** An empty document removes the draft. */
-export function saveDraft(key: string, doc: PMDoc): void {
+/** An empty document removes the draft. `false` when it couldn't be kept
+ *  (no storage, quota full) — storage then isn't the truth to go by. */
+export function saveDraft(key: string, doc: PMDoc): boolean {
+  if (isEmptyDoc(doc)) return clearDraft(key);
   try {
-    if (isEmptyDoc(doc)) clearDraft(key);
-    else {
-      window.sessionStorage.setItem(PREFIX + key, JSON.stringify(doc));
-      announce(key, doc);
-    }
+    window.sessionStorage.setItem(PREFIX + key, JSON.stringify(doc));
   } catch {
-    // No storage, no draft.
+    return false;
   }
+  announce(key, doc);
+  return true;
 }
 
-export function clearDraft(key: string): void {
+export function clearDraft(key: string): boolean {
   try {
     window.sessionStorage.removeItem(PREFIX + key);
-    announce(key, null);
   } catch {
-    // No storage, nothing to clear.
+    return false;
   }
+  announce(key, null);
+  return true;
 }
 
 /** Removes the draft only while it still holds `doc` — a save that finishes

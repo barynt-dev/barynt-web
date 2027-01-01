@@ -214,6 +214,7 @@ export function EditableRichText({
   // second widget of the same field has written since.
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  const frameRef = useRef<HTMLDivElement>(null);
   const dropDraft = () => {
     if (draftKey) clearDraftIf(draftKey, draftRef.current);
     setStoredDraft(null);
@@ -261,7 +262,10 @@ export function EditableRichText({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
-      if (draftKey) clearDraftIf(draftKey, draftRef.current);
+      // Every open editor hears it; only the one being typed in drops its
+      // draft (BARY-340) — another open one just closes, its draft kept.
+      if (draftKey && frameRef.current?.contains(document.activeElement))
+        clearDraftIf(draftKey, draftRef.current);
       setStoredDraft(null);
       setDraft(toDoc(value));
       setIsEditing(false);
@@ -364,6 +368,7 @@ export function EditableRichText({
   const docked = !!editTarget;
   const editor = (
     <div
+      ref={frameRef}
       className={docked ? styles.docked : className}
       data-docked-editor={docked || undefined}
       // Full screen takes the buttons along (`richTextEditor.module.scss`).

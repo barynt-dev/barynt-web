@@ -129,4 +129,15 @@ describe("rich-text drafts (BARY-340)", () => {
     expect(sameDoc(sent, loaded)).toBe(true);
     expect(sameDoc(sent, doc("hi"))).toBe(false);
   });
+
+  it("says when storage refused a draft", () => {
+    const key = issueDraftKey.comment("u1", "i1");
+    expect(saveDraft(key, doc("ok"))).toBe(true);
+    (
+      window as unknown as { sessionStorage: { setItem: () => void } }
+    ).sessionStorage.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    expect(saveDraft(key, doc("too big"))).toBe(false);
+  });
 });

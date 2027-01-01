@@ -233,7 +233,8 @@ export function IssueCommentField({
   // The comment being typed, and apart from it a reply answered from the
   // composer — each keeps its own text (BARY-340).
   const [commentBody, setCommentBody] = useState<PMDoc>(emptyDoc);
-  const [reply, setReply] = useState<{ to: string; doc: PMDoc } | null>(null);
+  // Replies by the comment they answer: switching between threads keeps each.
+  const [replies, setReplies] = useState<Record<string, PMDoc>>({});
   const [isSending, setIsSending] = useState(false);
   const reportError = useReportError();
   // Increments on every submitted comment and remounts the editor via this.
@@ -322,11 +323,14 @@ export function IssueCommentField({
   // a resting composer here follows, so it can't offer (and send) a comment
   // that's already gone. An open one is being typed in — it keeps its text.
   const isOpenRef = useRef(false);
+  // Storage refused the last write (private mode, quota): the text in
+  // memory is the only copy, and storage no truth to catch up with.
+  const storageFailed = useRef(false);
   // Back at rest: catch up on what another widget did while this one was
   // open (and ignored it).
   // biome-ignore lint/correctness/useExhaustiveDependencies: only on opening and closing
   useEffect(() => {
-    if (isOpen) return;
+    if (isOpen || storageFailed.current) return;
     const stored = loadDraft(draftKey) ?? emptyDoc();
     if (sameDoc(stored, commentBody)) return;
     setCommentBody(stored);
@@ -425,17 +429,16 @@ export function IssueCommentField({
   const answered = members.find((m) => m.id === dockedTarget?.author);
   // A reply's text belongs to the comment it answers; another target starts
   // empty, and the comment underneath stays as it was.
-  const body =
-    dockedTarget && reply?.to === dockedTarget.id
-      ? reply.doc
-      : dockedTarget
-        ? EMPTY_BODY
-        : commentBody;
+  const body = dockedTarget
+    ? (replies[dockedTarget.id] ?? EMPTY_BODY)
+    : commentBody;
   const setBody = (doc: PMDoc) => {
-    if (dockedTarget) setReply({ to: dockedTarget.id, doc });
-    else {
+    if (dockedTarget) {
+      const to = dockedTarget.id;
+      setReplies((all) => ({ ...all, [to]: doc }));
+    } else {
       setCommentBody(doc);
-      saveDraft(draftKey, doc);
+      storageFailed.current = !saveDraft(draftKey, doc);
     }
   };
   const isEmpty = isEmptyDoc(body);
@@ -456,18 +459,21 @@ export function IssueCommentField({
     setIsSending(true);
     const sent = body;
     const sentTo = dockedTarget;
+    // Out of storage while it's on its way: a composer mounted meanwhile
+    // (switched away and back) mustn't offer it again. Put back on failure.
+    if (!sentTo) clearDraftIf(draftKey, sent);
     try {
       if (sentTo) await replyToComment(sentTo.id, sent);
       else await onSubmit(sent);
       if (sentTo)
-        setReply((current) =>
-          current?.to === sentTo.id && current.doc === sent ? null : current,
-        );
-      else {
-        clearDraftIf(draftKey, sent);
-        // Gone from the comment even if a reply took the composer meanwhile.
+        setReplies((all) => {
+          if (all[sentTo.id] !== sent) return all;
+          const { [sentTo.id]: _sent, ...rest } = all;
+          return rest;
+        });
+      // Gone from the comment even if a reply took the composer meanwhile.
+      else
         setCommentBody((current) => (current === sent ? emptyDoc() : current));
-      }
       // Typed on (or switched to another reply) while it was sending: that
       // text is newer than what went out, and stays where it is.
       if (bodyRef.current !== sent) return;
@@ -475,7 +481,9 @@ export function IssueCommentField({
       setReplyToState(null);
       stopWriting();
     } catch (error) {
-      // The text stays in the composer to send again (BARY-317).
+      // The text stays in the composer to send again (BARY-317), and in
+      // storage unless something newer was typed meanwhile.
+      if (!sentTo && !loadDraft(draftKey)) saveDraft(draftKey, sent);
       reportError(error);
     } finally {
       setIsSending(false);
