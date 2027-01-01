@@ -324,15 +324,19 @@ export function IssueCommentField({
   // sent or emptied the draft: this one follows — unless its own text was
   // changed since it last agreed with storage; then that text wins. Its own
   // changes it skips (`instance`), so sending from a folded composer keeps
-  // the text until the send succeeds.
+  // the text until the send succeeds. Open, it only takes a removal (sent,
+  // so it can't go twice): following every keystroke would remount its
+  // editor and pull the focus over.
   const instance = useId();
   const synced = useRef<PMDoc>(EMPTY_BODY);
   const commentRef = useRef(commentBody);
   commentRef.current = commentBody;
+  const isOpenRef = useRef(false);
   useEffect(
     () =>
       onDraftChange(draftKey, (doc, source) => {
         if (source === instance) return;
+        if (doc && isOpenRef.current) return;
         if (!sameDoc(commentRef.current, synced.current)) return;
         const next = doc ?? emptyDoc();
         synced.current = next;
@@ -441,6 +445,7 @@ export function IssueCommentField({
   // What the composer holds right now, for a send that finishes later.
   const bodyRef = useRef(body);
   bodyRef.current = body;
+  isOpenRef.current = isOpen;
   const setReplyTo = (id: string | null) => {
     setReplyToState(id);
     if (!replyInComposer) return;
