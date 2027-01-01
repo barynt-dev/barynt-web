@@ -91,7 +91,7 @@ export function DashboardTile({
             variant="elevated"
             size="sm"
             className={styles.remove}
-            icon={<Icon icon="lucide:x" width={14} />}
+            icon={<Icon icon="lucide:trash-2" width={14} />}
             aria-label={t("removeNamed", { name: edit.title })}
             title={t("remove")}
             onClick={edit.onRemove}
