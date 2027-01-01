@@ -43,12 +43,14 @@ mock.module("@/lib/user-provisioning", () => ({
   joinWorkspaceAsMember: async () => {},
 }));
 
+let currentUser: { id: string; onboardedAt: Date; deactivatedAt: Date | null } =
+  { id: "u1", onboardedAt: new Date(), deactivatedAt: null };
 const projectMemberFindFirst = mock();
 const workspaceFindUnique = mock();
 mock.module("@/lib/db", () => ({
   db: {
     user: {
-      findUnique: async () => ({ id: "u1", onboardedAt: new Date() }),
+      findUnique: async () => currentUser,
     },
     workspaceMember: {
       findFirst: async () => null,
@@ -81,6 +83,7 @@ beforeEach(() => {
   workspaceFindUnique.mockReset();
   settings.allowWorkspaceCreation = false;
   settings.defaultWorkspaceId = "wdefault";
+  currentUser = { id: "u1", onboardedAt: new Date(), deactivatedAt: null };
 });
 
 describe("root page for an account without a workspace row (BARY-337)", () => {
@@ -132,5 +135,15 @@ describe("root page for an account without a workspace row (BARY-337)", () => {
     settings.allowWorkspaceCreation = true;
     projectMemberFindFirst.mockResolvedValue(null);
     expect(await land()).toBe("/en/create-workspace");
+  });
+
+  it("doesn't send a deactivated guest into a workspace it can't enter", async () => {
+    currentUser = { ...currentUser, deactivatedAt: new Date() };
+    workspaceFindUnique.mockResolvedValue({ id: "wdefault", suspended: true });
+    projectMemberFindFirst.mockResolvedValue({
+      project: { workspaceId: "wguest" },
+    });
+    expect(await land()).toBe("no-workspace");
+    expect(projectMemberFindFirst).not.toHaveBeenCalled();
   });
 });

@@ -22,7 +22,7 @@ export default async function LocaleRootPage({
 
   const user = await db.user.findUnique({
     where: { id: session.userId },
-    select: { id: true, onboardedAt: true },
+    select: { id: true, onboardedAt: true, deactivatedAt: true },
   });
   if (!user) return <StaleSession />;
 
@@ -52,6 +52,8 @@ export default async function LocaleRootPage({
   // the creation form. Joining the default workspace still comes first, as
   // it always has (BARY-337).
   const guestWorkspace = async () => {
+    // A deactivated account enters nothing (`loadBase`): no project either.
+    if (user.deactivatedAt) return null;
     const row = await db.projectMember.findFirst({
       where: {
         userId: session.userId,
