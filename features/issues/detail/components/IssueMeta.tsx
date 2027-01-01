@@ -93,7 +93,9 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
               size={20}
             />
           ) : null}
-          <span className={styles.valueText}>{project?.name ?? "—"}</span>
+          <span className={styles.valueText} title={project?.name}>
+            {project?.name ?? "—"}
+          </span>
         </span>
       </Row>
     ),
@@ -101,7 +103,11 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
       <Row label={t("fields.creator")}>
         <span className={styles.value}>
           <Avatar avatar={reporter} size={20} placeholder />
-          <span className={styles.valueText}>
+          {/* Cut short in a narrow column: the whole name on hover. */}
+          <span
+            className={styles.valueText}
+            title={reporter ? fullName(reporter) : undefined}
+          >
             {reporter ? fullName(reporter) : "—"}
           </span>
           {issue.source !== "APP" && (
@@ -117,7 +123,14 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
     ),
     created: (
       <Row label={t("fields.created")}>
-        <span className={`${styles.value} ${styles.valueMuted}`}>
+        <span
+          className={`${styles.value} ${styles.valueMuted}`}
+          title={format.dateTime(issue.created, {
+            dateStyle: "long",
+            timeStyle: "short",
+          })}
+          suppressHydrationWarning
+        >
           {format.dateTime(
             issue.created,
             dateFormat === "absolute"
@@ -165,7 +178,9 @@ export function IssueMeta({ issue, data, layout, card, only }: IssueMetaProps) {
               placeholder
               placeholderLabel={changedByName}
             />
-            <span className={styles.valueText}>{changedByName}</span>
+            <span className={styles.valueText} title={changedByName}>
+              {changedByName}
+            </span>
           </span>
         ) : (
           // Nobody changed it yet: a widget of its own shows this only while
