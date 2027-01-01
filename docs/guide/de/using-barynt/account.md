@@ -62,6 +62,7 @@ Wähle für jedes Ereignis, ob du es **in der App**, **per E-Mail**, beides oder
 
 - **Passkeys** lassen dich mit Fingerabdruck, Gesicht oder einer Geräte-PIN anmelden, ganz ohne Passwort. Klicke auf jedem Gerät, das du nutzt, auf **Passkey hinzufügen**. Ein Passkey, der über deinen Passwortmanager oder dein Cloud-Konto synchronisiert wird (iCloud-Schlüsselbund, Google Passwortmanager, 1Password), ist als _synchronisiert_ markiert.
 - Die **E-Mail** ist dein Anmeldename. Eine bestätigte Adresse schaltet außerdem Anmelde-Links, Einladungen und E-Mail-Benachrichtigungen frei und ist dein **Weg zurück hinein**, falls du je deinen Passkey verlierst. Füge eine hinzu.
+  Eine Adresse, die du selbst hinzugefügt hast, steht auf **Nicht bestätigt** und hat einen Button **Bestätigen**. Er schickt dir einen Anmelde-Link: Öffne ihn **im selben Browser, während du angemeldet bist**. In einem anderen Browser geöffnet, entfernt der Link die Adresse stattdessen von deinem Konto, denn dann hat das Postfach die Adresse bewiesen und nicht du.
 - **Verbundene Konten** (wenn deine Administration Firmen-Logins aktiviert hat) listet die Anbieter, mit denen du dich anmelden kannst. Hast du einen Passkey, kannst du sie jederzeit trennen. Ohne einen lässt sich das letzte verbundene Konto nicht entfernen, weil du dich damit aussperren würdest.
 
 > [!TIP]

@@ -20,6 +20,7 @@ import { db } from "@/lib/db";
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
 import { redeemLoginLink } from "@/lib/login-link";
 import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
+import { resolveMagicLinkClaim } from "@/lib/magic-link-claim";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import {
@@ -190,6 +191,29 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           !(await allowAuthRequest("send", await headers(), user.email)))
       )
         return false;
+
+      // A clicked magic link (not the send, which carries
+      // `verificationRequest`): an address the holding account only claimed
+      // confirms it for its signed-in owner, and for anyone else is taken
+      // off that account first — the lookups below then see an unknown
+      // address (BARY-330, `lib/magic-link-claim.ts`).
+      if (
+        account?.type === "email" &&
+        !email?.verificationRequest &&
+        user.email
+      ) {
+        const claim = await resolveMagicLinkClaim(
+          user.email,
+          (await auth())?.user?.id,
+        );
+        if (claim.kind === "released") {
+          await recordAudit({
+            action: "auth.email.released",
+            actorId: claim.userId,
+            meta: { reason: "magic_link_by_mailbox_owner" },
+          });
+        }
+      }
 
       // OAuth/OIDC: `user.id` is always set here — @auth/core gives a
       // provider profile a random UUID and swaps in the real row only for a

@@ -11,7 +11,11 @@ import {
   SettingsList,
   type SettingsRow,
 } from "@/components/ui/layout/SettingsList/SettingsList";
-import { addEmail, removePasskey } from "@/features/account/actions";
+import {
+  addEmail,
+  removePasskey,
+  sendEmailConfirmation,
+} from "@/features/account/actions";
 import type { AccountSecurityView } from "@/features/account/types";
 import { Link } from "@/i18n/navigation";
 import { passkeySignIn } from "@/lib/webauthn/client";
@@ -21,6 +25,8 @@ interface Props extends AccountSecurityView {
   /** Path to the connected accounts — the route knows the workspace, this
    *  component doesn't. */
   connectionsHref: string;
+  /** This page — where the confirmation link returns to. */
+  securityHref: string;
   /** At least one OAuth provider is set up in `auth.config.ts`. Otherwise
    *  the page behind it doesn't exist at all (see `connections/page.tsx`)
    *  — then the row linking to it is also missing. */
@@ -49,8 +55,10 @@ interface Props extends AccountSecurityView {
 export function AccountSecurity({
   email,
   emailVerified,
+  emailUnproven,
   connectedProviders,
   connectionsHref,
+  securityHref,
   hasOAuthProviders,
   passkeyLoginEnabled,
   passkeys,
@@ -64,6 +72,19 @@ export function AccountSecurity({
   const [newEmail, setNewEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [isEmailPending, startEmailTransition] = useTransition();
+
+  const [confirmSent, setConfirmSent] = useState(false);
+  const confirmEmail = () => {
+    setEmailError("");
+    startEmailTransition(async () => {
+      const result = await sendEmailConfirmation(securityHref);
+      if ("error" in result) {
+        setEmailError(result.error);
+        return;
+      }
+      setConfirmSent(true);
+    });
+  };
 
   const submitEmail = () => {
     setEmailError("");
@@ -147,7 +168,13 @@ export function AccountSecurity({
     {
       id: "email",
       label: t("fields.email"),
-      desc: email ? t("account.emailLoginDesc") : t("account.addEmailDesc"),
+      desc: !email
+        ? t("account.addEmailDesc")
+        : emailUnproven
+          ? confirmSent
+            ? t("account.emailConfirmSent")
+            : t("account.emailConfirmDesc")
+          : t("account.emailLoginDesc"),
       control: email ? (
         <span className={styles.status}>
           <span className={styles.value}>{email}</span>
@@ -161,6 +188,18 @@ export function AccountSecurity({
               <Icon icon="lucide:clock" width={14} />
               {t("account.emailUnverified")}
             </span>
+          )}
+          {emailUnproven && (
+            <Button
+              variant="outline"
+              disabled={isEmailPending}
+              icon={<Icon icon="lucide:mail-check" width={14} />}
+              onClick={confirmEmail}
+            >
+              {confirmSent
+                ? t("account.emailConfirmResend")
+                : t("account.emailConfirm")}
+            </Button>
           )}
         </span>
       ) : (

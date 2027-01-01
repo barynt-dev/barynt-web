@@ -19,11 +19,16 @@ const mockGetSession = mock();
 mock.module("@/lib/session", () => ({ getSession: mockGetSession }));
 mock.module("@/auth", () => ({ unstable_update: mock() }));
 mock.module("next/cache", () => ({ revalidatePath: mock() }));
+const mockSendMagicLink = mock();
+mock.module("@/features/auth/actions", () => ({
+  sendMagicLink: mockSendMagicLink,
+}));
 
 import {
   addEmail,
   disconnectAccount,
   removePasskey,
+  sendEmailConfirmation,
 } from "@/features/account/actions";
 
 const ME = "u-me";
@@ -35,6 +40,7 @@ function reset() {
     mockAccountDeleteMany,
     mockAuthenticatorDelete,
     mockGetSession,
+    mockSendMagicLink,
   ]) {
     m.mockReset();
   }
@@ -169,5 +175,57 @@ describe("addEmail() (BARY-248)", () => {
         emailSelfAdded: true,
       },
     });
+  });
+});
+
+describe("sendEmailConfirmation() (BARY-330)", () => {
+  beforeEach(reset);
+
+  it("sends a magic link back to the security page for an unproven address", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      email: "me@example.com",
+      emailSelfAdded: true,
+      emailVerified: null,
+    });
+    mockSendMagicLink.mockResolvedValue({ ok: true });
+
+    const result = await sendEmailConfirmation("/ws/account/security");
+
+    expect(result).toEqual({ ok: true });
+    expect(mockSendMagicLink).toHaveBeenCalledWith(
+      "me@example.com",
+      "/ws/account/security",
+    );
+  });
+
+  it("refuses an address that is already proven", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      email: "me@example.com",
+      emailSelfAdded: true,
+      emailVerified: new Date(),
+    });
+
+    const result = await sendEmailConfirmation("/ws/account/security");
+
+    expect(result).toHaveProperty("error");
+    expect(mockSendMagicLink).not.toHaveBeenCalled();
+  });
+
+  it("passes on a failed send", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      email: "me@example.com",
+      emailSelfAdded: true,
+      emailVerified: null,
+    });
+    mockSendMagicLink.mockResolvedValue({ error: "Sending failed." });
+
+    expect(await sendEmailConfirmation("/ws/account/security")).toEqual({
+      error: "Sending failed.",
+    });
+  });
+
+  it("rejects when nobody is logged in", async () => {
+    mockGetSession.mockResolvedValue(null);
+    expect(await sendEmailConfirmation("/x")).toHaveProperty("error");
   });
 });

@@ -35,7 +35,11 @@ const account = {
   providerAccountId: "sub-123",
   access_token: "at",
 };
-const verified = { sub: "sub-123", email_verified: true };
+const verified = {
+  sub: "sub-123",
+  email: "anna@example.com",
+  email_verified: true,
+};
 
 function shadow(overrides: Record<string, unknown> = {}) {
   return {
@@ -145,11 +149,21 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
     expect(accountCreate).not.toHaveBeenCalled();
   });
 
+  it("does not link when the verified claim is another address (BARY-330)", async () => {
+    const state = await resolveOAuthSignIn("anna@example.com", account, {
+      ...verified,
+      email: "someone-else@example.com",
+    });
+
+    expect(state.linkedUserId).toBeNull();
+    expect(accountCreate).not.toHaveBeenCalled();
+  });
+
   it("links on Discord's own verified claim", async () => {
     const state = await resolveOAuthSignIn(
       "anna@example.com",
       { ...account, type: "oauth", provider: "discord" },
-      { verified: true },
+      { email: "anna@example.com", verified: true },
     );
 
     expect(state.linkedUserId).toBe("shadow-1");

@@ -122,6 +122,21 @@ them all:
   takes the login page's `callbackUrl` (checked by `loginCallback`), and the
   invitation form passes `/invite/<token>`, whose second visit joins the
   workspace.
+- **Magic link to an unproven address** (BARY-330). Auth.js signs a magic
+  link in to whichever account holds the address and marks it confirmed. For an
+  address the account only claimed (`hasUnprovenEmail`: typed in with
+  `addEmail`, or from a provider that didn't verify it) that would hand the
+  mailbox owner's sign-in to the claimant. `resolveMagicLinkClaim`
+  (`lib/magic-link-claim.ts`) runs first in the `signIn` callback, for the
+  clicked link only (not the send): a browser signed in to the holding account
+  confirms it (`confirm`, the account page's **Confirm** button,
+  `sendEmailConfirmation`); any other browser takes the address off that
+  account (`released`, audit `auth.email.released`). The lookups after it then
+  see an unknown address: a new account if registration allows, a refusal
+  otherwise. Existing rows need no migration, the rule runs at sign-in.
+  Linking an invitation's shadow account also needs the provider's `email`
+  claim to be the account's address (`claimsEmail`, as in
+  `trustNewOAuthEmail`).
 - **IdP switch.** With `AUTH_OIDC_ALLOW_EMAIL_LINKING=true`, an unknown OIDC
   login is linked to the existing account with the same email. Off by default, and
   only safe if the IdP verifies addresses. An address the account typed in itself
