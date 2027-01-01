@@ -97,6 +97,9 @@ them all:
   with registration closed and no account, a notice without a link. Any refusal
   at sending would answer those addresses differently (no mail, no cookie, no
   SMTP error); registration and deactivation are checked on the click instead.
+  The notice's token is deleted right away, so `VerificationToken` keeps no
+  address without an account. A mail server that filters by content could
+  still tell the two mails apart.
 - A **shadow account**: an invitation creates an account with a fixed address
   but no credentials. Auth.js would normally refuse to link an OAuth login to an
   existing address (`OAuthAccountNotLinked`). For an *untouched* shadow account

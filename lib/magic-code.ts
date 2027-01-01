@@ -23,6 +23,11 @@ export function replaceMagicCode(data: VerificationToken) {
     await tx.verificationToken.deleteMany({
       where: { identifier: data.identifier },
     });
+    // Expired codes of any address go too: nothing redeems them, and an
+    // address that never came back would otherwise stay forever (BARY-339).
+    await tx.verificationToken.deleteMany({
+      where: { expires: { lt: new Date() } },
+    });
     return tx.verificationToken.create({ data });
   });
 }

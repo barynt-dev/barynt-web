@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
 const findUnique = mock();
-mock.module("@/lib/db", () => ({ db: { user: { findUnique } } }));
+const deleteMany = mock(async () => ({ count: 1 }));
+mock.module("@/lib/db", () => ({
+  db: { user: { findUnique }, verificationToken: { deleteMany } },
+}));
 
 const { signInMailFor } = await import("@/lib/sign-in-mail");
 
@@ -12,7 +15,10 @@ const input = {
   expiresInMinutes: 15,
 };
 
-beforeEach(() => findUnique.mockReset());
+beforeEach(() => {
+  findUnique.mockReset();
+  deleteMany.mockClear();
+});
 
 describe("signInMailFor (BARY-339)", () => {
   it("sends the magic link while registration is open, without a lookup", async () => {
@@ -30,6 +36,7 @@ describe("signInMailFor (BARY-339)", () => {
       where: { email: "person@example.com" },
       select: { id: true },
     });
+    expect(deleteMany).not.toHaveBeenCalled();
   });
 
   it("sends an unknown address a notice without any link or code", async () => {
@@ -39,5 +46,9 @@ describe("signInMailFor (BARY-339)", () => {
     expect(mail.html).not.toContain(input.code);
     expect(mail.text).not.toContain(input.code);
     expect(mail.html).not.toContain("token=");
+    // Nothing can redeem it; the address isn't kept.
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { identifier: "person@example.com" },
+    });
   });
 });
