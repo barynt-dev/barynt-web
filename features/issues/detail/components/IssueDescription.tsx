@@ -83,7 +83,9 @@ function IssueDescriptionEditor({
       onEditingChange={setEditing}
       onCommit={(value) => onPatch({ description: value })}
       editTarget={slot}
-      draftKey={readOnly ? undefined : issueDraftKey.description(issueId)}
+      draftKey={
+        readOnly ? undefined : issueDraftKey.description(data.me.id, issueId)
+      }
       onUploadAttachment={
         readOnly
           ? undefined

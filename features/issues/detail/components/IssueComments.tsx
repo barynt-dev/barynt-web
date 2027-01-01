@@ -54,7 +54,7 @@ import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import { emptyDoc, isEmptyDoc } from "@/lib/richtext/doc";
 import {
-  clearDraft,
+  clearDraftIf,
   issueDraftKey,
   loadDraft,
   saveDraft,
@@ -201,6 +201,9 @@ function makeAttachmentHandlers(
   };
 }
 
+/** A fresh reply's text — one object, so it doesn't change every render. */
+const EMPTY_BODY: PMDoc = emptyDoc();
+
 export function IssueCommentField({
   issueId,
   active,
@@ -225,7 +228,10 @@ export function IssueCommentField({
   const fold = useCardCollapse(comments.length > 0);
   const sources = useEditorSources(data);
   const searchParams = useSearchParams();
-  const [body, setBodyState] = useState<PMDoc>(emptyDoc);
+  // The comment being typed, and apart from it a reply answered from the
+  // composer — each keeps its own text (BARY-340).
+  const [commentBody, setCommentBody] = useState<PMDoc>(emptyDoc);
+  const [reply, setReply] = useState<{ to: string; doc: PMDoc } | null>(null);
   const [isSending, setIsSending] = useState(false);
   const reportError = useReportError();
   // Increments on every submitted comment and remounts the editor via this.
@@ -301,21 +307,16 @@ export function IssueCommentField({
   // The comment being typed survives switching to another issue and back
   // (BARY-340): kept per issue for this tab, shown in the resting line on
   // return. Not a reply — that one belongs to the thread it answers.
-  const draftKey = issueDraftKey.comment(issueId);
-  const setBody = (doc: PMDoc) => {
-    setBodyState(doc);
-    if (!dockedTarget) saveDraft(draftKey, doc);
-  };
+  const draftKey = issueDraftKey.comment(me.id, issueId);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once per issue; storage only exists after mounting
   useEffect(() => {
     const stored = loadDraft(draftKey);
     if (!stored) return;
-    setBodyState(stored);
+    setCommentBody(stored);
     // The editor takes `value` only when it mounts.
     setRound((r) => r + 1);
   }, [draftKey]);
 
-  const isEmpty = isEmptyDoc(body);
   const attachmentHandlers = makeAttachmentHandlers(
     issueId,
     onRefresh,
@@ -397,6 +398,22 @@ export function IssueCommentField({
   const replyInComposer = dockedReply || timeline;
   const dockedTarget = replyInComposer ? target : undefined;
   const answered = members.find((m) => m.id === dockedTarget?.author);
+  // A reply's text belongs to the comment it answers; another target starts
+  // empty, and the comment underneath stays as it was.
+  const body =
+    dockedTarget && reply?.to === dockedTarget.id
+      ? reply.doc
+      : dockedTarget
+        ? EMPTY_BODY
+        : commentBody;
+  const setBody = (doc: PMDoc) => {
+    if (dockedTarget) setReply({ to: dockedTarget.id, doc });
+    else {
+      setCommentBody(doc);
+      saveDraft(draftKey, doc);
+    }
+  };
+  const isEmpty = isEmptyDoc(body);
   const setReplyTo = (id: string | null) => {
     setReplyToState(id);
     if (!replyInComposer) return;
@@ -408,11 +425,17 @@ export function IssueCommentField({
   const submit = async () => {
     if (isEmpty || isSending) return;
     setIsSending(true);
+    const sent = body;
+    const sentTo = dockedTarget;
     try {
-      if (dockedTarget) await replyToComment(dockedTarget.id, body);
-      else await onSubmit(body);
-      clearDraft(draftKey);
-      setBodyState(emptyDoc());
+      if (sentTo) await replyToComment(sentTo.id, sent);
+      else await onSubmit(sent);
+      if (sentTo) setReply(null);
+      else {
+        // Only what was sent: a newer draft typed meanwhile stays.
+        clearDraftIf(draftKey, sent);
+        setCommentBody((current) => (current === sent ? emptyDoc() : current));
+      }
       setRound((r) => r + 1);
       setReplyToState(null);
       stopWriting();
@@ -685,7 +708,7 @@ export function IssueCommentField({
                   onFocus={revealComposer}
                 >
                   <RichTextEditor
-                    key={round}
+                    key={`${round}:${dockedTarget?.id ?? ""}`}
                     ref={editorHandle}
                     value={body}
                     onChange={setBody}

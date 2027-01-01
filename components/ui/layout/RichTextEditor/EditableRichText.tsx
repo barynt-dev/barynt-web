@@ -10,7 +10,14 @@ import {
 } from "@/components/ui/atoms/RichText/RichText";
 import { onActivate } from "@/lib/a11y";
 import { isEmptyDoc, toDoc } from "@/lib/richtext/doc";
-import { clearDraft, loadDraft, saveDraft } from "@/lib/richtext/drafts";
+import {
+  clearDraft,
+  DRAFT_CLEARED_EVENT,
+  isDraftClearedEvent,
+  loadDraft,
+  sameDoc,
+  saveDraft,
+} from "@/lib/richtext/drafts";
 import type { PMDoc } from "@/lib/richtext/types";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { CommandsButton } from "./components/CommandsButton";
@@ -185,10 +192,26 @@ export function EditableRichText({
   useEffect(() => {
     if (!draftKey) return;
     const stored = loadDraft(draftKey);
-    if (stored && JSON.stringify(stored) !== JSON.stringify(toDoc(value)))
-      setStoredDraft(stored);
+    if (stored && !sameDoc(stored, toDoc(value))) setStoredDraft(stored);
     else clearDraft(draftKey);
   }, [draftKey]);
+  // Another field with the same draft (a second description widget) saved
+  // or discarded it: this one's notice goes too.
+  useEffect(() => {
+    if (!draftKey) return;
+    const onCleared = (event: Event) => {
+      if (isDraftClearedEvent(event, draftKey)) setStoredDraft(null);
+    };
+    window.addEventListener(DRAFT_CLEARED_EVENT, onCleared);
+    return () => window.removeEventListener(DRAFT_CLEARED_EVENT, onCleared);
+  }, [draftKey]);
+  // The draft is kept through a save, and goes once the saved value holds
+  // it: a save that fails leaves it there, to come back to.
+  useEffect(() => {
+    if (!draftKey || isEditing) return;
+    const stored = loadDraft(draftKey);
+    if (stored && sameDoc(stored, toDoc(value))) clearDraft(draftKey);
+  }, [draftKey, value, isEditing]);
   const dropDraft = () => {
     if (draftKey) clearDraft(draftKey);
     setStoredDraft(null);
@@ -223,6 +246,7 @@ export function EditableRichText({
       if (e.key !== "Escape") return;
       e.stopPropagation();
       if (draftKey) clearDraft(draftKey);
+      setStoredDraft(null);
       setDraft(toDoc(value));
       setIsEditing(false);
     };
@@ -249,7 +273,7 @@ export function EditableRichText({
   }, [isEditing]);
 
   const commit = () => {
-    dropDraft();
+    setStoredDraft(null);
     setIsEditing(false);
     const next = JSON.stringify(draft);
     // Also when it still differs from what's stored: a save that failed
