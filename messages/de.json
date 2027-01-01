@@ -1308,7 +1308,8 @@
   },
   "noWorkspace": {
     "title": "Kein Workspace verfügbar",
-    "text": "Dein Konto gehört noch zu keinem Workspace, und auf diesem Server können keine neuen Workspaces angelegt werden. Bitte eine Administratorin oder einen Administrator, dich einzuladen."
+    "text": "Dein Konto gehört noch zu keinem Workspace, und auf diesem Server können keine neuen Workspaces angelegt werden. Bitte eine Administratorin oder einen Administrator, dich einzuladen.",
+    "admin": "Administration öffnen"
   },
   "inbox": {
     "scope": {

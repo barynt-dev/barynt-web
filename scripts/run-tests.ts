@@ -126,6 +126,10 @@ const SEGMENTS: string[][] = [
   // mocks that module away entirely, and the mock would otherwise win the
   // module-cache race for the rest of segment 0 — see CLAUDE.md.
   ["tests/unit/admin/systemSettings.test.ts"],
+  // The root page's landing decisions (BARY-337): mocks `@/lib/system-settings`,
+  // `@/lib/user-provisioning`, the session and `next/navigation` — all of
+  // which segment 0 tests or relies on for real.
+  ["tests/unit/workspace/rootPage.test.ts"],
   // Mocks `@/lib/app-url` (for a deterministic canonical MCP resource URI
   // in the exchange/verify tests) — `lib/invitations.ts`,
   // `lib/invite-links.ts`, `lib/issue-share.ts`, and the mail templates all
