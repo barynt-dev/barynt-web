@@ -3033,6 +3033,8 @@
     "secondOf": "of which {name}",
     "seeAll": "See all",
     "openAsList": "Open as list",
+    "showAllCount": "Show all {count}",
+    "openList": "Open the whole list: {name}",
     "daysLeft": "{days, plural, =0 {due today} one {# day left} other {# days left}}",
     "daysLate": "{days, plural, one {# day overdue} other {# days overdue}}",
     "forecast": "done around {date}",

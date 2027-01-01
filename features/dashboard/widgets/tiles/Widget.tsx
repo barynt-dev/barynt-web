@@ -115,6 +115,12 @@ export function Widget({
   const format = useFormatter();
   const titleOf = useWidgetTitle();
   const filters = widget.config.filter?.rules.length ?? 0;
+  // A list's header opens the whole list (BARY-345) — a real link, under
+  // the dashboard's cover in edit mode like every other link here.
+  const listHref =
+    data?.type === "attention" || data?.type === "issues"
+      ? (data.href ?? null)
+      : null;
 
   /** A bucket's start (`YYYY-MM-DD`, local) as a short label, pinned to UTC
    *  noon so server and browser print the same day. */
@@ -152,7 +158,18 @@ export function Widget({
     >
       <header className={styles.head}>
         <Icon icon={iconOf(widget)} width={14} />
-        <span className={styles.title}>{titleOf(widget)}</span>
+        {listHref ? (
+          <Link
+            href={listHref}
+            className={styles.title}
+            data-hold-through
+            title={t("openList", { name: titleOf(widget) })}
+          >
+            {titleOf(widget)}
+          </Link>
+        ) : (
+          <span className={styles.title}>{titleOf(widget)}</span>
+        )}
         {filters > 0 && (
           <span
             className={styles.filterMark}

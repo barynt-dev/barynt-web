@@ -92,6 +92,23 @@
   text-overflow: ellipsis;
 }
 
+/* A list's header is a link to the whole list (BARY-345). */
+a.title {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+}
+
 .meta {
   margin-left: auto;
   padding-left: 0.5rem;

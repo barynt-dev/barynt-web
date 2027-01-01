@@ -222,7 +222,13 @@ export type WidgetData =
       forecastDays?: number | null;
     }
   | { type: "distribution"; slices: Slice[]; total: number }
-  | { type: "attention"; issues: DashboardIssue[]; total: number }
+  | {
+      type: "attention";
+      issues: DashboardIssue[];
+      total: number;
+      /** The whole list on the board, filtered alike (BARY-345). */
+      href?: string | null;
+    }
   | {
       type: "issues";
       issues: DashboardIssue[];

@@ -106,10 +106,9 @@ export async function boardHref(
   return query ? `${ctx.boardBase}?${query}` : ctx.boardBase;
 }
 
-export const OPEN_PARAM: [string, string] = [
-  "statusCategory.not",
-  "completed,canceled",
-];
+import { OPEN_PARAM } from "./attention-params";
+
+export { OPEN_PARAM };
 
 /** What a number counts, as board filter parameters. */
 /** Board params for a date column within `[from, to)`. The board's

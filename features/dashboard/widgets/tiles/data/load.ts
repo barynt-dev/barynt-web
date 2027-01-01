@@ -109,7 +109,7 @@ export async function widgetData(
         config.measure ?? "count",
       );
     case "attention":
-      return attention(ctx, where, config.sort);
+      return attention(ctx, where, config.sort, config.filter);
     case "issues":
       return issues(ctx, where, config.sort, config.openOnly ?? true, widget);
     case "flow":

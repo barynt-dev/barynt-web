@@ -30,7 +30,7 @@ Zwei Schalter oben steuern alles auf der Seite:
 | **Offen, In Bearbeitung, Überfällig, Geschlossen** | Die vier Zahlen, die eine Leitung zuerst prüft, jeweils mit dem Trend gegenüber dem Zeitraum davor. |
 | **Status** | Wie verteilt sich die Arbeit auf Rückstand, Offen, In Bearbeitung, Erledigt? |
 | **Angelegt und geschlossen** | Was hereinkam und was erledigt wurde, pro Tag, Woche oder Monat. Wo die blauen Balken die grünen überragen, wächst der Rückstau. |
-| **Braucht Aufmerksamkeit** | Was gefährdet ist: überfällig, dringend und nicht zugewiesen, dringend, oder in Bearbeitung, aber seit zwei Wochen unberührt. |
+| **Braucht Aufmerksamkeit** | Was gefährdet ist: überfällig, dringend und nicht zugewiesen, dringend, oder in Bearbeitung, aber seit zwei Wochen unberührt. Der Titel öffnet die ganze Liste mit demselben Filter, und **Alle anzeigen** darunter erscheint, wenn nicht alles hineinpasst. Das Widget Aufgabenliste macht es genauso. |
 | **Auslastung** | Wer wie viel offen hat, aufgeteilt in in Bearbeitung und noch nicht begonnen. |
 | **Fortschrittsbalken** | Wie viel einer gewählten Menge erledigt ist, zum Beispiel alles mit dem Label `Release 2.4`. |
 | **Projekte** | Jedes Projekt mit seinen offenen Aufgaben, einen Klick entfernt (Workspace-Dashboard). |

@@ -3033,6 +3033,8 @@
     "secondOf": "davon {name}",
     "seeAll": "Alle ansehen",
     "openAsList": "Als Liste öffnen",
+    "showAllCount": "Alle {count} anzeigen",
+    "openList": "Ganze Liste öffnen: {name}",
     "daysLeft": "{days, plural, =0 {heute fällig} one {noch # Tag} other {noch # Tage}}",
     "daysLate": "{days, plural, one {# Tag überfällig} other {# Tage überfällig}}",
     "forecast": "fertig ca. {date}",
