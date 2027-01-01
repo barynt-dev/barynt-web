@@ -24,6 +24,8 @@ interface DraftChange {
   key: string;
   /** The new draft, or `null` once it's gone. */
   doc: PMDoc | null;
+  /** Who wrote it, if they said — so a field can skip its own changes. */
+  source?: string;
 }
 
 /** The content of a document, in a form that survives the trip through the
@@ -47,11 +49,11 @@ export function sameDoc(a: unknown, b: unknown): boolean {
   return canonical(a) === canonical(b);
 }
 
-function announce(key: string, doc: PMDoc | null) {
+function announce(key: string, doc: PMDoc | null, source?: string) {
   try {
     window.dispatchEvent(
       new CustomEvent<DraftChange>(DRAFT_CHANGED_EVENT, {
-        detail: { key: PREFIX + key, doc },
+        detail: { key: PREFIX + key, doc, source },
       }),
     );
   } catch {
@@ -60,14 +62,15 @@ function announce(key: string, doc: PMDoc | null) {
 }
 
 /** Calls `fn` whenever the draft under `key` is written (with it) or removed
- *  (with `null`), by any field in this tab. Returns the unsubscribe. */
+ *  (with `null`), by any field in this tab, with the writer's `source`.
+ *  Returns the unsubscribe. */
 export function onDraftChange(
   key: string,
-  fn: (doc: PMDoc | null) => void,
+  fn: (doc: PMDoc | null, source: string | undefined) => void,
 ): () => void {
   const listener = (event: Event) => {
     const { detail } = event as CustomEvent<DraftChange>;
-    if (detail?.key === PREFIX + key) fn(detail.doc);
+    if (detail?.key === PREFIX + key) fn(detail.doc, detail.source);
   };
   try {
     window.addEventListener(DRAFT_CHANGED_EVENT, listener);
@@ -90,32 +93,32 @@ export function loadDraft(key: string): PMDoc | null {
 
 /** An empty document removes the draft. `false` when it couldn't be kept
  *  (no storage, quota full) — storage then isn't the truth to go by. */
-export function saveDraft(key: string, doc: PMDoc): boolean {
-  if (isEmptyDoc(doc)) return clearDraft(key);
+export function saveDraft(key: string, doc: PMDoc, source?: string): boolean {
+  if (isEmptyDoc(doc)) return clearDraft(key, source);
   try {
     window.sessionStorage.setItem(PREFIX + key, JSON.stringify(doc));
   } catch {
     return false;
   }
-  announce(key, doc);
+  announce(key, doc, source);
   return true;
 }
 
-export function clearDraft(key: string): boolean {
+export function clearDraft(key: string, source?: string): boolean {
   try {
     window.sessionStorage.removeItem(PREFIX + key);
   } catch {
     return false;
   }
-  announce(key, null);
+  announce(key, null, source);
   return true;
 }
 
 /** Removes the draft only while it still holds `doc` — a save that finishes
  *  late must not delete a newer draft typed in the meantime. */
-export function clearDraftIf(key: string, doc: PMDoc): void {
+export function clearDraftIf(key: string, doc: PMDoc, source?: string): void {
   const stored = loadDraft(key);
-  if (!stored || sameDoc(stored, doc)) clearDraft(key);
+  if (!stored || sameDoc(stored, doc)) clearDraft(key, source);
 }
 
 /** The keys the issue panel uses — one place, so nothing collides. Per

@@ -4,7 +4,7 @@ import { Icon } from "@iconify/react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
@@ -315,35 +315,31 @@ export function IssueCommentField({
   useEffect(() => {
     const stored = loadDraft(draftKey);
     if (!stored) return;
+    synced.current = stored;
     setCommentBody(stored);
     // The editor takes `value` only when it mounts.
     setRound((r) => r + 1);
   }, [draftKey]);
-  // A second comment widget of this issue wrote, sent or emptied the draft:
-  // a resting composer here follows, so it can't offer (and send) a comment
-  // that's already gone. An open one is being typed in — it keeps its text.
-  const isOpenRef = useRef(false);
-  // Storage refused the last write (private mode, quota): the text in
-  // memory is the only copy, and storage no truth to catch up with.
-  const storageFailed = useRef(false);
-  // Back at rest: catch up on what another widget did while this one was
-  // open (and ignored it).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only on opening and closing
-  useEffect(() => {
-    if (isOpen || storageFailed.current) return;
-    const stored = loadDraft(draftKey) ?? emptyDoc();
-    if (sameDoc(stored, commentBody)) return;
-    setCommentBody(stored);
-    setRound((r) => r + 1);
-  }, [isOpen]);
+  // Another comment widget of this issue (a layout can hold two) wrote,
+  // sent or emptied the draft: this one follows — unless its own text was
+  // changed since it last agreed with storage; then that text wins. Its own
+  // changes it skips (`instance`), so sending from a folded composer keeps
+  // the text until the send succeeds.
+  const instance = useId();
+  const synced = useRef<PMDoc>(EMPTY_BODY);
+  const commentRef = useRef(commentBody);
+  commentRef.current = commentBody;
   useEffect(
     () =>
-      onDraftChange(draftKey, (doc) => {
-        if (isOpenRef.current) return;
-        setCommentBody(doc ?? emptyDoc());
+      onDraftChange(draftKey, (doc, source) => {
+        if (source === instance) return;
+        if (!sameDoc(commentRef.current, synced.current)) return;
+        const next = doc ?? emptyDoc();
+        synced.current = next;
+        setCommentBody(next);
         setRound((r) => r + 1);
       }),
-    [draftKey],
+    [draftKey, instance],
   );
 
   const attachmentHandlers = makeAttachmentHandlers(
@@ -438,14 +434,13 @@ export function IssueCommentField({
       setReplies((all) => ({ ...all, [to]: doc }));
     } else {
       setCommentBody(doc);
-      storageFailed.current = !saveDraft(draftKey, doc);
+      if (saveDraft(draftKey, doc, instance)) synced.current = doc;
     }
   };
   const isEmpty = isEmptyDoc(body);
   // What the composer holds right now, for a send that finishes later.
   const bodyRef = useRef(body);
   bodyRef.current = body;
-  isOpenRef.current = isOpen;
   const setReplyTo = (id: string | null) => {
     setReplyToState(id);
     if (!replyInComposer) return;
@@ -461,29 +456,35 @@ export function IssueCommentField({
     const sentTo = dockedTarget;
     // Out of storage while it's on its way: a composer mounted meanwhile
     // (switched away and back) mustn't offer it again. Put back on failure.
-    if (!sentTo) clearDraftIf(draftKey, sent);
+    if (!sentTo) clearDraftIf(draftKey, sent, instance);
     try {
       if (sentTo) await replyToComment(sentTo.id, sent);
       else await onSubmit(sent);
       if (sentTo)
         setReplies((all) => {
-          if (all[sentTo.id] !== sent) return all;
+          if (!sameDoc(all[sentTo.id], sent)) return all;
           const { [sentTo.id]: _sent, ...rest } = all;
           return rest;
         });
-      // Gone from the comment even if a reply took the composer meanwhile.
-      else
-        setCommentBody((current) => (current === sent ? emptyDoc() : current));
+      // Gone from the comment even if a reply took the composer meanwhile,
+      // and from storage if it came back (typed on, then undone).
+      else {
+        clearDraftIf(draftKey, sent, instance);
+        if (sameDoc(commentRef.current, sent)) {
+          synced.current = EMPTY_BODY;
+          setCommentBody(emptyDoc());
+        }
+      }
       // Typed on (or switched to another reply) while it was sending: that
       // text is newer than what went out, and stays where it is.
-      if (bodyRef.current !== sent) return;
+      if (!sameDoc(bodyRef.current, sent)) return;
       setRound((r) => r + 1);
       setReplyToState(null);
       stopWriting();
     } catch (error) {
       // The text stays in the composer to send again (BARY-317), and in
       // storage unless something newer was typed meanwhile.
-      if (!sentTo && !loadDraft(draftKey)) saveDraft(draftKey, sent);
+      if (!sentTo && !loadDraft(draftKey)) saveDraft(draftKey, sent, instance);
       reportError(error);
     } finally {
       setIsSending(false);
