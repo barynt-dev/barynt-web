@@ -15,6 +15,8 @@ Click **Projects** in the sidebar for the list of every project you can see: nam
 
 The **lead** is simply whoever holds the _Project Admin_ role. The list shows the first one and a "+n" for the others.
 
+To keep a project at the top of your sidebar, make it a **favorite** with its **star**. With a mouse the star appears in place of the project's picture when you point at the row; on a phone or tablet it sits at the end of the row, next to the arrow that opens the project's pages, and is filled for a favorite.
+
 ## Creating a project
 
 Press `N`, or click **New project**, and fill in:

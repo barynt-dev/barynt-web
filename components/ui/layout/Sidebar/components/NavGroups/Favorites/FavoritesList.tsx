@@ -107,6 +107,7 @@ export function FavoritesList({
             <span
               className={styles.action}
               data-project={item.kind === "project" || undefined}
+              data-favorite
             >
               <Button
                 type="button"
