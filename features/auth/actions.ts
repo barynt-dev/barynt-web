@@ -10,7 +10,6 @@ import { db } from "@/lib/db";
 import { openInvitation } from "@/lib/invitations";
 import { loginCallback } from "@/lib/login-callback";
 import { mailConfig } from "@/lib/mail/config";
-import { mailReachable } from "@/lib/mail/send";
 import {
   connectIntent,
   OAUTH_CONNECT_COOKIE,
@@ -32,18 +31,18 @@ const SEND_FAILED = "Could not send the magic link. Please try again.";
  * `sendVerificationRequest` (`auth.ts`) has already handed the mail off to
  * `sendMail()` by this point.
  *
- * `auth.ts`'s `signIn` callback runs here too, not just on the eventual
- * click-through (@auth/core calls it before `sendVerificationRequest`,
- * specifically so a blocked attempt never sends mail at all) — so an
- * unknown address with AUTH_REGISTRATION_ENABLED=false throws `AccessDenied`
- * right here. That must not turn into a *different* response than a real
- * address gets: telling the caller "no account for that address" is exactly
- * the account-enumeration leak invite-only mode is supposed to close, not
- * just at the login form but for this trickle-down case too. Reported to
- * the caller the same way either way — `{ ok: true }` — and only a genuine,
- * unrelated failure (SMTP down, provider misconfigured) still surfaces as
- * an error. While SMTP is down a real address gets that error, so a denied
- * one checks the SMTP server and fails the same way (BARY-327).
+ * The answer must never tell whether an address has an account: that is
+ * exactly the enumeration leak invite-only mode is supposed to close. Every
+ * address takes the same way through Auth.js (BARY-339): the `signIn`
+ * callback only rate-limits the send, and `sendVerificationRequest`
+ * (`auth.ts`) picks the mail — a magic link, or with registration closed and
+ * no account a short "no account for this address" notice
+ * (`signInMailFor`). Same token, same cookies, same SMTP send to the same
+ * recipient: down, over quota, refused by policy or by that mailbox, the form
+ * reports it for both alike. (BARY-327 only checked whether the server
+ * answered, which a server refusing to send passes.) What still ends in
+ * `AccessDenied` — the rate limit, or it failing — answers `{ ok: true }`
+ * without a mail, for every address the same.
  *
  * Without SMTP the mail provider isn't registered at all (`auth.ts`), and
  * Auth.js answers a sign-in with an unknown provider by a redirect that
@@ -73,8 +72,7 @@ export async function sendMagicLink(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      if (error.type === "AccessDenied")
-        return (await mailReachable()) ? { ok: true } : { error: SEND_FAILED };
+      if (error.type === "AccessDenied") return { ok: true };
       return { error: SEND_FAILED };
     }
     throw error;

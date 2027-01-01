@@ -22,7 +22,6 @@ import { redeemLoginLink } from "@/lib/login-link";
 import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
 import { mayConfirmEmail, resolveMagicLinkClaim } from "@/lib/magic-link-claim";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
-import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import {
   OAUTH_CONNECT_COOKIE,
   type OAuthSignInState,
@@ -33,6 +32,7 @@ import {
 } from "@/lib/oauth-sign-in";
 import { touchLastSeen } from "@/lib/presence";
 import { systemRoleId } from "@/lib/rbac";
+import { signInMailFor } from "@/lib/sign-in-mail";
 import { generateHandle, pickUserColor } from "@/lib/user-defaults";
 import { newAccountRole, provisionNewUser } from "@/lib/user-provisioning";
 import { splitName } from "@/lib/utils/string";
@@ -93,7 +93,8 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
   const base = PrismaAdapter(db);
   return {
     ...base,
-    createVerificationToken: replaceMagicCode,
+    createVerificationToken: (data) =>
+      replaceMagicCode(data, { registrationOpen: registrationEnabled }),
     // Auth.js confirms a magic link's address with an update of
     // `emailVerified` alone, on the account it looked up after the `signIn`
     // callback. Only the signed-in owner may confirm an unproven address —
@@ -216,6 +217,12 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           !(await allowAuthRequest("send", await headers(), user.email)))
       )
         return false;
+      // Sending: every address goes on from here, known or not, active or
+      // not — `sendVerificationRequest` picks what it gets (BARY-339). Any
+      // refusal here would answer unknown and deactivated addresses
+      // differently from the rest (no mail, no cookie, no SMTP error). The
+      // click is checked below like every sign-in: registration, deactivated.
+      if (email?.verificationRequest) return true;
 
       // A clicked magic link (not the send, which carries
       // `verificationRequest`): an address the holding account only claimed
@@ -559,12 +566,10 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
             maxAge: 15 * 60,
             generateVerificationToken: generateMagicCode,
             async sendVerificationRequest({ identifier, url, token }) {
-              const { subject, html, text } = magicLinkEmail({
-                to: identifier,
-                url,
-                code: token,
-                expiresInMinutes: 15,
-              });
+              const { subject, html, text } = await signInMailFor(
+                { to: identifier, url, code: token, expiresInMinutes: 15 },
+                registrationEnabled,
+              );
               // Strict: a failed send has to fail the request, so the form
               // says so instead of asking for a code that never comes
               // (BARY-327). As an `AuthError`: anything else Auth.js turns
