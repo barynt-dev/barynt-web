@@ -31,6 +31,43 @@ export default async function LocaleRootPage({
   // (`onboardedAt` is set immediately there).
   if (!user.onboardedAt) redirect(`/${locale}/onboarding`);
 
+  // Where this person wants to start. Everything but the workspace's own
+  // start page lives right below it, so the target exists in any workspace
+  // they can enter.
+  const enter = async (workspaceId: string): Promise<never> => {
+    const { startPage, startViewId } = await getMyPreferences();
+    // A view (V7): only while it still exists and they still see it —
+    // otherwise the workspace's start page, without a word.
+    if (startPage === "view" && startViewId) {
+      const target = await startViewTarget(startViewId);
+      if (target) redirect(`/${locale}${target}`);
+    }
+    const section =
+      startPage === "workspace" || startPage === "view" ? "" : `/${startPage}`;
+    redirect(`/${locale}/${workspaceId}${section}`);
+  };
+
+  // A project guest — in a project, not in its workspace — enters through
+  // that project (`canEnterWorkspace`, path 3), instead of a dead end or
+  // the creation form. Joining the default workspace still comes first, as
+  // it always has (BARY-337).
+  const guestWorkspace = async () => {
+    const row = await db.projectMember.findFirst({
+      where: {
+        userId: session.userId,
+        project: {
+          workspace: {
+            suspended: false,
+            // A pending invitation there closes the workspace to them.
+            members: { none: { userId: session.userId, pending: true } },
+          },
+        },
+      },
+      select: { project: { select: { workspaceId: true } } },
+    });
+    return row?.project.workspaceId ?? null;
+  };
+
   // Only a workspace they can enter: a suspended one or an invitation not
   // yet accepted would only end on "not found" (BARY-320).
   const membership = await db.workspaceMember.findFirst({
@@ -42,21 +79,7 @@ export default async function LocaleRootPage({
     select: { workspaceId: true },
   });
 
-  if (membership) {
-    // Where this person wants to start. Everything but the workspace's own
-    // start page lives right below it, so the target exists in any
-    // workspace they belong to.
-    const { startPage, startViewId } = await getMyPreferences();
-    // A view (V7): only while it still exists and they still see it —
-    // otherwise the workspace's start page, without a word.
-    if (startPage === "view" && startViewId) {
-      const target = await startViewTarget(startViewId);
-      if (target) redirect(`/${locale}${target}`);
-    }
-    const section =
-      startPage === "workspace" || startPage === "view" ? "" : `/${startPage}`;
-    redirect(`/${locale}/${membership.workspaceId}${section}`);
-  }
+  if (membership) await enter(membership.workspaceId);
 
   // No membership, and workspace creation is off with a default configured
   // (`lib/system-settings.ts`) — join that workspace instead of sending the
@@ -93,6 +116,8 @@ export default async function LocaleRootPage({
         });
         if (invitation)
           redirect(`/${locale}${invitationPath(invitation.token)}`);
+        const guest = await guestWorkspace();
+        if (guest) await enter(guest);
         return <NoWorkspace />;
       }
       await joinWorkspaceAsMember(db, {
@@ -103,8 +128,15 @@ export default async function LocaleRootPage({
     }
     // The default is suspended or gone, and creating one is off:
     // `/create-workspace` would only send the account back here (BARY-320).
+    const guest = await guestWorkspace();
+    if (guest) await enter(guest);
     return <NoWorkspace />;
   }
+
+  // Free to make a workspace, but already a guest in one: their project
+  // first, the form is still in the workspace switcher.
+  const guest = await guestWorkspace();
+  if (guest) await enter(guest);
 
   redirect(`/${locale}/create-workspace`);
 }
