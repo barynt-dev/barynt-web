@@ -5,6 +5,7 @@ import {
   isGroupHidden,
   sanitizeHiddenGroups,
   toggleGroupHidden,
+  withHiddenOrphans,
 } from "@/features/issues/views/hidden-groups";
 
 const status = (id: string, alwaysShow: boolean): GroupDef => ({
@@ -89,5 +90,69 @@ describe("sanitizeHiddenGroups", () => {
   it("caps the length of the list", () => {
     const many = Array.from({ length: 500 }, (_, i) => `status:${i}`);
     expect(sanitizeHiddenGroups(many)).toHaveLength(200);
+  });
+});
+
+describe("withHiddenOrphans (BARY-336)", () => {
+  const member: GroupDef = {
+    key: "assignee",
+    id: "u1",
+    label: "Ada",
+    alwaysShow: false,
+  };
+  const unassigned: GroupDef = {
+    key: "assignee",
+    id: "none",
+    label: "Unassigned",
+    alwaysShow: true,
+  };
+
+  it("brings back a hidden group of someone who left, before Unassigned", () => {
+    const groups = withHiddenOrphans(
+      [member, unassigned],
+      "assignee",
+      ["assignee:gone", "assignee:u1", "status:done"],
+      "Former member",
+    );
+    expect(groups.map((g) => g.id)).toEqual(["u1", "gone", "none"]);
+    expect(groups[1]).toMatchObject({ label: "Former member", former: true });
+    // …and showing it again removes the entry.
+    expect(toggleGroupHidden(["assignee:gone"], groups[1], "board")).toEqual(
+      [],
+    );
+  });
+
+  it("numbers several, and leaves everything alone without orphans", () => {
+    const groups = withHiddenOrphans(
+      [member, unassigned],
+      "assignee",
+      ["assignee:a", "assignee:b"],
+      "Former member",
+    );
+    expect(groups.map((g) => g.label)).toEqual([
+      "Ada",
+      "Former member 1",
+      "Former member 2",
+      "Unassigned",
+    ]);
+    const same = [member, unassigned];
+    expect(withHiddenOrphans(same, "assignee", [], "x")).toBe(same);
+  });
+
+  it("brings back an unusual story-point value, not a deleted status", () => {
+    const none: GroupDef = {
+      key: "storyPoints",
+      id: "none",
+      label: "No points",
+      alwaysShow: true,
+    };
+    expect(
+      withHiddenOrphans([none], "storyPoints", ["storyPoints:40"], "x").map(
+        (g) => g.id,
+      ),
+    ).toEqual(["40", "none"]);
+    expect(
+      withHiddenOrphans([done], "status", ["status:deleted"], "x"),
+    ).toEqual([done]);
   });
 });
