@@ -2811,13 +2811,36 @@
   }
 
   /* Touch: remove (not ungroup) in red, as on a dashboard — with nothing to
-     hover it has to read as "remove" at rest (BARY-348). The button is
-     already a finger's size there. */
+     hover it has to read as "remove" at rest (BARY-348). Drawn small so it
+     doesn't cover the widget's header; an invisible area around it takes
+     the finger. */
   &[data-remove] {
     @include bp.no-hover {
       color: var(--red);
     }
+
+    @include bp.coarse {
+      width: 2rem;
+      min-width: 2rem;
+      height: 2rem;
+      min-height: 2rem;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: calc((2rem - var(--touch-min)) / 2);
+      }
+    }
   }
+}
+
+/* Rows of a vertical group sit closer than a finger: each one's area stays
+   its own button, so a tap can't reach the next widget's remove. */
+.issuePropertyGroup[data-orientation="vertical"]
+  > .issuePropertyGroupList
+  > .issueLayoutField
+  > .issueLayoutRemove[data-remove]::before {
+  inset: 0;
 }
 
 .issueWidgetSizes {
