@@ -2810,18 +2810,12 @@
     color: var(--red);
   }
 
-  /* Touch: red and a full finger's size, the same as on a dashboard — with
-     nothing to hover it has to read as "remove" at rest (BARY-348). */
-  @include bp.no-hover {
-    color: var(--red);
-  }
-
-  /* A finger's reach around it, without growing over the widget. */
-  @include bp.coarse {
-    &::before {
-      content: "";
-      position: absolute;
-      inset: -0.5rem;
+  /* Touch: remove (not ungroup) in red, as on a dashboard — with nothing to
+     hover it has to read as "remove" at rest (BARY-348). The button is
+     already a finger's size there. */
+  &[data-remove] {
+    @include bp.no-hover {
+      color: var(--red);
     }
   }
 }
@@ -5432,12 +5426,13 @@
 }
 
 /* ── Arranging on a phone ─────────────────────────────────────────────────
-   The ✕, the size switch and the ungroup buttons crowd the widgets on a
-   narrow screen. A tap on a widget opens its settings instead, which have
-   the size, the order, and the way to remove or ungroup it. */
+   The size switch and the ungroup buttons crowd the widgets on a narrow
+   screen. A tap on a widget opens its settings instead, which have the
+   size, the order, and the way to ungroup it. Remove stays on the widget,
+   as on a dashboard: hidden, it was nowhere to be found (BARY-348). */
 @include bp.phone {
   [data-editing] {
-    .issueLayoutRemove,
+    .issueLayoutRemove:not([data-remove]),
     .issueWidgetSizes {
       display: none;
     }
