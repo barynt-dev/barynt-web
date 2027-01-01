@@ -59,10 +59,12 @@ Bei **Docker Compose** trägst du sie in die `.env` ein. Läuft dein Mailserver 
 | **Benachrichtigungen** | Aufgabe zugewiesen, Erwähnung, neuer Kommentar, Antwort, Status geändert, zu einem Workspace oder Projekt hinzugefügt, Rolle geändert, Aufgabe geteilt. Jede nur, wenn die Person sie eingeschaltet hat, siehe [Meine Aufgaben, Posteingang und Benachrichtigungen](../using-barynt/my-work.md). |
 | **Aus einem Workspace oder Projekt entfernt** | Du entfernst jemanden. |
 | **Geteilte Aufgabe** | Jemand teilt eine Aufgabe per E-Mail. |
+| **Anmelde-Link** | Jemand fordert auf der Anmeldeseite einen Anmelde-Link an. |
+| **Kein Konto für diese Adresse** | Bei abgeschalteter Registrierung (`AUTH_REGISTRATION_ENABLED=false`) fordert jemand einen Anmelde-Link für eine Adresse ohne Konto an. Die Mail sagt das und verweist an einen Administrator. Sie geht raus, damit die Anmeldeseite für jede Adresse gleich antwortet und nie verrät, wer ein Konto hat. Anmelde-Mails lassen sich nicht umformulieren. |
 
 ## Den Wortlaut ändern
 
-Plattform-Administratoren können Betreff (_Subject_), Überschrift (_Heading_) und Einleitungstext (_Intro text_) jeder E-Mail unter **Admin → Mail-Vorlagen** anpassen. Eine Live-Vorschau mit Beispieldaten zeigt das Ergebnis. Lass ein Feld leer, um den Standard zu nutzen, oder nutze **Reset to default**. Platzhalter wie `{{workspaceName}}` oder `{{inviterName}}` werden beim Versand gefüllt. Die Liste der verfügbaren Platzhalter steht neben dem Editor.
+Plattform-Administratoren können Betreff (_Subject_), Überschrift (_Heading_) und Einleitungstext (_Intro text_) jeder E-Mail außer den beiden Anmelde-Mails unter **Admin → Mail-Vorlagen** anpassen. Eine Live-Vorschau mit Beispieldaten zeigt das Ergebnis. Lass ein Feld leer, um den Standard zu nutzen, oder nutze **Reset to default**. Platzhalter wie `{{workspaceName}}` oder `{{inviterName}}` werden beim Versand gefüllt. Die Liste der verfügbaren Platzhalter steht neben dem Editor.
 
 Einige Vorlagen in der Liste sind für Funktionen vorbereitet, die noch nicht eingeschaltet sind, etwa eine Wochenzusammenfassung. Sie zu bearbeiten ist harmlos.
 

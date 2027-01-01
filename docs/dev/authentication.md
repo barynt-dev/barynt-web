@@ -91,6 +91,12 @@ them all:
 
 - A **deactivated** account is refused, and the refusal is written to the audit
   log (`reason: "deactivated"`).
+- **Sending a magic link** is the exception: the callback only rate-limits it
+  and lets every address through, known or not, active or not (BARY-339).
+  `signInMailFor` (`lib/sign-in-mail.ts`) then picks the mail, a magic link or,
+  with registration closed and no account, a notice without a link. Any refusal
+  at sending would answer those addresses differently (no mail, no cookie, no
+  SMTP error); registration and deactivation are checked on the click instead.
 - A **shadow account**: an invitation creates an account with a fixed address
   but no credentials. Auth.js would normally refuse to link an OAuth login to an
   existing address (`OAuthAccountNotLinked`). For an *untouched* shadow account
