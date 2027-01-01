@@ -64,3 +64,38 @@ describe("the attention widget's full list (BARY-345)", () => {
     expect(or).not.toContain("priority");
   });
 });
+
+describe("repeated keys in a page's searchParams (BARY-345)", () => {
+  it("reads an array as AND-ed values instead of throwing", () => {
+    const fromArray = parseFilterParams({
+      or: [
+        "status:todo;status:doing",
+        "priority.gte:high;dueDate.within:overdue",
+      ],
+      assignee: ["@me", "ann"],
+    });
+    const fromSearch = parseFilterParams(
+      new URLSearchParams([
+        ["or", "status:todo;status:doing"],
+        ["or", "priority.gte:high;dueDate.within:overdue"],
+        ["assignee", "@me"],
+        ["assignee", "ann"],
+      ]),
+    );
+    expect(fromArray).toEqual(fromSearch);
+    expect(fromArray.rules).toHaveLength(4);
+  });
+
+  it("reads one `or` with `|` segments like two `or` keys", () => {
+    const joined = parseFilterParams({
+      or: "status:todo;status:doing|priority.gte:high;dueDate.within:overdue",
+    });
+    const repeated = parseFilterParams({
+      or: [
+        "status:todo;status:doing",
+        "priority.gte:high;dueDate.within:overdue",
+      ],
+    });
+    expect(joined).toEqual(repeated);
+  });
+});

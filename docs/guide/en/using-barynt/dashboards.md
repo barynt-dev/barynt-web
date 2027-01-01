@@ -30,7 +30,7 @@ Two switches at the top control everything on the page:
 | **Open, In progress, Overdue, Closed** | The four numbers a lead checks first, each with its trend against the previous period. |
 | **Status** | How is the work spread across Backlog, Todo, In Progress, Done? |
 | **Created and closed** | What came in and what got done, per day, week or month. Where the blue bars outrun the green, the backlog is growing. |
-| **Needs attention** | What is at risk: overdue, urgent and unassigned, urgent, or in progress but untouched for two weeks. Its title opens the whole list with the same filter, and **Show all** below appears when not everything fits. The Issue list widget does the same. |
+| **Needs attention** | What is at risk: overdue, urgent and unassigned, urgent, or in progress but untouched for two weeks. Its title opens the whole issue list (sub-issues included, as the widget counts them) with the same filter, and **Show all** below appears when not everything fits. The Issue list widget does the same. |
 | **Workload** | Who has how much open, split into in progress and not yet started. |
 | **Progress bar** | How much of a chosen set is done, for example everything labelled `Release 2.4`. |
 | **Projects** | Every project with its open issues, one click away (workspace dashboard). |

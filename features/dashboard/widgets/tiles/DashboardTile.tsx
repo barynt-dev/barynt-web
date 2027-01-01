@@ -74,6 +74,7 @@ export function DashboardTile({
         unit={unit}
         issueBase={issueBase}
         workspaceSlug={workspaceSlug}
+        inert={!!edit}
       />
       {edit && (
         <>

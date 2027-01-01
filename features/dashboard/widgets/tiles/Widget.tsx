@@ -29,6 +29,9 @@ interface Props {
   workspaceSlug: string;
   /** The element being edited in the builder — drawn marked. */
   activeElement?: string;
+  /** In edit mode: nothing inside is reachable, by keyboard either — the
+   *  dashboard's cover stands for the whole widget. */
+  inert?: boolean;
 }
 
 /** The title a widget shows: its own, else what it counts or groups by. */
@@ -110,6 +113,7 @@ export function Widget({
   issueBase,
   workspaceSlug,
   activeElement,
+  inert,
 }: Props) {
   const t = useTranslations("widgets");
   const format = useFormatter();
@@ -155,6 +159,7 @@ export function Widget({
       data-icon-color={widget.config.iconColor}
       data-text-color={widget.config.textColor}
       aria-label={titleOf(widget)}
+      inert={inert}
     >
       <header className={styles.head}>
         <Icon icon={iconOf(widget)} width={14} />

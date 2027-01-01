@@ -139,6 +139,8 @@ export interface Ctx {
   /** The board this dashboard's numbers come from: the project's, or the
    *  workspace's across projects. */
   boardBase: string;
+  /** The same issues as a list — list widgets lead there. */
+  listBase: string;
   /** The viewer's zone — whose day "overdue" and "due soon" mean. */
   timeZone?: string;
   /** Id → slug lookups for writing filters into an address — loaded on
@@ -219,6 +221,10 @@ export async function buildCtx(
       resolved.projectId && place.slug
         ? projectPath(resolved.workspaceId, place.slug, "")
         : workspacePath(resolved.workspaceId, "issues"),
+    listBase:
+      resolved.projectId && place.slug
+        ? projectPath(resolved.workspaceId, place.slug, "list")
+        : workspacePath(resolved.workspaceId, "issues/list"),
     slugs: () => {
       slugs ??= loadSlugs();
       return slugs;

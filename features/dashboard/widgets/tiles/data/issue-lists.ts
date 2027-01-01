@@ -81,6 +81,7 @@ export async function attention(
       ctx,
       filter,
       attentionParams(priorities, staleBefore),
+      "list",
     ),
     issues: await Promise.all(
       picked.map(async ({ row, reason }) => ({
@@ -150,6 +151,7 @@ export async function issues(
       ctx,
       widget.config.filter,
       openOnly ? [OPEN_PARAM] : [],
+      "list",
     ),
     issues: await Promise.all(
       rows.map(async (row) => ({
