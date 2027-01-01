@@ -148,7 +148,7 @@ export function BlocksEditor({
                 title={t("blockRemove", { name })}
                 onClick={() => remove(block.id)}
               >
-                <Icon icon="lucide:x" width={14} />
+                <Icon icon="lucide:trash-2" width={14} />
               </button>
             </div>
 

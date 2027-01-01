@@ -2809,6 +2809,17 @@
   &:hover {
     color: var(--red);
   }
+
+  /* Touch: red and a full finger's size, the same as on a dashboard — with
+     nothing to hover it has to read as "remove" at rest (BARY-348). */
+  @include bp.no-hover {
+    color: var(--red);
+  }
+
+  @include bp.coarse {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
 }
 
 .issueWidgetSizes {

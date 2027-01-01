@@ -297,17 +297,22 @@
   left: -0.5rem;
   z-index: 2;
 
-  /* Touch: inside the corner, the same height as the arrows opposite —
-     hanging outside, neighbours' controls ran into each other. */
+  /* Touch: inside the corner — hanging outside, neighbours' controls ran
+     into each other. Red and a full finger's size: with nothing to hover,
+     it has to read as "remove" at rest (BARY-348). */
   @include bp.coarse {
-    top: 0.5rem;
-    left: 0.5rem;
-    width: 2rem;
-    min-width: 2rem;
-    height: 1.875rem;
-    min-height: 1.875rem;
+    top: 0.375rem;
+    left: 0.375rem;
+    width: var(--touch-min);
+    min-width: var(--touch-min);
+    height: var(--touch-min);
+    min-height: var(--touch-min);
     background: color-mix(in srgb, var(--surface-container) 88%, transparent);
     backdrop-filter: blur(8px);
+  }
+
+  @include bp.no-hover {
+    color: var(--red);
   }
 
   &:hover {
@@ -478,10 +483,11 @@
 }
 
 /* ── Arranging on a phone ─────────────────────────────────────────────────
-   ✕, the arrows and the size switch crowd the widgets on a narrow screen.
-   A tap on a widget opens its settings, which have all three. */
+   The arrows and the size switch crowd the widgets on a narrow screen; a tap
+   on a widget opens its settings, which have both. Remove stays: hidden, it
+   was nowhere to be found (BARY-348). */
 @include bp.phone {
-  .cell > :is(.remove, .moves, .sizes) {
+  .cell > :is(.moves, .sizes) {
     display: none;
   }
 }
