@@ -22,7 +22,7 @@ export function hasUnprovenEmail(user: EmailTrustFields): boolean {
 
 /** What an invitation to such an address answers. */
 export const UNPROVEN_EMAIL_INVITE_ERROR =
-  "This address belongs to an account that hasn't confirmed it yet. Ask the person to sign in once with a magic link to confirm it, or send them an invite link.";
+  "This address belongs to an account that hasn't confirmed it yet. Ask the person to confirm it under Account → Security, or send them an invite link.";
 
 /** The fields `hasUnprovenEmail` needs, for a Prisma `select`. */
 export const EMAIL_TRUST_SELECT = {

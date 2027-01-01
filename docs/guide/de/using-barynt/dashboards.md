@@ -30,7 +30,7 @@ Zwei Schalter oben steuern alles auf der Seite:
 | **Offen, In Bearbeitung, Überfällig, Geschlossen** | Die vier Zahlen, die eine Leitung zuerst prüft, jeweils mit dem Trend gegenüber dem Zeitraum davor. |
 | **Status** | Wie verteilt sich die Arbeit auf Rückstand, Offen, In Bearbeitung, Erledigt? |
 | **Angelegt und geschlossen** | Was hereinkam und was erledigt wurde, pro Tag, Woche oder Monat. Wo die blauen Balken die grünen überragen, wächst der Rückstau. |
-| **Braucht Aufmerksamkeit** | Was gefährdet ist: überfällig, dringend und nicht zugewiesen, dringend, oder in Bearbeitung, aber seit zwei Wochen unberührt. |
+| **Braucht Aufmerksamkeit** | Was gefährdet ist: überfällig, dringend und nicht zugewiesen, dringend, oder in Bearbeitung, aber seit zwei Wochen unberührt. Der Titel öffnet die ganze Aufgabenliste (mit Unteraufgaben, wie das Widget sie zählt) mit demselben Filter, und **Alle anzeigen** darunter erscheint, wenn nicht alles hineinpasst. Das Widget Aufgabenliste macht es genauso. |
 | **Auslastung** | Wer wie viel offen hat, aufgeteilt in in Bearbeitung und noch nicht begonnen. |
 | **Fortschrittsbalken** | Wie viel einer gewählten Menge erledigt ist, zum Beispiel alles mit dem Label `Release 2.4`. |
 | **Projekte** | Jedes Projekt mit seinen offenen Aufgaben, einen Klick entfernt (Workspace-Dashboard). |
@@ -58,13 +58,13 @@ Klicke oben rechts auf **Anpassen** oder halte ein Widget etwa eine Sekunde gedr
 - Ein Widget an eine neue Stelle **ziehen**.
 - Seine **Größe** mit den kleinen Schaltflächen darunter ändern: **S**, **M**, **L**, **T** (hoch), **XL** oder **W** (volle Breite).
 - Ein Widget anklicken und unter **Farben** den **Akzent** wählen, er färbt das ganze Widget. Danach lassen sich **Hintergrund** (außer bei **Standard** ohne Fläche), **Titel**, **Symbol** und **Text** einzeln färben; ein neuer Akzent setzt sie zurück. Die Palette bietet außerdem **On surface**, die neutrale Textfarbe. Ein Verlauf hat einen dünnen Rahmen und eine **Startfarbe** und **Endfarbe** mit jeweils eigener **Deckkraft**. Der Deckkraft-Regler steht unter den Farben des Reiters **Hintergrund** bzw. **Startfarbe**/**Endfarbe**; die der Endfarbe erscheint, sobald sie eine Farbe hat. Ein zweiter Klick auf die Farbe eines Teils nimmt sie wieder zurück.
-- Es mit dem **×** in der Ecke **entfernen**.
+- Es mit dem **Papierkorb** in der Ecke **entfernen** (auf Touch-Geräten rot).
 - Mit _Widget hinzufügen_ weitere **hinzufügen**. Auf Tablet und Handy ist das der schwebende Plus-Knopf.
 - Mit **↶** und **↷** in der Mitte der Leiste Schritte **zurücknehmen** und **wiederholen**, auch mit `⌘Z` und `⇧⌘Z`.
 - Mit **Breit** und **Kompakt** prüfen, wie die Anordnung auf einem schmalen Bildschirm aussieht. Es ist dieselbe Anordnung, nur in der Breite eines Handys gezeigt.
 
 > [!NOTE]
-> Auf dem Handy fehlen ×, Pfeile und Größenwahl am Widget. Tippe stattdessen auf das Widget: Die Einstellungen haben **Größe**, die Pfeile zum Verschieben und **Entfernen**.
+> Auf dem Handy fehlen Pfeile und Größenwahl am Widget, nur der Papierkorb zum Entfernen bleibt. Für den Rest tippe auf das Widget: Die Einstellungen haben **Größe**, die Pfeile zum Verschieben und ebenfalls **Entfernen**.
 
 Wenn du fertig bist, wählst du, wie gespeichert wird. Der Knopf zeigt den häufigsten Weg, die anderen liegen hinter dem Pfeil daneben; ein Punkt **Ungespeichert** zeigt, dass etwas offen ist:
 

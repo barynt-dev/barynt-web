@@ -84,6 +84,11 @@ export const AUDIT_ACTION_META = {
     message: "authLoginLinkCreated",
     loud: true,
   },
+  "auth.email.released": {
+    icon: "lucide:mail-x",
+    message: "authEmailReleased",
+    loud: true,
+  },
   "user.role.platform": {
     icon: "lucide:shield-check",
     message: "userRolePlatform",

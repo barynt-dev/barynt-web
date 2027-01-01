@@ -1308,7 +1308,8 @@
   },
   "noWorkspace": {
     "title": "Kein Workspace verfügbar",
-    "text": "Dein Konto gehört noch zu keinem Workspace, und auf diesem Server können keine neuen Workspaces angelegt werden. Bitte eine Administratorin oder einen Administrator, dich einzuladen."
+    "text": "Dein Konto gehört noch zu keinem Workspace, und auf diesem Server können keine neuen Workspaces angelegt werden. Bitte eine Administratorin oder einen Administrator, dich einzuladen.",
+    "admin": "Administration öffnen"
   },
   "inbox": {
     "scope": {
@@ -1405,6 +1406,8 @@
     "codeInvalid": "Dieser Code ist ungültig oder abgelaufen. Fordere einen neuen Link an.",
     "signInError": "Anmeldung fehlgeschlagen. Bitte versuch es erneut.",
     "accessDenied": "Zugriff verweigert. Bitte eine Einladung von einer Administratorin oder einem Administrator anfragen.",
+    "unconfirmedEmail": "Diese Adresse ist für ihr Konto noch nicht bestätigt. Melde dich an wie sonst auch (Passkey oder Anbieter) und bestätige sie dann unter Konto → Sicherheit.",
+    "unconfirmedEmailSignedIn": "Diese Adresse ist für ihr Konto noch nicht bestätigt, und dieser Browser ist noch mit einem anderen Konto angemeldet. Melde dich ab, dann beim Konto dieser Adresse an wie sonst auch (Passkey oder Anbieter) und bestätige sie unter Konto → Sicherheit.",
     "resendCode": "Code erneut senden",
     "resendWait": "Erneut senden in {seconds} s",
     "backToLogin": "Zurück zur Anmeldung",
@@ -1757,6 +1760,9 @@
     "weeks": "vor {count} Wo."
   },
   "editor": {
+    "draftNotice": "Hier gibt es ungespeicherte Änderungen.",
+    "draftResume": "Weiter bearbeiten",
+    "draftDiscard": "Verwerfen",
     "attachment": "Bild, Video, Datei einfügen",
     "attachmentApply": "Anhang einfügen",
     "attachmentFromUrl": "Von einer URL",
@@ -1979,6 +1985,11 @@
     "addEmailDesc": "Optional — schaltet Magic Link, Einladungen und Benachrichtigungen per Mail frei und dient als Recovery-Weg, falls du den Zugriff auf deinen Passkey verlierst.",
     "emailVerified": "Bestätigt",
     "emailUnverified": "Nicht bestätigt",
+    "emailConfirm": "Bestätigen",
+    "emailConfirmResend": "Erneut senden",
+    "emailConfirmDesc": "Noch nicht bestätigt. Wir schicken dir einen Link – öffne ihn in diesem Browser, während du angemeldet bist. In einem anderen Browser geöffnet, entfernt er die Adresse von diesem Konto.",
+    "emailConfirmProviderDesc": "Noch nicht bestätigt. Wir schicken dir einen Link – öffne ihn in diesem Browser, während du angemeldet bist. Bis dahin funktioniert ein Anmelde-Link an diese Adresse woanders nicht.",
+    "emailConfirmSent": "Link verschickt. Öffne ihn in diesem Browser, um die Adresse zu bestätigen.",
     "providersDesc": "Anbieter, über die du dich anmelden kannst.",
     "providerCount": "{count, plural, one {# Konto verbunden} other {# Konten verbunden}}",
     "noProviders": "Keines verbunden",
@@ -2349,6 +2360,7 @@
       "authLogin": "Angemeldet",
       "authLoginFailed": "Anmeldung fehlgeschlagen",
       "authLoginLinkCreated": "Anmeldelink auf dem Server erzeugt",
+      "authEmailReleased": "Unbestätigte E-Mail-Adresse freigegeben",
       "userRolePlatform": "Plattform-Rolle geändert",
       "userDeactivated": "Konto stillgelegt",
       "userReactivated": "Konto freigegeben",
@@ -3033,6 +3045,8 @@
     "secondOf": "davon {name}",
     "seeAll": "Alle ansehen",
     "openAsList": "Als Liste öffnen",
+    "showAllCount": "Alle {count} anzeigen",
+    "openList": "Ganze Liste öffnen: {name}",
     "daysLeft": "{days, plural, =0 {heute fällig} one {noch # Tag} other {noch # Tage}}",
     "daysLate": "{days, plural, one {# Tag überfällig} other {# Tage überfällig}}",
     "forecast": "fertig ca. {date}",

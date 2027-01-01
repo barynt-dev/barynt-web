@@ -89,8 +89,11 @@ function Issues({
   const columns = elements.flatMap((e) =>
     e.kind.startsWith("col_") ? [e.kind] : [],
   );
-  const href = data.type === "issues" ? data.href : null;
+  const href = data.href ?? null;
   const linkEl = elements.find((e) => e.kind === "link");
+  // Cut short: a way to the rest, the same list the header opens (BARY-345).
+  const shown = rows ? Math.min(rows, data.issues.length) : data.issues.length;
+  const cutShort = data.total > shown;
   const relativeDue =
     elements.find((e) => e.kind === "col_dueDate")?.style === "relative";
   /** "heute", "in 3 T.", "vor 2 T." */
@@ -201,13 +204,15 @@ function Issues({
           </Link>
         ))}
       </div>
-      {href && (
+      {href && (linkEl || cutShort) && (
         <Link
           href={href}
           className={`${styles.elLink} ${styles.noS}`}
           data-active={(linkEl && activeElement === linkEl.id) || undefined}
         >
-          {linkEl?.label?.trim() || t("openAsList")}
+          {linkEl
+            ? linkEl.label?.trim() || t("openAsList")
+            : t("showAllCount", { count: data.total })}
           <Icon icon="lucide:arrow-right" width={13} />
         </Link>
       )}

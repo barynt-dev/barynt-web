@@ -2662,7 +2662,9 @@
     min-height: 0;
   }
 
-  .valueBtn {
+  /* Shown-only values (creator, times, project) line up with the buttons
+     beside them: both carry the same inner padding (BARY-342). */
+  :is(.valueBtn, .value) {
     margin-inline-start: -0.375rem;
   }
 
@@ -2809,6 +2811,38 @@
   &:hover {
     color: var(--red);
   }
+
+  /* Touch: remove (not ungroup) in red, as on a dashboard — with nothing to
+     hover it has to read as "remove" at rest (BARY-348). Drawn small so it
+     doesn't cover the widget's header; an invisible area around it takes
+     the finger. */
+  &[data-remove] {
+    @include bp.no-hover {
+      color: var(--red);
+    }
+
+    @include bp.coarse {
+      width: 2rem;
+      min-width: 2rem;
+      height: 2rem;
+      min-height: 2rem;
+
+      &::before {
+        content: "";
+        position: absolute;
+        inset: calc((2rem - var(--touch-min)) / 2);
+      }
+    }
+  }
+}
+
+/* Rows of a vertical group sit closer than a finger: each one's area stays
+   its own button, so a tap can't reach the next widget's remove. */
+.issuePropertyGroup[data-orientation="vertical"]
+  > .issuePropertyGroupList
+  > .issueLayoutField
+  > .issueLayoutRemove[data-remove]::before {
+  inset: 0;
 }
 
 .issueWidgetSizes {
@@ -3800,6 +3834,11 @@
   /* As wide as its value, so the hint can follow it. */
   .valueBtn {
     width: auto;
+    margin-inline: 0;
+  }
+
+  /* Shown-only values line up with the buttons here too (BARY-342). */
+  .value {
     margin-inline: 0;
   }
 
@@ -5417,12 +5456,13 @@
 }
 
 /* ── Arranging on a phone ─────────────────────────────────────────────────
-   The ✕, the size switch and the ungroup buttons crowd the widgets on a
-   narrow screen. A tap on a widget opens its settings instead, which have
-   the size, the order, and the way to remove or ungroup it. */
+   The size switch and the ungroup buttons crowd the widgets on a narrow
+   screen. A tap on a widget opens its settings instead, which have the
+   size, the order, and the way to ungroup it. Remove stays on the widget,
+   as on a dashboard: hidden, it was nowhere to be found (BARY-348). */
 @include bp.phone {
   [data-editing] {
-    .issueLayoutRemove,
+    .issueLayoutRemove:not([data-remove]),
     .issueWidgetSizes {
       display: none;
     }

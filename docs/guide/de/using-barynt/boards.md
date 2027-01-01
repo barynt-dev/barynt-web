@@ -41,7 +41,7 @@ Die Schaltfläche **Anzeige** rechts öffnet ein kleines Menü. Deine Einstellun
 | **Spalten / Gruppierung** | Nach _Status_ (voreingestellt), _Priorität_, _Typ_, _Zuständig_ oder _Story Points_ gruppieren. Auf dem Workspace-Board auch nach _Projekt_; dort lassen sich Aufgaben weder per Ziehen noch mit _Verschieben nach_ in ein anderes Projekt bringen. Aufgaben von jemandem, der nicht mehr dabei ist, bleiben zugewiesen und stehen unter _Nicht im Workspace_; neue Aufgaben lassen sich dieser Person nicht mehr zuweisen. Dort stehen auch Aufgaben von Personen, die nur zu einem Projekt gehören. |
 | **Bahnen** (Swimlanes) | Eine zweite Gruppierung als horizontale Reihen, etwa Spalten nach Status und eine Reihe pro Person. Eine hohe Bahn scrollt für sich, und ihr Titel bleibt beim Scrollen sichtbar. |
 | **Sortierung** | _Standard_ (deine manuelle Ordnung) oder sortiert nach Priorität, Typ, Status, Story Points, Fälligkeit, Zeitschätzung, letzter Änderung, Erstellung, Titel oder Zuständigkeit, auf- oder absteigend. |
-| **Angezeigte Gruppen** | Spalten ausblenden, die du nicht brauchst, etwa Rückstand, und die übrigen umsortieren. |
+| **Angezeigte Gruppen** | Spalten ausblenden, die du nicht brauchst, etwa Rückstand, und die übrigen umsortieren. Eine ausgeblendete Spalte von jemandem, der inzwischen gegangen ist, bleibt in dieser Liste, damit du sie wieder einblenden kannst. |
 | **Leere Gruppen automatisch ausblenden** | Klappt Spalten ohne Aufgaben zu. |
 | **Unteraufgaben anzeigen** | Zeigt Unteraufgaben neben ihren übergeordneten. Standardmäßig aus. |
 | **Angezeigte Felder** | Welche Details Karten zeigen: Priorität, Labels, Story Points, Fälligkeitsdatum. |

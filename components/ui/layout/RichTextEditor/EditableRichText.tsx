@@ -10,6 +10,14 @@ import {
 } from "@/components/ui/atoms/RichText/RichText";
 import { onActivate } from "@/lib/a11y";
 import { isEmptyDoc, toDoc } from "@/lib/richtext/doc";
+import {
+  clearDraft,
+  clearDraftIf,
+  loadDraft,
+  onDraftChange,
+  sameDoc,
+  saveDraft,
+} from "@/lib/richtext/drafts";
 import type { PMDoc } from "@/lib/richtext/types";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { CommandsButton } from "./components/CommandsButton";
@@ -101,6 +109,15 @@ interface EditableRichTextProps {
    * Missing or `null` ⇒ the editor replaces the text in place.
    */
   editTarget?: HTMLElement | null;
+  /**
+   * Keeps an unsaved draft under this key (`lib/richtext/drafts`, this tab
+   * only) and offers it again when the field comes back — after switching
+   * to another issue and back, say (BARY-340). Missing ⇒ a draft dies with
+   * the field, as before.
+   */
+  draftKey?: string;
+  /** Texts for the "unsaved draft" notice; needed with `draftKey`. */
+  draftLabels?: { notice: string; resume: string; discard: string };
 }
 
 export function EditableRichText({
@@ -123,6 +140,8 @@ export function EditableRichText({
   editing: editingProp,
   onEditingChange,
   editTarget,
+  draftKey,
+  draftLabels,
 }: EditableRichTextProps) {
   // Phone and tablet edit in place too, the issue around the field stays
   // readable and scrollable (the field's height is capped in
@@ -165,6 +184,56 @@ export function EditableRichText({
    */
   const filePickerOpen = useRef(false);
 
+  // A draft left behind the last time this field was open (BARY-340). Read
+  // after mounting: storage only exists in the browser, and the first render
+  // has to match the server's.
+  const [storedDraft, setStoredDraft] = useState<PMDoc | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per field (key), not on every new value
+  useEffect(() => {
+    if (!draftKey) return;
+    const stored = loadDraft(draftKey);
+    if (stored && !sameDoc(stored, toDoc(value))) setStoredDraft(stored);
+    else clearDraft(draftKey);
+  }, [draftKey]);
+  // Another field with the same draft (a second description widget) edited,
+  // saved or discarded it: a notice shown here follows, and goes with it.
+  useEffect(() => {
+    if (!draftKey) return;
+    return onDraftChange(draftKey, (doc) =>
+      setStoredDraft((shown) => (shown && doc ? doc : null)),
+    );
+  }, [draftKey]);
+  // The draft is kept through a save, and goes once the saved value holds
+  // it: a save that fails leaves it there, to come back to.
+  useEffect(() => {
+    if (!draftKey || isEditing) return;
+    const stored = loadDraft(draftKey);
+    if (stored && sameDoc(stored, toDoc(value))) clearDraft(draftKey);
+  }, [draftKey, value, isEditing]);
+  // Cancel and Escape drop this editor's own draft — not a newer one that a
+  // second widget of the same field has written since.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const frameRef = useRef<HTMLDivElement>(null);
+  const dropDraft = () => {
+    if (draftKey) clearDraftIf(draftKey, draftRef.current);
+    setStoredDraft(null);
+  };
+  // "Discard" on the notice: only the draft it shows, not a newer one
+  // another field has written since.
+  const discardStored = () => {
+    if (draftKey && storedDraft) clearDraftIf(draftKey, storedDraft);
+    setStoredDraft(null);
+  };
+  // "Continue": the latest draft, read again.
+  const resumeStored = () => {
+    const latest = (draftKey && loadDraft(draftKey)) || null;
+    setStoredDraft(null);
+    if (!latest) return;
+    setDraft(latest);
+    setIsEditing(true);
+  };
+
   // A new value from outside wins; it's ignored while editing, otherwise an
   // incoming response would overwrite what's being typed. Reconciled during
   // render rather than via an effect.
@@ -175,6 +244,7 @@ export function EditableRichText({
   }
 
   const cancel = () => {
+    dropDraft();
     setDraft(toDoc(value));
     setIsEditing(false);
   };
@@ -192,12 +262,17 @@ export function EditableRichText({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
+      // Every open editor hears it; only the one being typed in drops its
+      // draft (BARY-340) — another open one just closes, its draft kept.
+      if (draftKey && frameRef.current?.contains(document.activeElement))
+        clearDraftIf(draftKey, draftRef.current);
+      setStoredDraft(null);
       setDraft(toDoc(value));
       setIsEditing(false);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isEditing, value, setIsEditing]);
+  }, [isEditing, value, setIsEditing, draftKey]);
 
   useEffect(() => {
     if (!isEditing) return;
@@ -218,6 +293,7 @@ export function EditableRichText({
   }, [isEditing]);
 
   const commit = () => {
+    setStoredDraft(null);
     setIsEditing(false);
     const next = JSON.stringify(draft);
     // Also when it still differs from what's stored: a save that failed
@@ -248,6 +324,17 @@ export function EditableRichText({
 
     return (
       <div className={className}>
+        {storedDraft && draftLabels && (
+          <div className={styles.draftNotice} role="status">
+            <span>{draftLabels.notice}</span>
+            <Button variant="text" size="sm" onClick={resumeStored}>
+              {draftLabels.resume}
+            </Button>
+            <Button variant="text" size="sm" onClick={discardStored}>
+              {draftLabels.discard}
+            </Button>
+          </div>
+        )}
         {/* biome-ignore lint/a11y/useSemanticElements: contains paragraphs and lists — a <button> would be invalid HTML */}
         <div
           className={styles.preview}
@@ -281,6 +368,7 @@ export function EditableRichText({
   const docked = !!editTarget;
   const editor = (
     <div
+      ref={frameRef}
       className={docked ? styles.docked : className}
       data-docked-editor={docked || undefined}
       // Full screen takes the buttons along (`richTextEditor.module.scss`).
@@ -331,6 +419,7 @@ export function EditableRichText({
           value={draft}
           onChange={(doc) => {
             setDraft(doc);
+            if (draftKey) saveDraft(draftKey, doc);
             onChange?.(doc);
           }}
           onSubmit={commit}

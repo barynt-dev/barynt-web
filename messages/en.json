@@ -1308,7 +1308,8 @@
   },
   "noWorkspace": {
     "title": "No workspace available",
-    "text": "Your account isn't in a workspace yet, and new workspaces can't be created on this server. Ask an administrator to invite you."
+    "text": "Your account isn't in a workspace yet, and new workspaces can't be created on this server. Ask an administrator to invite you.",
+    "admin": "Open administration"
   },
   "inbox": {
     "scope": {
@@ -1405,6 +1406,8 @@
     "codeInvalid": "This code is invalid or has expired. Request a new link.",
     "signInError": "Sign-in failed. Please try again.",
     "accessDenied": "Access denied. Ask an administrator for an invitation.",
+    "unconfirmedEmail": "This address isn't confirmed for its account yet. Sign in the way you usually do (passkey or provider), then confirm it under Account → Security.",
+    "unconfirmedEmailSignedIn": "This address isn't confirmed for its account yet, and this browser is still signed in to another account. Sign out, then sign in to the account for this address the way you usually do (passkey or provider) and confirm it under Account → Security.",
     "resendCode": "Resend code",
     "resendWait": "Resend in {seconds}s",
     "backToLogin": "Back to sign in",
@@ -1757,6 +1760,9 @@
     "weeks": "{count}w ago"
   },
   "editor": {
+    "draftNotice": "You have unsaved changes here.",
+    "draftResume": "Continue editing",
+    "draftDiscard": "Discard",
     "attachment": "Insert image, video, or file",
     "attachmentApply": "Insert attachment",
     "attachmentFromUrl": "From a URL",
@@ -1979,6 +1985,11 @@
     "addEmailDesc": "Optional — unlocks magic link, invitations, and email notifications, and acts as a recovery method if you lose access to your passkey.",
     "emailVerified": "Verified",
     "emailUnverified": "Not verified",
+    "emailConfirm": "Confirm",
+    "emailConfirmResend": "Send again",
+    "emailConfirmDesc": "Not confirmed yet. We send you a link — open it in this browser while you're signed in. Opened in another browser, it takes the address off this account.",
+    "emailConfirmProviderDesc": "Not confirmed yet. We send you a link — open it in this browser while you're signed in. Until then, a sign-in link to this address doesn't work elsewhere.",
+    "emailConfirmSent": "Link sent. Open it in this browser to confirm the address.",
     "providersDesc": "Providers you can sign in with.",
     "providerCount": "{count, plural, one {# account connected} other {# accounts connected}}",
     "noProviders": "None connected",
@@ -2349,6 +2360,7 @@
       "authLogin": "Signed in",
       "authLoginFailed": "Sign-in failed",
       "authLoginLinkCreated": "Sign-in link created on the server",
+      "authEmailReleased": "Unconfirmed email address released",
       "userRolePlatform": "Platform role changed",
       "userDeactivated": "Account deactivated",
       "userReactivated": "Account reactivated",
@@ -3033,6 +3045,8 @@
     "secondOf": "of which {name}",
     "seeAll": "See all",
     "openAsList": "Open as list",
+    "showAllCount": "Show all {count}",
+    "openList": "Open the whole list: {name}",
     "daysLeft": "{days, plural, =0 {due today} one {# day left} other {# days left}}",
     "daysLate": "{days, plural, one {# day overdue} other {# days overdue}}",
     "forecast": "done around {date}",

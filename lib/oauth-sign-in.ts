@@ -72,6 +72,15 @@ function claim(profile: unknown, key: string): unknown {
 
 const isTrue = (value: unknown) => value === true || value === "true";
 
+/** The profile's `email` claim is this address (case and spaces aside). */
+function claimsEmail(profile: unknown, email: string): boolean {
+  const claimed = claim(profile, "email");
+  return (
+    typeof claimed === "string" &&
+    claimed.trim().toLowerCase() === email.trim().toLowerCase()
+  );
+}
+
 /**
  * Positive proof from the provider that the address belongs to this login:
  * the OIDC `email_verified` claim, or — for Discord only, where it means
@@ -104,12 +113,7 @@ export function trustNewOAuthEmail(
   email: string,
   oidcVouched: boolean,
 ): boolean {
-  const claimed = claim(profile, "email");
-  if (
-    typeof claimed !== "string" ||
-    claimed.trim().toLowerCase() !== email.trim().toLowerCase()
-  )
-    return false;
+  if (!claimsEmail(profile, email)) return false;
   if (providerVerifiedEmail(profile, provider)) return true;
   return provider === "oidc" && oidcVouched && !providerDeniesEmail(profile);
 }
@@ -186,7 +190,14 @@ export async function resolveOAuthSignIn(
     linkedUserId: null,
     isNewAccount: false,
   };
-  if (!providerVerifiedEmail(profile, account.provider)) return existing;
+  // The provider has to vouch for this very address, not just for some
+  // address of the login (BARY-330, as `trustNewOAuthEmail` since BARY-329):
+  // GitHub & co. may hand Auth.js another address than the verified claim.
+  if (
+    !providerVerifiedEmail(profile, account.provider) ||
+    !claimsEmail(profile, email)
+  )
+    return existing;
 
   const linked = await db.$transaction(
     async (tx) => {
@@ -237,6 +248,13 @@ export async function resolveOAuthSignIn(
           scope: account.scope ?? null,
           id_token: account.id_token ?? null,
         },
+      });
+      // The provider just proved this very address (checked above), so it
+      // counts as confirmed — a magic link later treats it like any other
+      // confirmed address (BARY-330).
+      await tx.user.update({
+        where: { id: byEmail.id },
+        data: { emailVerified: now },
       });
       return true;
       // The waiting transaction must see the first one's insert once it has
