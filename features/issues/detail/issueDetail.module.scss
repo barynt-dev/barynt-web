@@ -2816,9 +2816,13 @@
     color: var(--red);
   }
 
+  /* A finger's reach around it, without growing over the widget. */
   @include bp.coarse {
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -0.5rem;
+    }
   }
 }
 
