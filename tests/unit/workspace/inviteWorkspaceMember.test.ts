@@ -228,7 +228,7 @@ describe("inviteWorkspaceMember() — known account", () => {
 
     expect(result).toEqual({
       error:
-        "This address belongs to an account that hasn't confirmed it yet. Ask the person to sign in once with a magic link to confirm it, or send them an invite link.",
+        "This address belongs to an account that hasn't confirmed it yet. Ask the person to confirm it under Account → Security, or send them an invite link.",
       code: "unproven_email",
     });
     expect(mockTransaction).not.toHaveBeenCalled();

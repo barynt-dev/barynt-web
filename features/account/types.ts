@@ -87,6 +87,10 @@ export interface PasskeyInfo {
 export interface AccountSecurityView {
   email: string | null;
   emailVerified: boolean;
+  /** Not proven to be this account's (`unprovenKind`, BARY-330): typed in
+   *  (or from a provider that didn't verify it), or an old provider account
+   *  nothing ever confirmed. A magic link opened while signed in confirms it. */
+  emailUnproven: "self-added" | "provider" | null;
   /** Providers you can sign in with — for linking there. */
   connectedProviders: string[];
   passkeys: PasskeyInfo[];

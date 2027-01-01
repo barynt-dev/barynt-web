@@ -25,6 +25,7 @@ export default async function AccountSecurityPage({
       // The path knows the workspace, the component doesn't — it gets it
       // ready-made, as everywhere else in the app.
       connectionsHref={accountPath(workspace, "connections")}
+      securityHref={accountPath(workspace, "security")}
       hasOAuthProviders={enabledOAuthProviders.length > 0}
       passkeyLoginEnabled={passkeyLoginEnabled}
     />

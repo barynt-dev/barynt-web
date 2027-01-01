@@ -27,11 +27,13 @@ import {
   type NotificationKey,
   type Theme,
 } from "@/features/account/types";
+import { sendMagicLink } from "@/features/auth/actions";
 import { sanitizeColumnWidths } from "@/features/issues/list/list-columns";
 import { getVisibleViewById } from "@/features/views/queries";
 import { type ApiScope, isApiScope } from "@/lib/api/scopes";
 import { hashApiToken } from "@/lib/api-auth";
 import { db } from "@/lib/db";
+import { MAGIC_LINK_TRUST_SELECT, unprovenKind } from "@/lib/magic-link-claim";
 import { getSession } from "@/lib/session";
 import {
   deleteAvatarObject,
@@ -417,13 +419,42 @@ export async function addEmail(email: string): Promise<Result> {
   });
   if (taken) return { error: "This email address is already in use." };
 
-  await db.user.update({
-    where: { id: session.userId },
+  // Only while the account still has no address: two adds at once must not
+  // both pass the check above, the second replacing the first — a magic
+  // link's confirmation of the one would then land on the other (BARY-330).
+  const { count } = await db.user.updateMany({
+    where: { id: session.userId, email: null },
     data: { email: trimmed, emailVerified: null, emailSelfAdded: true },
   });
+  if (count === 0) {
+    return { error: "This account already has an email address." };
+  }
 
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+/**
+ * Send a magic link that confirms the account's own, not yet proven address
+ * (BARY-330). Opened in this browser, signed in to this account, the link
+ * confirms it. Opened anywhere else, it counts as the mailbox owner's claim
+ * and takes the address off this account (`lib/magic-link-claim.ts`) — so
+ * the page tells the person to open it here.
+ */
+export async function sendEmailConfirmation(returnTo: string): Promise<Result> {
+  const session = await getSession();
+  if (!session) return { error: NOT_LOGGED_IN };
+
+  const user = await db.user.findUnique({
+    where: { id: session.userId },
+    select: { email: true, ...MAGIC_LINK_TRUST_SELECT },
+  });
+  if (!user?.email) return { error: "This account has no email address." };
+  if (!unprovenKind(user))
+    return { error: "This address is already confirmed." };
+
+  const result = await sendMagicLink(user.email, returnTo);
+  return "error" in result ? result : { ok: true };
 }
 
 /**
