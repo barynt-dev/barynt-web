@@ -7,6 +7,8 @@ import {
   passkeyRegistrationEnabled,
   registrationEnabled,
 } from "@/auth.config";
+import { Button } from "@/components/ui/atoms/Button/Button";
+import { logout } from "@/features/auth/actions";
 import { AuthCard } from "@/features/auth/components/AuthCard/AuthCard";
 import { LoginForm } from "@/features/auth/components/LoginForm/LoginForm";
 import { db } from "@/lib/db";
@@ -28,6 +30,27 @@ export default async function LoginPage({
   // well be signed in to some other account.
   const session = await getSession();
   if (session && error !== "UnconfirmedEmail") redirect(callbackUrl ?? "/");
+
+  // Signed in elsewhere: a passkey or provider sign-in is refused while that
+  // session lasts, so sign-out comes first.
+  if (session) {
+    const t = await getTranslations();
+    return (
+      <AuthCard
+        title={t("login.signInTitle")}
+        subtitle={t("login.unconfirmedEmailSignedIn")}
+        extra={
+          <form action={logout}>
+            <Button type="submit" variant="primary" size="lg" full>
+              {t("nav.signOut")}
+            </Button>
+          </form>
+        }
+      >
+        {null}
+      </AuthCard>
+    );
+  }
 
   if (!(await db.user.findFirst({ select: { id: true } }))) {
     const t = await getTranslations("login");

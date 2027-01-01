@@ -1406,6 +1406,7 @@
     "signInError": "Sign-in failed. Please try again.",
     "accessDenied": "Access denied. Ask an administrator for an invitation.",
     "unconfirmedEmail": "This address isn't confirmed for its account yet. Sign in the way you usually do (passkey or provider), then confirm it under Account → Security.",
+    "unconfirmedEmailSignedIn": "This address isn't confirmed for its account yet, and this browser is still signed in to another account. Sign out, then sign in to the account for this address the way you usually do (passkey or provider) and confirm it under Account → Security.",
     "resendCode": "Resend code",
     "resendWait": "Resend in {seconds}s",
     "backToLogin": "Back to sign in",
