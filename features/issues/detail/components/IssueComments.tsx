@@ -58,6 +58,7 @@ import {
   issueDraftKey,
   loadDraft,
   onDraftChange,
+  sameDoc,
   saveDraft,
 } from "@/lib/richtext/drafts";
 import { toPreview } from "@/lib/richtext/text";
@@ -321,6 +322,16 @@ export function IssueCommentField({
   // a resting composer here follows, so it can't offer (and send) a comment
   // that's already gone. An open one is being typed in — it keeps its text.
   const isOpenRef = useRef(false);
+  // Back at rest: catch up on what another widget did while this one was
+  // open (and ignored it).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only on opening and closing
+  useEffect(() => {
+    if (isOpen) return;
+    const stored = loadDraft(draftKey) ?? emptyDoc();
+    if (sameDoc(stored, commentBody)) return;
+    setCommentBody(stored);
+    setRound((r) => r + 1);
+  }, [isOpen]);
   useEffect(
     () =>
       onDraftChange(draftKey, (doc) => {
@@ -452,11 +463,14 @@ export function IssueCommentField({
         setReply((current) =>
           current?.to === sentTo.id && current.doc === sent ? null : current,
         );
-      else clearDraftIf(draftKey, sent);
+      else {
+        clearDraftIf(draftKey, sent);
+        // Gone from the comment even if a reply took the composer meanwhile.
+        setCommentBody((current) => (current === sent ? emptyDoc() : current));
+      }
       // Typed on (or switched to another reply) while it was sending: that
       // text is newer than what went out, and stays where it is.
       if (bodyRef.current !== sent) return;
-      if (!sentTo) setCommentBody(emptyDoc());
       setRound((r) => r + 1);
       setReplyToState(null);
       stopWriting();

@@ -210,8 +210,12 @@ export function EditableRichText({
     const stored = loadDraft(draftKey);
     if (stored && sameDoc(stored, toDoc(value))) clearDraft(draftKey);
   }, [draftKey, value, isEditing]);
+  // Cancel and Escape drop this editor's own draft — not a newer one that a
+  // second widget of the same field has written since.
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const dropDraft = () => {
-    if (draftKey) clearDraft(draftKey);
+    if (draftKey) clearDraftIf(draftKey, draftRef.current);
     setStoredDraft(null);
   };
   // "Discard" on the notice: only the draft it shows, not a newer one
@@ -257,7 +261,7 @@ export function EditableRichText({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
-      if (draftKey) clearDraft(draftKey);
+      if (draftKey) clearDraftIf(draftKey, draftRef.current);
       setStoredDraft(null);
       setDraft(toDoc(value));
       setIsEditing(false);
