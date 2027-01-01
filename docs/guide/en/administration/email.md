@@ -60,7 +60,7 @@ For **Docker Compose**, put them in `.env`. If your mail server runs on the same
 | **Removed from a workspace or project** | You remove someone. |
 | **Shared issue** | Someone shares an issue by email. |
 | **Sign-in link** | Someone asks for a sign-in link on the login page. |
-| **No account for this address** | With registration turned off (`AUTH_REGISTRATION_ENABLED=false`), someone asks for a sign-in link with an address that has no account. It says so and points to an administrator. It goes out so the login page answers the same for every address and never reveals who has an account. Sign-in mails can't be reworded. |
+| **No account for this address** | With registration turned off (`AUTH_REGISTRATION_ENABLED=false`), someone asks for a sign-in link with an address that has no account. It says so and points to an administrator. It goes out so the login page answers the same for every address and doesn't reveal who has an account (as long as your mail server doesn't treat the two mails differently). Sign-in mails can't be reworded. |
 
 ## Changing the wording
 

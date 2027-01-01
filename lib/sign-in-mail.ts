@@ -18,8 +18,8 @@ import type { MailContent } from "@/lib/mail/templates/types";
  * still gets the link; the click is refused (`signIn` callback), so the
  * sign-in form tells nobody which accounts are deactivated either.
  *
- * The token Auth.js stored for an unknown address is dropped right away:
- * nothing can redeem it, and the table shouldn't collect addresses that
+ * The token for such an address isn't stored at all (`replaceMagicCode`):
+ * nothing could redeem it, and the table shouldn't collect addresses that
  * have no account.
  */
 export async function signInMailFor(
@@ -31,12 +31,8 @@ export async function signInMailFor(
       where: { email: input.to },
       select: { id: true },
     });
-    if (!holder) {
-      await db.verificationToken.deleteMany({
-        where: { identifier: input.to },
-      });
+    if (!holder)
       return signInNoAccountEmail({ to: input.to, appUrl: appBaseUrl() });
-    }
   }
   return magicLinkEmail(input);
 }

@@ -60,7 +60,7 @@ Bei **Docker Compose** trägst du sie in die `.env` ein. Läuft dein Mailserver 
 | **Aus einem Workspace oder Projekt entfernt** | Du entfernst jemanden. |
 | **Geteilte Aufgabe** | Jemand teilt eine Aufgabe per E-Mail. |
 | **Anmelde-Link** | Jemand fordert auf der Anmeldeseite einen Anmelde-Link an. |
-| **Kein Konto für diese Adresse** | Bei abgeschalteter Registrierung (`AUTH_REGISTRATION_ENABLED=false`) fordert jemand einen Anmelde-Link für eine Adresse ohne Konto an. Die Mail sagt das und verweist an einen Administrator. Sie geht raus, damit die Anmeldeseite für jede Adresse gleich antwortet und nie verrät, wer ein Konto hat. Anmelde-Mails lassen sich nicht umformulieren. |
+| **Kein Konto für diese Adresse** | Bei abgeschalteter Registrierung (`AUTH_REGISTRATION_ENABLED=false`) fordert jemand einen Anmelde-Link für eine Adresse ohne Konto an. Die Mail sagt das und verweist an einen Administrator. Sie geht raus, damit die Anmeldeseite für jede Adresse gleich antwortet und nicht verrät, wer ein Konto hat (solange dein Mailserver die beiden Mails nicht unterschiedlich behandelt). Anmelde-Mails lassen sich nicht umformulieren. |
 
 ## Den Wortlaut ändern
 

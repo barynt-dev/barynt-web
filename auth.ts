@@ -92,7 +92,8 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
   const base = PrismaAdapter(db);
   return {
     ...base,
-    createVerificationToken: replaceMagicCode,
+    createVerificationToken: (data) =>
+      replaceMagicCode(data, { registrationOpen: registrationEnabled }),
     async useVerificationToken({ identifier, token }) {
       if (
         !identifier?.includes("@") ||
