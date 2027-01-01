@@ -62,7 +62,7 @@ For each event, choose whether you want it **in the app**, **by email**, both or
 
 - **Passkeys** let you sign in with your fingerprint, your face or a device PIN, no password involved. Click **Add passkey** on each device you use. A passkey that syncs through your password manager or cloud account (iCloud Keychain, Google Password Manager, 1Password) is marked as _synced_.
 - **Email** is your sign-in name. A verified address also unlocks sign-in links, invitations and email notifications, and it is your **way back in** if you ever lose your passkey. Add one.
-  An address you added yourself shows **Not verified** with a **Confirm** button. It sends you a sign-in link: open it **in the same browser, while you're signed in**. Opened in another browser, the link takes the address off your account instead, because the person holding the mailbox proved it and you didn't.
+  An address you added yourself (or one nothing has confirmed yet) shows **Not verified** with a **Confirm** button. It sends you a sign-in link: open it **in the same browser, while you're signed in**. Opened in another browser, the link doesn't confirm it: an address you typed in yourself comes off your account (whoever holds the mailbox proved it, you didn't), and any other is simply refused.
 - **Connected accounts** (if your administrator enabled company logins) lists the providers you can sign in with. If you have a passkey, you can disconnect them any time. Without one, the last connected account cannot be removed, because it would lock you out.
 
 > [!TIP]

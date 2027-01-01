@@ -4,11 +4,12 @@ const accountFindUnique = mock();
 const accountCreate = mock();
 const userFindUnique = mock();
 const txUserFindUnique = mock();
+const txUserUpdate = mock();
 const executeRaw = mock();
 
 const tx = {
   $executeRaw: executeRaw,
-  user: { findUnique: txUserFindUnique },
+  user: { findUnique: txUserFindUnique, update: txUserUpdate },
   account: { create: accountCreate },
 };
 
@@ -59,6 +60,7 @@ beforeEach(() => {
     accountCreate,
     userFindUnique,
     txUserFindUnique,
+    txUserUpdate,
     executeRaw,
   ])
     m.mockReset();
@@ -90,6 +92,11 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
       provider: "oidc",
       providerAccountId: "sub-123",
       access_token: "at",
+    });
+    // The provider proved the address: confirmed from now on (BARY-330).
+    expect(txUserUpdate.mock.calls[0][0]).toMatchObject({
+      where: { id: "shadow-1" },
+      data: { emailVerified: expect.any(Date) },
     });
   });
 

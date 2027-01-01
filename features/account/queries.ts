@@ -11,7 +11,7 @@ import type {
 } from "@/features/account/types";
 import type { ApiScope } from "@/lib/api/scopes";
 import { db } from "@/lib/db";
-import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
+import { unprovenKind } from "@/lib/magic-link-claim";
 import { getSession } from "@/lib/session";
 import { resolveAvatarUrl } from "@/lib/storage";
 
@@ -167,8 +167,9 @@ export const getMySecurity = cache(
       where: { id: session.userId },
       select: {
         email: true,
-        ...EMAIL_TRUST_SELECT,
-        accounts: { select: { provider: true } },
+        emailVerified: true,
+        emailSelfAdded: true,
+        accounts: { select: { id: true, provider: true } },
         authenticators: {
           select: {
             credentialID: true,
@@ -184,7 +185,7 @@ export const getMySecurity = cache(
     return {
       email: user.email,
       emailVerified: user.emailVerified !== null,
-      emailUnproven: user.email !== null && hasUnprovenEmail(user),
+      emailUnproven: user.email !== null ? unprovenKind(user) : null,
       connectedProviders: user.accounts.map((a) => a.provider),
       passkeys: user.authenticators.map((a) => ({
         credentialID: a.credentialID,

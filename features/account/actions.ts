@@ -33,7 +33,7 @@ import { getVisibleViewById } from "@/features/views/queries";
 import { type ApiScope, isApiScope } from "@/lib/api/scopes";
 import { hashApiToken } from "@/lib/api-auth";
 import { db } from "@/lib/db";
-import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
+import { MAGIC_LINK_TRUST_SELECT, unprovenKind } from "@/lib/magic-link-claim";
 import { getSession } from "@/lib/session";
 import {
   deleteAvatarObject,
@@ -441,10 +441,10 @@ export async function sendEmailConfirmation(returnTo: string): Promise<Result> {
 
   const user = await db.user.findUnique({
     where: { id: session.userId },
-    select: { email: true, ...EMAIL_TRUST_SELECT },
+    select: { email: true, ...MAGIC_LINK_TRUST_SELECT },
   });
   if (!user?.email) return { error: "This account has no email address." };
-  if (!hasUnprovenEmail(user))
+  if (!unprovenKind(user))
     return { error: "This address is already confirmed." };
 
   const result = await sendMagicLink(user.email, returnTo);

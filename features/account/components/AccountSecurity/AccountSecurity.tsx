@@ -173,7 +173,9 @@ export function AccountSecurity({
         : emailUnproven
           ? confirmSent
             ? t("account.emailConfirmSent")
-            : t("account.emailConfirmDesc")
+            : emailUnproven === "provider"
+              ? t("account.emailConfirmProviderDesc")
+              : t("account.emailConfirmDesc")
           : t("account.emailLoginDesc"),
       control: email ? (
         <span className={styles.status}>

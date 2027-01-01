@@ -249,6 +249,13 @@ export async function resolveOAuthSignIn(
           id_token: account.id_token ?? null,
         },
       });
+      // The provider just proved this very address (checked above), so it
+      // counts as confirmed — a magic link later treats it like any other
+      // confirmed address (BARY-330).
+      await tx.user.update({
+        where: { id: byEmail.id },
+        data: { emailVerified: now },
+      });
       return true;
       // The waiting transaction must see the first one's insert once it has
       // the lock — a stricter database default would hide it.

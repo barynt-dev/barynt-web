@@ -186,6 +186,7 @@ describe("sendEmailConfirmation() (BARY-330)", () => {
       email: "me@example.com",
       emailSelfAdded: true,
       emailVerified: null,
+      accounts: [],
     });
     mockSendMagicLink.mockResolvedValue({ ok: true });
 
@@ -203,6 +204,7 @@ describe("sendEmailConfirmation() (BARY-330)", () => {
       email: "me@example.com",
       emailSelfAdded: true,
       emailVerified: new Date(),
+      accounts: [],
     });
 
     const result = await sendEmailConfirmation("/ws/account/security");
@@ -214,8 +216,9 @@ describe("sendEmailConfirmation() (BARY-330)", () => {
   it("passes on a failed send", async () => {
     mockUserFindUnique.mockResolvedValue({
       email: "me@example.com",
-      emailSelfAdded: true,
+      emailSelfAdded: false,
       emailVerified: null,
+      accounts: [{ id: "a1" }],
     });
     mockSendMagicLink.mockResolvedValue({ error: "Sending failed." });
 

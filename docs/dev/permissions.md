@@ -416,7 +416,8 @@ account's: typed in by the person themselves (`addEmail`,
 `lib/email-trust.ts`, BARY-248); otherwise anyone could claim an address and
 collect the role meant for its owner. A magic link to such an
 address signs in to that account only from a browser already signed in to it;
-from anywhere else it takes the address off the account (BARY-330,
+from anywhere else it takes the address off the account, or, for an old
+provider account nothing confirmed, is refused (BARY-330,
 `lib/magic-link-claim.ts`). `emailVerified` alone can't decide this:
 Auth.js leaves it empty for OAuth accounts and shadow accounts too.
 

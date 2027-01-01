@@ -1,30 +1,64 @@
 import { db } from "@/lib/db";
-import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
+import { hasUnprovenEmail } from "@/lib/email-trust";
 
 /**
  * What a clicked magic link does with an address that isn't proven to
  * belong to the account holding it (BARY-330).
  *
  * Auth.js signs a magic link in to whichever account has the address and
- * marks it confirmed (`handleLoginOrRegister`). For an address someone typed
- * into their own account (`addEmail`) or got from a provider that didn't
- * verify it, that hands the mailbox owner's sign-in to whoever claimed the
- * address first — and everything they do there stays visible to the
- * claimant, who keeps their own way in (pre-account takeover).
+ * marks it confirmed (`handleLoginOrRegister`). For an address the account
+ * only claimed, that hands the mailbox owner's sign-in to the claimant, who
+ * keeps their own way in and sees everything done there (pre-account
+ * takeover). Two kinds of claim:
+ *
+ * - **self-added** (`hasUnprovenEmail`): typed in with `addEmail`, or taken
+ *   from a provider login that didn't verify it (since BARY-329).
+ * - **provider, legacy**: an account with a provider login and an address
+ *   nothing ever confirmed (`emailVerified` empty). Before BARY-329 every
+ *   provider login created one of these, verified or not, with
+ *   `emailSelfAdded: false`; since BARY-330 a provider-proven address also
+ *   sets `emailVerified`, so only those old rows are left.
+ *
+ * The answer:
  *
  * - `confirm`: the browser is signed in to the holding account, so the
- *   person confirming is its owner. The sign-in goes on and Auth.js sets
- *   `emailVerified`.
- * - `released`: anyone else. The click proves the mailbox, the claim proves
- *   nothing, so the address is taken off the holding account. Auth.js then
- *   sees an unknown address: a new account if registration allows it, a
- *   refusal otherwise — never the claimant's account.
- * - `none`: the address is unknown or proven; nothing to decide.
+ *   person clicking is its owner. Auth.js sets `emailVerified`.
+ * - `released` (self-added, anyone else): the click proves the mailbox, the
+ *   claim proves nothing, so the address comes off the holding account.
+ *   Auth.js then sees an unknown address: a new account if registration
+ *   allows it, a refusal otherwise — never the claimant's account.
+ * - `refused` (provider, legacy, anyone else): most of these are real
+ *   owners whose provider did verify the address; taking it away would
+ *   strand them. The sign-in is refused instead: no shared account, and the
+ *   owner signs in with their provider (or confirms from a signed-in
+ *   browser) as before.
+ * - `none`: unknown or proven; an ordinary magic link.
  */
 export type MagicLinkClaim =
   | { kind: "none" }
   | { kind: "confirm"; userId: string }
-  | { kind: "released"; userId: string };
+  | { kind: "released"; userId: string }
+  | { kind: "refused"; userId: string };
+
+export type UnprovenKind = "self-added" | "provider" | null;
+
+/** The fields `unprovenKind` needs, for a Prisma `select`. */
+export const MAGIC_LINK_TRUST_SELECT = {
+  emailVerified: true,
+  emailSelfAdded: true,
+  accounts: { select: { id: true }, take: 1 },
+} as const;
+
+export function unprovenKind(user: {
+  emailVerified: Date | null;
+  emailSelfAdded: boolean;
+  accounts: { id: string }[];
+}): UnprovenKind {
+  if (hasUnprovenEmail(user)) return "self-added";
+  if (user.emailVerified === null && user.accounts.length > 0)
+    return "provider";
+  return null;
+}
 
 export async function resolveMagicLinkClaim(
   email: string,
@@ -32,11 +66,13 @@ export async function resolveMagicLinkClaim(
 ): Promise<MagicLinkClaim> {
   const holder = await db.user.findUnique({
     where: { email },
-    select: { id: true, ...EMAIL_TRUST_SELECT },
+    select: { id: true, ...MAGIC_LINK_TRUST_SELECT },
   });
-  if (!holder || !hasUnprovenEmail(holder)) return { kind: "none" };
+  const kind = holder ? unprovenKind(holder) : null;
+  if (!holder || !kind) return { kind: "none" };
   if (sessionUserId && sessionUserId === holder.id)
     return { kind: "confirm", userId: holder.id };
+  if (kind === "provider") return { kind: "refused", userId: holder.id };
 
   // Only while the claim is still unproven: a confirmation that landed in
   // the meantime wins, and then this is an ordinary sign-in again.
@@ -50,4 +86,23 @@ export async function resolveMagicLinkClaim(
     data: { email: null, emailSelfAdded: false },
   });
   return count > 0 ? { kind: "released", userId: holder.id } : { kind: "none" };
+}
+
+/**
+ * The last word, in the adapter's `updateUser` (BARY-330): Auth.js confirms
+ * a magic link's address with an update of `emailVerified` alone, on the
+ * account it looked up *after* the `signIn` callback. Whatever claimed the
+ * address in between (another `addEmail` right after a release) is caught
+ * here — only the signed-in owner confirms an unproven address.
+ */
+export async function mayConfirmEmail(
+  userId: string,
+  sessionUserId: string | null | undefined,
+): Promise<boolean> {
+  if (sessionUserId && sessionUserId === userId) return true;
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: MAGIC_LINK_TRUST_SELECT,
+  });
+  return !user || unprovenKind(user) === null;
 }

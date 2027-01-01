@@ -124,19 +124,27 @@ them all:
   workspace.
 - **Magic link to an unproven address** (BARY-330). Auth.js signs a magic
   link in to whichever account holds the address and marks it confirmed. For an
-  address the account only claimed (`hasUnprovenEmail`: typed in with
-  `addEmail`, or from a provider that didn't verify it) that would hand the
-  mailbox owner's sign-in to the claimant. `resolveMagicLinkClaim`
-  (`lib/magic-link-claim.ts`) runs first in the `signIn` callback, for the
-  clicked link only (not the send): a browser signed in to the holding account
-  confirms it (`confirm`, the account page's **Confirm** button,
-  `sendEmailConfirmation`); any other browser takes the address off that
-  account (`released`, audit `auth.email.released`). The lookups after it then
-  see an unknown address: a new account if registration allows, a refusal
-  otherwise. Existing rows need no migration, the rule runs at sign-in.
-  Linking an invitation's shadow account also needs the provider's `email`
-  claim to be the account's address (`claimsEmail`, as in
-  `trustNewOAuthEmail`).
+  address the account only claimed, that would hand the mailbox owner's sign-in
+  to the claimant. `resolveMagicLinkClaim` (`lib/magic-link-claim.ts`) runs
+  first in the `signIn` callback, for the clicked link only (not the send).
+  `unprovenKind` knows two claims: **self-added** (`hasUnprovenEmail`: typed in
+  with `addEmail`, or from a provider that didn't verify it) and **provider**
+  (a provider login, `emailVerified` empty: every provider account from before
+  BARY-329, verified or not). A browser signed in to the holding account
+  confirms either (`confirm`, the account page's **Confirm** button,
+  `sendEmailConfirmation`). From any other browser a self-added address comes
+  off that account (`released`, audit `auth.email.released` with the account
+  as target), and the lookups after it see an unknown address: a new account if
+  registration allows, a refusal otherwise. A provider claim is refused instead
+  (`auth.login.failed`, `reason: "unproven_email"`): most are real owners, and
+  taking the address would strand them. The adapter's `updateUser` has the last
+  word (`mayConfirmEmail`): Auth.js confirms with an update of `emailVerified`
+  alone on the account it looks up *after* the callback, so a claim made in
+  between can't be confirmed by anyone but its signed-in owner. To keep the
+  provider claim to old rows, a provider-proven address now also sets
+  `emailVerified` (`events.signIn`, and the shadow-account link below). Linking
+  an invitation's shadow account also needs the provider's `email` claim to be
+  the account's address (`claimsEmail`, as in `trustNewOAuthEmail`).
 - **IdP switch.** With `AUTH_OIDC_ALLOW_EMAIL_LINKING=true`, an unknown OIDC
   login is linked to the existing account with the same email. Off by default, and
   only safe if the IdP verifies addresses. An address the account typed in itself

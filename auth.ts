@@ -20,7 +20,7 @@ import { db } from "@/lib/db";
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
 import { redeemLoginLink } from "@/lib/login-link";
 import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
-import { resolveMagicLinkClaim } from "@/lib/magic-link-claim";
+import { mayConfirmEmail, resolveMagicLinkClaim } from "@/lib/magic-link-claim";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import {
@@ -94,6 +94,28 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
   return {
     ...base,
     createVerificationToken: replaceMagicCode,
+    // Auth.js confirms a magic link's address with an update of
+    // `emailVerified` alone, on the account it looked up after the `signIn`
+    // callback. Only the signed-in owner may confirm an unproven address —
+    // that also covers a claim made between the callback and this update
+    // (BARY-330, `mayConfirmEmail`).
+    async updateUser(data) {
+      const keys = Object.keys(data).filter(
+        (key) => data[key as keyof typeof data] !== undefined,
+      );
+      const confirmsEmail =
+        keys.length === 2 &&
+        keys.includes("id") &&
+        keys.includes("emailVerified");
+      if (
+        confirmsEmail &&
+        data.emailVerified &&
+        !(await mayConfirmEmail(data.id, (await auth())?.user?.id))
+      )
+        throw new Error("Refusing to confirm an unproven address.");
+      // biome-ignore lint/style/noNonNullAssertion: PrismaAdapter implements it.
+      return base.updateUser!(data);
+    },
     async useVerificationToken({ identifier, token }) {
       if (
         !identifier?.includes("@") ||
@@ -206,12 +228,37 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           user.email,
           (await auth())?.user?.id,
         );
-        if (claim.kind === "released") {
-          await recordAudit({
-            action: "auth.email.released",
-            actorId: claim.userId,
-            meta: { reason: "magic_link_by_mailbox_owner" },
+        if (claim.kind === "released" || claim.kind === "refused") {
+          const holder = await db.user.findUnique({
+            where: { id: claim.userId },
+            select: { firstName: true, lastName: true, handle: true },
           });
+          const target = {
+            type: "user" as const,
+            id: claim.userId,
+            label:
+              `${holder?.firstName ?? ""} ${holder?.lastName ?? ""}`.trim() ||
+              holder?.handle ||
+              claim.userId,
+          };
+          // Whoever opened the link has no account yet (or another one): the
+          // typed-in address is all there is to name them by.
+          if (claim.kind === "released") {
+            await recordAudit({
+              action: "auth.email.released",
+              actorLabel: user.email,
+              target,
+              meta: { reason: "magic_link_by_mailbox_owner" },
+            });
+          } else {
+            await recordAudit({
+              action: "auth.login.failed",
+              actorLabel: user.email,
+              target,
+              meta: { reason: "unproven_email", provider: "nodemailer" },
+            });
+            return false;
+          }
         }
       }
 
@@ -376,9 +423,11 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           oidcEmailLinkingEnabled,
         )
       ) {
+        // `emailVerified` too (BARY-330): proven now, so a magic link later
+        // treats it like any other confirmed address.
         await db.user.update({
           where: { id: user.id },
-          data: { emailSelfAdded: false },
+          data: { emailSelfAdded: false, emailVerified: new Date() },
         });
         await provisionNewUser(db, { userId: user.id, email: user.email });
       }

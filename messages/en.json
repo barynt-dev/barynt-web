@@ -1982,6 +1982,7 @@
     "emailConfirm": "Confirm",
     "emailConfirmResend": "Send again",
     "emailConfirmDesc": "Not confirmed yet. We send you a link — open it in this browser while you're signed in. Opened in another browser, it takes the address off this account.",
+    "emailConfirmProviderDesc": "Not confirmed yet. We send you a link — open it in this browser while you're signed in. Until then, a sign-in link to this address doesn't work elsewhere.",
     "emailConfirmSent": "Link sent. Open it in this browser to confirm the address.",
     "providersDesc": "Providers you can sign in with.",
     "providerCount": "{count, plural, one {# account connected} other {# accounts connected}}",
