@@ -53,6 +53,12 @@ import type { FieldDefinition } from "@/lib/custom-fields";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import { emptyDoc, isEmptyDoc } from "@/lib/richtext/doc";
+import {
+  clearDraft,
+  issueDraftKey,
+  loadDraft,
+  saveDraft,
+} from "@/lib/richtext/drafts";
 import { toPreview } from "@/lib/richtext/text";
 import type { PMDoc } from "@/lib/richtext/types";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
@@ -219,7 +225,7 @@ export function IssueCommentField({
   const fold = useCardCollapse(comments.length > 0);
   const sources = useEditorSources(data);
   const searchParams = useSearchParams();
-  const [body, setBody] = useState<PMDoc>(emptyDoc);
+  const [body, setBodyState] = useState<PMDoc>(emptyDoc);
   const [isSending, setIsSending] = useState(false);
   const reportError = useReportError();
   // Increments on every submitted comment and remounts the editor via this.
@@ -291,6 +297,23 @@ export function IssueCommentField({
     // Shown at once either way; saving is for the next visit.
     updateBehavior({ commentOrder: next }).catch(() => {});
   };
+
+  // The comment being typed survives switching to another issue and back
+  // (BARY-340): kept per issue for this tab, shown in the resting line on
+  // return. Not a reply — that one belongs to the thread it answers.
+  const draftKey = issueDraftKey.comment(issueId);
+  const setBody = (doc: PMDoc) => {
+    setBodyState(doc);
+    if (!dockedTarget) saveDraft(draftKey, doc);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per issue; storage only exists after mounting
+  useEffect(() => {
+    const stored = loadDraft(draftKey);
+    if (!stored) return;
+    setBodyState(stored);
+    // The editor takes `value` only when it mounts.
+    setRound((r) => r + 1);
+  }, [draftKey]);
 
   const isEmpty = isEmptyDoc(body);
   const attachmentHandlers = makeAttachmentHandlers(
@@ -388,7 +411,8 @@ export function IssueCommentField({
     try {
       if (dockedTarget) await replyToComment(dockedTarget.id, body);
       else await onSubmit(body);
-      setBody(emptyDoc());
+      clearDraft(draftKey);
+      setBodyState(emptyDoc());
       setRound((r) => r + 1);
       setReplyToState(null);
       stopWriting();

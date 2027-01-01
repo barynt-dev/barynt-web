@@ -1757,6 +1757,9 @@
     "weeks": "vor {count} Wo."
   },
   "editor": {
+    "draftNotice": "Hier gibt es ungespeicherte Änderungen.",
+    "draftResume": "Weiter bearbeiten",
+    "draftDiscard": "Verwerfen",
     "attachment": "Bild, Video, Datei einfügen",
     "attachmentApply": "Anhang einfügen",
     "attachmentFromUrl": "Von einer URL",

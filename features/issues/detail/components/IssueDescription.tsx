@@ -11,6 +11,7 @@ import { IssueRichText } from "@/features/issues/editor/IssueRichText/IssueRichT
 import { uploadIssueAttachment } from "@/features/issues/editor/uploadAttachment";
 import type { IssueEditorData, IssuePatch } from "@/features/issues/types";
 import { isEmptyDoc } from "@/lib/richtext/doc";
+import { issueDraftKey } from "@/lib/richtext/drafts";
 import type { PMDoc } from "@/lib/richtext/types";
 import { useCardCollapse } from "../../widgets/tiles/useCardCollapse";
 import { useComposerSlot, useComposerWriting } from "../composerSlot";
@@ -82,6 +83,7 @@ function IssueDescriptionEditor({
       onEditingChange={setEditing}
       onCommit={(value) => onPatch({ description: value })}
       editTarget={slot}
+      draftKey={readOnly ? undefined : issueDraftKey.description(issueId)}
       onUploadAttachment={
         readOnly
           ? undefined

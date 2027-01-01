@@ -58,6 +58,8 @@ interface IssueRichTextProps {
   onEditingChange?: (editing: boolean) => void;
   /** See `EditableRichText` — where the editor goes while editing. */
   editTarget?: HTMLElement | null;
+  /** See `EditableRichText` — keeps an unsaved draft under this key. */
+  draftKey?: string;
 }
 
 /** Builds the suggestion lists once per data snapshot. */
@@ -110,6 +112,7 @@ export function IssueRichText({
   editing,
   onEditingChange,
   editTarget,
+  draftKey,
 }: IssueRichTextProps) {
   const { members, issues } = useEditorSources(data);
   const t = useTranslations("editor");
@@ -139,6 +142,16 @@ export function IssueRichText({
       editing={editing}
       onEditingChange={onEditingChange}
       editTarget={editTarget}
+      draftKey={draftKey}
+      draftLabels={
+        draftKey
+          ? {
+              notice: t("draftNotice"),
+              resume: t("draftResume"),
+              discard: t("draftDiscard"),
+            }
+          : undefined
+      }
     />
   );
 }
