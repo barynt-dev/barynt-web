@@ -1759,6 +1759,9 @@
     "weeks": "{count}w ago"
   },
   "editor": {
+    "draftNotice": "You have unsaved changes here.",
+    "draftResume": "Continue editing",
+    "draftDiscard": "Discard",
     "attachment": "Insert image, video, or file",
     "attachmentApply": "Insert attachment",
     "attachmentFromUrl": "From a URL",
