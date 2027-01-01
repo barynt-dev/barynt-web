@@ -9,7 +9,10 @@ import {
   type Widget,
 } from "@/features/dashboard/widgets/widgets";
 import { todayAsDueDate } from "@/features/issues/fields/due-date";
-import type { IssueFilter } from "@/features/issues/filters/filter";
+import {
+  type IssueFilter,
+  namesArchive,
+} from "@/features/issues/filters/filter";
 import {
   filterToParams,
   idToSlug,
@@ -82,34 +85,45 @@ export async function secondNumber(
 /**
  * The board, filtered to exactly what a number counts: the dashboard's
  * scope ("mine"), a view's filter, the widget's own filter and the metric's
- * condition. Rules joined by AND — the board reads repeated keys as such.
+ * condition. Rules joined by AND — the board reads repeated keys as such;
+ * `or` groups go into one parameter (segments split by `|`, also AND-ed),
+ * so the page never gets an array for it. `view: "list"` opens the list
+ * instead, which shows sub-issues like the widgets count them (BARY-345).
  */
 export async function boardHref(
   ctx: Ctx,
   own: IssueFilter | undefined,
   extra: [string, string][],
+  view: "board" | "list" = "board",
 ): Promise<string> {
   const lookups = await ctx.slugs();
-  const params = new URLSearchParams();
+  const pairs: [string, string][] = [];
   const add = (filter: IssueFilter | null | undefined) => {
     if (!filter?.rules.length) return;
-    for (const [key, value] of filterToParams(
-      mapFilterValues(filter, idToSlug(lookups)),
-    ))
-      params.append(key, value);
+    pairs.push(...filterToParams(mapFilterValues(filter, idToSlug(lookups))));
   };
   add(ctx.resolved.viewFilter);
   add(own);
-  if (ctx.scope === "mine") params.append("assignee", "@me");
-  for (const [key, value] of extra) params.append(key, value);
+  // The page lifts its "no archived issues" once a filter names the
+  // archive; every count here keeps it, so the link has to say so.
+  if (namesArchive(ctx.resolved.viewFilter) || namesArchive(own))
+    add({ op: "and", rules: [{ field: "archived", is: "empty" }] });
+  if (ctx.scope === "mine") pairs.push(["assignee", "@me"]);
+  pairs.push(...extra);
+  const params = new URLSearchParams();
+  const groups: string[] = [];
+  for (const [key, value] of pairs)
+    if (key === "or") groups.push(value);
+    else params.append(key, value);
+  if (groups.length) params.append("or", groups.join("|"));
   const query = params.toString();
-  return query ? `${ctx.boardBase}?${query}` : ctx.boardBase;
+  const base = view === "list" ? ctx.listBase : ctx.boardBase;
+  return query ? `${base}?${query}` : base;
 }
 
-export const OPEN_PARAM: [string, string] = [
-  "statusCategory.not",
-  "completed,canceled",
-];
+import { OPEN_PARAM } from "./attention-params";
+
+export { OPEN_PARAM };
 
 /** What a number counts, as board filter parameters. */
 /** Board params for a date column within `[from, to)`. The board's

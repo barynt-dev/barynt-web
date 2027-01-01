@@ -261,13 +261,19 @@ function parseExpression(source: string): FilterNode | null {
  * nothing leaves no rule.
  */
 export function parseFilterParams(
-  params: URLSearchParams | Record<string, string | undefined>,
+  params: URLSearchParams | Record<string, string | string[] | undefined>,
 ): IssueFilter {
+  // A page's `searchParams` hand a repeated key over as an array; each
+  // value is its own rule, AND-ed like `URLSearchParams` entries.
   const entries: [string, string][] =
     params instanceof URLSearchParams
       ? [...params.entries()]
       : Object.entries(params).flatMap(([k, v]) =>
-          v === undefined ? [] : [[k, v] as [string, string]],
+          v === undefined
+            ? []
+            : (Array.isArray(v) ? v : [v]).map(
+                (one) => [k, one] as [string, string],
+              ),
         );
 
   const rules: FilterNode[] = [];
