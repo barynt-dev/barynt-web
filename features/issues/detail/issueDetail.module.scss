@@ -2662,7 +2662,9 @@
     min-height: 0;
   }
 
-  .valueBtn {
+  /* Shown-only values (creator, times, project) line up with the buttons
+     beside them: both carry the same inner padding (BARY-342). */
+  :is(.valueBtn, .value) {
     margin-inline-start: -0.375rem;
   }
 
@@ -3800,6 +3802,11 @@
   /* As wide as its value, so the hint can follow it. */
   .valueBtn {
     width: auto;
+    margin-inline: 0;
+  }
+
+  /* Shown-only values line up with the buttons here too (BARY-342). */
+  .value {
     margin-inline: 0;
   }
 
