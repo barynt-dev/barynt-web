@@ -120,6 +120,7 @@
 
   @include bp.no-hover {
     & > a {
+      min-height: var(--touch-min);
       padding-right: 3.375rem;
     }
 
@@ -171,7 +172,7 @@
 
       /* Quiet on a project that isn't a favorite; filled and clear on one
          that is. */
-      &:not([data-favorite]) {
+      &:not([data-favorite]):not(:focus-within) {
         opacity: 0.5;
       }
 
