@@ -3805,6 +3805,11 @@
     margin-inline: 0;
   }
 
+  /* Shown-only values line up with the buttons here too (BARY-342). */
+  .value {
+    margin-inline: 0;
+  }
+
   .issueWidgetHint {
     margin: 0;
   }
