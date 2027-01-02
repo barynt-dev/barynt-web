@@ -10,6 +10,15 @@ Barynt can be **installed** like an app. It then has its own icon, opens in its 
 > [!NOTE]
 > Installing needs **HTTPS**. An instance opened over plain `http://` (say `http://192.168.1.20:3000`) can only be added as a shortcut, which opens an ordinary browser tab. See [Installation](../getting-started/install.md) for a setup with HTTPS.
 
+## The hint in Barynt
+
+The second time you open Barynt in a browser on a phone or tablet, an **Install Barynt** card appears at the bottom. Barynt tells an iPhone/iPad from Android:
+
+- **Android (Chrome, Edge):** **Install** opens the browser's own install dialog.
+- **iPhone and iPad** (and browsers without their own dialog): **How to** opens the steps for your device. In Safari on an iPhone an arrow points at the toolbar with **Share**.
+
+The **×** on the card hides it for good in this browser. The menu under your name → **Install app** brings the steps back at any time. Inside the installed app neither the card nor the menu entry shows.
+
 ## Android (Chrome)
 
 1. Open Barynt in Chrome and sign in.
@@ -21,7 +30,7 @@ If Chrome only offers **Create shortcut**, the instance isn't reached over HTTPS
 ## iPhone and iPad (Safari)
 
 1. Open Barynt in Safari.
-2. Tap **Share** → **Add to Home Screen** → **Add**.
+2. Tap **Share** (on newer iOS behind `⋯`) → **Add to Home Screen** → **Add**.
 3. Open Barynt from its new icon.
 
 On an iPhone or iPad the app keeps its own sign-in, separate from Safari. If you sign in with a magic link, the link from the email may open in Safari instead: type the **code** from the same email into the app instead, or use a passkey.

@@ -4,6 +4,7 @@ import { passkeyLoginEnabled } from "@/auth.config";
 import { AppShell } from "@/components/ui/layout/AppShell/AppShell";
 import { getMySecurity } from "@/features/account/queries";
 import { PasskeyNudge } from "@/features/auth/components/PasskeyNudge/PasskeyNudge";
+import { InstallCard } from "@/features/install/components/InstallCard/InstallCard";
 import { GlobalUpdateBanner } from "@/features/issues/activity/UpdateBanner/GlobalUpdateBanner";
 import { IssueChipLinks } from "@/features/issues/navigation/IssueChipLinks";
 import { IssueOriginTracker } from "@/features/issues/navigation/IssueOriginTracker";
@@ -52,6 +53,8 @@ export default async function AppLayout({
         />
       )}
       <GlobalUpdateBanner workspaceId={workspace.id} />
+      {/* Phone or tablet, second visit on: put Barynt on the home screen. */}
+      <InstallCard />
       {/* Where each issue page was reached from, for its back arrow. */}
       <Suspense fallback={null}>
         <IssueOriginTracker />

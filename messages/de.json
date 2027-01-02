@@ -3352,5 +3352,32 @@
     "createInProject": "„{name}“ in <b>{project}</b> anlegen",
     "createInWorkspace": "„{name}“ im Workspace anlegen",
     "empty": "Noch keine Labels"
+  },
+  "install": {
+    "title": "Barynt installieren",
+    "cardText": "Vollbild und eigenes Icon",
+    "howTo": "So geht’s",
+    "installShort": "Installieren",
+    "installButton": "App installieren",
+    "promptNote": "Der Browser fragt noch einmal nach – dann liegt Barynt auf dem Startbildschirm.",
+    "installed": "Barynt läuft bereits als App.",
+    "perkFullscreen": "Vollbild, ohne Adressleiste",
+    "perkIcon": "Eigenes Icon, startet wie eine App",
+    "share": "Teilen",
+    "addToHome": "Zum Home-Bildschirm",
+    "iosShareSafari": "Tippe unten in der Safari-Leiste auf",
+    "iosShareOther": "Tippe in der Adressleiste auf",
+    "iosShareHint": "Bei neuerem iOS steckt „Teilen“ hinter „⋯“ unten rechts.",
+    "iosChoose": "Wähle",
+    "iosConfirm": "Tippe oben rechts auf <b>Hinzufügen</b>",
+    "iosSignIn": "Die App hat eine eigene Anmeldung: melde dich dort mit dem Code aus der Mail oder einem Passkey an.",
+    "androidMenu": "Öffne das Browsermenü",
+    "androidChoose": "Wähle",
+    "androidInstallApp": "App installieren",
+    "androidAddToHome": "Zum Startbildschirm hinzufügen",
+    "or": "oder",
+    "androidConfirm": "Bestätige mit <b>Installieren</b>",
+    "desktop": "Klicke in der Adressleiste auf das Installieren-Symbol oder öffne das Browsermenü und wähle „App installieren“.",
+    "menuEntry": "App installieren"
   }
 }

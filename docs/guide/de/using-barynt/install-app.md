@@ -10,6 +10,15 @@ Barynt lässt sich wie eine App **installieren**. Es hat dann ein eigenes Symbol
 > [!NOTE]
 > Installieren geht nur über **HTTPS**. Eine Instanz, die du über einfaches `http://` öffnest (etwa `http://192.168.1.20:3000`), lässt sich nur als Verknüpfung anlegen, und die öffnet einen normalen Browser-Tab. Wie du Barynt mit HTTPS betreibst, steht unter [Installation](../getting-started/install.md).
 
+## Der Hinweis in Barynt
+
+Öffnest du Barynt auf Handy oder Tablet zum zweiten Mal im Browser, erscheint unten eine Karte **Barynt installieren**. Barynt erkennt dabei, ob du ein iPhone/iPad oder Android nutzt:
+
+- **Android (Chrome, Edge):** **Installieren** öffnet direkt den Installationsdialog des Browsers.
+- **iPhone und iPad** (und Browser ohne eigenen Dialog): **So geht’s** klappt die Schritte für dein Gerät auf. In Safari auf dem iPhone zeigt ein Pfeil auf die Leiste mit **Teilen**.
+
+Mit dem **×** an der Karte blendest du sie in diesem Browser dauerhaft aus. Über das Menü unter deinem Namen → **App installieren** kommst du jederzeit wieder zu den Schritten. In der installierten App erscheinen weder Karte noch Menüeintrag.
+
 ## Android (Chrome)
 
 1. Öffne Barynt in Chrome und melde dich an.
@@ -21,7 +30,7 @@ Bietet Chrome nur **Verknüpfung erstellen** an, ist die Instanz nicht über HTT
 ## iPhone und iPad (Safari)
 
 1. Öffne Barynt in Safari.
-2. Tippe auf **Teilen** → **Zum Home-Bildschirm** → **Hinzufügen**.
+2. Tippe auf **Teilen** (bei neuerem iOS hinter `⋯`) → **Zum Home-Bildschirm** → **Hinzufügen**.
 3. Öffne Barynt über das neue Symbol.
 
 Auf iPhone und iPad hat die App eine eigene Anmeldung, getrennt von Safari. Meldest du dich mit einem Magic Link an, öffnet sich der Link aus der E-Mail womöglich in Safari: Tippe stattdessen den **Code** aus derselben E-Mail in der App ein, oder nimm einen Passkey.
