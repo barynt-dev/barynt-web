@@ -3,15 +3,18 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useEffect, useState } from "react";
 import {
-  entryStamp,
+  carryIssueOrigin,
+  currentEntry,
   ISSUE_ORIGIN_EVENT,
+  type IssueOriginEventDetail,
 } from "@/features/issues/navigation/IssueOriginTracker";
 import { issuePath } from "@/features/issues/navigation/issue-links";
 import {
-  carryIssueOrigin,
+  expectIssueOrigin,
   type IssueOrigin,
-  issueOriginEntry,
-  keepNextIssueOrigin,
+  issueOnPage,
+  issueOrigin,
+  originBehind,
   originPlace,
 } from "@/features/issues/navigation/issue-origin";
 import {
@@ -96,15 +99,19 @@ export function IssueDetailPageView({
   useEffect(() => setMounted(true), []);
   const identifier = `${project?.prefix ?? "?"}-${issue.key}`;
   // The view this issue was opened from (dashboard, list or board with its
-  // filters, inbox, another issue). Read after mount: it lives in the
-  // browser session, not on the server. The tracker writes it in the same
-  // commit that shows this page, after this effect: it says when.
+  // filters, inbox, another issue), kept for this history entry. Read after
+  // mount: it lives in the browser session, not on the server. The tracker
+  // sits above this page, so its effect runs after this one: it announces
+  // the entry once it knows it.
   const [origin, setOrigin] = useState<IssueOrigin | null>(null);
   useEffect(() => {
-    const read = () => setOrigin(issueOriginEntry(identifier));
-    read();
-    window.addEventListener(ISSUE_ORIGIN_EVENT, read);
-    return () => window.removeEventListener(ISSUE_ORIGIN_EVENT, read);
+    setOrigin(issueOrigin(currentEntry(), identifier));
+    const onOrigin = (event: Event) => {
+      const { entry } = (event as CustomEvent<IssueOriginEventDetail>).detail;
+      setOrigin(issueOrigin(entry, identifier));
+    };
+    window.addEventListener(ISSUE_ORIGIN_EVENT, onOrigin);
+    return () => window.removeEventListener(ISSUE_ORIGIN_EVENT, onOrigin);
   }, [identifier]);
   // Field visibility (BARY-31) is a per-project setting.
   // Without a side column (`isPhone`, tablets included) it is the phone's
@@ -193,11 +200,14 @@ export function IssueDetailPageView({
           label: backLabel,
           // Back to where it was opened from: the browser's own back while
           // the entry before this one is that place (its scroll position and
-          // state come back), else a fresh visit. Neither writes an origin.
+          // state come back), else a fresh visit.
           go: () => {
-            keepNextIssueOrigin();
-            if (origin?.at && origin.at === entryStamp()) router.back();
-            else router.push(origin?.href ?? backHref);
+            if (!origin) return router.push(backHref);
+            if (origin.native) return router.back();
+            // A fresh visit: an issue page there keeps its own way back.
+            const target = issueOnPage(origin.href);
+            if (target) expectIssueOrigin(target, originBehind(origin));
+            router.push(origin.href);
           },
         }}
         navigation={navigation}

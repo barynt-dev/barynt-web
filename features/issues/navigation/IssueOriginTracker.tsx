@@ -4,47 +4,92 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { usePathname } from "@/i18n/navigation";
 import {
+  carriedOrigin,
+  expectIssueOrigin,
   issueOnPage,
+  issueOrigin,
   originFor,
   rememberIssueOrigin,
-  takeKeepIssueOrigin,
+  takeExpectedOrigin,
 } from "./issue-origin";
 
-/** Fired after an origin was written, for the issue page already showing. */
+/** Fired once the issue page's entry is known (`detail.entry`). */
 export const ISSUE_ORIGIN_EVENT = "barynt:issue-origin";
+
+export interface IssueOriginEventDetail {
+  entry: string;
+}
 
 const STAMP = "__baryntEntry";
 let counter = 0;
 
+type State = Record<string, unknown> | null;
+
+const stampOf = (state: unknown) => {
+  const stamp = (state as State)?.[STAMP];
+  return typeof stamp === "string" ? stamp : undefined;
+};
+
+/** How the last history change happened, until the tracker reads it. */
+let lastStep: "push" | "replace" | null = null;
+
 /**
- * The current history entry's own id, set on first sight. Lets the issue
- * page tell whether the entry before it is still the one it was opened from
- * (then "back" is the browser's own, with its scroll position).
+ * The history entry's own id. Next.js writes a fresh state object on every
+ * commit (and a refresh), so the wrapped `replaceState` below carries the id
+ * over while the page stays the same.
  */
-export function entryStamp(): string {
-  const state = (window.history.state ?? {}) as Record<string, unknown>;
-  const stamp = state[STAMP];
-  if (typeof stamp === "string") return stamp;
+function entryStamp(): string {
+  const found = stampOf(window.history.state);
+  if (found) return found;
   counter += 1;
   const id = `${Date.now().toString(36)}-${counter}`;
-  window.history.replaceState({ ...state, [STAMP]: id }, "");
+  window.history.replaceState(
+    { ...(window.history.state ?? {}), [STAMP]: id },
+    "",
+  );
   return id;
+}
+
+/** Watches `pushState`/`replaceState`: a push is a new entry the browser can
+ *  step back from; a replace to another page is a new page on the same entry. */
+function watchHistory() {
+  const push = window.history.pushState;
+  const replace = window.history.replaceState;
+  window.history.pushState = function pushState(data, unused, url) {
+    lastStep = "push";
+    return push.call(window.history, data, unused, url);
+  };
+  window.history.replaceState = function replaceState(data, unused, url) {
+    const stamp = stampOf(window.history.state);
+    const next = url
+      ? new URL(url, window.location.href).pathname
+      : window.location.pathname;
+    let state = data;
+    if (next === window.location.pathname) {
+      // Same page (a refresh, a changed query): keep the entry's id.
+      if (stamp && !stampOf(data)) state = { ...(data ?? {}), [STAMP]: stamp };
+    } else {
+      lastStep = "replace";
+    }
+    return replace.call(window.history, state, unused, url);
+  };
+  return () => {
+    window.history.pushState = push;
+    window.history.replaceState = replace;
+  };
 }
 
 /**
  * Remembers, for every issue page reached, the page it was reached from
- * (BARY-347): a dashboard widget, the list, the inbox, the search, a link
- * in a comment or another issue, all the same way. Going back (the arrow,
- * the browser) and stepping to the next issue don't write.
+ * (BARY-347): a dashboard widget, the list, the inbox, the search, a link in
+ * a comment or another issue, all the same way. A step back (the browser)
+ * finds its entry's origin where it left it; prev/next and the back arrow
+ * say beforehand what the next page's origin is (`expectIssueOrigin`).
  */
 export function IssueOriginTracker() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const previous = useRef<{
-    href: string;
-    entry: string;
-    length: number;
-  } | null>(null);
+  const previous = useRef<{ href: string; entry: string } | null>(null);
   const popped = useRef(false);
 
   useEffect(() => {
@@ -52,35 +97,70 @@ export function IssueOriginTracker() {
       popped.current = true;
     };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    const unwatch = watchHistory();
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      unwatch();
+    };
   }, []);
 
   useEffect(() => {
     const query = searchParams.toString();
     const href = `${pathname}${query ? `?${query}` : ""}`;
     const entry = entryStamp();
-    const length = window.history.length;
-    const keep = takeKeepIssueOrigin();
+    const step = lastStep;
+    lastStep = null;
     const pop = popped.current;
     popped.current = false;
     const before = previous.current;
-    previous.current = { href, entry, length };
-    if (!before || keep || pop || before.href === href) return;
-    const origin = originFor(before.href, href);
+    previous.current = { href, entry };
     const issue = issueOnPage(href);
-    if (!origin || !issue) return;
-    // Only a push from the last entry grows the history: then the entry
-    // before this one is the origin. A replace (the panel's hop to the page
-    // on a phone) leaves it to the arrow's own navigation.
-    const pushed = entry !== before.entry && length > before.length;
-    rememberIssueOrigin(
-      issue,
-      origin,
-      undefined,
-      pushed ? { from: before.entry, at: entry } : {},
-    );
-    window.dispatchEvent(new CustomEvent(ISSUE_ORIGIN_EVENT));
+    const expected = takeExpectedOrigin(issue);
+    if (!issue) return;
+    const announce = () => {
+      window.dispatchEvent(
+        new CustomEvent<IssueOriginEventDetail>(ISSUE_ORIGIN_EVENT, {
+          detail: { entry },
+        }),
+      );
+    };
+    // Back or forward to an entry, a reload: it keeps what it had.
+    if (pop || issueOrigin(entry, issue) || !before) {
+      announce();
+      return;
+    }
+    if (expected) {
+      if (expected.origin) rememberIssueOrigin(entry, issue, expected.origin);
+      announce();
+      return;
+    }
+    const origin = originFor(before.href, href);
+    if (origin)
+      rememberIssueOrigin(entry, issue, {
+        href: origin.href,
+        fromEntry: before.entry,
+        // The entry before is the origin itself only after a push from it
+        // (not a replace, and not from the panel, whose own address the
+        // browser's back would bring back open).
+        native: step === "push" && entry !== before.entry && !origin.panel,
+      });
+    announce();
   }, [pathname, searchParams]);
 
   return null;
+}
+
+/** The entry the browser is on, once the tracker has stamped it. */
+export function currentEntry(): string | undefined {
+  return stampOf(window.history.state);
+}
+
+/**
+ * Stepping from the page of `from` to the page of `to` without a way back
+ * of its own (prev/next, a moved or cloned issue): `to` leads where `from`
+ * led, never to itself.
+ */
+export function carryIssueOrigin(from: string, to: string) {
+  const origin = issueOrigin(currentEntry(), from);
+  expectIssueOrigin(to, carriedOrigin(origin, to));
 }

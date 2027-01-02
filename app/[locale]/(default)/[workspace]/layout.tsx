@@ -5,6 +5,7 @@ import { AppShell } from "@/components/ui/layout/AppShell/AppShell";
 import { getMySecurity } from "@/features/account/queries";
 import { PasskeyNudge } from "@/features/auth/components/PasskeyNudge/PasskeyNudge";
 import { GlobalUpdateBanner } from "@/features/issues/activity/UpdateBanner/GlobalUpdateBanner";
+import { IssueChipLinks } from "@/features/issues/navigation/IssueChipLinks";
 import { IssueOriginTracker } from "@/features/issues/navigation/IssueOriginTracker";
 import { getCurrentWorkspace } from "@/features/workspaces/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
@@ -54,6 +55,8 @@ export default async function AppLayout({
       {/* Where each issue page was reached from, for its back arrow. */}
       <Suspense fallback={null}>
         <IssueOriginTracker />
+        {/* Issue chips in rich text open the person's way, as a row does. */}
+        <IssueChipLinks />
       </Suspense>
       {children}
     </AppShell>

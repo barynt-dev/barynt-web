@@ -19,8 +19,8 @@ import {
 } from "@/features/issues/data/actions";
 import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
 import { dueDateFormat } from "@/features/issues/fields/due-date";
+import { carryIssueOrigin } from "@/features/issues/navigation/IssueOriginTracker";
 import { useIssueOpen } from "@/features/issues/navigation/issue-links";
-import { carryIssueOrigin } from "@/features/issues/navigation/issue-origin";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { IssueLayoutControls } from "@/features/issues/widgets/edit/IssueLayoutControls";
 import {

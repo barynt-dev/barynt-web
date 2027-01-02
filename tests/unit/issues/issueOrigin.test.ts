@@ -1,13 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import {
-  carryIssueOrigin,
+  carriedOrigin,
+  expectIssueOrigin,
   issueOnPage,
   issueOrigin,
-  issueOriginEntry,
+  originBehind,
   originFor,
   originPlace,
   rememberIssueOrigin,
-  takeKeepIssueOrigin,
+  takeExpectedOrigin,
 } from "@/features/issues/navigation/issue-origin";
 
 function memoryStore() {
@@ -18,144 +19,232 @@ function memoryStore() {
   };
 }
 
-describe("issue origin", () => {
-  it("returns the view an issue was opened from", () => {
+describe("issue origin per history entry", () => {
+  it("returns the view an issue page was opened from", () => {
     const store = memoryStore();
-    rememberIssueOrigin("WEB-7", "/acme/project/web/list?status=todo", store);
-    expect(issueOrigin("WEB-7", store)).toBe(
-      "/acme/project/web/list?status=todo",
+    rememberIssueOrigin(
+      "e2",
+      "WEB-7",
+      {
+        href: "/acme/project/web/list?status=todo",
+        fromEntry: "e1",
+        native: true,
+      },
+      store,
     );
-  });
-
-  it("knows nothing about an issue it wasn't asked to remember", () => {
-    const store = memoryStore();
-    rememberIssueOrigin("WEB-7", "/acme/project/web/list", store);
-    // A later visit from elsewhere (a link, the inbox) must not follow it.
-    expect(issueOrigin("WEB-8", store)).toBeNull();
-  });
-
-  it("keeps each issue's own origin, so a chain still leads back", () => {
-    const store = memoryStore();
-    rememberIssueOrigin("WEB-7", "/acme/project/web/list", store);
-    rememberIssueOrigin("WEB-9", "/acme/issue/web-7", store);
-    expect(issueOrigin("WEB-7", store)).toBe("/acme/project/web/list");
-    expect(issueOrigin("WEB-9", store)).toBe("/acme/issue/web-7");
-  });
-
-  it("matches the issue whatever its case in the address", () => {
-    const store = memoryStore();
-    rememberIssueOrigin("web-7", "/acme/dashboard", store);
-    expect(issueOrigin("WEB-7", store)).toBe("/acme/dashboard");
-  });
-
-  it("forgets the oldest once it holds too many", () => {
-    const store = memoryStore();
-    for (let i = 0; i < 35; i++)
-      rememberIssueOrigin(`WEB-${i}`, `/a/${i}`, store);
-    expect(issueOrigin("WEB-0", store)).toBeNull();
-    expect(issueOrigin("WEB-34", store)).toBe("/a/34");
-    // Writing one again makes it the newest.
-    rememberIssueOrigin("WEB-5", "/a/5b", store);
-    for (let i = 35; i < 60; i++)
-      rememberIssueOrigin(`WEB-${i}`, `/a/${i}`, store);
-    expect(issueOrigin("WEB-5", store)).toBe("/a/5b");
-  });
-
-  it("keeps the history entries it was pushed between", () => {
-    const store = memoryStore();
-    rememberIssueOrigin("WEB-7", "/acme/dashboard", store, {
-      from: "e1",
-      at: "e2",
-    });
-    expect(issueOriginEntry("WEB-7", store)).toEqual({
-      href: "/acme/dashboard",
-      from: "e1",
-      at: "e2",
+    expect(issueOrigin("e2", "WEB-7", store)).toEqual({
+      href: "/acme/project/web/list?status=todo",
+      fromEntry: "e1",
+      native: true,
     });
   });
 
-  it("carries the origin along when stepping to the next issue", () => {
+  it("keeps two visits of the same issue apart", () => {
     const store = memoryStore();
-    rememberIssueOrigin("WEB-7", "/acme/project/web/list", store, {
-      from: "e1",
-      at: "e2",
-    });
-    carryIssueOrigin("WEB-7", "WEB-8", store);
-    // Not as the browser's back: the entry before WEB-8 is WEB-7.
-    expect(issueOriginEntry("WEB-8", store)).toEqual({
-      href: "/acme/project/web/list",
-    });
-    // …and the navigation it starts doesn't write one of its own.
-    expect(takeKeepIssueOrigin()).toBe(true);
-    expect(takeKeepIssueOrigin()).toBe(false);
+    rememberIssueOrigin(
+      "e2",
+      "WEB-7",
+      { href: "/acme/project/web/list" },
+      store,
+    );
+    rememberIssueOrigin("e5", "WEB-7", { href: "/acme/dashboard" }, store);
+    // Back to the first visit: it still leads to the list.
+    expect(issueOrigin("e2", "WEB-7", store)?.href).toBe(
+      "/acme/project/web/list",
+    );
+    expect(issueOrigin("e5", "WEB-7", store)?.href).toBe("/acme/dashboard");
   });
 
-  it("doesn't invent an origin when there is none to carry", () => {
+  it("knows nothing for an entry it never saw (a bookmark, a typed address)", () => {
     const store = memoryStore();
-    carryIssueOrigin("WEB-7", "WEB-8", store);
-    expect(issueOrigin("WEB-8", store)).toBeNull();
+    rememberIssueOrigin("e2", "WEB-7", { href: "/acme/dashboard" }, store);
+    expect(issueOrigin("e9", "WEB-7", store)).toBeNull();
+    expect(issueOrigin(undefined, "WEB-7", store)).toBeNull();
+  });
+
+  it("doesn't hand an entry's origin to another issue on it", () => {
+    const store = memoryStore();
+    rememberIssueOrigin("e2", "WEB-7", { href: "/acme/dashboard" }, store);
+    // A replace put another issue on the same entry.
+    expect(issueOrigin("e2", "WEB-8", store)).toBeNull();
+    expect(issueOrigin("e2", "web-7", store)?.href).toBe("/acme/dashboard");
+  });
+
+  it("forgets the oldest entries once it holds too many", () => {
+    const store = memoryStore();
+    for (let i = 0; i < 110; i++)
+      rememberIssueOrigin(`e${i}`, "WEB-1", { href: `/a/${i}` }, store);
+    expect(issueOrigin("e0", "WEB-1", store)).toBeNull();
+    expect(issueOrigin("e109", "WEB-1", store)?.href).toBe("/a/109");
   });
 
   it("copes with storage that isn't there or holds garbage", () => {
-    expect(issueOrigin("WEB-7", null)).toBeNull();
-    rememberIssueOrigin("WEB-7", "/x", null);
+    expect(issueOrigin("e1", "WEB-7", null)).toBeNull();
+    rememberIssueOrigin("e1", "WEB-7", { href: "/x" }, null);
     const store = memoryStore();
     store.setItem("issue-origins", "{not json");
-    expect(issueOrigin("WEB-7", store)).toBeNull();
+    expect(issueOrigin("e1", "WEB-7", store)).toBeNull();
+  });
+});
+
+describe("carriedOrigin (prev/next, a moved issue)", () => {
+  it("passes the origin on, never as the browser's back", () => {
+    expect(
+      carriedOrigin(
+        { href: "/acme/project/web/list", fromEntry: "e1", native: true },
+        "WEB-8",
+        memoryStore(),
+      ),
+    ).toEqual({ href: "/acme/project/web/list", fromEntry: "e1" });
+  });
+
+  it("never leads an issue to itself (list → 7 → 8 → previous)", () => {
+    const store = memoryStore();
+    rememberIssueOrigin(
+      "e2",
+      "WEB-7",
+      { href: "/acme/project/web/list", fromEntry: "e1" },
+      store,
+    );
+    rememberIssueOrigin(
+      "e3",
+      "WEB-8",
+      { href: "/acme/issue/web-7", fromEntry: "e2" },
+      store,
+    );
+    // Stepping from 8 back to 7 with "previous": 7 gets 7's own origin.
+    const origin = issueOrigin("e3", "WEB-8", store);
+    expect(carriedOrigin(origin, "WEB-7", store)).toEqual({
+      href: "/acme/project/web/list",
+      fromEntry: "e1",
+    });
+  });
+
+  it("gives none when the only way back is the issue itself", () => {
+    const store = memoryStore();
+    expect(
+      carriedOrigin({ href: "/acme/issue/web-7" }, "WEB-7", store),
+    ).toBeNull();
+    expect(carriedOrigin(null, "WEB-7", store)).toBeNull();
+  });
+});
+
+describe("originBehind (the back arrow stepping to an issue without the browser)", () => {
+  it("gives the issue it leads to that issue's own way back", () => {
+    const store = memoryStore();
+    rememberIssueOrigin(
+      "e2",
+      "WEB-7",
+      { href: "/acme/project/web/list", fromEntry: "e1" },
+      store,
+    );
+    rememberIssueOrigin(
+      "e3",
+      "WEB-8",
+      { href: "/acme/issue/web-7", fromEntry: "e2" },
+      store,
+    );
+    expect(
+      originBehind({ href: "/acme/issue/web-7", fromEntry: "e2" }, store),
+    ).toEqual({
+      href: "/acme/project/web/list",
+      fromEntry: "e1",
+    });
+  });
+
+  it("walks a chain that came round to an earlier issue without looping", () => {
+    // list → A (e2) → B (e3) → C (e4) → A again (e5)
+    const store = memoryStore();
+    rememberIssueOrigin(
+      "e2",
+      "A-1",
+      { href: "/w/list", fromEntry: "e1" },
+      store,
+    );
+    rememberIssueOrigin(
+      "e3",
+      "B-1",
+      { href: "/w/issue/a-1", fromEntry: "e2" },
+      store,
+    );
+    rememberIssueOrigin(
+      "e4",
+      "C-1",
+      { href: "/w/issue/b-1", fromEntry: "e3" },
+      store,
+    );
+    rememberIssueOrigin(
+      "e5",
+      "A-1",
+      { href: "/w/issue/c-1", fromEntry: "e4" },
+      store,
+    );
+    const steps: string[] = [];
+    let origin = issueOrigin("e5", "A-1", store);
+    for (let i = 0; origin && i < 10; i++) {
+      steps.push(origin.href);
+      origin = originBehind(origin, store);
+    }
+    expect(steps).toEqual([
+      "/w/issue/c-1",
+      "/w/issue/b-1",
+      "/w/issue/a-1",
+      "/w/list",
+    ]);
+  });
+
+  it("is nothing for a view", () => {
+    expect(originBehind({ href: "/acme/dashboard" }, memoryStore())).toBeNull();
+  });
+});
+
+describe("expected origins", () => {
+  it("applies only to the issue it was said for", () => {
+    expectIssueOrigin("web-8", { href: "/acme/list" });
+    expect(takeExpectedOrigin("WEB-8")).toEqual({
+      issue: "WEB-8",
+      origin: { href: "/acme/list" },
+    });
+    expect(takeExpectedOrigin("WEB-8")).toBeNull();
+  });
+
+  it("is dropped by a navigation that went elsewhere", () => {
+    expectIssueOrigin("WEB-8", null);
+    expect(takeExpectedOrigin(null)).toBeNull();
+    expect(takeExpectedOrigin("WEB-8")).toBeNull();
   });
 });
 
 describe("originFor", () => {
   it("is the page an issue page was reached from", () => {
-    const store = memoryStore();
-    expect(
-      originFor("/acme/dashboard?range=30d", "/acme/issue/web-7", store),
-    ).toBe("/acme/dashboard?range=30d");
+    expect(originFor("/acme/dashboard?range=30d", "/acme/issue/web-7")).toEqual(
+      {
+        href: "/acme/dashboard?range=30d",
+        panel: false,
+      },
+    );
   });
 
-  it("leaves the side panel's parameter out", () => {
-    const store = memoryStore();
+  it("leaves the side panel's parameter out, and says it was there", () => {
     expect(
       originFor(
         "/acme/project/web/list?status=todo&issue=WEB-7",
         "/acme/issue/web-7",
-        store,
       ),
-    ).toBe("/acme/project/web/list?status=todo");
+    ).toEqual({ href: "/acme/project/web/list?status=todo", panel: true });
   });
 
-  it("writes nothing for pages that aren't an issue", () => {
+  it("is nothing for pages that aren't an issue, or the same issue", () => {
+    expect(originFor("/acme/issue/web-7", "/acme/dashboard")).toBeNull();
     expect(
-      originFor("/acme/issue/web-7", "/acme/dashboard", memoryStore()),
-    ).toBeNull();
-  });
-
-  it("writes nothing when staying on the same issue", () => {
-    expect(
-      originFor(
-        "/acme/issue/web-7",
-        "/acme/issue/WEB-7?comment=c1",
-        memoryStore(),
-      ),
+      originFor("/acme/issue/web-7", "/acme/issue/WEB-7?comment=c1"),
     ).toBeNull();
   });
 
   it("leads from one issue to the next", () => {
-    const store = memoryStore();
-    rememberIssueOrigin("WEB-7", "/acme/project/web/list", store);
-    expect(originFor("/acme/issue/web-7", "/acme/issue/web-9", store)).toBe(
+    expect(originFor("/acme/issue/web-7", "/acme/issue/web-9")?.href).toBe(
       "/acme/issue/web-7",
     );
-  });
-
-  it("doesn't let two issues lead to each other", () => {
-    const store = memoryStore();
-    rememberIssueOrigin("WEB-7", "/acme/project/web/list", store);
-    rememberIssueOrigin("WEB-9", "/acme/issue/web-7", store);
-    // A link on WEB-9 back to WEB-7: WEB-7 keeps the list.
-    expect(
-      originFor("/acme/issue/web-9", "/acme/issue/web-7", store),
-    ).toBeNull();
   });
 });
 

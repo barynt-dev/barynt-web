@@ -1,29 +1,34 @@
-// Where an issue was opened from, so the issue page's back arrow returns to
-// the view that led there (dashboard, list, board with its filters, inbox,
-// another issue) instead of always to the project's board (BARY-347).
+// Where an issue page was opened from, so its back arrow returns to the view
+// that led there (dashboard, list or board with its filters, inbox, another
+// issue) instead of always to the project's board (BARY-347).
 //
-// Kept for the browser session only, one entry per issue, so a chain
-// A → B → back → A still knows where A came from. `IssueOriginTracker`
-// fills it from every navigation; the openers don't each have to.
+// Kept per history entry, not per issue: the same issue opened twice (from
+// the list, later from the dashboard) has two entries with an origin each,
+// a bookmark or a typed address gets none, and a chain of issues can't loop
+// because each step only ever points at an entry that came before it.
+// `IssueOriginTracker` writes it; the openers don't each have to.
 
 const KEY = "issue-origins";
-/** Enough for any chain a person clicks through; the oldest go first. */
-const MAX = 30;
+/** History entries remembered; the oldest go first. */
+const MAX = 100;
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 export interface IssueOrigin {
   /** Locale-less path with its query, ready for the router. */
   href: string;
-  /** History entry the issue page was pushed from (`entryStamp`), and the
-   *  issue page's own entry: while the page still sits on that entry, the
-   *  entry before it is the origin, and "back" can be the browser's own
-   *  (scroll position and state come back with it). */
-  from?: string;
-  at?: string;
+  /** The history entry that path was on, to carry its own origin along. */
+  fromEntry?: string;
+  /** The entry before this one is exactly `href` (it was pushed from
+   *  there): "back" can be the browser's own, with scroll position. */
+  native?: boolean;
 }
 
-type Origins = Record<string, IssueOrigin>;
+interface Entry extends IssueOrigin {
+  issue: string;
+}
+
+type Entries = Record<string, Entry>;
 
 function defaultStore(): Store | null {
   try {
@@ -34,90 +39,116 @@ function defaultStore(): Store | null {
   }
 }
 
-const norm = (identifier: string) => identifier.toUpperCase();
-
-function read(store: Store | null): Origins {
+function read(store: Store | null): Entries {
   try {
     const raw = store?.getItem(KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Origins)
+      ? (parsed as Entries)
       : {};
   } catch {
     return {};
   }
 }
 
-/** Remembers that `identifier` was opened from `href`. */
+/** Remembers that the issue page on history entry `entry` came from `origin`. */
 export function rememberIssueOrigin(
-  identifier: string,
-  href: string,
+  entry: string,
+  issue: string,
+  origin: IssueOrigin,
   store: Store | null = defaultStore(),
-  entries: Pick<IssueOrigin, "from" | "at"> = {},
 ) {
   try {
-    const origins = read(store);
-    const id = norm(identifier);
-    delete origins[id];
-    origins[id] = { href, ...entries };
-    const keys = Object.keys(origins);
+    const entries = read(store);
+    delete entries[entry];
+    entries[entry] = { issue: issue.toUpperCase(), ...origin };
+    const keys = Object.keys(entries);
     for (const key of keys.slice(0, Math.max(0, keys.length - MAX)))
-      delete origins[key];
-    store?.setItem(KEY, JSON.stringify(origins));
+      delete entries[key];
+    store?.setItem(KEY, JSON.stringify(entries));
   } catch {
     // Not remembered: the back arrow then falls back to the project.
   }
 }
 
-/** Where `identifier` was opened from, or `null` if that isn't known. */
-export function issueOriginEntry(
-  identifier: string,
+/** Where the issue page on `entry` came from, if it shows `issue`. */
+export function issueOrigin(
+  entry: string | undefined,
+  issue: string,
   store: Store | null = defaultStore(),
 ): IssueOrigin | null {
-  const origin = read(store)[norm(identifier)];
-  return origin && typeof origin.href === "string" ? origin : null;
+  if (!entry) return null;
+  const found = read(store)[entry];
+  if (!found || typeof found.href !== "string") return null;
+  if (found.issue !== issue.toUpperCase()) return null;
+  const { issue: _, ...origin } = found;
+  return origin;
 }
 
-/** The origin's path alone. */
-export function issueOrigin(
-  identifier: string,
-  store: Store | null = defaultStore(),
-): string | null {
-  return issueOriginEntry(identifier, store)?.href ?? null;
+/** The origin of whatever page sat on `entry`. */
+function originOfEntry(entry: string | undefined, store: Store | null) {
+  if (!entry) return null;
+  const found = read(store)[entry];
+  return found && typeof found.href === "string" ? found : null;
 }
 
 /**
- * Stepping from one issue to the next (prev/next on the page, the moved
- * issue under its new reference) keeps the same origin: the list you
- * started from is still where "back" should lead. Not as the browser's
- * back, though: the entry before the next one is this issue.
+ * The origin an issue page reached without a browser step of its own gets
+ * from `origin`: the same place, but never as the browser's back, and never
+ * the issue itself (list → 7 → 8 → previous: 7 leads to the list, not to 7).
  */
-export function carryIssueOrigin(
-  from: string,
+export function carriedOrigin(
+  origin: IssueOrigin | null,
   to: string,
   store: Store | null = defaultStore(),
-) {
-  const href = issueOrigin(from, store);
-  keepNextIssueOrigin();
-  if (href) rememberIssueOrigin(to, href, store);
+): IssueOrigin | null {
+  let current = origin;
+  const seen = new Set<string>();
+  while (current && issueOnPage(current.href) === to.toUpperCase()) {
+    if (!current.fromEntry || seen.has(current.fromEntry)) return null;
+    seen.add(current.fromEntry);
+    current = originOfEntry(current.fromEntry, store);
+  }
+  return current ? { href: current.href, fromEntry: current.fromEntry } : null;
 }
 
-// ── What the next navigation means ────────────────────────────────────────
-
-let keepNext = false;
-
-/** The next navigation must not write an origin: it goes back (the arrow,
- *  the browser) or carries one along already. */
-export function keepNextIssueOrigin() {
-  keepNext = true;
+/** The origin of the page `origin` leads to, for stepping back to it
+ *  without the browser (it's an issue page with a way back of its own). */
+export function originBehind(
+  origin: IssueOrigin,
+  store: Store | null = defaultStore(),
+): IssueOrigin | null {
+  const issue = issueOnPage(origin.href);
+  if (!issue) return null;
+  const behind = originOfEntry(origin.fromEntry, store);
+  return behind && behind.issue === issue
+    ? carriedOrigin(behind, issue, store)
+    : null;
 }
 
-/** Reads and clears the flag set by `keepNextIssueOrigin`. */
-export function takeKeepIssueOrigin(): boolean {
-  const keep = keepNext;
-  keepNext = false;
-  return keep;
+// ── What the next navigation already knows ───────────────────────────────
+
+interface Pending {
+  issue: string;
+  origin: IssueOrigin | null;
+}
+
+let pending: Pending | null = null;
+
+/** The next navigation, to the page of `issue`, gets `origin` (or none)
+ *  instead of the page it came from: prev/next, a moved issue, the back
+ *  arrow stepping to an issue, a tab switched to. */
+export function expectIssueOrigin(issue: string, origin: IssueOrigin | null) {
+  pending = { issue: issue.toUpperCase(), origin };
+}
+
+/** Reads and clears what `expectIssueOrigin` said — if it was about
+ *  `issue`; a navigation that went elsewhere drops it. */
+export function takeExpectedOrigin(issue: string | null): Pending | null {
+  const found = pending;
+  pending = null;
+  return found && issue && found.issue === issue.toUpperCase() ? found : null;
 }
 
 // ── Reading addresses ────────────────────────────────────────────────────
@@ -130,27 +161,20 @@ export function issueOnPage(href: string): string | null {
   return match ? decodeURIComponent(match[1]).toUpperCase() : null;
 }
 
-/** The origin a navigation from `from` to the page of `to` leaves behind,
- *  or `null` when it shouldn't touch the one `to` has. */
+/** What a navigation from `from` to the page of `to` leaves as its origin,
+ *  or `null` when there is none (not an issue page, the same issue). */
 export function originFor(
   from: string,
   to: string,
-  store: Store | null = defaultStore(),
-): string | null {
+): { href: string; panel: boolean } | null {
   const toIssue = issueOnPage(to);
-  if (!toIssue) return null;
-  const fromIssue = issueOnPage(from);
-  // A reload or another tab of the same page.
-  if (fromIssue === toIssue) return null;
-  // Going forward to an issue you came from (A → B, then a link on B back
-  // to A) would make A lead to B and B to A forever: A keeps its own.
-  if (fromIssue && issueOnPage(issueOrigin(fromIssue, store) ?? "") === toIssue)
-    return null;
+  if (!toIssue || issueOnPage(from) === toIssue) return null;
   // The panel over a view is the view.
   const url = new URL(from, "http://x");
+  const panel = url.searchParams.has("issue");
   url.searchParams.delete("issue");
   const query = url.searchParams.toString();
-  return `${url.pathname}${query ? `?${query}` : ""}`;
+  return { href: `${url.pathname}${query ? `?${query}` : ""}`, panel };
 }
 
 /** What the back arrow names. */

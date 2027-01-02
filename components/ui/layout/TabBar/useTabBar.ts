@@ -3,7 +3,10 @@
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { keepNextIssueOrigin } from "@/features/issues/navigation/issue-origin";
+import {
+  expectIssueOrigin,
+  issueOnPage,
+} from "@/features/issues/navigation/issue-origin";
 import { getProjectsForWorkspaces } from "@/features/workspaces/actions";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { randomId } from "@/lib/utils/id";
@@ -156,13 +159,14 @@ export function useTabBar({
     });
   }, [rawTabs]);
 
-  function switchTab(id: string) {
+  // `opening`: the page is being opened from here (a card's issue that has
+  // a tab already), so it leads back here like any other opening.
+  function switchTab(id: string, opening = false) {
     const tab = rawTabs.find((t) => t.id === id);
     if (!tab || id === activeId) return;
     justSwitchedRef.current = true;
     setActiveId(id);
-    // Switching tabs isn't opening the page: its issue keeps its origin.
-    keepNextIssueOrigin();
+    if (!opening) leaveTabsIssue(tab.href);
     router.push(tab.href);
   }
 
@@ -173,7 +177,7 @@ export function useTabBar({
     if (href !== defaultHref) {
       const existing = rawTabs.find((t) => t.href === href);
       if (existing) {
-        switchTab(existing.id);
+        switchTab(existing.id, true);
         return;
       }
     }
@@ -210,7 +214,7 @@ export function useTabBar({
       const target = next[Math.max(0, idx - 1)];
       justSwitchedRef.current = true;
       setActiveId(target.id);
-      keepNextIssueOrigin();
+      leaveTabsIssue(target.href);
       router.push(target.href);
     }
   }
@@ -224,4 +228,11 @@ export function useTabBar({
   });
 
   return { tabs, activeId, ready, switchTab, openTab, closeTab };
+}
+
+/** A tab switched to isn't an opening: its issue page has no way back to
+ *  the tab left (the back arrow leads to the issue's project). */
+function leaveTabsIssue(href: string) {
+  const issue = issueOnPage(href);
+  if (issue) expectIssueOrigin(issue, null);
 }
