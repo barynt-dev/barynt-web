@@ -28,7 +28,7 @@ export function useIssuePanelHost() {
 
 /** Canonical path of an issue's full page, without a locale prefix. */
 export const issuePath = (workspaceId: string, identifier: string) =>
-  `/${workspaceId}/issue/${identifier}`;
+  `/${workspaceId}/issue/${encodeURIComponent(identifier)}`;
 
 /**
  * Clears `?issue=` from the URL — nothing more is needed, the panel depends
@@ -121,7 +121,13 @@ export function useIssueOpen(workspaceId: string) {
     router.push(issuePath(workspaceId, identifier));
   };
 
-  const openPanel = (identifier: string) => {
+  /** `toggle: false` — a second "open" of the issue already in the panel
+   *  leaves it open (command palette, a chip to it); only a row clicked
+   *  again closes it. */
+  const openPanel = (
+    identifier: string,
+    { toggle = true }: { toggle?: boolean } = {},
+  ) => {
     // A phone or tablet has no room beside the list: the issue opens as its
     // own page, which looks the same there as the panel does on a desktop.
     // A page without a panel (search from the settings, say) opens the page.
@@ -130,7 +136,7 @@ export function useIssueOpen(workspaceId: string) {
       return;
     }
     if (identifier === openIssue) {
-      closeIssuePanel();
+      if (toggle) closeIssuePanel();
       return;
     }
     const params = new URLSearchParams(searchParams.toString());
@@ -182,7 +188,7 @@ export function useIssueOpen(workspaceId: string) {
    * panel's own movement (following the cursor with `j`/`k` while it is
    * open) keeps calling `openPanel` — it is about that panel specifically.
    */
-  const open = (identifier: string) => {
+  const open = (identifier: string, options: { toggle?: boolean } = {}) => {
     // On a phone or tablet there's no side panel (see `openPanel`): "panel"
     // already means the page there, anything else is an explicit choice.
     switch (issueOpenMode) {
@@ -196,7 +202,7 @@ export function useIssueOpen(workspaceId: string) {
         openPageInBrowserTab(identifier);
         return;
       default:
-        openPanel(identifier);
+        openPanel(identifier, options);
     }
   };
 

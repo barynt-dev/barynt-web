@@ -357,3 +357,35 @@ describe("originPlace", () => {
     });
   });
 });
+
+describe("reading stored and typed addresses (BARY-352)", () => {
+  it("ignores an issue address with a broken escape", async () => {
+    const { issueOnPage } = await import(
+      "@/features/issues/navigation/issue-origin"
+    );
+    expect(issueOnPage("/ws/issue/%E0%A4%A")).toBeNull();
+    expect(issueOnPage("/ws/issue/web-7")).toBe("WEB-7");
+  });
+
+  it("lets only PREFIX-123 references into an address", async () => {
+    const { isIssueRef } = await import(
+      "@/features/issues/navigation/issue-origin"
+    );
+    expect(isIssueRef("WEB-12")).toBe(true);
+    expect(isIssueRef("mob2-7")).toBe(true);
+    expect(isIssueRef("../../admin")).toBe(false);
+    expect(isIssueRef("WEB-12/../x")).toBe(false);
+    expect(isIssueRef("WEB-")).toBe(false);
+  });
+
+  it("only leads back to paths on this site", async () => {
+    const { isLocalPath } = await import(
+      "@/features/issues/navigation/issue-origin"
+    );
+    expect(isLocalPath("/ws/issues?status=todo")).toBe(true);
+    expect(isLocalPath("//evil.example/x")).toBe(false);
+    expect(isLocalPath("/\\evil.example")).toBe(false);
+    expect(isLocalPath("https://evil.example")).toBe(false);
+    expect(isLocalPath(42)).toBe(false);
+  });
+});

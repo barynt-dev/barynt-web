@@ -53,16 +53,27 @@ function entryStamp(): string {
   return id;
 }
 
+const MAX_ARRIVALS = 100;
+
 /** Watches `pushState`/`replaceState`: a push is a new entry the browser can
  *  step back from; a replace to another page is a new page on the same entry. */
 function watchHistory() {
   const push = window.history.pushState;
   const replace = window.history.replaceState;
-  window.history.pushState = function pushState(data, unused, url) {
+  const wrappedPush: History["pushState"] = function pushState(
+    data,
+    unused,
+    url,
+  ) {
     lastStep = "push";
     return push.call(window.history, data, unused, url);
   };
-  window.history.replaceState = function replaceState(data, unused, url) {
+  window.history.pushState = wrappedPush;
+  const wrappedReplace: History["replaceState"] = function replaceState(
+    data,
+    unused,
+    url,
+  ) {
     const stamp = stampOf(window.history.state);
     const next = url
       ? new URL(url, window.location.href).pathname
@@ -76,9 +87,14 @@ function watchHistory() {
     }
     return replace.call(window.history, state, unused, url);
   };
+  window.history.replaceState = wrappedReplace;
+  // Only ours, and only while still on top: Next.js wraps these too, and
+  // whatever wrapped them after us must not lose its wrapper (BARY-352).
   return () => {
-    window.history.pushState = push;
-    window.history.replaceState = replace;
+    if (window.history.pushState === wrappedPush)
+      window.history.pushState = push;
+    if (window.history.replaceState === wrappedReplace)
+      window.history.replaceState = replace;
   };
 }
 
@@ -145,8 +161,15 @@ export function IssueOriginTracker() {
       before &&
       entry !== before.entry &&
       !arrivals.current.has(entry)
-    )
+    ) {
       arrivals.current.set(entry, { from: before.href, step });
+      // As many as the remembered origins (BARY-352): a long session
+      // doesn't collect entries nobody can step back to any more.
+      if (arrivals.current.size > MAX_ARRIVALS) {
+        const oldest = arrivals.current.keys().next().value;
+        if (oldest !== undefined) arrivals.current.delete(oldest);
+      }
+    }
     const issue = issueOnPage(href);
     const expected = takeExpectedOrigin(issue);
     if (!issue) return;

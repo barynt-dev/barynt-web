@@ -10,6 +10,7 @@ import {
 } from "@/features/dashboard/widgets/widgets";
 import { todayAsDueDate } from "@/features/issues/fields/due-date";
 import {
+  type FilterNode,
   type IssueFilter,
   namesArchive,
 } from "@/features/issues/filters/filter";
@@ -17,6 +18,7 @@ import {
   filterToParams,
   idToSlug,
   mapFilterValues,
+  type SlugLookups,
 } from "@/features/issues/filters/filter-url";
 import { bucketKey, truncate, type Window } from "@/lib/buckets";
 import { narrowFieldValue } from "@/lib/custom-fields";
@@ -96,7 +98,10 @@ export async function boardHref(
   extra: [string, string][],
   view: "board" | "list" = "board",
 ): Promise<string> {
-  const lookups = await ctx.slugs();
+  const lookups = await withReferencedUsers(await ctx.slugs(), [
+    ctx.resolved.viewFilter,
+    own,
+  ]);
   const pairs: [string, string][] = [];
   const add = (filter: IssueFilter | null | undefined) => {
     if (!filter?.rules.length) return;
@@ -360,4 +365,45 @@ export function percentile(sorted: number[], p: number): number | null {
   if (sorted.length === 0) return null;
   const i = Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1);
   return Math.round(sorted[Math.max(0, i)] * 10) / 10;
+}
+
+/** Every plain value a filter names, at any depth. */
+function filterValues(node: FilterNode | IssueFilter): string[] {
+  if ("rules" in node) return node.rules.flatMap(filterValues);
+  const value = node.value;
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value))
+    return value.filter((v): v is string => typeof v === "string");
+  return [];
+}
+
+/**
+ * The lookups plus anyone a filter names who is no longer in the workspace
+ * (BARY-352): the widget counts by id, the link names people by handle —
+ * without theirs, `idToSlug` dropped the rule and the list showed more
+ * than the widget. The page resolves any handle.
+ */
+async function withReferencedUsers(
+  lookups: SlugLookups,
+  filters: (IssueFilter | null | undefined)[],
+): Promise<SlugLookups> {
+  const known = new Set(lookups.members.map((m) => m.id));
+  const wanted = [
+    ...new Set(filters.flatMap((f) => (f ? filterValues(f) : []))),
+  ].filter((v) => !known.has(v));
+  if (!wanted.length) return lookups;
+  const users = await db.user.findMany({
+    where: { id: { in: wanted } },
+    select: { id: true, handle: true },
+  });
+  if (!users.length) return lookups;
+  return {
+    ...lookups,
+    members: [
+      ...lookups.members,
+      ...users.flatMap((u) =>
+        u.handle ? [{ id: u.id, handle: u.handle }] : [],
+      ),
+    ],
+  };
 }

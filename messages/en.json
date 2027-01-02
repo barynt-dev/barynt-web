@@ -2822,6 +2822,7 @@
     "age_4": "> 3 mo",
     "empty": "Nothing to show",
     "attentionEmpty": "Nothing is stuck",
+    "attentionEmptyMine": "Nothing that concerns you. “All” in the widget settings shows the whole team.",
     "issuesCount": "{count, plural, one {issue} other {issues}}",
     "overdueBy": "{days} d over",
     "reason_overdue": "Overdue",
