@@ -365,6 +365,9 @@ function renderNode(
           key={key}
           className={styles.chipLink}
           href={`?issue=${encodeURIComponent(identifier)}`}
+          // Marks the chip for the app's own click handling (it opens the
+          // issue the person's way); an ordinary link never carries it.
+          data-issue-chip={identifier}
         >
           <Chip
             as="span"

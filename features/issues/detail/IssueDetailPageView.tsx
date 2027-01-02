@@ -150,8 +150,10 @@ export function IssueDetailPageView({
         project?.prefix ?? "?",
       ),
       select: (next) => {
-        carryIssueOrigin(identifier, next);
-        router.push(issuePath(data.workspaceId, next));
+        // In place: stepping through the list is one place in the browser's
+        // history, so its back (and the arrow) still lead to the list.
+        carryIssueOrigin(identifier, next, { inPlace: true });
+        router.replace(issuePath(data.workspaceId, next));
       },
     },
     identifier,
