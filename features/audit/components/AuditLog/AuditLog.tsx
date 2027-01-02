@@ -90,6 +90,10 @@ export const AUDIT_ACTION_META = {
     message: "authEmailReleased",
     loud: true,
   },
+  "auth.email.confirmed": {
+    icon: "lucide:mail-check",
+    message: "authEmailConfirmed",
+  },
   "user.role.platform": {
     icon: "lucide:shield-check",
     message: "userRolePlatform",

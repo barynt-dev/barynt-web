@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/layout/SettingsList/SettingsList";
 import {
   addEmail,
+  confirmEmail as confirmEmailCode,
   removePasskey,
   sendEmailConfirmation,
 } from "@/features/account/actions";
@@ -35,6 +36,12 @@ interface Props extends AccountSecurityView {
    *  passkey" button is missing, while already-registered passkeys remain
    *  visible and removable. */
   passkeyLoginEnabled: boolean;
+  /** SMTP is set up: without it no code can be sent, and the page says so
+   *  instead of offering a button that always fails. */
+  mailConfigured: boolean;
+  /** `?confirm=` — the code the confirmation mail's link carries, filled
+   *  in for the person to confirm here (BARY-351). */
+  initialConfirmCode?: string;
 }
 
 /**
@@ -61,6 +68,8 @@ export function AccountSecurity({
   securityHref,
   hasOAuthProviders,
   passkeyLoginEnabled,
+  mailConfigured,
+  initialConfirmCode,
   passkeys,
 }: Props) {
   const t = useTranslations();
@@ -74,7 +83,9 @@ export function AccountSecurity({
   const [isEmailPending, startEmailTransition] = useTransition();
 
   const [confirmSent, setConfirmSent] = useState(false);
-  const confirmEmail = () => {
+  const [code, setCode] = useState(initialConfirmCode ?? "");
+  const [confirmed, setConfirmed] = useState(false);
+  const sendCode = () => {
     setEmailError("");
     startEmailTransition(async () => {
       const result = await sendEmailConfirmation(securityHref);
@@ -85,6 +96,22 @@ export function AccountSecurity({
       setConfirmSent(true);
     });
   };
+  const submitCode = () => {
+    setEmailError("");
+    startEmailTransition(async () => {
+      const result = await confirmEmailCode(code);
+      if ("error" in result) {
+        setEmailError(result.error);
+        return;
+      }
+      setCode("");
+      setConfirmed(true);
+    });
+  };
+  // The code field: once a code went out, or the mail's link brought one.
+  const canConfirm = Boolean(emailUnproven) && mailConfigured && !confirmed;
+  const showCodeField =
+    canConfirm && (confirmSent || Boolean(initialConfirmCode));
 
   const submitEmail = () => {
     setEmailError("");
@@ -170,17 +197,21 @@ export function AccountSecurity({
       label: t("fields.email"),
       desc: !email
         ? t("account.addEmailDesc")
-        : emailUnproven
-          ? confirmSent
-            ? t("account.emailConfirmSent")
-            : emailUnproven === "provider"
-              ? t("account.emailConfirmProviderDesc")
-              : t("account.emailConfirmDesc")
-          : t("account.emailLoginDesc"),
+        : confirmed
+          ? t("account.emailConfirmed")
+          : emailUnproven
+            ? !mailConfigured
+              ? t("account.emailConfirmNoMail")
+              : confirmSent
+                ? t("account.emailConfirmSent")
+                : emailUnproven === "provider"
+                  ? t("account.emailConfirmProviderDesc")
+                  : t("account.emailConfirmDesc")
+            : t("account.emailLoginDesc"),
       control: email ? (
         <span className={styles.status}>
           <span className={styles.value}>{email}</span>
-          {emailVerified ? (
+          {emailVerified || confirmed ? (
             <span className={styles.verified}>
               <Icon icon="lucide:badge-check" width={14} />
               {t("account.emailVerified")}
@@ -191,12 +222,12 @@ export function AccountSecurity({
               {t("account.emailUnverified")}
             </span>
           )}
-          {emailUnproven && (
+          {canConfirm && (
             <Button
               variant="outline"
               disabled={isEmailPending}
               icon={<Icon icon="lucide:mail-check" width={14} />}
-              onClick={confirmEmail}
+              onClick={sendCode}
             >
               {confirmSent
                 ? t("account.emailConfirmResend")
@@ -225,6 +256,37 @@ export function AccountSecurity({
         </span>
       ),
     },
+    ...(showCodeField
+      ? [
+          {
+            id: "email-code",
+            label: t("account.emailCodeLabel"),
+            desc: t("account.emailCodeDesc"),
+            control: (
+              <span className={styles.addEmail}>
+                <Input
+                  aria-label={t("account.emailCodeLabel")}
+                  autoComplete="one-time-code"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  placeholder="ABCD2345"
+                  value={code}
+                  disabled={isEmailPending}
+                  onChange={(e) => setCode(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && submitCode()}
+                />
+                <Button
+                  variant="primary"
+                  disabled={isEmailPending || !code.trim()}
+                  onClick={submitCode}
+                >
+                  {t("account.emailCodeSubmit")}
+                </Button>
+              </span>
+            ),
+          },
+        ]
+      : []),
     ...(hasOAuthProviders
       ? [
           {

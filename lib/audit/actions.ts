@@ -37,6 +37,9 @@ export const AUDIT_ACTIONS = {
   // A magic link proved the mailbox of an address the account had only
   // claimed (BARY-330): the address was taken off that account.
   "auth.email.released": "Unconfirmed email address released",
+  // The account confirmed its own address with the code from its mail
+  // (BARY-351).
+  "auth.email.confirmed": "Email address confirmed",
   "user.role.platform": "Platform role changed",
   "user.deactivated": "Account deactivated",
   "user.reactivated": "Account reactivated",

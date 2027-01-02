@@ -10,14 +10,24 @@
  *
  * Not `emailVerified` alone: Auth.js leaves it empty for OAuth/OIDC accounts
  * and for an invitation's shadow account too, whose addresses are fine.
+ *
+ * Also unproven (BARY-351): a provider account from before BARY-329 whose
+ * address nothing ever confirmed (`emailLegacyUnproven`, BARY-330). The
+ * magic link already treated it so; invitations and OIDC linking now do
+ * too — one answer for every decision that trusts an address. Its owner
+ * confirms it under Account → Security (`confirmEmail`).
  */
 export interface EmailTrustFields {
   emailVerified: Date | null;
   emailSelfAdded: boolean;
+  emailLegacyUnproven: boolean;
 }
 
 export function hasUnprovenEmail(user: EmailTrustFields): boolean {
-  return user.emailSelfAdded && user.emailVerified === null;
+  return (
+    (user.emailSelfAdded || user.emailLegacyUnproven) &&
+    user.emailVerified === null
+  );
 }
 
 /** What an invitation to such an address answers. */
@@ -28,4 +38,5 @@ export const UNPROVEN_EMAIL_INVITE_ERROR =
 export const EMAIL_TRUST_SELECT = {
   emailVerified: true,
   emailSelfAdded: true,
+  emailLegacyUnproven: true,
 } as const;

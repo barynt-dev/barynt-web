@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { hasUnprovenEmail } from "@/lib/email-trust";
+import { EMAIL_TRUST_SELECT, type EmailTrustFields } from "@/lib/email-trust";
 
 /**
  * What a clicked magic link does with an address that isn't proven to
@@ -11,7 +11,7 @@ import { hasUnprovenEmail } from "@/lib/email-trust";
  * keeps their own way in and sees everything done there (pre-account
  * takeover). Two kinds of claim:
  *
- * - **self-added** (`hasUnprovenEmail`): typed in with `addEmail`, or taken
+ * - **self-added** (`emailSelfAdded`): typed in with `addEmail`, or taken
  *   from a provider login that didn't verify it (since BARY-329).
  * - **provider, legacy** (`emailLegacyUnproven`): before BARY-329 every
  *   provider login created its account with the provider's address as is,
@@ -44,18 +44,11 @@ export type MagicLinkClaim =
 export type UnprovenKind = "self-added" | "provider" | null;
 
 /** The fields `unprovenKind` needs, for a Prisma `select`. */
-export const MAGIC_LINK_TRUST_SELECT = {
-  emailVerified: true,
-  emailSelfAdded: true,
-  emailLegacyUnproven: true,
-} as const;
+export const MAGIC_LINK_TRUST_SELECT = EMAIL_TRUST_SELECT;
 
-export function unprovenKind(user: {
-  emailVerified: Date | null;
-  emailSelfAdded: boolean;
-  emailLegacyUnproven: boolean;
-}): UnprovenKind {
-  if (hasUnprovenEmail(user)) return "self-added";
+/** Which kind of unproven address (`hasUnprovenEmail` says whether). */
+export function unprovenKind(user: EmailTrustFields): UnprovenKind {
+  if (user.emailSelfAdded && user.emailVerified === null) return "self-added";
   if (user.emailLegacyUnproven && user.emailVerified === null)
     return "provider";
   return null;
@@ -106,4 +99,27 @@ export async function mayConfirmEmail(
     select: MAGIC_LINK_TRUST_SELECT,
   });
   return !user || unprovenKind(user) === null;
+}
+
+/**
+ * Addresses whose magic code was just redeemed (BARY-351): Auth.js redeems
+ * the code, looks up the account and then confirms it by id alone. The
+ * adapter's `updateUser` only confirms an address found here, once — the
+ * confirmation stays bound to the address the code was for. Same request,
+ * same process; an entry nobody takes expires after two minutes.
+ */
+const redeemed = new Map<string, number>();
+const REDEEMED_TTL_MS = 2 * 60_000;
+
+export function rememberRedeemedAddress(email: string, now = Date.now()) {
+  for (const [key, at] of redeemed)
+    if (now - at > REDEEMED_TTL_MS) redeemed.delete(key);
+  redeemed.set(email.trim().toLowerCase(), now);
+}
+
+export function takeRedeemedAddress(email: string, now = Date.now()): boolean {
+  const key = email.trim().toLowerCase();
+  const at = redeemed.get(key);
+  redeemed.delete(key);
+  return at !== undefined && now - at <= REDEEMED_TTL_MS;
 }
