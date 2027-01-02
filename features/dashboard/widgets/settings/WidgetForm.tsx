@@ -12,6 +12,7 @@ import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import type { WidgetData } from "@/features/dashboard/widgets/types";
 import {
   AGE_SORTS,
+  ATTENTION_AUDIENCES,
   ATTENTION_SORTS,
   accentOf,
   BACKGROUNDS,
@@ -192,17 +193,39 @@ export function WidgetForm({
       listSort
         ? {
             extra: (
-              <SortSelect
-                label={t("sort")}
-                initial={listSort.value ?? listSort.options[0]}
-                options={listSort.options.map((s) => ({
-                  value: s,
-                  label: t(`sort_${s as WidgetSort}`),
-                }))}
-                onChange={listSort.save}
-              />
+              <>
+                {/* Whose issues (BARY-346): the person's own by default. */}
+                {widget.type === "attention" && (
+                  <SortSelect
+                    label={t("audience")}
+                    initial={config.audience ?? "relevant"}
+                    options={ATTENTION_AUDIENCES.map((a) => ({
+                      value: a,
+                      label: t(`audience_${a}`),
+                    }))}
+                    onChange={(a) =>
+                      set({
+                        audience: a === "all" ? "all" : undefined,
+                      })
+                    }
+                  />
+                )}
+                <SortSelect
+                  label={t("sort")}
+                  initial={listSort.value ?? listSort.options[0]}
+                  options={listSort.options.map((s) => ({
+                    value: s,
+                    label: t(`sort_${s as WidgetSort}`),
+                  }))}
+                  onChange={listSort.save}
+                />
+              </>
             ),
-            onCancel: () => listSort.save(listSort.value),
+            onCancel: () => {
+              listSort.save(listSort.value);
+              if (widget.type === "attention")
+                set({ audience: config.audience });
+            },
           }
         : undefined,
     );

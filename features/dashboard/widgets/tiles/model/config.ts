@@ -194,6 +194,12 @@ export type IssueSort = (typeof ISSUE_SORTS)[number];
  *  old — each its own default, the order it always had (BARY-182). */
 export const ATTENTION_SORTS = ["urgency", ...ISSUE_SORTS] as const;
 
+/** Whose issues "Needs attention" lists (BARY-346): those that concern the
+ *  person looking (the default), or every one the dashboard covers. */
+export const ATTENTION_AUDIENCES = ["relevant", "all"] as const;
+
+export type AttentionAudience = (typeof ATTENTION_AUDIENCES)[number];
+
 export const AGE_SORTS = ["oldest", ...ISSUE_SORTS] as const;
 
 export const WIDGET_SORTS = ["urgency", "oldest", ...ISSUE_SORTS] as const;
@@ -261,6 +267,8 @@ export interface WidgetConfig {
   /** Only issues that are still open. */
   openOnly?: boolean;
   sort?: WidgetSort;
+  /** "Needs attention": only what concerns me (unset) or everything. */
+  audience?: AttentionAudience;
   labels?: ChartLabels;
   background?: WidgetBackground;
   accent?: PartColor;

@@ -26,7 +26,9 @@ export {
 } from "./tiles/model/catalog";
 export {
   AGE_SORTS,
+  ATTENTION_AUDIENCES,
   ATTENTION_SORTS,
+  type AttentionAudience,
   BACKGROUNDS,
   BURN_VIEWS,
   type BuiltinGroupField,

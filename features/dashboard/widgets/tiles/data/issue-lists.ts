@@ -8,6 +8,7 @@ import type { IssueFilter } from "@/features/issues/filters/filter";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { attentionParams, staleSince } from "./attention-params";
+import { relevantParam, relevantWhere } from "./attention-relevance";
 import {
   type Ctx,
   ISSUE_SELECT,
@@ -24,7 +25,21 @@ export async function attention(
   where: Where,
   sort: Widget["config"]["sort"],
   filter?: IssueFilter,
+  audience: Widget["config"]["audience"] = "relevant",
 ): Promise<WidgetData> {
+  // Only what concerns whoever looks, unless the widget says "all"
+  // (BARY-346). The dashboard's "Mine" narrows on top either way.
+  const members =
+    audience === "all"
+      ? []
+      : await db.projectMember.findMany({
+          where: {
+            userId: ctx.userId,
+            projectId: { in: ctx.resolved.projectIds },
+          },
+          select: { project: { select: { id: true, slug: true } } },
+        });
+  const memberProjects = members.map((m) => m.project);
   // Ordered by a field, the list simply follows it; "urgency" (the
   // default) ranks by the reason below (BARY-182).
   const byField = sort !== undefined && sort !== "urgency";
@@ -33,6 +48,12 @@ export async function attention(
   const scoped: Where = {
     AND: [
       where,
+      audience === "all"
+        ? {}
+        : relevantWhere(
+            ctx.userId,
+            memberProjects.map((p) => p.id),
+          ),
       { status: { notIn: ctx.closed } },
       {
         OR: [
@@ -80,7 +101,17 @@ export async function attention(
     href: await boardHref(
       ctx,
       filter,
-      attentionParams(priorities, staleBefore),
+      [
+        ...attentionParams(priorities, staleBefore),
+        ...(audience === "all"
+          ? []
+          : [
+              relevantParam(
+                priorities,
+                memberProjects.map((p) => p.slug),
+              ),
+            ]),
+      ],
       "list",
     ),
     issues: await Promise.all(
