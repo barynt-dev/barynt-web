@@ -46,7 +46,6 @@ interface Props {
   open: boolean;
   onClose: () => void;
   unit: BucketUnit;
-  issueBase: string;
   workspaceSlug: string;
   kind: "project" | "workspace" | "view";
   workspaceId: string;
@@ -75,7 +74,6 @@ export function DashboardWidgetPanel({
   open,
   onClose,
   unit,
-  issueBase,
   workspaceSlug,
   kind,
   workspaceId,
@@ -144,7 +142,6 @@ export function DashboardWidgetPanel({
           widget={widget}
           data={sampleData(widget, words)}
           unit={unit}
-          issueBase={issueBase}
           workspaceSlug={workspaceSlug}
         />
       </span>
@@ -156,7 +153,6 @@ export function DashboardWidgetPanel({
   const builderProps = {
     workspaceId,
     unit,
-    issueBase,
     workspaceSlug,
     load,
     lookups,

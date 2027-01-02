@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { keepNextIssueOrigin } from "@/features/issues/navigation/issue-origin";
 import { getProjectsForWorkspaces } from "@/features/workspaces/actions";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { randomId } from "@/lib/utils/id";
@@ -160,6 +161,8 @@ export function useTabBar({
     if (!tab || id === activeId) return;
     justSwitchedRef.current = true;
     setActiveId(id);
+    // Switching tabs isn't opening the page: its issue keeps its origin.
+    keepNextIssueOrigin();
     router.push(tab.href);
   }
 
@@ -207,6 +210,7 @@ export function useTabBar({
       const target = next[Math.max(0, idx - 1)];
       justSwitchedRef.current = true;
       setActiveId(target.id);
+      keepNextIssueOrigin();
       router.push(target.href);
     }
   }

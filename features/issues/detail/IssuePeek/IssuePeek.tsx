@@ -10,8 +10,12 @@ import {
   ISSUE_PARAM,
   issuePath,
   switchIssuePanel,
+  useIssuePanelHost,
 } from "@/features/issues/navigation/issue-links";
-import { rememberIssueOrigin } from "@/features/issues/navigation/issue-origin";
+import {
+  keepNextIssueOrigin,
+  rememberIssueOrigin,
+} from "@/features/issues/navigation/issue-origin";
 import type { IssueSwitchOption } from "@/features/issues/navigation/issue-switcher";
 import { recordIssueOpened } from "@/features/issues/navigation/recent-issues";
 import type { IssueComposerData } from "@/features/issues/types";
@@ -67,6 +71,7 @@ export function IssuePeek({
 
   const router = useRouter();
   const pathname = usePathname();
+  useIssuePanelHost();
 
   useEffect(() => {
     if (issueRef) recordIssueOpened(issueRef);
@@ -83,6 +88,9 @@ export function IssuePeek({
     params.delete(ISSUE_PARAM);
     const query = params.toString();
     rememberIssueOrigin(issueRef, `${pathname}${query ? `?${query}` : ""}`);
+    // A replace: the entry before the page isn't the view, and the tracker
+    // mustn't overwrite what was just said.
+    keepNextIssueOrigin();
     router.replace(issuePath(data.workspaceId, issueRef));
   }, [isPhone, issueRef, router, data.workspaceId, pathname, searchParams]);
 

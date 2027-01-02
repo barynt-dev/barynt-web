@@ -9,7 +9,13 @@ import styles from "./widget.module.scss";
 export interface BodyProps {
   widget: Widget;
   labels: ChartLabels;
-  issueHref: (ref: string) => string;
+  /** Props for a link to an issue: opens it the person's way (panel,
+   *  page, tab) through `useIssueOpen`, like a list row. */
+  issueLink: (ref: string) => {
+    href: string;
+    prefetch: boolean;
+    onClick: (event: React.MouseEvent) => void;
+  };
   /** A bucket key (`YYYY-MM-DD`) as an axis label. */
   bucketLabel: (key: string) => string;
   workspaceSlug: string;

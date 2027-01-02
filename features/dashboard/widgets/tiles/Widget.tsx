@@ -10,6 +10,7 @@ import {
   WIDGETS,
   type Widget as WidgetModel,
 } from "@/features/dashboard/widgets/widgets";
+import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import { backgroundProps } from "@/features/widgets/appearance";
 import appearanceStyles from "@/features/widgets/appearance.module.scss";
 import { Link } from "@/i18n/navigation";
@@ -24,8 +25,6 @@ interface Props {
   /** `undefined` while loading (a widget just added in edit mode). */
   data: WidgetData | undefined;
   unit: BucketUnit;
-  /** `/<workspace>/issue` — rows link to `<base>/<ref>`. */
-  issueBase: string;
   workspaceSlug: string;
   /** The element being edited in the builder — drawn marked. */
   activeElement?: string;
@@ -110,7 +109,6 @@ export function Widget({
   widget,
   data,
   unit,
-  issueBase,
   workspaceSlug,
   activeElement,
   inert,
@@ -140,10 +138,11 @@ export function Widget({
         });
   };
 
+  const { linkProps } = useIssueOpen(workspaceSlug);
   const body: BodyProps = {
     widget,
     labels: labelsOf(widget),
-    issueHref: (ref) => `${issueBase}/${ref}`,
+    issueLink: linkProps,
     bucketLabel,
     workspaceSlug,
     activeElement,

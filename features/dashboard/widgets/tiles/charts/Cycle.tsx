@@ -11,7 +11,7 @@ export function Cycle({
   widget,
   data,
   labels,
-  issueHref,
+  issueLink,
 }: BodyProps & { data: Extract<ChartData, { type: "cycle" }> }) {
   const t = useTranslations("widgets");
   const format = useFormatter();
@@ -178,7 +178,7 @@ export function Cycle({
                 {data.points.map((p) => (
                   <Link
                     key={p.id}
-                    href={issueHref(p.ref)}
+                    {...issueLink(p.ref)}
                     className={styles.dotPoint}
                     data-tone={tone(p.days)}
                     style={{ left: `${x(p.closed)}%`, bottom: `${y(p.days)}%` }}

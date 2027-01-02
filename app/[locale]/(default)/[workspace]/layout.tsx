@@ -1,9 +1,11 @@
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 import { passkeyLoginEnabled } from "@/auth.config";
 import { AppShell } from "@/components/ui/layout/AppShell/AppShell";
 import { getMySecurity } from "@/features/account/queries";
 import { PasskeyNudge } from "@/features/auth/components/PasskeyNudge/PasskeyNudge";
 import { GlobalUpdateBanner } from "@/features/issues/activity/UpdateBanner/GlobalUpdateBanner";
+import { IssueOriginTracker } from "@/features/issues/navigation/IssueOriginTracker";
 import { getCurrentWorkspace } from "@/features/workspaces/queries";
 import { setCurrentWorkspaceId } from "@/lib/current-workspace";
 import { accountPath } from "@/lib/nav";
@@ -49,6 +51,10 @@ export default async function AppLayout({
         />
       )}
       <GlobalUpdateBanner workspaceId={workspace.id} />
+      {/* Where each issue page was reached from, for its back arrow. */}
+      <Suspense fallback={null}>
+        <IssueOriginTracker />
+      </Suspense>
       {children}
     </AppShell>
   );
