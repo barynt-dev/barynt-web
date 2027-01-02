@@ -75,6 +75,25 @@ export function shouldNudge(input: {
 }
 
 /**
+ * The pages the install card may show on: the overviews — dashboards,
+ * lists and boards (my issues and saved views too). Never on an issue,
+ * where it would sit over the comments and their field, nor in settings.
+ * `path` is locale-less (`/acme/project/web/list`).
+ */
+const NUDGE_PAGES = [
+  /^\/[^/]+\/dashboard$/,
+  /^\/[^/]+\/my(\/list)?$/,
+  /^\/[^/]+\/view\/[^/]+$/,
+  /^\/[^/]+\/project\/[^/]+(\/(list|overview))?$/,
+  /^\/[^/]+\/project\/[^/]+\/view\/[^/]+$/,
+];
+
+export function isNudgePage(path: string): boolean {
+  const clean = path.replace(/\/$/, "");
+  return NUDGE_PAGES.some((page) => page.test(clean));
+}
+
+/**
  * Whether installing can be offered at all (the menu entry): a phone or a
  * tablet, or any browser that handed out its install prompt (desktop
  * Chrome/Edge) — and never inside the installed app.

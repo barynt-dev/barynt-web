@@ -107,7 +107,7 @@ export function InstallSheet({
               variant="primary"
               size="lg"
               full
-              icon={<Icon icon="lucide:download" width={18} />}
+              icon={<Icon icon="lucide:square-plus" width={18} />}
               onClick={install}
               disabled={pending}
             >

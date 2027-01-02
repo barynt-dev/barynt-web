@@ -12,9 +12,9 @@ Barynt can be **installed** like an app. It then has its own icon, opens in its 
 
 ## The hint in Barynt
 
-The second time you open Barynt in a browser on a phone or tablet, an **Install Barynt** card appears at the bottom. Barynt tells an iPhone/iPad from Android:
+The second time you open Barynt in a browser on a phone or tablet, an **Add Barynt to your home screen** card appears at the bottom of dashboards, lists and boards — not on an issue's page, where it would cover the comments. Barynt tells an iPhone/iPad from Android:
 
-- **Android (Chrome, Edge):** **Install** opens the browser's own install dialog.
+- **Android (Chrome, Edge):** **Add** opens the browser's own install dialog.
 - **iPhone and iPad** (and browsers without their own dialog): **How to** opens the steps for your device. In Safari on an iPhone an arrow points at the toolbar with **Share**.
 
 The **×** on the card hides it for good in this browser. The menu under your name → **Install app** brings the steps back at any time. Inside the installed app neither the card nor the menu entry shows.

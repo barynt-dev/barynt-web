@@ -1,0 +1,12 @@
+/* Stands out from the other menu rows: the app's action colour, quietly —
+   a tint behind, the text and icon in teal. The doubled class beats the
+   ghost button's own colours. */
+.item.item {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+
+  &:hover {
+    background: color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+}
