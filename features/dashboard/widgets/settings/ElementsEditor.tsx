@@ -430,7 +430,7 @@ export function ElementsEditor({
                 title={t("elRemove", { name })}
                 onClick={() => remove(element.id)}
               >
-                <Icon icon="lucide:trash-2" width={14} />
+                <Icon icon="lucide:x" width={14} />
               </button>
             </div>
             {isOpen && (
