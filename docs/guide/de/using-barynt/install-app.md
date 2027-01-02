@@ -15,7 +15,8 @@ Barynt lässt sich wie eine App **installieren**. Es hat dann ein eigenes Symbol
 Öffnest du Barynt auf Handy oder Tablet zum zweiten Mal im Browser, erscheint auf Dashboards, Listen und Boards unten eine Karte **Barynt auf den Startbildschirm** – nicht auf der Seite einer Aufgabe, wo sie über den Kommentaren läge. Barynt erkennt dabei, ob du ein iPhone/iPad oder Android nutzt:
 
 - **Android (Chrome, Edge):** **Hinzufügen** öffnet direkt den Installationsdialog des Browsers.
-- **iPhone und iPad** (und Browser ohne eigenen Dialog): **So geht’s** klappt die Schritte für dein Gerät auf. In Safari auf dem iPhone zeigt ein Pfeil auf die Leiste mit **Teilen**.
+- **iPhone und iPad** (und Browser ohne eigenen Dialog): **So geht’s** klappt die Schritte für dein Gerät auf, mit denselben Symbolen, die der Browser zeigt, und passend zur iOS-Version: Ab iOS 26 liegt **Teilen** auf dem iPhone hinter `⋯` unten rechts, davor direkt in der Leiste unten, auf dem iPad oben. In Safari zeigt ein Pfeil auf den Knopf, mit dem es losgeht. Unter den Schritten steht, was Barynt erkannt hat (etwa „Erkannt: iOS 26 · Safari“).
+- **Im Browser einer anderen App** (Instagram, Slack, LinkedIn …) lässt sich nichts installieren. Die Karte sagt dann, wie du Barynt in Safari bzw. Chrome öffnest, und hat einen Knopf **Link kopieren**.
 
 Mit dem **×** an der Karte blendest du sie in diesem Browser dauerhaft aus. Über das Menü unter deinem Namen → **App installieren** kommst du jederzeit wieder zu den Schritten. In der installierten App erscheinen weder Karte noch Menüeintrag.
 

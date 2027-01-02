@@ -7,7 +7,12 @@ import {
   detectPlatform,
   type InstallBrowser,
   type InstallPlatform,
+  iosMajor,
+  isInAppBrowser,
+  isIpad,
   isStandalone,
+  type ShareSpot,
+  shareSpot,
   shouldNudge,
 } from "./platform";
 
@@ -78,6 +83,12 @@ if (typeof window !== "undefined") {
 export interface InstallState {
   platform: InstallPlatform;
   browser: InstallBrowser;
+  /** iOS/iPadOS major version, `null` elsewhere. */
+  iosMajor: number | null;
+  /** Inside another app's browser: open in the real one first. */
+  inApp: boolean;
+  /** Where Share sits on iOS (steps and arrow). */
+  shareSpot: ShareSpot;
   /** Runs as the installed app (or was just installed). */
   standalone: boolean;
   /** The browser offers its own install dialog (`promptInstall`). */
@@ -91,6 +102,9 @@ export interface InstallState {
 const SERVER: InstallState = {
   platform: "other",
   browser: "other",
+  iosMajor: null,
+  inApp: false,
+  shareSpot: "browser",
   standalone: true,
   hasPrompt: false,
   nudge: false,
@@ -108,9 +122,14 @@ function compute(): InstallState {
       (navigator as Navigator & { standalone?: boolean }).standalone,
     );
   const hasPrompt = deferred !== null;
+  const browser = detectBrowser(navigator.userAgent);
+  const major = platform === "ios" ? iosMajor(navigator.userAgent) : null;
   return {
     platform,
-    browser: detectBrowser(navigator.userAgent),
+    browser,
+    iosMajor: major,
+    inApp: isInAppBrowser(navigator.userAgent, platform),
+    shareSpot: shareSpot({ browser, iosMajor: major, ipad: isIpad(navigator) }),
     standalone,
     hasPrompt,
     nudge: shouldNudge({

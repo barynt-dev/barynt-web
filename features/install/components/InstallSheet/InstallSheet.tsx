@@ -9,24 +9,8 @@ import { SheetHeader } from "@/components/ui/layout/Modal/components/SheetHeader
 import { Modal, ModalBody } from "@/components/ui/layout/Modal/Modal";
 import { useSwipeToClose } from "@/lib/utils/useSwipeToClose";
 import { promptInstall, useInstallState } from "../../installState";
-import type { InstallBrowser, InstallPlatform } from "../../platform";
 import { InstallSteps } from "../InstallSteps/InstallSteps";
 import styles from "./installSheet.module.scss";
-
-const BROWSER_NAMES: Record<InstallBrowser, string | null> = {
-  safari: "Safari",
-  chrome: "Chrome",
-  firefox: "Firefox",
-  edge: "Edge",
-  samsung: "Samsung Internet",
-  other: null,
-};
-
-const SYSTEM_NAMES: Record<InstallPlatform, string | null> = {
-  ios: "iOS",
-  android: "Android",
-  other: null,
-};
 
 /**
  * How to put Barynt on the home screen, for the device at hand: the
@@ -48,10 +32,6 @@ export function InstallSheet({
   const swipe = useSwipeToClose(close, bodyRef);
   const [pending, setPending] = useState(false);
 
-  const caption = [SYSTEM_NAMES[state.platform], BROWSER_NAMES[state.browser]]
-    .filter(Boolean)
-    .join(" · ");
-
   const install = async () => {
     setPending(true);
     const accepted = await promptInstall();
@@ -68,7 +48,6 @@ export function InstallSheet({
     >
       {sheet ? (
         <SheetHeader
-          caption={caption || undefined}
           title={t("title")}
           onClose={close}
           closeLabel={tc("actions.close")}
@@ -81,20 +60,24 @@ export function InstallSheet({
         />
       )}
       <ModalBody ref={bodyRef} className={styles.body}>
-        <div className={styles.app}>
-          {/* biome-ignore lint/performance/noImgElement: a static icon from public/ */}
-          <img
-            src="/icons/icon-192.png"
-            alt=""
-            width={48}
-            height={48}
-            className={styles.appIcon}
-          />
-          <ul className={styles.perks}>
-            <li>{t("perkFullscreen")}</li>
-            <li>{t("perkIcon")}</li>
-          </ul>
-        </div>
+        {/* The pitch goes with the one-tap button; where the window is a
+            how-to (iOS, a browser without a dialog), the steps alone. */}
+        {(state.hasPrompt || state.standalone) && (
+          <div className={styles.app}>
+            {/* biome-ignore lint/performance/noImgElement: a static icon from public/ */}
+            <img
+              src="/icons/icon-192.png"
+              alt=""
+              width={48}
+              height={48}
+              className={styles.appIcon}
+            />
+            <ul className={styles.perks}>
+              <li>{t("perkFullscreen")}</li>
+              <li>{t("perkIcon")}</li>
+            </ul>
+          </div>
+        )}
 
         {state.standalone ? (
           <p className={styles.done} role="status">
@@ -116,7 +99,7 @@ export function InstallSheet({
             <p className={styles.note}>{t("promptNote")}</p>
           </>
         ) : (
-          <InstallSteps platform={state.platform} browser={state.browser} />
+          <InstallSteps state={state} />
         )}
       </ModalBody>
     </Modal>

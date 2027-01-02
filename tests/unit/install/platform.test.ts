@@ -3,9 +3,13 @@ import {
   canOfferInstall,
   detectBrowser,
   detectPlatform,
+  iosMajor,
+  isInAppBrowser,
+  isIpad,
   isNudgePage,
   isStandalone,
   NUDGE_FROM_VISIT,
+  shareSpot,
   shouldNudge,
 } from "@/features/install/platform";
 
@@ -16,6 +20,14 @@ const UA = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
   ipadDesktop:
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+  iphoneSafari26:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+  iphoneInstagram:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 360.0.0.0",
+  iphoneSlack:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+  androidWebView:
+    "Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36",
   androidChrome:
     "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
   androidSamsung:
@@ -158,5 +170,84 @@ describe("isNudgePage", () => {
       "/acme/project/web/members",
     ])
       expect(isNudgePage(path)).toBe(false);
+  });
+});
+
+describe("iosMajor", () => {
+  it("reads Safari's version, which follows iOS", () => {
+    expect(iosMajor(UA.iphoneSafari)).toBe(18);
+    expect(iosMajor(UA.iphoneSafari26)).toBe(26);
+    expect(iosMajor(UA.ipadDesktop)).toBe(18);
+  });
+
+  it("falls back to the OS part in other browsers", () => {
+    expect(iosMajor(UA.iphoneChrome)).toBe(18);
+  });
+
+  it("is null without either", () => {
+    expect(iosMajor(UA.androidFirefox)).toBeNull();
+  });
+});
+
+describe("isIpad", () => {
+  it("knows an iPad posing as a Mac by its touch points", () => {
+    expect(
+      isIpad({
+        userAgent: UA.ipadDesktop,
+        platform: "MacIntel",
+        maxTouchPoints: 5,
+      }),
+    ).toBe(true);
+    expect(
+      isIpad({
+        userAgent: UA.ipadDesktop,
+        platform: "MacIntel",
+        maxTouchPoints: 0,
+      }),
+    ).toBe(false);
+  });
+
+  it("is not an iPhone", () => {
+    expect(isIpad({ userAgent: UA.iphoneSafari, maxTouchPoints: 5 })).toBe(
+      false,
+    );
+  });
+});
+
+describe("isInAppBrowser", () => {
+  it("spots named apps and iOS web views without Safari/", () => {
+    expect(isInAppBrowser(UA.iphoneInstagram, "ios")).toBe(true);
+    expect(isInAppBrowser(UA.iphoneSlack, "ios")).toBe(true);
+    expect(isInAppBrowser(UA.androidWebView, "android")).toBe(true);
+  });
+
+  it("leaves real browsers alone", () => {
+    expect(isInAppBrowser(UA.iphoneSafari, "ios")).toBe(false);
+    expect(isInAppBrowser(UA.iphoneChrome, "ios")).toBe(false);
+    expect(isInAppBrowser(UA.androidChrome, "android")).toBe(false);
+    expect(isInAppBrowser(UA.windowsEdge, "other")).toBe(false);
+  });
+});
+
+describe("shareSpot", () => {
+  it("is in the bottom bar before iOS 26, behind ⋯ from it", () => {
+    expect(shareSpot({ browser: "safari", iosMajor: 18, ipad: false })).toBe(
+      "bar",
+    );
+    expect(shareSpot({ browser: "safari", iosMajor: 26, ipad: false })).toBe(
+      "more",
+    );
+    expect(shareSpot({ browser: "safari", iosMajor: null, ipad: false })).toBe(
+      "bar",
+    );
+  });
+
+  it("is at the top on an iPad, in the browser's own place elsewhere", () => {
+    expect(shareSpot({ browser: "safari", iosMajor: 26, ipad: true })).toBe(
+      "top",
+    );
+    expect(shareSpot({ browser: "chrome", iosMajor: 26, ipad: false })).toBe(
+      "browser",
+    );
   });
 });
