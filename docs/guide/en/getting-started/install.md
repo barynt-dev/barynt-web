@@ -31,7 +31,7 @@ Then a **summary**: address, files, administrator, email, ports, version and wha
 
 At the end the installer shows the address Barynt really answers on and a **sign-in link** for the administrator, valid once within 24 hours — with or without email set up. Barynt only becomes reachable from outside once that account exists, so nobody else can claim the administrator first.
 
-Barynt has no passwords. Add a passkey in your account afterwards: that needs HTTPS or `localhost`. In your network over plain `http://` browsers don't offer passkeys; sign in again with a link from `barynt login-link`, or set up email for magic links.
+Barynt has no passwords. Add a passkey in your account afterwards: that needs HTTPS or `localhost`. In your network over plain `http://` browsers don't offer passkeys; sign in again with a link from `barynt login-link`, or set up email for magic links. The same goes for [installing Barynt as an app](../using-barynt/install-app.md) on a phone or computer: without HTTPS only a shortcut is possible.
 
 The rest the wizard decides by itself: it installs into `/opt/barynt`, on the stable channel, checks memory, disk space and Docker (offering to install it after the summary), and moves a port that's already taken to the next free one — the summary lists every port it moved. Caddy, the HTTPS proxy, is only reachable from outside for a domain; on one machine or in your network it listens on this machine only and moves aside when 80 or 443 are taken. Every answer is checked, and a bad one is simply asked again.
 
