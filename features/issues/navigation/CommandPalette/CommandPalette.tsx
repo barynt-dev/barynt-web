@@ -392,7 +392,8 @@ export function CommandPalette({
       router.push(item.href);
     } else {
       // As from a list: the person's choice (panel, page, tab).
-      openIssue(item.identifier);
+      // Already in the panel: leave it open, don't toggle it shut (BARY-352).
+      openIssue(item.identifier, { toggle: false });
     }
     onClose();
   };

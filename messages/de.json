@@ -2816,6 +2816,7 @@
     "age_4": "> 3 M",
     "empty": "Nichts zu zeigen",
     "attentionEmpty": "Nichts hängt fest",
+    "attentionEmptyMine": "Nichts, was dich betrifft. „Alle“ in den Widget-Einstellungen zeigt das ganze Team.",
     "issuesCount": "{count, plural, one {Aufgabe} other {Aufgaben}}",
     "overdueBy": "{days} T über",
     "reason_overdue": "Überfällig",

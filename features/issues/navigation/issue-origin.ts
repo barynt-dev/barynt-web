@@ -80,7 +80,7 @@ export function issueOrigin(
 ): IssueOrigin | null {
   if (!entry) return null;
   const found = read(store)[entry];
-  if (!found || typeof found.href !== "string") return null;
+  if (!found || !isLocalPath(found.href)) return null;
   if (found.issue !== issue.toUpperCase()) return null;
   const { issue: _, ...origin } = found;
   return origin;
@@ -90,7 +90,18 @@ export function issueOrigin(
 function originOfEntry(entry: string | undefined, store: Store | null) {
   if (!entry) return null;
   const found = read(store)[entry];
-  return found && typeof found.href === "string" ? found : null;
+  return found && isLocalPath(found.href) ? found : null;
+}
+
+/** A path on this site — what a remembered origin may lead back to; the
+ *  store is the browser's and could hold anything (BARY-352). */
+export function isLocalPath(href: unknown): href is string {
+  return (
+    typeof href === "string" &&
+    href.startsWith("/") &&
+    !href.startsWith("//") &&
+    !href.startsWith("/\\")
+  );
 }
 
 /**
@@ -208,12 +219,24 @@ export function takeExpectedOrigin(issue: string | null): Pending | null {
 
 // ── Reading addresses ────────────────────────────────────────────────────
 
+/** `PREFIX-123` — what an issue reference from a document must look like
+ *  before it goes into an address (BARY-352). */
+export function isIssueRef(value: string): boolean {
+  return /^[A-Za-z0-9]+-\d+$/.test(value);
+}
+
 const ISSUE_PAGE = /^\/[^/]+\/issue\/([^/?#]+)/;
 
 /** The issue a locale-less path shows as a page, upper-cased, or `null`. */
 export function issueOnPage(href: string): string | null {
   const match = ISSUE_PAGE.exec(href);
-  return match ? decodeURIComponent(match[1]).toUpperCase() : null;
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]).toUpperCase();
+  } catch {
+    // A broken "%" escape: not an address of ours.
+    return null;
+  }
 }
 
 /** What a navigation from `from` to the page of `to` leaves as its origin,

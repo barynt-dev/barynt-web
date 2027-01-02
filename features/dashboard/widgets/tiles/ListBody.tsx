@@ -67,7 +67,11 @@ function Issues({
           <span>
             <Icon icon="lucide:circle-check" width={22} />
             <br />
-            {t("attentionEmpty")}
+            {/* "For me" (the default since BARY-346) empty doesn't mean
+                nothing is stuck for the team (BARY-352). */}
+            {widget.config.audience === "all"
+              ? t("attentionEmpty")
+              : t("attentionEmptyMine")}
           </span>
         ) : (
           t("empty")

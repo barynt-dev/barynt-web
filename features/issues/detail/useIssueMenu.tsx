@@ -139,8 +139,10 @@ export function useIssueMenu({
    *  reference) where this one is — in the same panel or on the page. */
   const show = (identifier: string) => {
     if (page) {
-      // The page still leads back to where this issue was opened from.
-      carryIssueOrigin(ref, identifier);
+      // The page still leads back to where this issue was opened from —
+      // in place, as the replace is: the browser's own back keeps working
+      // (BARY-352).
+      carryIssueOrigin(ref, identifier, { inPlace: true });
       router.replace(issuePath(data.workspaceId, identifier));
     } else openPanel(identifier);
   };
