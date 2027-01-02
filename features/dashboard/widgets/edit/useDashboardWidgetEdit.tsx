@@ -57,6 +57,7 @@ const DATA_KEYS = [
   "groupBy2",
   "openOnly",
   "sort",
+  "audience",
   "filter",
   "measure",
   "timeBy",

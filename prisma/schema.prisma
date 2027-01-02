@@ -138,6 +138,11 @@ model User {
   /// (BARY-248, `lib/email-trust.ts`). Ein Klick auf einen Magic Link setzt
   /// `emailVerified` und hebt das auf.
   emailSelfAdded Boolean   @default(false)
+  /// Adresse aus einem Provider-Login von vor BARY-329, die nie bestätigt
+  /// wurde (BARY-330): ein Magic Link von außerhalb einer Sitzung dieses
+  /// Kontos wird abgelehnt (`lib/magic-link-claim.ts`). Unabhängig von den
+  /// `Account`-Zeilen, die man trennen kann. `emailVerified` hebt es auf.
+  emailLegacyUnproven Boolean @default(false)
   image          String?
   /// Objektschlüssel im `avatars`-Bucket (`lib/storage`) für ein selbst
   /// hochgeladenes Bild — getrennt von `image` (roher OAuth-Avatar-Link,

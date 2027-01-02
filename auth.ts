@@ -20,8 +20,13 @@ import { db } from "@/lib/db";
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
 import { redeemLoginLink } from "@/lib/login-link";
 import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
+import {
+  mayConfirmEmail,
+  rememberRedeemedAddress,
+  resolveMagicLinkClaim,
+  takeRedeemedAddress,
+} from "@/lib/magic-link-claim";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
-import { magicLinkEmail } from "@/lib/mail/templates/magicLink";
 import {
   OAUTH_CONNECT_COOKIE,
   type OAuthSignInState,
@@ -32,6 +37,7 @@ import {
 } from "@/lib/oauth-sign-in";
 import { touchLastSeen } from "@/lib/presence";
 import { systemRoleId } from "@/lib/rbac";
+import { signInMailFor } from "@/lib/sign-in-mail";
 import { generateHandle, pickUserColor } from "@/lib/user-defaults";
 import { newAccountRole, provisionNewUser } from "@/lib/user-provisioning";
 import { splitName } from "@/lib/utils/string";
@@ -92,14 +98,60 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
   const base = PrismaAdapter(db);
   return {
     ...base,
-    createVerificationToken: replaceMagicCode,
+    createVerificationToken: (data) =>
+      replaceMagicCode(data, { registrationOpen: registrationEnabled }),
+    // Auth.js confirms a magic link's address with an update of
+    // `emailVerified` alone, on the account it looked up after the `signIn`
+    // callback. Only the signed-in owner may confirm an unproven address —
+    // that also covers a claim made between the callback and this update
+    // (BARY-330, `mayConfirmEmail`).
+    //
+    // And only the address whose code was just redeemed (BARY-351): the
+    // update is bound to it, so an address that changed in between (a
+    // release and a new `addEmail`) isn't confirmed by a code meant for
+    // the old one.
+    async updateUser(data) {
+      const keys = Object.keys(data).filter(
+        (key) => data[key as keyof typeof data] !== undefined,
+      );
+      const confirmsEmail =
+        keys.length === 2 &&
+        keys.includes("id") &&
+        keys.includes("emailVerified");
+      if (confirmsEmail && data.emailVerified) {
+        const current = await db.user.findUnique({
+          where: { id: data.id },
+          select: { email: true },
+        });
+        if (
+          !current?.email ||
+          !takeRedeemedAddress(current.email) ||
+          !(await mayConfirmEmail(data.id, (await auth())?.user?.id))
+        )
+          throw new Error("Refusing to confirm an unproven address.");
+        const { count } = await db.user.updateMany({
+          where: { id: data.id, email: current.email },
+          data: { emailVerified: data.emailVerified },
+        });
+        if (count === 0)
+          throw new Error("Refusing to confirm an address that changed.");
+        // biome-ignore lint/style/noNonNullAssertion: PrismaAdapter implements it.
+        const user = await base.getUser!(data.id);
+        if (!user) throw new Error("The account is gone.");
+        return user;
+      }
+      // biome-ignore lint/style/noNonNullAssertion: PrismaAdapter implements it.
+      return base.updateUser!(data);
+    },
     async useVerificationToken({ identifier, token }) {
       if (
         !identifier?.includes("@") ||
         !(await allowAuthRequest("verify", await headers(), identifier))
       )
         return null;
-      return consumeMagicCode(identifier, token);
+      const row = await consumeMagicCode(identifier, token);
+      if (row) rememberRedeemedAddress(identifier);
+      return row;
     },
     async createUser({ id: _id, ...data }: AdapterUser) {
       const isSentinelEmail = data.email?.endsWith(NO_EMAIL_SENTINEL_DOMAIN);
@@ -135,7 +187,10 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
               email,
               emailVerified: data.emailVerified,
               emailSelfAdded: email !== null && !proven,
-              image: data.image,
+              // Only a provider's picture. A magic link hands in whatever
+              // row held the address before — after a release (BARY-330),
+              // the claimant's, whose avatar the mailbox owner must not get.
+              image: proven ? null : data.image,
               handle,
               color: pickUserColor(),
               platformRoleId: systemRoleId("PLATFORM", platformRoleKey),
@@ -190,6 +245,62 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           !(await allowAuthRequest("send", await headers(), user.email)))
       )
         return false;
+      // Sending: every address goes on from here, known or not, active or
+      // not — `sendVerificationRequest` picks what it gets (BARY-339). Any
+      // refusal here would answer unknown and deactivated addresses
+      // differently from the rest (no mail, no cookie, no SMTP error). The
+      // click is checked below like every sign-in: registration, deactivated.
+      if (email?.verificationRequest) return true;
+
+      // A clicked magic link (not the send, which carries
+      // `verificationRequest`): an address the holding account only claimed
+      // confirms it for its signed-in owner, and for anyone else is taken
+      // off that account first — the lookups below then see an unknown
+      // address (BARY-330, `lib/magic-link-claim.ts`).
+      if (
+        account?.type === "email" &&
+        !email?.verificationRequest &&
+        user.email
+      ) {
+        const claim = await resolveMagicLinkClaim(
+          user.email,
+          (await auth())?.user?.id,
+        );
+        if (claim.kind === "released" || claim.kind === "refused") {
+          const holder = await db.user.findUnique({
+            where: { id: claim.userId },
+            select: { firstName: true, lastName: true, handle: true },
+          });
+          const target = {
+            type: "user" as const,
+            id: claim.userId,
+            label:
+              `${holder?.firstName ?? ""} ${holder?.lastName ?? ""}`.trim() ||
+              holder?.handle ||
+              claim.userId,
+          };
+          // Whoever opened the link has no account yet (or another one): the
+          // typed-in address is all there is to name them by.
+          if (claim.kind === "released") {
+            await recordAudit({
+              action: "auth.email.released",
+              actorLabel: user.email,
+              target,
+              meta: { reason: "magic_link_by_mailbox_owner" },
+            });
+          } else {
+            await recordAudit({
+              action: "auth.login.failed",
+              actorLabel: user.email,
+              target,
+              meta: { reason: "unproven_email", provider: "nodemailer" },
+            });
+            // Not the generic "ask for an invitation": the owner signs in the
+            // way they usually do and confirms it there.
+            return "/login?error=UnconfirmedEmail";
+          }
+        }
+      }
 
       // OAuth/OIDC: `user.id` is always set here — @auth/core gives a
       // provider profile a random UUID and swaps in the real row only for a
@@ -352,9 +463,11 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
           oidcEmailLinkingEnabled,
         )
       ) {
+        // `emailVerified` too (BARY-330): proven now, so a magic link later
+        // treats it like any other confirmed address.
         await db.user.update({
           where: { id: user.id },
-          data: { emailSelfAdded: false },
+          data: { emailSelfAdded: false, emailVerified: new Date() },
         });
         await provisionNewUser(db, { userId: user.id, email: user.email });
       }
@@ -481,12 +594,10 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
             maxAge: 15 * 60,
             generateVerificationToken: generateMagicCode,
             async sendVerificationRequest({ identifier, url, token }) {
-              const { subject, html, text } = magicLinkEmail({
-                to: identifier,
-                url,
-                code: token,
-                expiresInMinutes: 15,
-              });
+              const { subject, html, text } = await signInMailFor(
+                { to: identifier, url, code: token, expiresInMinutes: 15 },
+                registrationEnabled,
+              );
               // Strict: a failed send has to fail the request, so the form
               // says so instead of asking for a code that never comes
               // (BARY-327). As an `AuthError`: anything else Auth.js turns

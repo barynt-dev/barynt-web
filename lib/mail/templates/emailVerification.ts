@@ -12,9 +12,8 @@ export interface EmailVerificationInput {
   /** The verification URL, token included — the caller builds it, this
    *  file knows nothing about the token format. */
   verifyUrl: string;
-  /** Alternative to clicking the button — only set if the caller actually
-   *  offers code matching (the app doesn't do that today, the field is
-   *  prepared for a later extension). */
+  /** Alternative to clicking the button: typed in on the security page
+   *  (`confirmEmail`, BARY-351). */
   code?: string;
   /** For the hint text under the button — without it, the text stays
    *  unspecific, rather than claiming a deadline that doesn't exist (yet). */
@@ -22,11 +21,13 @@ export interface EmailVerificationInput {
 }
 
 /**
- * For confirming an email address — no dedicated send point yet, see
- * `AccountProfileView.emailVerified` in `features/account/types.ts`. The
- * token itself (issuing, deadline, redeeming) doesn't exist yet; this
- * template only accepts the finished URL, analogous to `invitationEmail`.
+ * For confirming the account's own address (BARY-351): sent by
+ * `sendEmailConfirmation` with the code from `lib/email-confirmation.ts`
+ * and a link to the security page that fills it in. This template only
+ * accepts the finished URL and code, analogous to `invitationEmail`.
  */
+const hours = (n: number) => (n === 1 ? "1 hour" : `${n} hours`);
+
 export function emailVerificationEmail(
   input: EmailVerificationInput,
   override?: TemplateOverride,
@@ -44,7 +45,7 @@ export function emailVerificationEmail(
     placeholders,
   );
   const introText = resolveText(
-    "Welcome to Barynt. Confirm your address so we can activate your account and send you notifications about your issues.",
+    "Confirm that this address belongs to your Barynt account. Enter the code below under Account → Security, or open the button's link — it fills the code in there for you.",
     override?.bodyText,
     placeholders,
   );
@@ -66,7 +67,7 @@ export function emailVerificationEmail(
     ${codeHtml}`;
 
   const footnoteHtml = input.expiresInHours
-    ? `The link${input.code ? " and code are" : " is"} valid for ${input.expiresInHours} hours. After that, you can simply request a new confirmation in the app.`
+    ? `The link${input.code ? " and code are" : " is"} valid for ${hours(input.expiresInHours)}. After that, you can simply request a new confirmation in the app.`
     : "This address was added without your doing? Ignore this email — the account will then stay unconfirmed.";
 
   const html = renderLayout({
@@ -88,7 +89,7 @@ export function emailVerificationEmail(
     ...(input.code ? [`Code: ${input.code}`] : []),
     "",
     input.expiresInHours
-      ? `Valid for ${input.expiresInHours} hours.`
+      ? `Valid for ${hours(input.expiresInHours)}.`
       : "If this wasn't you, you can ignore this email.",
   ].join("\n");
 

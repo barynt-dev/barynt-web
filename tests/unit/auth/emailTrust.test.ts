@@ -1,22 +1,32 @@
 import { describe, expect, it } from "bun:test";
 import { hasUnprovenEmail } from "@/lib/email-trust";
 
-describe("hasUnprovenEmail (BARY-248)", () => {
-  it("is true only for a self-added address that was never confirmed", () => {
-    expect(
-      hasUnprovenEmail({ emailSelfAdded: true, emailVerified: null }),
-    ).toBe(true);
+const base = {
+  emailSelfAdded: false,
+  emailVerified: null,
+  emailLegacyUnproven: false,
+};
+
+describe("hasUnprovenEmail (BARY-248, BARY-351)", () => {
+  it("is true for a self-added address that was never confirmed", () => {
+    expect(hasUnprovenEmail({ ...base, emailSelfAdded: true })).toBe(true);
   });
 
-  it("trusts a confirmed address, even a self-added one", () => {
+  it("is true for a legacy provider address nothing confirmed", () => {
+    expect(hasUnprovenEmail({ ...base, emailLegacyUnproven: true })).toBe(true);
+  });
+
+  it("trusts a confirmed address, self-added or legacy", () => {
+    const emailVerified = new Date();
     expect(
-      hasUnprovenEmail({ emailSelfAdded: true, emailVerified: new Date() }),
+      hasUnprovenEmail({ ...base, emailSelfAdded: true, emailVerified }),
+    ).toBe(false);
+    expect(
+      hasUnprovenEmail({ ...base, emailLegacyUnproven: true, emailVerified }),
     ).toBe(false);
   });
 
   it("trusts an address the account came with (OAuth, invitation)", () => {
-    expect(
-      hasUnprovenEmail({ emailSelfAdded: false, emailVerified: null }),
-    ).toBe(false);
+    expect(hasUnprovenEmail(base)).toBe(false);
   });
 });

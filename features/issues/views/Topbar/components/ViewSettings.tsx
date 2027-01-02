@@ -39,6 +39,7 @@ import {
   type GroupView,
   isGroupHidden,
   toggleGroupHidden,
+  withHiddenOrphans,
 } from "@/features/issues/views/hidden-groups";
 import { SORT_KEYS, type SortKey } from "@/features/issues/views/sort";
 import {
@@ -766,17 +767,25 @@ export function DisplayPanel({
 
   // The groups of the active grouping (BARY-47) — for statuses all of them,
   // Canceled included.
+  // Without the issues: a hidden group only they would bring (someone
+  // removed from the workspace) is added back from the hidden list, so it
+  // can be shown again (BARY-336).
   const groups: GroupDef[] = orderGroups(
-    groupDefs(
+    withHiddenOrphans(
+      groupDefs(
+        state.groupKey,
+        state.groupLookups,
+        {
+          unassigned: t("fields.unassigned"),
+          formerMember: t("fields.formerMember"),
+          noStoryPoints: t("fields.noStoryPoints"),
+          noValue: t("customFields.noValue"),
+        },
+        [],
+      ),
       state.groupKey,
-      state.groupLookups,
-      {
-        unassigned: t("fields.unassigned"),
-        formerMember: t("fields.formerMember"),
-        noStoryPoints: t("fields.noStoryPoints"),
-        noValue: t("customFields.noValue"),
-      },
-      [],
+      state.hiddenGroups,
+      t("fields.formerMember"),
     ),
     state.groupOrder,
   );

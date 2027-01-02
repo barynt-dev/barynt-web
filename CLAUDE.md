@@ -325,18 +325,19 @@ the middle of a unit test.
 
 Templates, as of today:
 
-| File                   | Occasion                                      | Send point                                                            |
-| ---------------------- | --------------------------------------------- | --------------------------------------------------------------------- |
-| `invitation.ts`        | Invitation (new account)                      | `sendInvitationEmail()`, from the invite actions                      |
-| `memberRemoved.ts`     | Removed from workspace/project                | `sendMemberRemovedEmail()`, from `removeMember`/`removeProjectMember` |
-| `notification.ts`      | assigned/mentioned/comment/status/invite/role | `lib/notify` (per `*Email` column)                                    |
-| `welcome.ts`           | Registration with password                    | **not wired up yet**                                                  |
-| `emailVerification.ts` | Confirm email address                         | **not wired up yet** (no token system)                                |
-| `passwordReset.ts`     | Reset password                                | **not wired up yet** (no reset token)                                 |
-| `weeklyDigest.ts`      | Weekly summary                                | **not wired up yet** (no job, no query)                               |
-| `issueUpdate.ts`       | Batched mail for title/priority/labels        | **not wired up yet** (no `NotificationEvent` for it)                  |
+| File                   | Occasion                                                             | Send point                                                                                               |
+| ---------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `invitation.ts`        | Invitation (new account)                                             | `sendInvitationEmail()`, from the invite actions                                                         |
+| `memberRemoved.ts`     | Removed from workspace/project                                       | `sendMemberRemovedEmail()`, from `removeMember`/`removeProjectMember`                                    |
+| `notification.ts`      | assigned/mentioned/comment/status/invite/role                        | `lib/notify` (per `*Email` column)                                                                       |
+| `signInNoAccount.ts`   | Sign-in request for an address without account (closed registration) | `signInMailFor` in `sendVerificationRequest` (`auth.ts`), BARY-339; no override, like `magicLink.ts`     |
+| `welcome.ts`           | Registration with password                                           | **not wired up yet**                                                                                     |
+| `emailVerification.ts` | Confirm the account's own address (code + link)                      | `sendEmailConfirmation` (`features/account/actions.ts`), BARY-351, code from `lib/email-confirmation.ts` |
+| `passwordReset.ts`     | Reset password                                                       | **not wired up yet** (no reset token)                                                                    |
+| `weeklyDigest.ts`      | Weekly summary                                                       | **not wired up yet** (no job, no query)                                                                  |
+| `issueUpdate.ts`       | Batched mail for title/priority/labels                               | **not wired up yet** (no `NotificationEvent` for it)                                                     |
 
-The five unwired templates are kept on purpose (BARY-259): they're ready for
+The four unwired templates are kept on purpose (BARY-259): they're ready for
 their send points, an admin can already edit them in the mail template
 editor, and the catalog marks them `wired: false`
 (`features/mail-templates/catalog.ts`), so the editor shows them as "not

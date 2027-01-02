@@ -216,6 +216,13 @@
   color: var(--on-surface-variant);
   cursor: pointer;
 
+  /* Touch (BARY-348): a full finger's size; neutral like the widget's own
+     remove ×. */
+  @include bp.coarse {
+    width: var(--touch-min);
+    height: var(--touch-min);
+  }
+
   &:hover {
     background: var(--surface-container-high);
     color: var(--on-surface);

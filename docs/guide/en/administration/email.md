@@ -59,10 +59,12 @@ For **Docker Compose**, put them in `.env`. If your mail server runs on the same
 | **Notifications** | Issue assigned, mention, new comment, reply, status changed, added to a workspace or project, role changed, issue shared. Each one only if the person switched it on, see [My issues, inbox and notifications](../using-barynt/my-work.md). |
 | **Removed from a workspace or project** | You remove someone. |
 | **Shared issue** | Someone shares an issue by email. |
+| **Sign-in link** | Someone asks for a sign-in link on the login page. |
+| **No account for this address** | With registration turned off (`AUTH_REGISTRATION_ENABLED=false`), someone asks for a sign-in link with an address that has no account. It says so and points to an administrator. It goes out so the login page answers the same for every address and doesn't reveal who has an account (as long as your mail server doesn't treat the two mails differently). Sign-in mails can't be reworded. |
 
 ## Changing the wording
 
-Platform administrators can adjust the **subject**, the **heading** and the **intro text** of every email under **Admin → Mail templates**. A live preview with sample data shows the result. Leave a field empty to use the default, or use **Reset to default**. Placeholders such as `{{workspaceName}}` or `{{inviterName}}` are filled in when the mail is sent. The list of available placeholders is shown next to the editor.
+Platform administrators can adjust the **subject**, the **heading** and the **intro text** of every email except the two sign-in mails under **Admin → Mail templates**. A live preview with sample data shows the result. Leave a field empty to use the default, or use **Reset to default**. Placeholders such as `{{workspaceName}}` or `{{inviterName}}` are filled in when the mail is sent. The list of available placeholders is shown next to the editor.
 
 Some templates in the list are prepared for features that are not switched on yet, such as a weekly summary. Editing them is harmless.
 

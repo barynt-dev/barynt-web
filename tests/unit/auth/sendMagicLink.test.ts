@@ -5,15 +5,8 @@ const mockSignIn = mock();
 
 mock.module("@/lib/db", () => ({ db: {} }));
 mock.module("@/auth", () => ({ signIn: mockSignIn, signOut: mock() }));
-// The SMTP server's answer to `verify()`; `send.test.ts`, which tests the
-// real transport, runs in its own process.
-const mockVerify = mock();
-mock.module("@/lib/mail/transport", () => ({
-  getTransport: () => ({ verify: mockVerify }),
-}));
 
 import { sendMagicLink } from "@/features/auth/actions";
-import { resetMailReachable } from "@/lib/mail/send";
 
 function authErrorOfType(type: string): AuthError {
   const err = new AuthError("test");
@@ -25,10 +18,6 @@ function authErrorOfType(type: string): AuthError {
 describe("sendMagicLink()", () => {
   beforeEach(() => {
     mockSignIn.mockReset();
-    mockVerify.mockReset();
-    mockVerify.mockResolvedValue(true);
-    // `verify()`'s answer is kept for a minute; each test asks afresh.
-    resetMailReachable();
     process.env.SMTP_HOST = "smtp.example.com";
   });
 
@@ -57,26 +46,12 @@ describe("sendMagicLink()", () => {
     expect(result).toEqual({ ok: true });
   });
 
-  // The `signIn` callback (auth.ts) throws AccessDenied for an unknown
-  // address once AUTH_REGISTRATION_ENABLED=false — reported back the exact
-  // same way as success, so a caller can't tell "no account for this
-  // address" apart from "check your inbox". That distinction is precisely
-  // the account-enumeration leak invite-only mode exists to close.
-  it("reports success even when next-auth denies it — no account-enumeration leak", async () => {
+  // What still ends in AccessDenied (the rate limit, or it failing) sends
+  // nothing and answers alike for every address (BARY-339). Which mail an
+  // address gets is `signInMailFor`'s, see signInMail.test.ts.
+  it("answers a denied request like a sent one, without checking SMTP", async () => {
     mockSignIn.mockRejectedValue(authErrorOfType("AccessDenied"));
-    const result = await sendMagicLink("unknown@example.com");
-    expect(result).toEqual({ ok: true });
-  });
-
-  // A real address gets the send error while SMTP is down; a denied one
-  // must get the same answer then, or the outage tells them apart.
-  it("fails a denied request like a real one while SMTP is down", async () => {
-    mockSignIn.mockRejectedValue(authErrorOfType("AccessDenied"));
-    mockVerify.mockRejectedValue(new Error("ECONNREFUSED"));
-    const result = await sendMagicLink("unknown@example.com");
-    expect(result).toEqual({
-      error: "Could not send the magic link. Please try again.",
-    });
+    expect(await sendMagicLink("person@example.com")).toEqual({ ok: true });
   });
 
   // Without SMTP there is no mail provider; Auth.js's redirect for an

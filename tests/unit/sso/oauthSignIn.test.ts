@@ -4,11 +4,12 @@ const accountFindUnique = mock();
 const accountCreate = mock();
 const userFindUnique = mock();
 const txUserFindUnique = mock();
+const txUserUpdate = mock();
 const executeRaw = mock();
 
 const tx = {
   $executeRaw: executeRaw,
-  user: { findUnique: txUserFindUnique },
+  user: { findUnique: txUserFindUnique, update: txUserUpdate },
   account: { create: accountCreate },
 };
 
@@ -35,7 +36,11 @@ const account = {
   providerAccountId: "sub-123",
   access_token: "at",
 };
-const verified = { sub: "sub-123", email_verified: true };
+const verified = {
+  sub: "sub-123",
+  email: "anna@example.com",
+  email_verified: true,
+};
 
 function shadow(overrides: Record<string, unknown> = {}) {
   return {
@@ -55,6 +60,7 @@ beforeEach(() => {
     accountCreate,
     userFindUnique,
     txUserFindUnique,
+    txUserUpdate,
     executeRaw,
   ])
     m.mockReset();
@@ -86,6 +92,11 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
       provider: "oidc",
       providerAccountId: "sub-123",
       access_token: "at",
+    });
+    // The provider proved the address: confirmed from now on (BARY-330).
+    expect(txUserUpdate.mock.calls[0][0]).toMatchObject({
+      where: { id: "shadow-1" },
+      data: { emailVerified: expect.any(Date) },
     });
   });
 
@@ -145,11 +156,21 @@ describe("resolveOAuthSignIn (BARY-313)", () => {
     expect(accountCreate).not.toHaveBeenCalled();
   });
 
+  it("does not link when the verified claim is another address (BARY-330)", async () => {
+    const state = await resolveOAuthSignIn("anna@example.com", account, {
+      ...verified,
+      email: "someone-else@example.com",
+    });
+
+    expect(state.linkedUserId).toBeNull();
+    expect(accountCreate).not.toHaveBeenCalled();
+  });
+
   it("links on Discord's own verified claim", async () => {
     const state = await resolveOAuthSignIn(
       "anna@example.com",
       { ...account, type: "oauth", provider: "discord" },
-      { verified: true },
+      { email: "anna@example.com", verified: true },
     );
 
     expect(state.linkedUserId).toBe("shadow-1");

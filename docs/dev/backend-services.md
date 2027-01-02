@@ -29,13 +29,14 @@ local Mailpit setting would otherwise make `isMailConfigured()` true mid-test.
 | --- | --- |
 | `lib/mail/config.ts` | Reads the variables; `isMailConfigured()`. |
 | `lib/mail/transport.ts` | The nodemailer transport, reused while the config is unchanged. |
-| `lib/mail/send.ts` | `sendMail()`: swallows errors, does nothing without config. `{ strict: true }` throws instead, for the magic link (BARY-327): the login form then says the mail failed rather than asking for a code that never arrives. `mailReachable()` checks the SMTP server without sending: a magic link denied in invite-only mode fails like a real one while SMTP is down, so the outage doesn't reveal which addresses have an account. Its answer is kept for a minute, so denied requests can't open one SMTP connection each. |
+| `lib/mail/send.ts` | `sendMail()`: swallows errors, does nothing without config. `{ strict: true }` throws instead, for the magic link (BARY-327): the login form then says the mail failed rather than asking for a code that never arrives. Every sign-in request takes the same path through Auth.js (BARY-339): the `signIn` callback only rate-limits the send, and `signInMailFor` (`lib/sign-in-mail.ts`) in `sendVerificationRequest` picks the mail, a magic link or, with registration closed and no account, `signInNoAccountEmail` without a link. Same token, cookies and SMTP send, so no failure (down, quota, that mailbox) tells the form which addresses have an account, as long as the mail server treats both mails alike; a relay that filters by content (rejects the link mail, lets the notice through) could still make the answers differ. Registration and deactivation are checked on the click. For such an address `replaceMagicCode` (`lib/magic-code.ts`) stores no token at all (decided under the address lock), and every new code sweeps expired ones, so `VerificationToken` doesn't collect addresses without an account. |
 | `lib/mail/templates/*.ts` | One pure function per occasion: `(Input) → { subject, html, text }`, no DB access. `layout.ts` holds the frame, footer and table/alert helpers; `html.ts` the escaping. |
 | `lib/mail/overrides.ts` | Templates an admin edited (`MailTemplate`) override the defaults. |
 | `lib/mail/index.ts` | Barrel plus `sendInvitationEmail()` and `sendMemberRemovedEmail()`, which load what they need themselves. |
 
 Active callers: invitations and removals call the senders directly; everything else
-goes through `notify()`. Some templates (`welcome`, `emailVerification`,
+goes through `notify()`; `emailVerification` is sent by `sendEmailConfirmation`
+(BARY-351). Some templates (`welcome`,
 `passwordReset`, `weeklyDigest`, `issueUpdate`) exist but are **not wired up yet**;
 they're kept on purpose and marked `wired: false` in
 `features/mail-templates/catalog.ts`, so the admin editor shows them as not sent.

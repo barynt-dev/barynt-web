@@ -495,6 +495,7 @@ describe("inviteProjectMember()", () => {
         color: true,
         emailVerified: true,
         emailSelfAdded: true,
+        emailLegacyUnproven: true,
       },
     });
     expect(mockProjectMemberCreate).toHaveBeenCalledWith({
@@ -505,6 +506,24 @@ describe("inviteProjectMember()", () => {
         origin: "manual",
       },
     });
+  });
+
+  it("lehnt eine nie bestätigte Alt-Adresse eines Provider-Kontos ab (BARY-351)", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      id: "u-legacy",
+      emailSelfAdded: false,
+      emailLegacyUnproven: true,
+      emailVerified: null,
+    });
+
+    const result = await inviteProjectMember({
+      projectId: PROJECT,
+      email: "ada@example.com",
+      role: "contributor",
+    });
+
+    expect(result).toMatchObject({ code: "unproven_email" });
+    expect(mockProjectMemberCreate).not.toHaveBeenCalled();
   });
 
   it("lehnt eine selbst eingetragene, unbestätigte Adresse ab (BARY-248)", async () => {
@@ -522,7 +541,7 @@ describe("inviteProjectMember()", () => {
 
     expect(result).toEqual({
       error:
-        "This address belongs to an account that hasn't confirmed it yet. Ask the person to sign in once with a magic link to confirm it, or send them an invite link.",
+        "This address belongs to an account that hasn't confirmed it yet. Ask the person to confirm it under Account → Security, or send them an invite link.",
       code: "unproven_email",
     });
     expect(mockProjectMemberCreate).not.toHaveBeenCalled();

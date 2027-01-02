@@ -228,11 +228,23 @@ describe("inviteWorkspaceMember() — known account", () => {
 
     expect(result).toEqual({
       error:
-        "This address belongs to an account that hasn't confirmed it yet. Ask the person to sign in once with a magic link to confirm it, or send them an invite link.",
+        "This address belongs to an account that hasn't confirmed it yet. Ask the person to confirm it under Account → Security, or send them an invite link.",
       code: "unproven_email",
     });
     expect(mockTransaction).not.toHaveBeenCalled();
     expect(mockNotificationCreateMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses a legacy provider address nothing ever confirmed (BARY-351)", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      id: "u-legacy",
+      emailSelfAdded: false,
+      emailLegacyUnproven: true,
+      emailVerified: null,
+    });
+
+    expect(await invite()).toMatchObject({ code: "unproven_email" });
+    expect(mockTransaction).not.toHaveBeenCalled();
   });
 
   it("admits an added address once a magic link confirmed it", async () => {

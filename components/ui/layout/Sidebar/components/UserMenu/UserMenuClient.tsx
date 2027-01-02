@@ -13,6 +13,7 @@ import buttonStyles from "@/components/ui/atoms/Button/button.module.scss";
 import { Popover } from "@/components/ui/atoms/Popover/Popover";
 import { NavLink } from "@/components/ui/layout/NavLink/NavLink";
 import { useLogout } from "@/features/auth/useLogout";
+import { InstallMenuItem } from "@/features/install/components/InstallMenuItem/InstallMenuItem";
 import { ReleaseNotesLine } from "@/features/releases/components/ReleaseNotesLine";
 import { Link } from "@/i18n/navigation";
 import { docsUrl } from "@/lib/docs-url";
@@ -158,6 +159,7 @@ function UserMenuClient({
                   onClick={() => setOpen(false)}
                 />
               )}
+              <InstallMenuItem onOpen={() => setOpen(false)} />
               <hr className={styles.divider} />
             </>
           )}

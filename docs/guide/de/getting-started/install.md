@@ -31,7 +31,7 @@ Danach eine **Zusammenfassung**: Adresse, Dateien, Administrator, E-Mail, Ports,
 
 Am Ende zeigt der Installer die Adresse, unter der Barynt wirklich erreichbar ist, und einen **Anmeldelink** für den Administrator, einmal innerhalb von 24 Stunden gültig — mit oder ohne eingerichtete E-Mail. Von außen erreichbar wird Barynt erst, wenn dieses Konto angelegt ist; niemand sonst kann sich den Administrator vorher schnappen.
 
-Barynt hat keine Passwörter. Lege danach in deinem Konto einen Passkey an: Das geht nur mit HTTPS oder auf `localhost`. Im eigenen Netzwerk über einfaches `http://` bieten Browser keine Passkeys an; melde dich dann wieder mit einem Link von `barynt login-link` an, oder richte E-Mail für Magic Links ein.
+Barynt hat keine Passwörter. Lege danach in deinem Konto einen Passkey an: Das geht nur mit HTTPS oder auf `localhost`. Im eigenen Netzwerk über einfaches `http://` bieten Browser keine Passkeys an; melde dich dann wieder mit einem Link von `barynt login-link` an, oder richte E-Mail für Magic Links ein. Dasselbe gilt dafür, [Barynt als App zu installieren](../using-barynt/install-app.md) auf Handy oder Computer: Ohne HTTPS geht nur eine Verknüpfung.
 
 Den Rest entscheidet der Assistent selbst: Er installiert nach `/opt/barynt`, auf dem Kanal stable, prüft Arbeitsspeicher, Festplatte und Docker (und bietet an, es nach der Zusammenfassung zu installieren) und verlegt einen schon belegten Port auf den nächsten freien — die Zusammenfassung nennt jeden verlegten Port. Caddy, der HTTPS-Proxy, ist nur für eine Domain von außen erreichbar; auf einem Rechner oder im Netzwerk lauscht er nur auf diesem Rechner und weicht aus, wenn 80 oder 443 belegt sind. Jede Eingabe wird geprüft, eine falsche einfach noch einmal abgefragt.
 

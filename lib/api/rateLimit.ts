@@ -56,15 +56,18 @@ export async function checkRateLimit(
 }
 
 // A single Redis operation gives each counter a TTL even if the request dies.
-async function spend(key: string, limit: number) {
+async function spend(key: string, limit: number, window = WINDOW_SECONDS) {
   const [count] = (await redisClient.eval(
     COUNT_WITH_WINDOW,
     1,
     key,
-    WINDOW_SECONDS,
+    window,
   )) as [number, number];
   return Number(count) <= limit;
 }
+
+const SENDS_PER_ADDRESS_PER_DAY = 20;
+const DAY_SECONDS = 24 * 60 * 60;
 
 const authBudgets = { send: 10, verify: 30, register: 10, token: 120 } as const;
 
@@ -88,5 +91,14 @@ export async function allowAuthRequest(
   const hash = createHash("sha256")
     .update(email.trim().toLowerCase())
     .digest("hex");
-  return spend(`${prefix}email:${hash}`, action === "send" ? 3 : 10);
+  if (action !== "send") return spend(`${prefix}email:${hash}`, 10);
+  if (!(await spend(`${prefix}email:${hash}`, 3))) return false;
+  // And per day (BARY-353): a mail goes to any address typed in, known or
+  // not, so three a minute alone would let one client send thousands a day
+  // into someone's inbox. Same budget for every address — no tell.
+  return spend(
+    `${prefix}email-day:${hash}`,
+    SENDS_PER_ADDRESS_PER_DAY,
+    DAY_SECONDS,
+  );
 }

@@ -2,6 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { unstable_update } from "@/auth";
 import {
   type BehaviorPreferences,
@@ -29,9 +30,22 @@ import {
 } from "@/features/account/types";
 import { sanitizeColumnWidths } from "@/features/issues/list/list-columns";
 import { getVisibleViewById } from "@/features/views/queries";
+import { allowAuthRequest } from "@/lib/api/rateLimit";
 import { type ApiScope, isApiScope } from "@/lib/api/scopes";
 import { hashApiToken } from "@/lib/api-auth";
+import { appBaseUrl } from "@/lib/app-url";
+import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import {
+  CONFIRM_CODE_TTL_MINUTES,
+  issueConfirmCode,
+  markEmailConfirmed,
+  redeemConfirmCode,
+} from "@/lib/email-confirmation";
+import { MAGIC_LINK_TRUST_SELECT, unprovenKind } from "@/lib/magic-link-claim";
+import { emailVerificationEmail, sendMail } from "@/lib/mail";
+import { mailConfig } from "@/lib/mail/config";
+import { getMailTemplateOverride } from "@/lib/mail/overrides";
 import { getSession } from "@/lib/session";
 import {
   deleteAvatarObject,
@@ -50,6 +64,17 @@ import { isValidEmail } from "@/lib/utils/parse-emails";
 type Result = { ok: true } | { error: string };
 
 const NOT_LOGGED_IN = "You must be logged in.";
+const CONFIRM_NO_MAIL =
+  "This instance can't send email, so the address can't be confirmed here.";
+const CONFIRM_SEND_FAILED =
+  "The confirmation email couldn't be sent. Please try again later.";
+const CONFIRM_RATE_LIMITED =
+  "Too many requests. Please wait a minute and try again.";
+const CONFIRM_CODE_INVALID =
+  "This code isn't valid (any more). Request a new one.";
+/** The security page a confirmation mail links back to, with or without
+ *  a locale in front. */
+const SECURITY_PATH = /^(\/[a-z]{2})?\/[^/?#\\]+\/account\/security$/;
 
 const THEMES: Theme[] = ["dark", "light", "system"];
 
@@ -417,11 +442,104 @@ export async function addEmail(email: string): Promise<Result> {
   });
   if (taken) return { error: "This email address is already in use." };
 
-  await db.user.update({
-    where: { id: session.userId },
+  // Only while the account still has no address: two adds at once must not
+  // both pass the check above, the second replacing the first — a magic
+  // link's confirmation of the one would then land on the other (BARY-330).
+  const { count } = await db.user.updateMany({
+    where: { id: session.userId, email: null },
     data: { email: trimmed, emailVerified: null, emailSelfAdded: true },
   });
+  if (count === 0) {
+    return { error: "This account already has an email address." };
+  }
 
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/**
+ * Send a code that confirms the account's own, not yet proven address
+ * (BARY-351, `lib/email-confirmation.ts`). The mail carries the code and a
+ * link to this page with it filled in; only this account, signed in, can
+ * redeem it (`confirmEmail`). Unlike a magic link, opening it anywhere else
+ * — the installed app's link landing in Safari, a scanner — changes
+ * nothing, and the address is never taken off the account.
+ */
+export async function sendEmailConfirmation(returnTo: string): Promise<Result> {
+  const session = await getSession();
+  if (!session) return { error: NOT_LOGGED_IN };
+  if (!mailConfig()) return { error: CONFIRM_NO_MAIL };
+  // Only ever a local path to a security page: it goes into a mail.
+  if (!SECURITY_PATH.test(returnTo)) return { error: CONFIRM_SEND_FAILED };
+
+  const user = await db.user.findUnique({
+    where: { id: session.userId },
+    select: { email: true, firstName: true, ...MAGIC_LINK_TRUST_SELECT },
+  });
+  if (!user?.email) return { error: "This account has no email address." };
+  if (!unprovenKind(user))
+    return { error: "This address is already confirmed." };
+
+  let allowed: boolean;
+  try {
+    allowed = await allowAuthRequest("send", await headers(), user.email);
+  } catch (error) {
+    console.error(
+      "[account] email confirmation: rate limit unavailable",
+      error,
+    );
+    return { error: CONFIRM_SEND_FAILED };
+  }
+  if (!allowed) return { error: CONFIRM_RATE_LIMITED };
+
+  try {
+    const code = await issueConfirmCode(session.userId, user.email);
+    const verifyUrl = `${appBaseUrl()}${returnTo}?confirm=${code}`;
+    const { subject, html, text } = emailVerificationEmail(
+      {
+        to: user.email,
+        firstName: user.firstName,
+        verifyUrl,
+        code,
+        expiresInHours: CONFIRM_CODE_TTL_MINUTES / 60,
+      },
+      (await getMailTemplateOverride("emailVerification")) ?? undefined,
+    );
+    await sendMail({ to: user.email, subject, html, text }, { strict: true });
+  } catch (error) {
+    console.error("[account] email confirmation: sending failed", error);
+    return { error: CONFIRM_SEND_FAILED };
+  }
+  return { ok: true };
+}
+
+/**
+ * Redeem the confirmation code for the account's own address (BARY-351).
+ * Bound to the signed-in account and its current address: a code sent to
+ * an earlier address, or a code of someone else's account, confirms
+ * nothing.
+ */
+export async function confirmEmail(code: string): Promise<Result> {
+  const session = await getSession();
+  if (!session) return { error: NOT_LOGGED_IN };
+
+  const user = await db.user.findUnique({
+    where: { id: session.userId },
+    select: { email: true, ...MAGIC_LINK_TRUST_SELECT },
+  });
+  if (!user?.email) return { error: "This account has no email address." };
+  if (!unprovenKind(user)) return { ok: true };
+
+  if (!(await redeemConfirmCode(session.userId, user.email, code)))
+    return { error: CONFIRM_CODE_INVALID };
+  if (!(await markEmailConfirmed(session.userId, user.email)))
+    return { error: CONFIRM_CODE_INVALID };
+
+  await recordAudit({
+    action: "auth.email.confirmed",
+    actorId: session.userId,
+    meta: { method: "code" },
+  });
   revalidatePath("/", "layout");
   return { ok: true };
 }

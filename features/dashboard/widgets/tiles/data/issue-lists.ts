@@ -4,11 +4,13 @@ import type {
   WidgetData,
 } from "@/features/dashboard/widgets/types";
 import { elementOf, type Widget } from "@/features/dashboard/widgets/widgets";
+import type { IssueFilter } from "@/features/issues/filters/filter";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { attentionParams, staleSince } from "./attention-params";
+import { relevantParam, relevantWhere } from "./attention-relevance";
 import {
   type Ctx,
-  DAY,
   ISSUE_SELECT,
   type IssueRow,
   LIST_LIMIT,
@@ -22,15 +24,36 @@ export async function attention(
   ctx: Ctx,
   where: Where,
   sort: Widget["config"]["sort"],
+  filter?: IssueFilter,
+  audience: Widget["config"]["audience"] = "relevant",
 ): Promise<WidgetData> {
+  // Only what concerns whoever looks, unless the widget says "all"
+  // (BARY-346). The dashboard's "Mine" narrows on top either way.
+  const members =
+    audience === "all"
+      ? []
+      : await db.projectMember.findMany({
+          where: {
+            userId: ctx.userId,
+            projectId: { in: ctx.resolved.projectIds },
+          },
+          select: { project: { select: { id: true, slug: true } } },
+        });
+  const memberProjects = members.map((m) => m.project);
   // Ordered by a field, the list simply follows it; "urgency" (the
   // default) ranks by the reason below (BARY-182).
   const byField = sort !== undefined && sort !== "urgency";
   const today = todayStart(ctx.timeZone);
-  const staleBefore = new Date(Date.now() - STALE_DAYS * DAY);
+  const staleBefore = staleSince(STALE_DAYS);
   const scoped: Where = {
     AND: [
       where,
+      audience === "all"
+        ? {}
+        : relevantWhere(
+            ctx.userId,
+            memberProjects.map((p) => p.id),
+          ),
       { status: { notIn: ctx.closed } },
       {
         OR: [
@@ -70,9 +93,27 @@ export async function attention(
     .map((row) => ({ row, reason: reasonOf(row) }))
     .sort((a, b) => (byField ? 0 : rank[a.reason] - rank[b.reason]))
     .slice(0, LIST_LIMIT);
+  const { priorities } = await ctx.slugs();
   return {
     type: "attention",
     total,
+    // The whole list, filtered the same way (BARY-345).
+    href: await boardHref(
+      ctx,
+      filter,
+      [
+        ...attentionParams(priorities, staleBefore),
+        ...(audience === "all"
+          ? []
+          : [
+              relevantParam(
+                priorities,
+                memberProjects.map((p) => p.slug),
+              ),
+            ]),
+      ],
+      "list",
+    ),
     issues: await Promise.all(
       picked.map(async ({ row, reason }) => ({
         ...(await mapIssue(ctx, row)),
@@ -135,10 +176,14 @@ export async function issues(
   return {
     type: "issues",
     total,
-    // "Open as list →" (element "link").
-    href: elementOf(widget, "link")
-      ? await boardHref(ctx, widget.config.filter, openOnly ? [OPEN_PARAM] : [])
-      : null,
+    // The whole list: the header, "Show all" and the "Open as list →"
+    // element lead there (BARY-345).
+    href: await boardHref(
+      ctx,
+      widget.config.filter,
+      openOnly ? [OPEN_PARAM] : [],
+      "list",
+    ),
     issues: await Promise.all(
       rows.map(async (row) => ({
         ...(await mapIssue(ctx, row)),

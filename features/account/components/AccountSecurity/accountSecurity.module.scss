@@ -23,6 +23,7 @@
    above, but muted — there's nothing to act on. */
 .status {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem;
 }

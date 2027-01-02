@@ -11,6 +11,7 @@ import type {
 } from "@/features/account/types";
 import type { ApiScope } from "@/lib/api/scopes";
 import { db } from "@/lib/db";
+import { unprovenKind } from "@/lib/magic-link-claim";
 import { getSession } from "@/lib/session";
 import { resolveAvatarUrl } from "@/lib/storage";
 
@@ -167,6 +168,8 @@ export const getMySecurity = cache(
       select: {
         email: true,
         emailVerified: true,
+        emailSelfAdded: true,
+        emailLegacyUnproven: true,
         accounts: { select: { provider: true } },
         authenticators: {
           select: {
@@ -183,6 +186,7 @@ export const getMySecurity = cache(
     return {
       email: user.email,
       emailVerified: user.emailVerified !== null,
+      emailUnproven: user.email !== null ? unprovenKind(user) : null,
       connectedProviders: user.accounts.map((a) => a.provider),
       passkeys: user.authenticators.map((a) => ({
         credentialID: a.credentialID,

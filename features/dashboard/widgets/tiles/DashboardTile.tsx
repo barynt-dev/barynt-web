@@ -18,7 +18,6 @@ interface Props {
   widget: WidgetModel;
   data?: WidgetData;
   unit: BucketUnit;
-  issueBase: string;
   workspaceSlug: string;
   justAdded: boolean;
   dragging: boolean;
@@ -39,7 +38,6 @@ export function DashboardTile({
   widget,
   data,
   unit,
-  issueBase,
   workspaceSlug,
   justAdded,
   dragging,
@@ -72,8 +70,8 @@ export function DashboardTile({
         widget={widget}
         data={data}
         unit={unit}
-        issueBase={issueBase}
         workspaceSlug={workspaceSlug}
+        inert={!!edit}
       />
       {edit && (
         <>

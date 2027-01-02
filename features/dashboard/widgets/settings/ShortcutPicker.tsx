@@ -158,7 +158,7 @@ export function ShortcutPicker({
                 <Button
                   variant="ghost"
                   size="sm"
-                  icon={<Icon icon="lucide:trash-2" width={14} />}
+                  icon={<Icon icon="lucide:x" width={14} />}
                   aria-label={t("linkRemove", { name: tile.label })}
                   onClick={() => tile.link && removeLink(tile.link.id)}
                 />

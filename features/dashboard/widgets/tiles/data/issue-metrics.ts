@@ -9,11 +9,16 @@ import {
   type Widget,
 } from "@/features/dashboard/widgets/widgets";
 import { todayAsDueDate } from "@/features/issues/fields/due-date";
-import type { IssueFilter } from "@/features/issues/filters/filter";
+import {
+  type FilterNode,
+  type IssueFilter,
+  namesArchive,
+} from "@/features/issues/filters/filter";
 import {
   filterToParams,
   idToSlug,
   mapFilterValues,
+  type SlugLookups,
 } from "@/features/issues/filters/filter-url";
 import { bucketKey, truncate, type Window } from "@/lib/buckets";
 import { narrowFieldValue } from "@/lib/custom-fields";
@@ -82,34 +87,48 @@ export async function secondNumber(
 /**
  * The board, filtered to exactly what a number counts: the dashboard's
  * scope ("mine"), a view's filter, the widget's own filter and the metric's
- * condition. Rules joined by AND — the board reads repeated keys as such.
+ * condition. Rules joined by AND — the board reads repeated keys as such;
+ * `or` groups go into one parameter (segments split by `|`, also AND-ed),
+ * so the page never gets an array for it. `view: "list"` opens the list
+ * instead, which shows sub-issues like the widgets count them (BARY-345).
  */
 export async function boardHref(
   ctx: Ctx,
   own: IssueFilter | undefined,
   extra: [string, string][],
+  view: "board" | "list" = "board",
 ): Promise<string> {
-  const lookups = await ctx.slugs();
-  const params = new URLSearchParams();
+  const lookups = await withReferencedUsers(await ctx.slugs(), [
+    ctx.resolved.viewFilter,
+    own,
+  ]);
+  const pairs: [string, string][] = [];
   const add = (filter: IssueFilter | null | undefined) => {
     if (!filter?.rules.length) return;
-    for (const [key, value] of filterToParams(
-      mapFilterValues(filter, idToSlug(lookups)),
-    ))
-      params.append(key, value);
+    pairs.push(...filterToParams(mapFilterValues(filter, idToSlug(lookups))));
   };
   add(ctx.resolved.viewFilter);
   add(own);
-  if (ctx.scope === "mine") params.append("assignee", "@me");
-  for (const [key, value] of extra) params.append(key, value);
+  // The page lifts its "no archived issues" once a filter names the
+  // archive; every count here keeps it, so the link has to say so.
+  if (namesArchive(ctx.resolved.viewFilter) || namesArchive(own))
+    add({ op: "and", rules: [{ field: "archived", is: "empty" }] });
+  if (ctx.scope === "mine") pairs.push(["assignee", "@me"]);
+  pairs.push(...extra);
+  const params = new URLSearchParams();
+  const groups: string[] = [];
+  for (const [key, value] of pairs)
+    if (key === "or") groups.push(value);
+    else params.append(key, value);
+  if (groups.length) params.append("or", groups.join("|"));
   const query = params.toString();
-  return query ? `${ctx.boardBase}?${query}` : ctx.boardBase;
+  const base = view === "list" ? ctx.listBase : ctx.boardBase;
+  return query ? `${base}?${query}` : base;
 }
 
-export const OPEN_PARAM: [string, string] = [
-  "statusCategory.not",
-  "completed,canceled",
-];
+import { OPEN_PARAM } from "./attention-params";
+
+export { OPEN_PARAM };
 
 /** What a number counts, as board filter parameters. */
 /** Board params for a date column within `[from, to)`. The board's
@@ -346,4 +365,45 @@ export function percentile(sorted: number[], p: number): number | null {
   if (sorted.length === 0) return null;
   const i = Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1);
   return Math.round(sorted[Math.max(0, i)] * 10) / 10;
+}
+
+/** Every plain value a filter names, at any depth. */
+function filterValues(node: FilterNode | IssueFilter): string[] {
+  if ("rules" in node) return node.rules.flatMap(filterValues);
+  const value = node.value;
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value))
+    return value.filter((v): v is string => typeof v === "string");
+  return [];
+}
+
+/**
+ * The lookups plus anyone a filter names who is no longer in the workspace
+ * (BARY-352): the widget counts by id, the link names people by handle —
+ * without theirs, `idToSlug` dropped the rule and the list showed more
+ * than the widget. The page resolves any handle.
+ */
+async function withReferencedUsers(
+  lookups: SlugLookups,
+  filters: (IssueFilter | null | undefined)[],
+): Promise<SlugLookups> {
+  const known = new Set(lookups.members.map((m) => m.id));
+  const wanted = [
+    ...new Set(filters.flatMap((f) => (f ? filterValues(f) : []))),
+  ].filter((v) => !known.has(v));
+  if (!wanted.length) return lookups;
+  const users = await db.user.findMany({
+    where: { id: { in: wanted } },
+    select: { id: true, handle: true },
+  });
+  if (!users.length) return lookups;
+  return {
+    ...lookups,
+    members: [
+      ...lookups.members,
+      ...users.flatMap((u) =>
+        u.handle ? [{ id: u.id, handle: u.handle }] : [],
+      ),
+    ],
+  };
 }

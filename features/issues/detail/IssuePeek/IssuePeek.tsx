@@ -10,12 +10,12 @@ import {
   ISSUE_PARAM,
   issuePath,
   switchIssuePanel,
+  useIssuePanelHost,
 } from "@/features/issues/navigation/issue-links";
-import { rememberIssueOrigin } from "@/features/issues/navigation/issue-origin";
 import type { IssueSwitchOption } from "@/features/issues/navigation/issue-switcher";
 import { recordIssueOpened } from "@/features/issues/navigation/recent-issues";
 import type { IssueComposerData } from "@/features/issues/types";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { DockPanel, useDock } from "@/lib/context";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import { useSessionFlag } from "@/lib/utils/useSessionFlag";
@@ -66,7 +66,7 @@ export function IssuePeek({
   const issueRef = searchParams.get(ISSUE_PARAM);
 
   const router = useRouter();
-  const pathname = usePathname();
+  useIssuePanelHost();
 
   useEffect(() => {
     if (issueRef) recordIssueOpened(issueRef);
@@ -78,13 +78,10 @@ export function IssuePeek({
   // keeps this hop out of the back stack.
   useEffect(() => {
     if (!isPhone || !issueRef) return;
-    // The view underneath, without the panel's parameter, is where back leads.
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete(ISSUE_PARAM);
-    const query = params.toString();
-    rememberIssueOrigin(issueRef, `${pathname}${query ? `?${query}` : ""}`);
+    // The view underneath is where back leads: `IssueOriginTracker` takes
+    // it from this address, without the panel's parameter.
     router.replace(issuePath(data.workspaceId, issueRef));
-  }, [isPhone, issueRef, router, data.workspaceId, pathname, searchParams]);
+  }, [isPhone, issueRef, router, data.workspaceId]);
 
   if (!issueRef || !node || isPhone) return null;
 

@@ -34,6 +34,12 @@ export const AUDIT_ACTIONS = {
   // `barynt login-link` on the server (BARY-270): someone with a shell made a
   // one-time sign-in link for this account (and created it, if new).
   "auth.loginLink.created": "Sign-in link created on the server",
+  // A magic link proved the mailbox of an address the account had only
+  // claimed (BARY-330): the address was taken off that account.
+  "auth.email.released": "Unconfirmed email address released",
+  // The account confirmed its own address with the code from its mail
+  // (BARY-351).
+  "auth.email.confirmed": "Email address confirmed",
   "user.role.platform": "Platform role changed",
   "user.deactivated": "Account deactivated",
   "user.reactivated": "Account reactivated",

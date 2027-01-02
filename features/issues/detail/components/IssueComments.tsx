@@ -4,7 +4,7 @@ import { Icon } from "@iconify/react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/atoms/Avatar/Avatar";
 import { Badge } from "@/components/ui/atoms/Badge/Badge";
 import { Button } from "@/components/ui/atoms/Button/Button";
@@ -53,6 +53,14 @@ import type { FieldDefinition } from "@/lib/custom-fields";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { markLocalMutation } from "@/lib/realtime/localMutation";
 import { emptyDoc, isEmptyDoc } from "@/lib/richtext/doc";
+import {
+  clearDraftIf,
+  issueDraftKey,
+  loadDraft,
+  onDraftChange,
+  sameDoc,
+  saveDraft,
+} from "@/lib/richtext/drafts";
 import { toPreview } from "@/lib/richtext/text";
 import type { PMDoc } from "@/lib/richtext/types";
 import { useShortcut } from "@/lib/shortcuts/useShortcut";
@@ -195,6 +203,9 @@ function makeAttachmentHandlers(
   };
 }
 
+/** A fresh reply's text — one object, so it doesn't change every render. */
+const EMPTY_BODY: PMDoc = emptyDoc();
+
 export function IssueCommentField({
   issueId,
   active,
@@ -219,7 +230,11 @@ export function IssueCommentField({
   const fold = useCardCollapse(comments.length > 0);
   const sources = useEditorSources(data);
   const searchParams = useSearchParams();
-  const [body, setBody] = useState<PMDoc>(emptyDoc);
+  // The comment being typed, and apart from it a reply answered from the
+  // composer — each keeps its own text (BARY-340).
+  const [commentBody, setCommentBody] = useState<PMDoc>(emptyDoc);
+  // Replies by the comment they answer: switching between threads keeps each.
+  const [replies, setReplies] = useState<Record<string, PMDoc>>({});
   const [isSending, setIsSending] = useState(false);
   const reportError = useReportError();
   // Increments on every submitted comment and remounts the editor via this.
@@ -292,7 +307,45 @@ export function IssueCommentField({
     updateBehavior({ commentOrder: next }).catch(() => {});
   };
 
-  const isEmpty = isEmptyDoc(body);
+  // The comment being typed survives switching to another issue and back
+  // (BARY-340): kept per issue for this tab, shown in the resting line on
+  // return. Not a reply — that one belongs to the thread it answers.
+  const draftKey = issueDraftKey.comment(me.id, issueId);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per issue; storage only exists after mounting
+  useEffect(() => {
+    const stored = loadDraft(draftKey);
+    if (!stored) return;
+    synced.current = stored;
+    setCommentBody(stored);
+    // The editor takes `value` only when it mounts.
+    setRound((r) => r + 1);
+  }, [draftKey]);
+  // Another comment widget of this issue (a layout can hold two) wrote,
+  // sent or emptied the draft: this one follows — unless its own text was
+  // changed since it last agreed with storage; then that text wins. Its own
+  // changes it skips (`instance`), so sending from a folded composer keeps
+  // the text until the send succeeds. Open, it only takes a removal (sent,
+  // so it can't go twice): following every keystroke would remount its
+  // editor and pull the focus over.
+  const instance = useId();
+  const synced = useRef<PMDoc>(EMPTY_BODY);
+  const commentRef = useRef(commentBody);
+  commentRef.current = commentBody;
+  const isOpenRef = useRef(false);
+  useEffect(
+    () =>
+      onDraftChange(draftKey, (doc, source) => {
+        if (source === instance) return;
+        if (doc && isOpenRef.current) return;
+        if (!sameDoc(commentRef.current, synced.current)) return;
+        const next = doc ?? emptyDoc();
+        synced.current = next;
+        setCommentBody(next);
+        setRound((r) => r + 1);
+      }),
+    [draftKey, instance],
+  );
+
   const attachmentHandlers = makeAttachmentHandlers(
     issueId,
     onRefresh,
@@ -374,6 +427,25 @@ export function IssueCommentField({
   const replyInComposer = dockedReply || timeline;
   const dockedTarget = replyInComposer ? target : undefined;
   const answered = members.find((m) => m.id === dockedTarget?.author);
+  // A reply's text belongs to the comment it answers; another target starts
+  // empty, and the comment underneath stays as it was.
+  const body = dockedTarget
+    ? (replies[dockedTarget.id] ?? EMPTY_BODY)
+    : commentBody;
+  const setBody = (doc: PMDoc) => {
+    if (dockedTarget) {
+      const to = dockedTarget.id;
+      setReplies((all) => ({ ...all, [to]: doc }));
+    } else {
+      setCommentBody(doc);
+      if (saveDraft(draftKey, doc, instance)) synced.current = doc;
+    }
+  };
+  const isEmpty = isEmptyDoc(body);
+  // What the composer holds right now, for a send that finishes later.
+  const bodyRef = useRef(body);
+  bodyRef.current = body;
+  isOpenRef.current = isOpen;
   const setReplyTo = (id: string | null) => {
     setReplyToState(id);
     if (!replyInComposer) return;
@@ -385,15 +457,39 @@ export function IssueCommentField({
   const submit = async () => {
     if (isEmpty || isSending) return;
     setIsSending(true);
+    const sent = body;
+    const sentTo = dockedTarget;
+    // Out of storage while it's on its way: a composer mounted meanwhile
+    // (switched away and back) mustn't offer it again. Put back on failure.
+    if (!sentTo) clearDraftIf(draftKey, sent, instance);
     try {
-      if (dockedTarget) await replyToComment(dockedTarget.id, body);
-      else await onSubmit(body);
-      setBody(emptyDoc());
+      if (sentTo) await replyToComment(sentTo.id, sent);
+      else await onSubmit(sent);
+      if (sentTo)
+        setReplies((all) => {
+          if (!sameDoc(all[sentTo.id], sent)) return all;
+          const { [sentTo.id]: _sent, ...rest } = all;
+          return rest;
+        });
+      // Gone from the comment even if a reply took the composer meanwhile,
+      // and from storage if it came back (typed on, then undone).
+      else {
+        clearDraftIf(draftKey, sent, instance);
+        if (sameDoc(commentRef.current, sent)) {
+          synced.current = EMPTY_BODY;
+          setCommentBody(emptyDoc());
+        }
+      }
+      // Typed on (or switched to another reply) while it was sending: that
+      // text is newer than what went out, and stays where it is.
+      if (!sameDoc(bodyRef.current, sent)) return;
       setRound((r) => r + 1);
       setReplyToState(null);
       stopWriting();
     } catch (error) {
-      // The text stays in the composer to send again (BARY-317).
+      // The text stays in the composer to send again (BARY-317), and in
+      // storage unless something newer was typed meanwhile.
+      if (!sentTo && !loadDraft(draftKey)) saveDraft(draftKey, sent, instance);
       reportError(error);
     } finally {
       setIsSending(false);
@@ -661,7 +757,7 @@ export function IssueCommentField({
                   onFocus={revealComposer}
                 >
                   <RichTextEditor
-                    key={round}
+                    key={`${round}:${dockedTarget?.id ?? ""}`}
                     ref={editorHandle}
                     value={body}
                     onChange={setBody}

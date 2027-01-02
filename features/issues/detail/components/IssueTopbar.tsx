@@ -15,7 +15,15 @@ export interface IssueTopbarProps {
   identifier: string;
   onCopyId?: () => void;
   project?: Pick<Project, "name" | "color" | "avatarUrl"> & { href?: string };
-  back?: { label: string } & ({ href: string } | { onClick: () => void });
+  back?: { label: string } & (
+    | {
+        href: string;
+        /** Navigates instead of the plain link (a modified click still
+         *  opens `href` the browser's way). */
+        go?: () => void;
+      }
+    | { onClick: () => void }
+  );
   navigation?: ReturnType<typeof issueNavigation>;
   children?: React.ReactNode;
 }

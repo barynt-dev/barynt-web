@@ -15,6 +15,8 @@ Klicke in der Seitenleiste auf **Projekte**, um alle Projekte zu sehen, die du s
 
 Die **Leitung** ist einfach, wer die Rolle _Project Admin_ hat. Die Liste zeigt die erste Person und ein „+n“ für weitere.
 
+Damit ein Projekt oben in deiner Seitenleiste steht, machst du es mit seinem **Stern** zum **Favoriten**. Mit der Maus erscheint der Stern anstelle des Projektbilds, wenn du auf die Zeile zeigst; auf Handy und Tablet steht er am Ende der Zeile, neben dem Pfeil, der die Seiten des Projekts aufklappt, und ist bei einem Favoriten ausgefüllt.
+
 ## Ein Projekt anlegen
 
 Drücke `N` oder klicke auf **Neues Projekt** und fülle aus:

@@ -9,6 +9,7 @@ import { normalizeEmbedUrl, normalizeLinkUrl } from "@/lib/richtext/link";
 import { BLOCK_TYPES } from "./builder";
 import { WIDGET_TYPES, WIDGETS, type WidgetType } from "./catalog";
 import {
+  ATTENTION_AUDIENCES,
   BACKGROUNDS,
   BURN_VIEWS,
   CUSTOM_FIELD_REF,
@@ -76,6 +77,7 @@ const baseConfigShape = z.object({
   seriesChart: z.enum(SERIES_CHARTS).optional(),
   openOnly: z.boolean().optional(),
   sort: z.enum(WIDGET_SORTS).optional(),
+  audience: z.enum(ATTENTION_AUDIENCES).optional(),
   labels: labelsSchema.optional(),
   background: z.enum(BACKGROUNDS).optional(),
   accent: z.enum(PART_COLORS).optional(),

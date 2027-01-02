@@ -108,6 +108,9 @@ function TabItem({ item }: { item: TabGroup }) {
           <span
             className={styles.action}
             data-project={projectAction || undefined}
+            data-favorite={
+              item.action.kind === "unfavoriteProject" || undefined
+            }
           >
             <Button
               type="button"

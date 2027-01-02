@@ -11,7 +11,7 @@ Die meisten Probleme haben eine kurze Antwort. Finde deines danach, was du siehs
 
 ### Der Anmeldecode funktioniert nicht mehr
 
-Nur der neueste Code gilt. Nach fünf Fehlversuchen brauchst du einen neuen. Pro Minute erlaubt Barynt drei E-Mails und zehn Prüfungen pro Adresse. Warte bei vielen Anfragen eine Minute. Prüfe bei anhaltenden Problemen die Redis-Verbindung.
+Nur der neueste Code gilt. Nach fünf Fehlversuchen brauchst du einen neuen. Pro Minute erlaubt Barynt drei E-Mails und zehn Prüfungen pro Adresse, dazu höchstens 20 E-Mails pro Adresse und Tag. Warte bei vielen Anfragen eine Minute (nach 20 Mails bis zum nächsten Tag). Prüfe bei anhaltenden Problemen die Redis-Verbindung.
 
 Bei einem eigenen Reverse Proxy muss dieser `X-Forwarded-For` mit der Client-IP überschreiben. Schütze den App-Port vor direktem Zugriff, damit die IP-Limits greifen.
 

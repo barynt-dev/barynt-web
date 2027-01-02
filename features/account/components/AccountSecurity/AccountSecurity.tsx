@@ -11,7 +11,12 @@ import {
   SettingsList,
   type SettingsRow,
 } from "@/components/ui/layout/SettingsList/SettingsList";
-import { addEmail, removePasskey } from "@/features/account/actions";
+import {
+  addEmail,
+  confirmEmail as confirmEmailCode,
+  removePasskey,
+  sendEmailConfirmation,
+} from "@/features/account/actions";
 import type { AccountSecurityView } from "@/features/account/types";
 import { Link } from "@/i18n/navigation";
 import { passkeySignIn } from "@/lib/webauthn/client";
@@ -21,6 +26,8 @@ interface Props extends AccountSecurityView {
   /** Path to the connected accounts — the route knows the workspace, this
    *  component doesn't. */
   connectionsHref: string;
+  /** This page — where the confirmation link returns to. */
+  securityHref: string;
   /** At least one OAuth provider is set up in `auth.config.ts`. Otherwise
    *  the page behind it doesn't exist at all (see `connections/page.tsx`)
    *  — then the row linking to it is also missing. */
@@ -29,6 +36,12 @@ interface Props extends AccountSecurityView {
    *  passkey" button is missing, while already-registered passkeys remain
    *  visible and removable. */
   passkeyLoginEnabled: boolean;
+  /** SMTP is set up: without it no code can be sent, and the page says so
+   *  instead of offering a button that always fails. */
+  mailConfigured: boolean;
+  /** `?confirm=` — the code the confirmation mail's link carries, filled
+   *  in for the person to confirm here (BARY-351). */
+  initialConfirmCode?: string;
 }
 
 /**
@@ -49,10 +62,14 @@ interface Props extends AccountSecurityView {
 export function AccountSecurity({
   email,
   emailVerified,
+  emailUnproven,
   connectedProviders,
   connectionsHref,
+  securityHref,
   hasOAuthProviders,
   passkeyLoginEnabled,
+  mailConfigured,
+  initialConfirmCode,
   passkeys,
 }: Props) {
   const t = useTranslations();
@@ -64,6 +81,37 @@ export function AccountSecurity({
   const [newEmail, setNewEmail] = useState("");
   const [emailError, setEmailError] = useState("");
   const [isEmailPending, startEmailTransition] = useTransition();
+
+  const [confirmSent, setConfirmSent] = useState(false);
+  const [code, setCode] = useState(initialConfirmCode ?? "");
+  const [confirmed, setConfirmed] = useState(false);
+  const sendCode = () => {
+    setEmailError("");
+    startEmailTransition(async () => {
+      const result = await sendEmailConfirmation(securityHref);
+      if ("error" in result) {
+        setEmailError(result.error);
+        return;
+      }
+      setConfirmSent(true);
+    });
+  };
+  const submitCode = () => {
+    setEmailError("");
+    startEmailTransition(async () => {
+      const result = await confirmEmailCode(code);
+      if ("error" in result) {
+        setEmailError(result.error);
+        return;
+      }
+      setCode("");
+      setConfirmed(true);
+    });
+  };
+  // The code field: once a code went out, or the mail's link brought one.
+  const canConfirm = Boolean(emailUnproven) && mailConfigured && !confirmed;
+  const showCodeField =
+    canConfirm && (confirmSent || Boolean(initialConfirmCode));
 
   const submitEmail = () => {
     setEmailError("");
@@ -147,11 +195,23 @@ export function AccountSecurity({
     {
       id: "email",
       label: t("fields.email"),
-      desc: email ? t("account.emailLoginDesc") : t("account.addEmailDesc"),
+      desc: !email
+        ? t("account.addEmailDesc")
+        : confirmed
+          ? t("account.emailConfirmed")
+          : emailUnproven
+            ? !mailConfigured
+              ? t("account.emailConfirmNoMail")
+              : confirmSent
+                ? t("account.emailConfirmSent")
+                : emailUnproven === "provider"
+                  ? t("account.emailConfirmProviderDesc")
+                  : t("account.emailConfirmDesc")
+            : t("account.emailLoginDesc"),
       control: email ? (
         <span className={styles.status}>
           <span className={styles.value}>{email}</span>
-          {emailVerified ? (
+          {emailVerified || confirmed ? (
             <span className={styles.verified}>
               <Icon icon="lucide:badge-check" width={14} />
               {t("account.emailVerified")}
@@ -161,6 +221,18 @@ export function AccountSecurity({
               <Icon icon="lucide:clock" width={14} />
               {t("account.emailUnverified")}
             </span>
+          )}
+          {canConfirm && (
+            <Button
+              variant="outline"
+              disabled={isEmailPending}
+              icon={<Icon icon="lucide:mail-check" width={14} />}
+              onClick={sendCode}
+            >
+              {confirmSent
+                ? t("account.emailConfirmResend")
+                : t("account.emailConfirm")}
+            </Button>
           )}
         </span>
       ) : (
@@ -184,6 +256,37 @@ export function AccountSecurity({
         </span>
       ),
     },
+    ...(showCodeField
+      ? [
+          {
+            id: "email-code",
+            label: t("account.emailCodeLabel"),
+            desc: t("account.emailCodeDesc"),
+            control: (
+              <span className={styles.addEmail}>
+                <Input
+                  aria-label={t("account.emailCodeLabel")}
+                  autoComplete="one-time-code"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  placeholder="ABCD2345"
+                  value={code}
+                  disabled={isEmailPending}
+                  onChange={(e) => setCode(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && submitCode()}
+                />
+                <Button
+                  variant="primary"
+                  disabled={isEmailPending || !code.trim()}
+                  onClick={submitCode}
+                >
+                  {t("account.emailCodeSubmit")}
+                </Button>
+              </span>
+            ),
+          },
+        ]
+      : []),
     ...(hasOAuthProviders
       ? [
           {

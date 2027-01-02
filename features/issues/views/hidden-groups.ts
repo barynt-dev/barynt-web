@@ -64,3 +64,51 @@ export function toggleGroupHidden(
   if (hiddenNow) return byDefault ? [...rest, `+${entry}`] : rest;
   return byDefault ? rest : [...rest, entry];
 }
+
+/**
+ * Groups `list` hides that `defs` doesn't know, for the view settings
+ * (BARY-336). They build their groups without the issues, so an assignee
+ * group of someone removed from the workspace — or a story-point value
+ * outside the usual scale — would be hidden on the board and list and
+ * missing from the settings, with no way back. Such an entry comes back as
+ * a group of its own, placed before "none"; stale entries of a deleted
+ * status, type or project stay out, they hide nothing.
+ */
+export function withHiddenOrphans(
+  defs: GroupDef[],
+  key: GroupKey,
+  list: string[],
+  formerMemberLabel: string,
+): GroupDef[] {
+  if (key !== "assignee" && key !== "storyPoints") return defs;
+  const known = new Set(defs.map((d) => d.id));
+  const prefix = `${key}:`;
+  const orphans = [
+    ...new Set(
+      list
+        .filter((e) => e.startsWith(prefix))
+        .map((e) => e.slice(prefix.length))
+        .filter((id) => id && !known.has(id)),
+    ),
+  ];
+  if (orphans.length === 0) return defs;
+  const extra: GroupDef[] =
+    key === "assignee"
+      ? orphans.map((id, i) => ({
+          key,
+          id,
+          label:
+            orphans.length > 1
+              ? `${formerMemberLabel} ${i + 1}`
+              : formerMemberLabel,
+          former: true,
+          alwaysShow: false,
+        }))
+      : orphans
+          .filter((id) => /^\d+$/.test(id))
+          .map((id) => ({ key, id, label: id, alwaysShow: false }));
+  const none = defs.findIndex((d) => d.id === "none");
+  return none < 0
+    ? [...defs, ...extra]
+    : [...defs.slice(0, none), ...extra, ...defs.slice(none)];
+}

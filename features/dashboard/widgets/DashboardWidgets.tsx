@@ -26,7 +26,6 @@ import { NoteContext } from "./tiles/NoteContext";
 import type { NotePage } from "./widgets";
 
 interface Props extends DashboardWidgetEditOptions {
-  issueBase: string;
   workspaceSlug: string;
 }
 
@@ -47,7 +46,6 @@ interface Props extends DashboardWidgetEditOptions {
  */
 export function DashboardWidgets({
   view,
-  issueBase,
   workspaceSlug,
   lookups,
   area,
@@ -122,7 +120,6 @@ export function DashboardWidgets({
         open={editing && panelOpen}
         onClose={() => setPanelOpen(false)}
         unit={view.unit}
-        issueBase={issueBase}
         workspaceSlug={workspaceSlug}
         kind={target.kind}
         workspaceId={newView.workspaceId}
@@ -216,7 +213,6 @@ export function DashboardWidgets({
                   widget={widget}
                   data={data[widget.id]}
                   unit={view.unit}
-                  issueBase={issueBase}
                   workspaceSlug={workspaceSlug}
                   justAdded={widget.id === justAdded}
                   dragging={drag?.id === widget.id}
