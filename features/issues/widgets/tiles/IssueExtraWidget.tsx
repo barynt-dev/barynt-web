@@ -184,13 +184,13 @@ export const issueWidgetViews: Readonly<
     ),
   },
   parent: {
-    render: ({ config, issue, data, onRefresh }) => (
+    render: ({ config, issue, data, onRefresh, preview }) => (
       <Parent
         issue={issue}
         data={data}
         view={ISSUE_BLOCKER_VIEWS.find((view) => view === config?.view)}
         classic={issueListStyle(config) === "classic"}
-        onRefresh={onRefresh}
+        onRefresh={preview ? undefined : onRefresh}
       />
     ),
   },
@@ -1050,7 +1050,9 @@ function Parent({
       rows={[parent]}
       data={data}
       classic={classic}
-      onRemove={issue.access.canEdit ? unlink : undefined}
+      // No × on an example or a gallery preview: neither has a real parent
+      // to take away (they come without `onRefresh`).
+      onRemove={issue.access.canEdit && onRefresh ? unlink : undefined}
       removeLabel={tr("removeParent")}
     />
   );
