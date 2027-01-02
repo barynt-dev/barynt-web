@@ -3,6 +3,7 @@ import {
   canOfferInstall,
   detectBrowser,
   detectPlatform,
+  isNudgePage,
   isStandalone,
   NUDGE_FROM_VISIT,
   shouldNudge,
@@ -128,5 +129,34 @@ describe("canOfferInstall", () => {
     expect(
       canOfferInstall({ platform: "ios", standalone: true, hasPrompt: false }),
     ).toBe(false);
+  });
+});
+
+describe("isNudgePage", () => {
+  it("shows on dashboards, lists and boards", () => {
+    for (const path of [
+      "/acme/dashboard",
+      "/acme/my",
+      "/acme/my/list",
+      "/acme/view/open-bugs",
+      "/acme/project/web",
+      "/acme/project/web/",
+      "/acme/project/web/list",
+      "/acme/project/web/overview",
+      "/acme/project/web/view/mine",
+    ])
+      expect(isNudgePage(path)).toBe(true);
+  });
+
+  it("stays off issues, the inbox and settings", () => {
+    for (const path of [
+      "/acme/issue/WEB-7",
+      "/acme/inbox",
+      "/acme/settings",
+      "/acme/account/navigation",
+      "/acme/project/web/settings",
+      "/acme/project/web/members",
+    ])
+      expect(isNudgePage(path)).toBe(false);
   });
 });

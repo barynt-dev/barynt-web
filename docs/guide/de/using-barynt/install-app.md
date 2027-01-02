@@ -12,7 +12,7 @@ Barynt lässt sich wie eine App **installieren**. Es hat dann ein eigenes Symbol
 
 ## Der Hinweis in Barynt
 
-Öffnest du Barynt auf Handy oder Tablet zum zweiten Mal im Browser, erscheint unten eine Karte **Barynt installieren**. Barynt erkennt dabei, ob du ein iPhone/iPad oder Android nutzt:
+Öffnest du Barynt auf Handy oder Tablet zum zweiten Mal im Browser, erscheint auf Dashboards, Listen und Boards unten eine Karte **Barynt installieren** – nicht auf der Seite einer Aufgabe, wo sie über den Kommentaren läge. Barynt erkennt dabei, ob du ein iPhone/iPad oder Android nutzt:
 
 - **Android (Chrome, Edge):** **Installieren** öffnet direkt den Installationsdialog des Browsers.
 - **iPhone und iPad** (und Browser ohne eigenen Dialog): **So geht’s** klappt die Schritte für dein Gerät auf. In Safari auf dem iPhone zeigt ein Pfeil auf die Leiste mit **Teilen**.

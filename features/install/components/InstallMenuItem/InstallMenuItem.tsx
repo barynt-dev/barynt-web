@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/atoms/Button/Button";
 import { useInstallState } from "../../installState";
 import { useOpenInstall } from "../../useOpenInstall";
+import styles from "./installMenuItem.module.scss";
 
 /**
  * "Install app" in the user menu — the way back after the card was put
@@ -25,6 +26,7 @@ export function InstallMenuItem({ onOpen }: { onOpen: () => void }) {
       size="lg"
       full
       textAlign="left"
+      className={styles.item}
       icon={<Icon icon="lucide:smartphone" height={16} />}
       onClick={() => {
         onOpen();

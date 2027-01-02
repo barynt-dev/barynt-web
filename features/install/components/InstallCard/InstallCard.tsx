@@ -3,18 +3,21 @@
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { usePathname } from "@/i18n/navigation";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/utils/useMediaQuery";
 import {
   dismissInstallNudge,
   promptInstall,
   useInstallState,
 } from "../../installState";
+import { isNudgePage } from "../../platform";
 import { InstallSteps } from "../InstallSteps/InstallSteps";
 import styles from "./installCard.module.scss";
 
 /**
  * The invitation to install Barynt, floating at the bottom of a phone or a
- * tablet from the second visit on (`shouldNudge`). Where the browser offers
+ * tablet from the second visit on (`shouldNudge`), on dashboards, lists and
+ * boards only (`isNudgePage`). Where the browser offers
  * its own install dialog (Chromium on Android), "Install" opens it straight
  * away. Everywhere else — iOS above all, which has none — the card opens
  * into the steps, and on an iPhone in Safari an arrow points down at the
@@ -27,8 +30,11 @@ export function InstallCard() {
   const state = useInstallState();
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
 
-  if (!state.nudge) return null;
+  // Only over the overviews (dashboards, lists, boards): on an issue it
+  // would cover the comments.
+  if (!state.nudge || !isNudgePage(pathname)) return null;
 
   const pointDown =
     state.platform === "ios" && state.browser === "safari" && isPhone;
