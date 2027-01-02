@@ -113,6 +113,29 @@ export function carriedOrigin(
   return current ? { href: current.href, fromEntry: current.fromEntry } : null;
 }
 
+/**
+ * The same as `carriedOrigin`, for a page that takes the place of the one
+ * `origin` belongs to on the same history entry (prev/next replace the
+ * page): the entry before is still the one it was, so the browser's back
+ * stays the way back — as long as the origin itself is kept, not walked
+ * past (list → 7 → 8, previous from 8: 7's entry is behind, not the list).
+ */
+export function replacedOrigin(
+  origin: IssueOrigin | null,
+  to: string,
+  store: Store | null = defaultStore(),
+): IssueOrigin | null {
+  const carried = carriedOrigin(origin, to, store);
+  if (
+    carried &&
+    origin?.native &&
+    carried.href === origin.href &&
+    carried.fromEntry === origin.fromEntry
+  )
+    return { ...carried, native: true };
+  return carried;
+}
+
 /** The origin of the page `origin` leads to, for stepping back to it
  *  without the browser (it's an issue page with a way back of its own). */
 export function originBehind(
@@ -125,6 +148,38 @@ export function originBehind(
   return behind && behind.issue === issue
     ? carriedOrigin(behind, issue, store)
     : null;
+}
+
+// ── How the entry before was reached ─────────────────────────────────────
+
+export interface Arrival {
+  /** The page the entry was reached from. */
+  from: string;
+  step: "push" | "replace" | null;
+}
+
+/**
+ * Whether the entry before this one is the origin itself, so the back arrow
+ * can be the browser's own back (scroll position and all):
+ * - after a push from the origin — but not from the panel, whose own
+ *   address the browser's back would bring back open;
+ * - after the panel's entry was replaced by the full page ("Open full
+ *   page"), when that panel had been pushed from the very view it sat over.
+ */
+export function isNative(
+  step: Arrival["step"],
+  entry: string,
+  beforeEntry: string,
+  origin: { href: string; panel: boolean },
+  arrivals: Map<string, Arrival>,
+): boolean {
+  if (entry === beforeEntry) return false;
+  if (step === "push") return !origin.panel;
+  if (step === "replace" && origin.panel) {
+    const panel = arrivals.get(beforeEntry);
+    return panel?.step === "push" && panel.from === origin.href;
+  }
+  return false;
 }
 
 // ── What the next navigation already knows ───────────────────────────────

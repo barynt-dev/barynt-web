@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "@/i18n/navigation";
-import { ISSUE_PARAM, isBrowserClick, useIssueOpen } from "./issue-links";
+import { isBrowserClick, useIssueOpen } from "./issue-links";
 
 /**
  * Issue chips in rich text (`RichText`, domain-free) link to `?issue=REF` on
@@ -20,10 +20,17 @@ export function IssueChipLinks() {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
       if (isBrowserClick(event as unknown as React.MouseEvent)) return;
-      const link = (event.target as Element | null)?.closest?.("a[href]");
-      const href = link?.getAttribute("href");
-      if (!href?.startsWith(`?${ISSUE_PARAM}=`)) return;
-      const identifier = new URLSearchParams(href.slice(1)).get(ISSUE_PARAM);
+      // Only the chips `RichText` renders — a pasted link that happens to
+      // point at `?issue=` stays a link, and nothing inside an editor is
+      // taken over.
+      const link = (event.target as Element | null)?.closest?.(
+        "a[data-issue-chip]",
+      );
+      if (!link || link.closest("[contenteditable='true']")) return;
+      if (link.hasAttribute("download")) return;
+      const target = link.getAttribute("target");
+      if (target && target !== "_self") return;
+      const identifier = link.getAttribute("data-issue-chip");
       if (!identifier) return;
       event.preventDefault();
       open(identifier);

@@ -111,6 +111,13 @@ export function useIssueOpen(workspaceId: string) {
   /** The full page, in this tab. Where it was opened from is remembered by
    *  `IssueOriginTracker`, as for every other way onto an issue page. */
   const openPage = (identifier: string) => {
+    // From the panel showing this issue ("Open full page"): the page takes
+    // the panel's place in the history, so the browser's back goes to the
+    // view, not to the panel over it.
+    if (identifier === openIssue) {
+      router.replace(issuePath(workspaceId, identifier));
+      return;
+    }
     router.push(issuePath(workspaceId, identifier));
   };
 

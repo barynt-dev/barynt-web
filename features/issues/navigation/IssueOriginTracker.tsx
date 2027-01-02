@@ -4,12 +4,15 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { usePathname } from "@/i18n/navigation";
 import {
+  type Arrival,
   carriedOrigin,
   expectIssueOrigin,
+  isNative,
   issueOnPage,
   issueOrigin,
   originFor,
   rememberIssueOrigin,
+  replacedOrigin,
   takeExpectedOrigin,
 } from "./issue-origin";
 
@@ -89,12 +92,29 @@ function watchHistory() {
 export function IssueOriginTracker() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const previous = useRef<{ href: string; entry: string } | null>(null);
-  const popped = useRef(false);
+  const previous = useRef<{
+    href: string;
+    entry: string;
+    url: string;
+  } | null>(null);
+  /** The entry a back/forward went to ("?" when it carries no stamp). */
+  const popped = useRef<string | null>(null);
+  /** How each entry of this visit was reached: a push from which page. */
+  const arrivals = useRef(new Map<string, Arrival>());
 
   useEffect(() => {
-    const onPop = () => {
-      popped.current = true;
+    const onPop = (event: PopStateEvent) => {
+      const stamp = stampOf(event.state);
+      const url = `${window.location.pathname}${window.location.search}`;
+      const before = previous.current;
+      // To an entry with the same address (the list before and after a
+      // closed panel): nothing re-renders, so the tracker's effect won't run
+      // for it — just move over to that entry here.
+      if (before && before.url === url) {
+        if (stamp) previous.current = { ...before, entry: stamp };
+        return;
+      }
+      popped.current = stamp ?? "?";
     };
     window.addEventListener("popstate", onPop);
     const unwatch = watchHistory();
@@ -110,10 +130,23 @@ export function IssueOriginTracker() {
     const entry = entryStamp();
     const step = lastStep;
     lastStep = null;
-    const pop = popped.current;
-    popped.current = false;
+    const pop =
+      popped.current !== null &&
+      (popped.current === entry || popped.current === "?");
+    popped.current = null;
     const before = previous.current;
-    previous.current = { href, entry };
+    previous.current = {
+      href,
+      entry,
+      url: `${window.location.pathname}${window.location.search}`,
+    };
+    if (
+      !pop &&
+      before &&
+      entry !== before.entry &&
+      !arrivals.current.has(entry)
+    )
+      arrivals.current.set(entry, { from: before.href, step });
     const issue = issueOnPage(href);
     const expected = takeExpectedOrigin(issue);
     if (!issue) return;
@@ -139,10 +172,7 @@ export function IssueOriginTracker() {
       rememberIssueOrigin(entry, issue, {
         href: origin.href,
         fromEntry: before.entry,
-        // The entry before is the origin itself only after a push from it
-        // (not a replace, and not from the panel, whose own address the
-        // browser's back would bring back open).
-        native: step === "push" && entry !== before.entry && !origin.panel,
+        native: isNative(step, entry, before.entry, origin, arrivals.current),
       });
     announce();
   }, [pathname, searchParams]);
@@ -160,7 +190,14 @@ export function currentEntry(): string | undefined {
  * of its own (prev/next, a moved or cloned issue): `to` leads where `from`
  * led, never to itself.
  */
-export function carryIssueOrigin(from: string, to: string) {
+export function carryIssueOrigin(
+  from: string,
+  to: string,
+  { inPlace = false }: { inPlace?: boolean } = {},
+) {
   const origin = issueOrigin(currentEntry(), from);
-  expectIssueOrigin(to, carriedOrigin(origin, to));
+  expectIssueOrigin(
+    to,
+    inPlace ? replacedOrigin(origin, to) : carriedOrigin(origin, to),
+  );
 }

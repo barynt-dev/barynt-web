@@ -2,12 +2,14 @@ import { describe, expect, it } from "bun:test";
 import {
   carriedOrigin,
   expectIssueOrigin,
+  isNative,
   issueOnPage,
   issueOrigin,
   originBehind,
   originFor,
   originPlace,
   rememberIssueOrigin,
+  replacedOrigin,
   takeExpectedOrigin,
 } from "@/features/issues/navigation/issue-origin";
 
@@ -126,6 +128,80 @@ describe("carriedOrigin (prev/next, a moved issue)", () => {
       carriedOrigin({ href: "/acme/issue/web-7" }, "WEB-7", store),
     ).toBeNull();
     expect(carriedOrigin(null, "WEB-7", store)).toBeNull();
+  });
+});
+
+describe("replacedOrigin (prev/next in place)", () => {
+  it("keeps the browser's back while the entry before is still the list", () => {
+    // list (e1) → 7 pushed (e2) → next replaces 7 with 8 on the same slot:
+    // the entry before 8 is still the list.
+    expect(
+      replacedOrigin(
+        { href: "/acme/project/web/list", fromEntry: "e1", native: true },
+        "WEB-8",
+        memoryStore(),
+      ),
+    ).toEqual({
+      href: "/acme/project/web/list",
+      fromEntry: "e1",
+      native: true,
+    });
+  });
+
+  it("stays a fresh visit when the origin wasn't the browser's back", () => {
+    expect(
+      replacedOrigin(
+        { href: "/acme/project/web/list", fromEntry: "e1" },
+        "WEB-8",
+        memoryStore(),
+      ),
+    ).toEqual({ href: "/acme/project/web/list", fromEntry: "e1" });
+  });
+
+  it("drops the browser's back once it walks past the issue itself", () => {
+    const store = memoryStore();
+    rememberIssueOrigin(
+      "e2",
+      "WEB-7",
+      { href: "/acme/project/web/list", fromEntry: "e1", native: true },
+      store,
+    );
+    // 7 → 8 pushed (e3, native to 7); previous replaces 8 with 7: the entry
+    // before is 7's, not the list's.
+    expect(
+      replacedOrigin(
+        { href: "/acme/issue/web-7", fromEntry: "e2", native: true },
+        "WEB-7",
+        store,
+      ),
+    ).toEqual({ href: "/acme/project/web/list", fromEntry: "e1" });
+  });
+});
+
+describe("isNative (is the entry before the origin?)", () => {
+  const view = { href: "/acme/project/web/list", panel: false };
+  const panel = { href: "/acme/project/web/list", panel: true };
+
+  it("is true after a push from the origin, not from its panel", () => {
+    expect(isNative("push", "e2", "e1", view, new Map())).toBe(true);
+    expect(isNative("push", "e2", "e1", panel, new Map())).toBe(false);
+    expect(isNative("push", "e1", "e1", view, new Map())).toBe(false);
+  });
+
+  it("is true when the full page replaced a panel pushed from that view", () => {
+    const arrivals = new Map([
+      ["e2", { from: "/acme/project/web/list", step: "push" as const }],
+    ]);
+    expect(isNative("replace", "e3", "e2", panel, arrivals)).toBe(true);
+  });
+
+  it("is false for a panel that was loaded directly or came otherwise", () => {
+    expect(isNative("replace", "e3", "e2", panel, new Map())).toBe(false);
+    const fromElsewhere = new Map([
+      ["e2", { from: "/acme/dashboard", step: "push" as const }],
+    ]);
+    expect(isNative("replace", "e3", "e2", panel, fromElsewhere)).toBe(false);
+    expect(isNative(null, "e3", "e2", view, new Map())).toBe(false);
   });
 });
 
