@@ -81,20 +81,24 @@ export function InstallSheet({
         />
       )}
       <ModalBody ref={bodyRef} className={styles.body}>
-        <div className={styles.app}>
-          {/* biome-ignore lint/performance/noImgElement: a static icon from public/ */}
-          <img
-            src="/icons/icon-192.png"
-            alt=""
-            width={48}
-            height={48}
-            className={styles.appIcon}
-          />
-          <ul className={styles.perks}>
-            <li>{t("perkFullscreen")}</li>
-            <li>{t("perkIcon")}</li>
-          </ul>
-        </div>
+        {/* The pitch goes with the one-tap button; where the window is a
+            how-to (iOS, a browser without a dialog), the steps alone. */}
+        {(state.hasPrompt || state.standalone) && (
+          <div className={styles.app}>
+            {/* biome-ignore lint/performance/noImgElement: a static icon from public/ */}
+            <img
+              src="/icons/icon-192.png"
+              alt=""
+              width={48}
+              height={48}
+              className={styles.appIcon}
+            />
+            <ul className={styles.perks}>
+              <li>{t("perkFullscreen")}</li>
+              <li>{t("perkIcon")}</li>
+            </ul>
+          </div>
+        )}
 
         {state.standalone ? (
           <p className={styles.done} role="status">
