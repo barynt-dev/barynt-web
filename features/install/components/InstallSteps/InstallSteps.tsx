@@ -2,122 +2,165 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import type { InstallBrowser, InstallPlatform } from "../../platform";
+import { useState } from "react";
+import type { InstallState } from "../../installState";
 import styles from "./installSteps.module.scss";
 
 interface Step {
-  /** A few words and the button to look for, as a chip. */
-  main: React.ReactNode;
-  /** A hint in small print: where the button may hide. */
-  sub?: string;
+  /** The button's own symbol, as the browser shows it. */
+  icon: string;
+  /** What to do, the button's name in bold. */
+  text: React.ReactNode;
 }
 
-/**
- * The steps to put Barynt on the home screen by hand, for the system at
- * hand: Share → "Add to Home Screen" on iOS (no browser there offers an
- * install dialog), the browser menu on Android, the address bar elsewhere.
- * Kept short on purpose — one line per step, the button to tap as a chip,
- * anything else in small print. Shared by the card and the window.
- */
-export function InstallSteps({
-  platform,
-  browser,
-}: {
-  platform: InstallPlatform;
-  browser: InstallBrowser;
-}) {
-  const t = useTranslations("install");
+const SYSTEM_NAMES = { ios: "iOS", android: "Android", other: null } as const;
+const BROWSER_NAMES = {
+  safari: "Safari",
+  chrome: "Chrome",
+  firefox: "Firefox",
+  edge: "Edge",
+  samsung: "Samsung Internet",
+  other: null,
+} as const;
 
-  if (platform === "ios")
-    return (
-      <>
-        <Steps
-          steps={[
-            {
-              main: (
-                <>
-                  {t("stepTap")} <Chip icon="lucide:share" label={t("share")} />
-                </>
-              ),
-              sub:
-                browser === "safari" ? t("iosShareSafari") : t("iosShareOther"),
-            },
-            {
-              main: (
-                <>
-                  {t("stepChoose")}{" "}
-                  <Chip icon="lucide:square-plus" label={t("addToHome")} />
-                </>
-              ),
-            },
-            {
-              main: (
-                <>
-                  {t("stepConfirm")} <Chip label={t("iosAdd")} />
-                </>
-              ),
-            },
-          ]}
-        />
+type StepsState = Pick<
+  InstallState,
+  "platform" | "browser" | "iosMajor" | "inApp" | "shareSpot"
+>;
+
+/**
+ * How to put Barynt on the home screen by hand, for the device at hand
+ * (BARY-350): the symbols the browser itself shows, so they're recognised
+ * at a glance; on iOS the way to Share for that version (behind "⋯" from
+ * iOS 26 on an iPhone, the toolbar before, the top bar on an iPad); and
+ * inside another app's browser, the way out to the real one first. All on
+ * one view — no paging. Shared by the card and the window.
+ */
+export function InstallSteps({ state }: { state: StepsState }) {
+  const t = useTranslations("install");
+  const bold = (chunks: React.ReactNode) => <b>{chunks}</b>;
+
+  if (state.inApp) return <OpenInBrowser state={state} />;
+
+  let steps: Step[] | null = null;
+  if (state.platform === "ios") {
+    const share: Step = {
+      icon: "lucide:share",
+      text: t.rich(
+        state.shareSpot === "bar"
+          ? "iosShareBar"
+          : state.shareSpot === "top"
+            ? "iosShareTop"
+            : state.shareSpot === "more"
+              ? "iosShareAfterMore"
+              : "iosShareBrowser",
+        { b: bold },
+      ),
+    };
+    steps = [
+      ...(state.shareSpot === "more"
+        ? [{ icon: "lucide:ellipsis", text: t.rich("iosMore", { b: bold }) }]
+        : []),
+      share,
+      {
+        icon: "lucide:square-plus",
+        text: t.rich("iosAddToHome", { b: bold }),
+      },
+    ];
+  } else if (state.platform === "android") {
+    steps = [
+      {
+        icon: "lucide:ellipsis-vertical",
+        text: t.rich("androidMenu", { b: bold }),
+      },
+      { icon: "lucide:download", text: t.rich("androidInstall", { b: bold }) },
+    ];
+  }
+
+  if (!steps) return <p className={styles.note}>{t("desktop")}</p>;
+
+  return (
+    <>
+      <ol className={styles.steps} data-system={state.platform}>
+        {steps.map((step, index) => (
+          <li key={step.icon}>
+            <span className={styles.glyph}>
+              <Icon icon={step.icon} width={20} aria-hidden="true" />
+            </span>
+            <span>
+              <span className={styles.number}>{index + 1}</span> {step.text}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {state.platform === "ios" && (
         <p className={styles.note}>
           <Icon icon="lucide:info" width={14} aria-hidden="true" />
           {t("iosSignIn")}
         </p>
-      </>
-    );
-
-  if (platform === "android")
-    return (
-      <Steps
-        steps={[
-          {
-            main: (
-              <>
-                {t("stepOpenMenu")} <Chip icon="lucide:ellipsis-vertical" />
-              </>
-            ),
-          },
-          {
-            main: (
-              <>
-                {t("stepChoose")} <Chip label={t("androidInstallApp")} />
-              </>
-            ),
-            sub: t("androidOr"),
-          },
-          {
-            main: (
-              <>
-                {t("stepConfirm")} <Chip label={t("androidInstall")} />
-              </>
-            ),
-          },
-        ]}
-      />
-    );
-
-  return <p className={styles.note}>{t("desktop")}</p>;
+      )}
+      <Detected state={state} />
+    </>
+  );
 }
 
-function Steps({ steps }: { steps: Step[] }) {
+/** Inside Instagram, Slack & co.: out to the real browser, link at hand. */
+function OpenInBrowser({ state }: { state: StepsState }) {
+  const t = useTranslations("install");
+  const [copied, setCopied] = useState(false);
+  const browser = state.platform === "ios" ? "Safari" : "Chrome";
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+    } catch {
+      // No clipboard: the hint above still says what to do.
+    }
+  };
+
   return (
-    <ol className={styles.steps}>
-      {steps.map((step, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list
-        <li key={index}>
-          <span className={styles.main}>{step.main}</span>
-          {step.sub && <span className={styles.sub}>{step.sub}</span>}
+    <>
+      <p className={styles.lead}>{t("inAppLead", { browser })}</p>
+      <ol className={styles.steps} data-system={state.platform}>
+        <li>
+          <span className={styles.glyph}>
+            <Icon
+              icon={
+                state.platform === "ios"
+                  ? "lucide:share"
+                  : "lucide:ellipsis-vertical"
+              }
+              width={20}
+              aria-hidden="true"
+            />
+          </span>
+          <span>{t.rich("inAppStep", { browser, b: (c) => <b>{c}</b> })}</span>
         </li>
-      ))}
-    </ol>
+      </ol>
+      <button type="button" className={styles.copy} onClick={copy}>
+        <Icon
+          icon={copied ? "lucide:check" : "lucide:link"}
+          width={16}
+          aria-hidden="true"
+        />
+        {copied ? t("linkCopied") : t("copyLink")}
+      </button>
+      <Detected state={state} />
+    </>
   );
 }
 
-function Chip({ icon, label }: { icon?: string; label?: string }) {
-  return (
-    <span className={styles.chip}>
-      {icon && <Icon icon={icon} width={14} aria-hidden="true" />}
-      {label}
-    </span>
-  );
+/** "Recognised: iOS 26 · Safari" — so a wrong guess is easy to spot. */
+function Detected({ state }: { state: StepsState }) {
+  const t = useTranslations("install");
+  const system = SYSTEM_NAMES[state.platform];
+  if (!system) return null;
+  const label = [
+    state.iosMajor ? `${system} ${state.iosMajor}` : system,
+    BROWSER_NAMES[state.browser],
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return <p className={styles.detected}>{t("detected", { label })}</p>;
 }

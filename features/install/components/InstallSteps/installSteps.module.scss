@@ -1,79 +1,88 @@
 .steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: step;
 
   li {
-    counter-increment: step;
-    position: relative;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.125rem;
+    align-items: center;
+    gap: 0.75rem;
     min-height: 2.75rem;
-    padding: 0.375rem 0 0.375rem 2.25rem;
+    font-size: var(--text-md);
+    line-height: 1.35;
     color: var(--on-surface);
 
-    & + li {
-      border-block-start: 1px solid var(--outline-variant);
-    }
-
-    &::before {
-      content: counter(step);
-      position: absolute;
-      inset-inline-start: 0;
-      top: 50%;
-      translate: 0 -50%;
-      display: grid;
-      place-items: center;
-      width: 1.5rem;
-      height: 1.5rem;
-      border-radius: 50%;
-      background: var(--surface-container-highest);
-      font-size: var(--text-sm);
+    b {
       font-weight: 700;
     }
   }
 }
 
-.main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: var(--text-md);
+/* The button's own symbol in a tile, as the system draws it — iOS's blue
+   there, so it's the same thing one looks for in Safari. */
+.glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius);
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+
+  .steps[data-system="ios"] & {
+    color: #0a84ff;
+  }
 }
 
-.sub {
-  font-size: var(--text-xs);
+.number {
+  font-weight: 700;
   color: var(--on-surface-variant);
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.0625rem 0.5rem;
-  border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-sm);
-  background: var(--surface-container-highest);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
+.lead {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.note,
+.detected {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--on-surface-variant);
 }
 
 .note {
   display: flex;
   gap: 0.375rem;
   align-items: flex-start;
-  margin: 0;
-  font-size: var(--text-xs);
-  line-height: 1.4;
-  color: var(--on-surface-variant);
 
   svg {
     flex: none;
     margin-top: 0.125rem;
   }
+}
+
+.detected {
+  opacity: 0.8;
+}
+
+.copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--touch-min);
+  padding: 0 1rem;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
