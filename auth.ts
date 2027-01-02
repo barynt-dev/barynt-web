@@ -20,7 +20,12 @@ import { db } from "@/lib/db";
 import { EMAIL_TRUST_SELECT, hasUnprovenEmail } from "@/lib/email-trust";
 import { redeemLoginLink } from "@/lib/login-link";
 import { consumeMagicCode, replaceMagicCode } from "@/lib/magic-code";
-import { mayConfirmEmail, resolveMagicLinkClaim } from "@/lib/magic-link-claim";
+import {
+  mayConfirmEmail,
+  rememberRedeemedAddress,
+  resolveMagicLinkClaim,
+  takeRedeemedAddress,
+} from "@/lib/magic-link-claim";
 import { isMailConfigured, sendMail } from "@/lib/mail/send";
 import {
   OAUTH_CONNECT_COOKIE,
@@ -100,6 +105,11 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
     // callback. Only the signed-in owner may confirm an unproven address —
     // that also covers a claim made between the callback and this update
     // (BARY-330, `mayConfirmEmail`).
+    //
+    // And only the address whose code was just redeemed (BARY-351): the
+    // update is bound to it, so an address that changed in between (a
+    // release and a new `addEmail`) isn't confirmed by a code meant for
+    // the old one.
     async updateUser(data) {
       const keys = Object.keys(data).filter(
         (key) => data[key as keyof typeof data] !== undefined,
@@ -108,12 +118,28 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
         keys.length === 2 &&
         keys.includes("id") &&
         keys.includes("emailVerified");
-      if (
-        confirmsEmail &&
-        data.emailVerified &&
-        !(await mayConfirmEmail(data.id, (await auth())?.user?.id))
-      )
-        throw new Error("Refusing to confirm an unproven address.");
+      if (confirmsEmail && data.emailVerified) {
+        const current = await db.user.findUnique({
+          where: { id: data.id },
+          select: { email: true },
+        });
+        if (
+          !current?.email ||
+          !takeRedeemedAddress(current.email) ||
+          !(await mayConfirmEmail(data.id, (await auth())?.user?.id))
+        )
+          throw new Error("Refusing to confirm an unproven address.");
+        const { count } = await db.user.updateMany({
+          where: { id: data.id, email: current.email },
+          data: { emailVerified: data.emailVerified },
+        });
+        if (count === 0)
+          throw new Error("Refusing to confirm an address that changed.");
+        // biome-ignore lint/style/noNonNullAssertion: PrismaAdapter implements it.
+        const user = await base.getUser!(data.id);
+        if (!user) throw new Error("The account is gone.");
+        return user;
+      }
       // biome-ignore lint/style/noNonNullAssertion: PrismaAdapter implements it.
       return base.updateUser!(data);
     },
@@ -123,7 +149,9 @@ export function createAdapter(source: "public" | "cli" = "public"): Adapter {
         !(await allowAuthRequest("verify", await headers(), identifier))
       )
         return null;
-      return consumeMagicCode(identifier, token);
+      const row = await consumeMagicCode(identifier, token);
+      if (row) rememberRedeemedAddress(identifier);
+      return row;
     },
     async createUser({ id: _id, ...data }: AdapterUser) {
       const isSentinelEmail = data.email?.endsWith(NO_EMAIL_SENTINEL_DOMAIN);

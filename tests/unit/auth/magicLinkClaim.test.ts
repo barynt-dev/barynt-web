@@ -7,9 +7,13 @@ mock.module("@/lib/db", () => ({
   db: { user: { findUnique, updateMany } },
 }));
 
-const { resolveMagicLinkClaim, mayConfirmEmail, unprovenKind } = await import(
-  "@/lib/magic-link-claim"
-);
+const {
+  resolveMagicLinkClaim,
+  mayConfirmEmail,
+  unprovenKind,
+  rememberRedeemedAddress,
+  takeRedeemedAddress,
+} = await import("@/lib/magic-link-claim");
 
 const EMAIL = "victim@example.com";
 
@@ -129,5 +133,19 @@ describe("mayConfirmEmail (BARY-330)", () => {
   it("allows an ordinary proven address", async () => {
     findUnique.mockResolvedValue(holder({ emailVerified: new Date() }));
     expect(await mayConfirmEmail("u2", null)).toBe(true);
+  });
+});
+
+describe("redeemed addresses (BARY-351)", () => {
+  it("lets the confirmation through once, for the redeemed address only", () => {
+    rememberRedeemedAddress("Me@Example.com", 1000);
+    expect(takeRedeemedAddress("other@example.com", 1000)).toBe(false);
+    expect(takeRedeemedAddress("me@example.com", 1000)).toBe(true);
+    expect(takeRedeemedAddress("me@example.com", 1000)).toBe(false);
+  });
+
+  it("forgets an address after two minutes", () => {
+    rememberRedeemedAddress("late@example.com", 0);
+    expect(takeRedeemedAddress("late@example.com", 3 * 60_000)).toBe(false);
   });
 });

@@ -35,7 +35,8 @@ local Mailpit setting would otherwise make `isMailConfigured()` true mid-test.
 | `lib/mail/index.ts` | Barrel plus `sendInvitationEmail()` and `sendMemberRemovedEmail()`, which load what they need themselves. |
 
 Active callers: invitations and removals call the senders directly; everything else
-goes through `notify()`. Some templates (`welcome`, `emailVerification`,
+goes through `notify()`; `emailVerification` is sent by `sendEmailConfirmation`
+(BARY-351). Some templates (`welcome`,
 `passwordReset`, `weeklyDigest`, `issueUpdate`) exist but are **not wired up yet**;
 they're kept on purpose and marked `wired: false` in
 `features/mail-templates/catalog.ts`, so the admin editor shows them as not sent.

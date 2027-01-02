@@ -24,13 +24,41 @@ const mockGetSession = mock();
 mock.module("@/lib/session", () => ({ getSession: mockGetSession }));
 mock.module("@/auth", () => ({ unstable_update: mock() }));
 mock.module("next/cache", () => ({ revalidatePath: mock() }));
-const mockSendMagicLink = mock();
-mock.module("@/features/auth/actions", () => ({
-  sendMagicLink: mockSendMagicLink,
+const mockIssueCode = mock();
+const mockRedeemCode = mock();
+const mockMarkConfirmed = mock();
+mock.module("@/lib/email-confirmation", () => ({
+  CONFIRM_CODE_TTL_MINUTES: 60,
+  issueConfirmCode: mockIssueCode,
+  redeemConfirmCode: mockRedeemCode,
+  markEmailConfirmed: mockMarkConfirmed,
+}));
+const mockAllow = mock();
+mock.module("@/lib/api/rateLimit", () => ({ allowAuthRequest: mockAllow }));
+const mockSendMail = mock();
+const mockTemplate = mock((_input: Record<string, unknown>) => ({
+  subject: "s",
+  html: "h",
+  text: "t",
+}));
+mock.module("@/lib/mail", () => ({
+  sendMail: mockSendMail,
+  emailVerificationEmail: mockTemplate,
+}));
+const mockMailConfig = mock();
+mock.module("@/lib/mail/config", () => ({ mailConfig: mockMailConfig }));
+mock.module("@/lib/mail/overrides", () => ({
+  getMailTemplateOverride: mock(async () => null),
+}));
+const mockAudit = mock();
+mock.module("@/lib/audit", () => ({ recordAudit: mockAudit }));
+mock.module("@/lib/app-url", () => ({
+  appBaseUrl: () => "https://barynt.example",
 }));
 
 import {
   addEmail,
+  confirmEmail,
   disconnectAccount,
   removePasskey,
   sendEmailConfirmation,
@@ -46,13 +74,25 @@ function reset() {
     mockAccountDeleteMany,
     mockAuthenticatorDelete,
     mockGetSession,
-    mockSendMagicLink,
+    mockIssueCode,
+    mockRedeemCode,
+    mockMarkConfirmed,
+    mockAllow,
+    mockSendMail,
+    mockTemplate,
+    mockMailConfig,
+    mockAudit,
   ]) {
     m.mockReset();
   }
   mockGetSession.mockResolvedValue({ userId: ME });
   mockAccountDeleteMany.mockResolvedValue({ count: 1 });
   mockAuthenticatorDelete.mockResolvedValue({ credentialID: "cred-1" });
+  mockMailConfig.mockReturnValue({ host: "smtp" });
+  mockAllow.mockResolvedValue(true);
+  mockIssueCode.mockResolvedValue("ABCD2345");
+  mockSendMail.mockResolvedValue(undefined);
+  mockTemplate.mockReturnValue({ subject: "s", html: "h", text: "t" });
 }
 
 describe("disconnectAccount()", () => {
@@ -194,57 +234,145 @@ describe("addEmail() (BARY-248)", () => {
   });
 });
 
-describe("sendEmailConfirmation() (BARY-330)", () => {
+const UNPROVEN = {
+  email: "me@example.com",
+  firstName: "Me",
+  emailSelfAdded: true,
+  emailVerified: null,
+  emailLegacyUnproven: false,
+};
+
+describe("sendEmailConfirmation() (BARY-351)", () => {
   beforeEach(reset);
 
-  it("sends a magic link back to the security page for an unproven address", async () => {
-    mockUserFindUnique.mockResolvedValue({
-      email: "me@example.com",
-      emailSelfAdded: true,
-      emailVerified: null,
-      emailLegacyUnproven: false,
-    });
-    mockSendMagicLink.mockResolvedValue({ ok: true });
+  it("mails a code and a link that fills it in on the security page", async () => {
+    mockUserFindUnique.mockResolvedValue(UNPROVEN);
 
     const result = await sendEmailConfirmation("/ws/account/security");
 
     expect(result).toEqual({ ok: true });
-    expect(mockSendMagicLink).toHaveBeenCalledWith(
-      "me@example.com",
-      "/ws/account/security",
-    );
+    expect(mockIssueCode).toHaveBeenCalledWith(ME, "me@example.com");
+    expect(mockTemplate.mock.calls[0][0]).toMatchObject({
+      to: "me@example.com",
+      code: "ABCD2345",
+      verifyUrl: "https://barynt.example/ws/account/security?confirm=ABCD2345",
+    });
+    expect(mockSendMail.mock.calls[0][1]).toEqual({ strict: true });
   });
 
   it("refuses an address that is already proven", async () => {
     mockUserFindUnique.mockResolvedValue({
-      email: "me@example.com",
-      emailSelfAdded: true,
+      ...UNPROVEN,
       emailVerified: new Date(),
-      emailLegacyUnproven: false,
     });
-
-    const result = await sendEmailConfirmation("/ws/account/security");
-
-    expect(result).toHaveProperty("error");
-    expect(mockSendMagicLink).not.toHaveBeenCalled();
+    expect(await sendEmailConfirmation("/ws/account/security")).toHaveProperty(
+      "error",
+    );
+    expect(mockSendMail).not.toHaveBeenCalled();
   });
 
-  it("passes on a failed send", async () => {
-    mockUserFindUnique.mockResolvedValue({
-      email: "me@example.com",
-      emailSelfAdded: false,
-      emailVerified: null,
-      emailLegacyUnproven: true,
+  it("only links back to a local security page", async () => {
+    mockUserFindUnique.mockResolvedValue(UNPROVEN);
+    for (const path of [
+      "https://evil.example/ws/account/security",
+      "//evil.example/account/security",
+      "/ws/account/connections",
+    ])
+      expect(await sendEmailConfirmation(path)).toHaveProperty("error");
+    expect(mockSendMail).not.toHaveBeenCalled();
+    expect(await sendEmailConfirmation("/de/ws/account/security")).toEqual({
+      ok: true,
     });
-    mockSendMagicLink.mockResolvedValue({ error: "Sending failed." });
+  });
 
-    expect(await sendEmailConfirmation("/ws/account/security")).toEqual({
-      error: "Sending failed.",
+  it("says so without SMTP instead of pretending", async () => {
+    mockMailConfig.mockReturnValue(null);
+    const result = await sendEmailConfirmation("/ws/account/security");
+    expect(result).toHaveProperty("error");
+    expect(mockIssueCode).not.toHaveBeenCalled();
+  });
+
+  it("reports the rate limit to the signed-in owner", async () => {
+    mockUserFindUnique.mockResolvedValue(UNPROVEN);
+    mockAllow.mockResolvedValue(false);
+    const result = await sendEmailConfirmation("/ws/account/security");
+    expect(result).toEqual({
+      error: "Too many requests. Please wait a minute and try again.",
     });
+    expect(mockSendMail).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed send (and logs it)", async () => {
+    mockUserFindUnique.mockResolvedValue(UNPROVEN);
+    mockSendMail.mockRejectedValue(new Error("SMTP down"));
+    const error = console.error;
+    console.error = mock();
+    try {
+      expect(
+        await sendEmailConfirmation("/ws/account/security"),
+      ).toHaveProperty("error");
+      expect(console.error).toHaveBeenCalled();
+    } finally {
+      console.error = error;
+    }
   });
 
   it("rejects when nobody is logged in", async () => {
     mockGetSession.mockResolvedValue(null);
     expect(await sendEmailConfirmation("/x")).toHaveProperty("error");
+  });
+});
+
+describe("confirmEmail() (BARY-351)", () => {
+  beforeEach(reset);
+
+  it("confirms the account's current address with its code", async () => {
+    mockUserFindUnique.mockResolvedValue(UNPROVEN);
+    mockRedeemCode.mockResolvedValue(true);
+    mockMarkConfirmed.mockResolvedValue(true);
+
+    expect(await confirmEmail("abcd2345")).toEqual({ ok: true });
+    expect(mockRedeemCode).toHaveBeenCalledWith(
+      ME,
+      "me@example.com",
+      "abcd2345",
+    );
+    expect(mockMarkConfirmed).toHaveBeenCalledWith(ME, "me@example.com");
+    expect(mockAudit.mock.calls[0][0]).toMatchObject({
+      action: "auth.email.confirmed",
+      actorId: ME,
+    });
+  });
+
+  it("confirms a legacy provider address too", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      ...UNPROVEN,
+      emailSelfAdded: false,
+      emailLegacyUnproven: true,
+    });
+    mockRedeemCode.mockResolvedValue(true);
+    mockMarkConfirmed.mockResolvedValue(true);
+    expect(await confirmEmail("ABCD2345")).toEqual({ ok: true });
+  });
+
+  it("refuses a wrong or expired code", async () => {
+    mockUserFindUnique.mockResolvedValue(UNPROVEN);
+    mockRedeemCode.mockResolvedValue(false);
+    expect(await confirmEmail("WRONG")).toHaveProperty("error");
+    expect(mockMarkConfirmed).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the address changed in between", async () => {
+    mockUserFindUnique.mockResolvedValue(UNPROVEN);
+    mockRedeemCode.mockResolvedValue(true);
+    mockMarkConfirmed.mockResolvedValue(false);
+    expect(await confirmEmail("ABCD2345")).toHaveProperty("error");
+    expect(mockAudit).not.toHaveBeenCalled();
+  });
+
+  it("rejects when nobody is logged in", async () => {
+    mockGetSession.mockResolvedValue(null);
+    expect(await confirmEmail("ABCD2345")).toHaveProperty("error");
+    expect(mockRedeemCode).not.toHaveBeenCalled();
   });
 });

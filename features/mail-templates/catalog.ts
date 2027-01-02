@@ -109,7 +109,7 @@ export const MAIL_TEMPLATE_CATALOG: Record<MailTemplateKey, MailTemplateMeta> =
       key: "emailVerification",
       label: "Confirm email",
       group: "Account & access",
-      wired: false,
+      wired: true,
       placeholders: [{ key: "firstName", description: "First name" }],
     },
     passwordReset: {

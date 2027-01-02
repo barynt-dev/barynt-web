@@ -235,6 +235,18 @@ describe("inviteWorkspaceMember() — known account", () => {
     expect(mockNotificationCreateMany).not.toHaveBeenCalled();
   });
 
+  it("refuses a legacy provider address nothing ever confirmed (BARY-351)", async () => {
+    mockUserFindUnique.mockResolvedValue({
+      id: "u-legacy",
+      emailSelfAdded: false,
+      emailLegacyUnproven: true,
+      emailVerified: null,
+    });
+
+    expect(await invite()).toMatchObject({ code: "unproven_email" });
+    expect(mockTransaction).not.toHaveBeenCalled();
+  });
+
   it("admits an added address once a magic link confirmed it", async () => {
     mockUserFindUnique.mockResolvedValue({
       id: "u-1",
