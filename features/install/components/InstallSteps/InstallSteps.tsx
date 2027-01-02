@@ -107,15 +107,20 @@ export function InstallSteps({ state }: { state: StepsState }) {
 /** Inside Instagram, Slack & co.: out to the real browser, link at hand. */
 function OpenInBrowser({ state }: { state: StepsState }) {
   const t = useTranslations("install");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const browser = state.platform === "ios" ? "Safari" : "Chrome";
+  // The instance itself is enough to install from; no filters or issue in
+  // the clipboard.
+  const link = typeof window === "undefined" ? "" : window.location.origin;
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
+      await navigator.clipboard.writeText(link);
+      setCopied("yes");
     } catch {
-      // No clipboard: the hint above still says what to do.
+      // Many in-app browsers allow no clipboard (BARY-353): the link to
+      // select by hand instead.
+      setCopied("failed");
     }
   };
 
@@ -138,14 +143,33 @@ function OpenInBrowser({ state }: { state: StepsState }) {
           <span>{t.rich("inAppStep", { browser, b: (c) => <b>{c}</b> })}</span>
         </li>
       </ol>
-      <button type="button" className={styles.copy} onClick={copy}>
-        <Icon
-          icon={copied ? "lucide:check" : "lucide:link"}
-          width={16}
-          aria-hidden="true"
-        />
-        {copied ? t("linkCopied") : t("copyLink")}
-      </button>
+      {copied === "failed" ? (
+        <>
+          <p className={styles.note} role="status">
+            {t("copyFailed", { browser })}
+          </p>
+          <input
+            className={styles.link}
+            readOnly
+            value={link}
+            aria-label={t("copyLink")}
+            onFocus={(e) => e.currentTarget.select()}
+            // biome-ignore lint/a11y/noAutofocus: the one thing to do now is select it.
+            autoFocus
+          />
+        </>
+      ) : (
+        <button type="button" className={styles.copy} onClick={copy}>
+          <Icon
+            icon={copied === "yes" ? "lucide:check" : "lucide:link"}
+            width={16}
+            aria-hidden="true"
+          />
+          <span role="status">
+            {copied === "yes" ? t("linkCopied") : t("copyLink")}
+          </span>
+        </button>
+      )}
       <Detected state={state} />
     </>
   );

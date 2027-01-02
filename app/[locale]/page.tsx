@@ -25,6 +25,10 @@ export default async function LocaleRootPage({
     select: { id: true, onboardedAt: true, deactivatedAt: true },
   });
   if (!user) return <StaleSession />;
+  // A deactivated account with a session from before enters nothing and
+  // joins nothing — not the default workspace, not a new one (BARY-353).
+  // Signed out, like an account that's gone.
+  if (user.deactivatedAt) return <StaleSession />;
 
   // Just signed up themselves (passkey/magic link/OAuth), no account set up
   // yet — invited accounts already had this done at invitation time
@@ -52,8 +56,6 @@ export default async function LocaleRootPage({
   // the creation form. Joining the default workspace still comes first, as
   // it always has (BARY-337).
   const guestWorkspace = async () => {
-    // A deactivated account enters nothing (`loadBase`): no project either.
-    if (user.deactivatedAt) return null;
     const row = await db.projectMember.findFirst({
       where: {
         userId: session.userId,

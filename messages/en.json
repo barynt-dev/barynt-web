@@ -3385,6 +3385,7 @@
     "inAppStep": "Tap <b>Share</b> or <b>⋯</b> and choose <b>Open in {browser}</b>",
     "copyLink": "Copy link",
     "linkCopied": "Link copied",
+    "copyFailed": "Copying isn't allowed here. Press and hold the link, copy it and open it in {browser}.",
     "detected": "Recognised: {label}"
   }
 }

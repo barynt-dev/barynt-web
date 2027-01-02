@@ -114,6 +114,25 @@ export function clearDraft(key: string, source?: string): boolean {
   return true;
 }
 
+/**
+ * Removes every draft in this tab — on sign-out (BARY-353): the keys keep
+ * them from the next account's fields, but on a shared computer the text
+ * (and its attachments' signed URLs) shouldn't stay in the tab at all.
+ */
+export function clearAllDrafts(): void {
+  try {
+    const storage = window.sessionStorage;
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key?.startsWith(PREFIX)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    // No storage: nothing kept.
+  }
+}
+
 /** Removes the draft only while it still holds `doc` — a save that finishes
  *  late must not delete a newer draft typed in the meantime. */
 export function clearDraftIf(key: string, doc: PMDoc, source?: string): void {

@@ -57,7 +57,7 @@ $gap: 0.75rem;
 
 .action {
   flex: none;
-  min-height: 2.25rem;
+  min-height: var(--touch-min);
   padding: 0 0.875rem;
   border: 0;
   border-radius: var(--radius-pill);
@@ -123,10 +123,17 @@ $gap: 0.75rem;
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.75rem 1rem 1rem;
+  /* Large text or landscape: the steps scroll inside, the head stays. */
+  max-height: calc(100dvh - 2 * #{$gap} - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 
   /* Room below for an arrow at the bottom. */
   &:is([data-arrow="bar"], [data-arrow="more"]) {
     bottom: calc(3.25rem + var(--safe-bottom));
+    max-height: calc(
+      100dvh - 3.25rem - #{$gap} - var(--safe-top) - var(--safe-bottom)
+    );
   }
 }
 

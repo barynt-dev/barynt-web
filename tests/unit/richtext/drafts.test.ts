@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
+  clearAllDrafts,
   clearDraft,
   clearDraftIf,
   issueDraftKey,
@@ -27,6 +28,10 @@ function installStorage() {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => void store.set(k, v),
       removeItem: (k: string) => void store.delete(k),
+      get length() {
+        return store.size;
+      },
+      key: (i: number) => [...store.keys()][i] ?? null,
     },
   };
   return store;
@@ -73,6 +78,14 @@ describe("rich-text drafts (BARY-340)", () => {
     expect(() => saveDraft("k", doc("x"))).not.toThrow();
     expect(loadDraft("k")).toBeNull();
     expect(() => clearDraft("k")).not.toThrow();
+  });
+
+  it("clears every draft on sign-out, and nothing else (BARY-353)", () => {
+    saveDraft(issueDraftKey.comment("u1", "i1"), doc("a"));
+    saveDraft(issueDraftKey.description("u1", "i2"), doc("b"));
+    store.set("barynt:visits", "3");
+    clearAllDrafts();
+    expect([...store.keys()]).toEqual(["barynt:visits"]);
   });
 
   it("keeps one user's drafts from the next one in the same tab", () => {

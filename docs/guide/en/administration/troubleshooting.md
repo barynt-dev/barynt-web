@@ -11,7 +11,7 @@ Most problems have a short answer. Find yours by what you see.
 
 ### My sign-in code stopped working
 
-Only the latest code works. After five incorrect attempts, request a new one. Barynt allows three emails and ten checks per address per minute. Wait a minute after repeated requests. If the problem persists, check the Redis connection.
+Only the latest code works. After five incorrect attempts, request a new one. Barynt allows three emails and ten checks per address per minute, and at most 20 emails per address per day. Wait a minute after repeated requests (after 20 emails, until the next day). If the problem persists, check the Redis connection.
 
 If you run your own reverse proxy, have it overwrite `X-Forwarded-For` with the client IP. Block direct access to the app port so the IP limits work.
 

@@ -179,9 +179,18 @@ export async function promptInstall(): Promise<boolean> {
   const event = deferred;
   if (!event) return false;
   deferred = null;
-  await event.prompt();
-  const { outcome } = await event.userChoice;
-  if (outcome === "accepted") installed = true;
-  emit();
-  return outcome === "accepted";
+  // A stale prompt the browser refuses: no dialog, and the store still has
+  // to hear the prompt is gone — the window falls back to the steps
+  // (BARY-353).
+  try {
+    await event.prompt();
+    const { outcome } = await event.userChoice;
+    if (outcome === "accepted") installed = true;
+    return outcome === "accepted";
+  } catch (error) {
+    console.warn("[install] the install prompt failed", error);
+    return false;
+  } finally {
+    emit();
+  }
 }

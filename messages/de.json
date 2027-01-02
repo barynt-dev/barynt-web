@@ -3385,6 +3385,7 @@
     "inAppStep": "Tippe auf <b>Teilen</b> oder <b>⋯</b> und wähle <b>In {browser} öffnen</b>",
     "copyLink": "Link kopieren",
     "linkCopied": "Link kopiert",
+    "copyFailed": "Kopieren ist hier nicht erlaubt. Halte den Link gedrückt, kopiere ihn und öffne ihn in {browser}.",
     "detected": "Erkannt: {label}"
   }
 }

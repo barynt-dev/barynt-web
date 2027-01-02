@@ -11,10 +11,16 @@ const mockTx = {
 };
 
 const mockProvisionRbac = mock();
+const mockUserFindUnique = mock(
+  async (): Promise<{ deactivatedAt: Date | null } | null> => ({
+    deactivatedAt: null,
+  }),
+);
 
 mock.module("@/lib/db", () => ({
   db: {
     workspace: { findUnique: mock() },
+    user: { findUnique: mockUserFindUnique },
     $transaction: mock(),
   },
 }));
@@ -113,6 +119,18 @@ describe("createWorkspace()", () => {
       allowWorkspaceCreation: true,
       defaultWorkspaceId: null,
     });
+    mockUserFindUnique.mockReset();
+    mockUserFindUnique.mockResolvedValue({ deactivatedAt: null });
+  });
+
+  it("refuses a deactivated account with a session from before (BARY-353)", async () => {
+    mockGetSession.mockResolvedValue({ userId: "user-1" });
+    mockUserFindUnique.mockResolvedValue({ deactivatedAt: new Date() });
+    const result = await createWorkspace(
+      makeFormData({ name: "My Workspace", slug: "my-workspace" }),
+    );
+    expect(result).toHaveProperty("error");
+    expect(mockTransaction).not.toHaveBeenCalled();
   });
 
   describe("Workspace creation disabled", () => {
