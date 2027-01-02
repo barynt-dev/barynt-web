@@ -58,13 +58,13 @@ Click **Customize** at the top right, or press and hold a widget for about a sec
 - **Drag** a widget to a new place.
 - Change its **size** with the small buttons beneath it: **S**, **M**, **L**, **T** (tall), **XL** or **W** (full width).
 - Click a widget and, under **Colours**, pick the **Accent**, which colours the whole widget. Then colour its **Background** (where it has one), **Title**, **Icon** and **Text** one by one; picking an accent again resets them. The palette also offers **On surface**, the neutral text colour. A gradient has a thin edge, a **Start colour** and an **End colour**, each with its own **Opacity**. The opacity slider sits under the colours of **Background** (or **Start colour** / **End colour**); the end's appears once it has a colour. A second click on a part's colour takes it back.
-- **Remove** it with the **bin** in its corner (red on a touch screen).
+- **Remove** it with the **×** in its corner: with a mouse it appears when the pointer is over the widget, on a touch screen it is always there.
 - **Add** more with _Add widget_. On a tablet or phone this is the floating plus button.
 - **Step back** and **forward** with **↶** and **↷** in the middle of the bar, or with `⌘Z` and `⇧⌘Z`.
 - Check how the arrangement looks on a narrow screen with **Wide** and **Compact**. It is the same arrangement, shown at a phone's width.
 
 > [!NOTE]
-> On a phone the arrows and the size switch are not shown on the widget, only the bin to remove it. Tap the widget for the rest: its settings have **Size**, the arrows to move it, and **Remove** too.
+> On a phone the arrows and the size switch are not shown on the widget, only the × to remove it. Tap the widget for the rest: its settings have **Size**, the arrows to move it, and **Remove** too.
 
 When you are done, you choose how to save. The button shows the most common way, the others sit behind the arrow beside it; an **Unsaved** marker shows that something is open:
 

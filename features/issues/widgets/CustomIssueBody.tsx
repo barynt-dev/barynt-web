@@ -2334,7 +2334,7 @@ export function CustomIssueBody({
                     disabled={controls.pending}
                     className={styles.issueLayoutRemove}
                     data-remove
-                    icon={<Icon icon="lucide:trash-2" width={14} />}
+                    icon={<Icon icon="lucide:x" width={14} />}
                     title={t("issueLayout.remove", { field: name })}
                     aria-label={t("issueLayout.remove", { field: name })}
                     onClick={() => removeField(field)}

@@ -290,17 +290,28 @@
   }
 }
 
-/* Remove: the app's small elevated icon button, on the corner. */
+/* Remove (the ×): the app's small elevated icon button, on the corner.
+   As on an issue's layout: with a mouse it shows only while the pointer is
+   on its widget (or focus is inside it); with nothing to hover it stays on
+   at rest, in the normal text colour (BARY-348). */
 .cell .remove {
   position: absolute;
   top: -0.5rem;
   left: -0.5rem;
   z-index: 2;
 
+  @media (hover: hover) {
+    opacity: 0;
+    transition: opacity 120ms ease;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
   /* Touch: inside the corner, the same height as the arrows opposite —
-     hanging outside, neighbours' controls ran into each other. Red, and a
-     finger's reach around it (BARY-348): with nothing to hover, it has to
-     read as "remove" at rest. */
+     hanging outside, neighbours' controls ran into each other. A finger's
+     reach around it (BARY-348). */
   @include bp.coarse {
     top: 0.5rem;
     left: 0.5rem;
@@ -318,12 +329,14 @@
     }
   }
 
-  @include bp.no-hover {
-    color: var(--red);
-  }
-
   &:hover {
     color: var(--red);
+  }
+}
+
+@media (hover: hover) {
+  .cell:is(:hover, :focus-within) .remove {
+    opacity: 1;
   }
 }
 

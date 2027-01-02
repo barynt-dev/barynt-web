@@ -2812,13 +2812,19 @@
     color: var(--red);
   }
 
-  /* Touch: remove (not ungroup) in red, as on a dashboard — with nothing to
-     hover it has to read as "remove" at rest (BARY-348). Drawn small so it
-     doesn't cover the widget's header; an invisible area around it takes
+  /* Remove (the ×): with a mouse it shows only while the pointer is on
+     its widget (or focus is inside it); with nothing to hover it stays on
+     at rest, in the normal text colour (BARY-348). Drawn small on touch so
+     it doesn't cover the widget's header; an invisible area around it takes
      the finger. */
   &[data-remove] {
-    @include bp.no-hover {
-      color: var(--red);
+    @media (hover: hover) {
+      opacity: 0;
+      transition: opacity 120ms ease;
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
     }
 
     @include bp.coarse {
@@ -2833,6 +2839,13 @@
         inset: calc((2rem - var(--touch-min)) / 2);
       }
     }
+  }
+}
+
+@media (hover: hover) {
+  .issueLayoutField:is(:hover, :focus-within)
+    > .issueLayoutRemove[data-remove] {
+    opacity: 1;
   }
 }
 
