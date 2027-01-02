@@ -47,9 +47,16 @@ export async function replaceMagicCode(
   // Expired codes of any address go too, or an address that never came back
   // would stay forever. Outside the lock and not awaited: no lock order to
   // deadlock on, no delay, and a failure here changes nothing for this send.
+  // A failure is logged (BARY-353): sign-ins go on, but a sweep that keeps
+  // failing lets the table grow, and the operator should hear of it.
   db.verificationToken
     .deleteMany({ where: { expires: { lt: new Date() } } })
-    .catch(() => {});
+    .catch((error: unknown) => {
+      console.warn(
+        "[auth] sweeping expired magic codes failed:",
+        error instanceof Error ? error.message : error,
+      );
+    });
   return stored;
 }
 

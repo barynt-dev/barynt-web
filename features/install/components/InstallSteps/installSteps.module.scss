@@ -86,3 +86,15 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* The link to select by hand where the clipboard is off limits. */
+.link {
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: 0 0.75rem;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  font: inherit;
+}

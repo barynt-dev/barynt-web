@@ -2,7 +2,7 @@
 
 import { Icon } from "@iconify/react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "@/i18n/navigation";
 import {
   dismissInstallNudge,
@@ -30,6 +30,20 @@ export function InstallCard() {
   const state = useInstallState();
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const panelOpen = open && !state.hasPrompt;
+
+  // The opened panel acts like a small dialog (BARY-353): focus moves into
+  // it, Escape closes it.
+  useEffect(() => {
+    if (!panelOpen) return;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [panelOpen]);
 
   // Only over the overviews (dashboards, lists, boards): on an issue it
   // would cover the comments.
@@ -42,7 +56,7 @@ export function InstallCard() {
       ? state.shareSpot
       : null;
 
-  if (open && !state.hasPrompt)
+  if (panelOpen)
     return (
       <>
         <button
@@ -53,6 +67,8 @@ export function InstallCard() {
         />
         <section
           className={styles.panel}
+          role="dialog"
+          aria-modal="true"
           aria-label={t("title")}
           data-install-card
           data-open
@@ -72,6 +88,7 @@ export function InstallCard() {
               <span>{t("cardText")}</span>
             </div>
             <button
+              ref={closeRef}
               type="button"
               className={styles.close}
               aria-label={tc("actions.close")}

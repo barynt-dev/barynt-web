@@ -137,6 +137,12 @@ export async function createWorkspace(
 ): Promise<WorkspaceResult> {
   const session = await getSession();
   if (!session) return { error: "You must be logged in." };
+  // A session outlives a deactivation (BARY-353).
+  const me = await db.user.findUnique({
+    where: { id: session.userId },
+    select: { deactivatedAt: true },
+  });
+  if (!me || me.deactivatedAt) return { error: "You must be logged in." };
 
   if (!canCreateWorkspace(await getSystemSettings())) {
     return {

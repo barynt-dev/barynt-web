@@ -148,6 +148,8 @@ describe("isNudgePage", () => {
   it("shows on dashboards, lists and boards", () => {
     for (const path of [
       "/acme/dashboard",
+      "/acme/issues",
+      "/acme/issues/list",
       "/acme/my",
       "/acme/my/list",
       "/acme/view/open-bugs",

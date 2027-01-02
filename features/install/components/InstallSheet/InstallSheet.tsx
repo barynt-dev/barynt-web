@@ -34,9 +34,11 @@ export function InstallSheet({
 
   const install = async () => {
     setPending(true);
-    const accepted = await promptInstall();
-    setPending(false);
-    if (accepted) close();
+    try {
+      if (await promptInstall()) close();
+    } finally {
+      setPending(false);
+    }
   };
 
   return (

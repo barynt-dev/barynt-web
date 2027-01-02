@@ -85,6 +85,20 @@ describe("authentication budgets", () => {
     expect(mockEval.mock.calls[1][2]).toBe(mockEval.mock.calls[3][2]);
     expect(mockEval.mock.calls[1][2]).not.toContain("@");
   });
+  it("caps sends to one address per day as well (BARY-353)", async () => {
+    mockEval
+      .mockReset()
+      .mockResolvedValueOnce([1, 60])
+      .mockResolvedValueOnce([1, 60])
+      .mockResolvedValueOnce([21, 80_000]);
+    expect(await allowAuthRequest("send", headers, "bob@example.com")).toBe(
+      false,
+    );
+    const [, , key, window] = mockEval.mock.calls[2];
+    expect(key).toContain("ratelimit:auth:send:email-day:");
+    expect(window).toBe(86_400);
+  });
+
   it("limits both OAuth endpoints and code checks", async () => {
     mockEval.mockReset().mockResolvedValue([121, 60]);
     for (const action of ["register", "token", "verify"] as const) {
@@ -125,6 +139,9 @@ describe("authentication rate-limit boundaries", () => {
         mockEval
           .mockResolvedValueOnce([1, 60])
           .mockResolvedValueOnce([count, 60]);
+        // Within the minute, a send also counts against the day (BARY-353).
+        if (action === "send" && count <= limit)
+          mockEval.mockResolvedValueOnce([1, 86_400]);
         expect(
           await allowAuthRequest(action, new Headers(), "qa@example.org"),
         ).toBe(count <= limit);
@@ -133,7 +150,7 @@ describe("authentication rate-limit boundaries", () => {
       expect(
         await allowAuthRequest(action, new Headers(), "qa@example.org"),
       ).toBe(false);
-      expect(mockEval).toHaveBeenCalledTimes(7);
+      expect(mockEval).toHaveBeenCalledTimes(action === "send" ? 9 : 7);
     });
   }
 });

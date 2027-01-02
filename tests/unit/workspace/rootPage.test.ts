@@ -21,8 +21,11 @@ mock.module("@/features/account/queries", () => ({
 mock.module("@/features/views/queries", () => ({
   startViewTarget: async () => null,
 }));
+function StaleSessionStub() {
+  return null;
+}
 mock.module("@/features/auth/components/StaleSession", () => ({
-  StaleSession: () => null,
+  StaleSession: StaleSessionStub,
 }));
 function NoWorkspaceStub() {
   return null;
@@ -64,13 +67,15 @@ mock.module("@/lib/db", () => ({
 
 const { default: LocaleRootPage } = await import("@/app/[locale]/page");
 
-async function land(): Promise<string | "no-workspace"> {
+async function land(): Promise<string | "no-workspace" | "signed-out"> {
   try {
     const result = await LocaleRootPage({
       params: Promise.resolve({ locale: "en" }),
     });
     if ((result as { type?: unknown })?.type === NoWorkspaceStub)
       return "no-workspace";
+    if ((result as { type?: unknown })?.type === StaleSessionStub)
+      return "signed-out";
     throw new Error("rendered something else");
   } catch (error) {
     if (error instanceof Redirect) return error.to;
@@ -137,13 +142,15 @@ describe("root page for an account without a workspace row (BARY-337)", () => {
     expect(await land()).toBe("/en/create-workspace");
   });
 
-  it("doesn't send a deactivated guest into a workspace it can't enter", async () => {
+  it("signs a deactivated account out before anything else (BARY-353)", async () => {
     currentUser = { ...currentUser, deactivatedAt: new Date() };
-    workspaceFindUnique.mockResolvedValue({ id: "wdefault", suspended: true });
+    // An open default workspace: it must not be joined.
+    workspaceFindUnique.mockResolvedValue({ id: "wdefault", suspended: false });
     projectMemberFindFirst.mockResolvedValue({
       project: { workspaceId: "wguest" },
     });
-    expect(await land()).toBe("no-workspace");
+    expect(await land()).toBe("signed-out");
+    expect(workspaceFindUnique).not.toHaveBeenCalled();
     expect(projectMemberFindFirst).not.toHaveBeenCalled();
   });
 });
