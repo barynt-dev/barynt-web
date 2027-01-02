@@ -34,18 +34,41 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Barynt — Issue Tracker",
   description: "Open source issue tracker",
+  // Added to the home screen on an iPhone or iPad, Barynt opens as an app
+  // (BARY-350), under a black status bar: the page starts below it, so
+  // nothing has to make room for it (the manifest does the rest, and
+  // `app/apple-icon.png` is the icon).
+  appleWebApp: {
+    capable: true,
+    title: "Barynt",
+    statusBarStyle: "black",
+  },
 };
 
 // `viewportFit: "cover"` lets the page run under the notch / home indicator —
 // `styles/dimensions.css` (`--safe-*`) keeps the content out of it again.
 // `resizes-content`: the on-screen keyboard shrinks the layout viewport (and
 // with it `100dvh`) instead of covering the lower part of the page.
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  interactiveWidget: "resizes-content",
-};
+// `themeColor` tints the status bar (Android, the installed app) and the
+// browser's own bar in the person's theme; "system" follows the device.
+const SURFACE = { dark: "#0c1518", light: "#f2fbff" } as const;
+
+export async function generateViewport(): Promise<Viewport> {
+  const { theme } = await getMyPreferences();
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    interactiveWidget: "resizes-content",
+    themeColor:
+      theme === "light" || theme === "dark"
+        ? SURFACE[theme]
+        : [
+            { media: "(prefers-color-scheme: light)", color: SURFACE.light },
+            { media: "(prefers-color-scheme: dark)", color: SURFACE.dark },
+          ],
+  };
+}
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

@@ -3352,5 +3352,32 @@
     "createInProject": "Create “{name}” in <b>{project}</b>",
     "createInWorkspace": "Create “{name}” in the workspace",
     "empty": "No labels yet"
+  },
+  "install": {
+    "title": "Install Barynt",
+    "cardText": "Full screen and its own icon",
+    "howTo": "How to",
+    "installShort": "Install",
+    "installButton": "Install app",
+    "promptNote": "Your browser asks once more — then Barynt is on your home screen.",
+    "installed": "Barynt is already running as an app.",
+    "perkFullscreen": "Full screen, no address bar",
+    "perkIcon": "Its own icon, starts like an app",
+    "share": "Share",
+    "addToHome": "Add to Home Screen",
+    "iosShareSafari": "In Safari's toolbar at the bottom, tap",
+    "iosShareOther": "In the address bar, tap",
+    "iosShareHint": "On newer iOS, “Share” sits behind “⋯” at the bottom right.",
+    "iosChoose": "Choose",
+    "iosConfirm": "Tap <b>Add</b> in the top right",
+    "iosSignIn": "The app signs in on its own: use the code from the email or a passkey there.",
+    "androidMenu": "Open the browser menu",
+    "androidChoose": "Choose",
+    "androidInstallApp": "Install app",
+    "androidAddToHome": "Add to home screen",
+    "or": "or",
+    "androidConfirm": "Confirm with <b>Install</b>",
+    "desktop": "Click the install icon in the address bar, or open the browser menu and choose “Install app”.",
+    "menuEntry": "Install app"
   }
 }
