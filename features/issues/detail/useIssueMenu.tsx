@@ -19,6 +19,7 @@ import {
 } from "@/features/issues/data/actions";
 import { CreateIssueModal } from "@/features/issues/editor/CreateIssueModal/CreateIssueModal";
 import { dueDateFormat } from "@/features/issues/fields/due-date";
+import { carryIssueOrigin } from "@/features/issues/navigation/IssueOriginTracker";
 import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import type { IssueComposerData } from "@/features/issues/types";
 import type { IssueLayoutControls } from "@/features/issues/widgets/edit/IssueLayoutControls";
@@ -137,8 +138,11 @@ export function useIssueMenu({
   /** Shows another issue (the clone, the moved one under its new
    *  reference) where this one is — in the same panel or on the page. */
   const show = (identifier: string) => {
-    if (page) router.replace(issuePath(data.workspaceId, identifier));
-    else openPanel(identifier);
+    if (page) {
+      // The page still leads back to where this issue was opened from.
+      carryIssueOrigin(ref, identifier);
+      router.replace(issuePath(data.workspaceId, identifier));
+    } else openPanel(identifier);
   };
 
   /** Says whether a write failed; one that went through is this person's

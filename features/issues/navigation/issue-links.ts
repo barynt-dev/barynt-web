@@ -2,15 +2,29 @@
 
 import { useSearchParams } from "next/navigation";
 import { useLocale } from "next-intl";
+import { useEffect } from "react";
 import { openInBarayntTab } from "@/components/ui/layout/TabBar/tabEvents";
 import { getPathname, usePathname, useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { usePreferences } from "@/lib/preferences/PreferencesContext";
 import { COMPACT_QUERY } from "@/lib/utils/useMediaQuery";
-import { rememberIssueOrigin } from "./issue-origin";
 
 /** The URL parameter the side panel depends on: `?issue=PREFIX-123`. */
 export const ISSUE_PARAM = "issue";
+
+/** How many side panels (`IssuePeek`) are mounted: without one, "panel"
+ *  has nowhere to show and the page opens instead. */
+let panelHosts = 0;
+
+/** Called by `IssuePeek`: this page can show an issue as a side panel. */
+export function useIssuePanelHost() {
+  useEffect(() => {
+    panelHosts += 1;
+    return () => {
+      panelHosts -= 1;
+    };
+  }, []);
+}
 
 /** Canonical path of an issue's full page, without a locale prefix. */
 export const issuePath = (workspaceId: string, identifier: string) =>
@@ -94,20 +108,17 @@ export function useIssueOpen(workspaceId: string) {
    * nowhere would be the only alternative — forcing a trip to the cross at
    * the other end of the window instead.
    */
-  /** The full page, in this tab — remembering where it was opened from. */
+  /** The full page, in this tab. Where it was opened from is remembered by
+   *  `IssueOriginTracker`, as for every other way onto an issue page. */
   const openPage = (identifier: string) => {
-    // Remember the view it came from — the page's back arrow returns there.
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete(ISSUE_PARAM);
-    const query = params.toString();
-    rememberIssueOrigin(identifier, `${pathname}${query ? `?${query}` : ""}`);
     router.push(issuePath(workspaceId, identifier));
   };
 
   const openPanel = (identifier: string) => {
     // A phone or tablet has no room beside the list: the issue opens as its
     // own page, which looks the same there as the panel does on a desktop.
-    if (window.matchMedia(COMPACT_QUERY).matches) {
+    // A page without a panel (search from the settings, say) opens the page.
+    if (panelHosts === 0 || window.matchMedia(COMPACT_QUERY).matches) {
       openPage(identifier);
       return;
     }
@@ -208,6 +219,7 @@ export function useIssueOpen(workspaceId: string) {
     openIssue,
     open,
     openFullPage,
+    openPage,
     openPanel,
     openPageInNewTab,
   };

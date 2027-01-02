@@ -50,7 +50,7 @@ export function ListBody(props: BodyProps & { data: Data }) {
 function Issues({
   widget,
   data,
-  issueHref,
+  issueLink,
   activeElement,
 }: BodyProps & { data: Extract<Data, { type: "attention" | "issues" }> }) {
   const t = useTranslations("widgets");
@@ -175,7 +175,7 @@ function Issues({
         {(rows ? data.issues.slice(0, rows) : data.issues).map((issue) => (
           <Link
             key={issue.id}
-            href={issueHref(issue.ref)}
+            {...issueLink(issue.ref)}
             className={styles.issue}
             title={`${issue.ref} · ${issue.title} · ${issue.statusName}`}
           >

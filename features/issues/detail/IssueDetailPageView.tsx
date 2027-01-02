@@ -2,10 +2,20 @@
 
 import { useTranslations } from "next-intl";
 import { Fragment, useEffect, useState } from "react";
-import { issuePath } from "@/features/issues/navigation/issue-links";
 import {
   carryIssueOrigin,
+  currentEntry,
+  ISSUE_ORIGIN_EVENT,
+  type IssueOriginEventDetail,
+} from "@/features/issues/navigation/IssueOriginTracker";
+import { issuePath } from "@/features/issues/navigation/issue-links";
+import {
+  expectIssueOrigin,
+  type IssueOrigin,
+  issueOnPage,
   issueOrigin,
+  originBehind,
+  originPlace,
 } from "@/features/issues/navigation/issue-origin";
 import {
   issueNavigation,
@@ -88,11 +98,20 @@ export function IssueDetailPageView({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const identifier = `${project?.prefix ?? "?"}-${issue.key}`;
-  // The view this issue was opened from (list or board, with its filters).
-  // Read after mount: it lives in the browser session, not on the server.
-  const [origin, setOrigin] = useState<string | null>(null);
+  // The view this issue was opened from (dashboard, list or board with its
+  // filters, inbox, another issue), kept for this history entry. Read after
+  // mount: it lives in the browser session, not on the server. The tracker
+  // sits above this page, so its effect runs after this one: it announces
+  // the entry once it knows it.
+  const [origin, setOrigin] = useState<IssueOrigin | null>(null);
   useEffect(() => {
-    setOrigin(issueOrigin(identifier));
+    setOrigin(issueOrigin(currentEntry(), identifier));
+    const onOrigin = (event: Event) => {
+      const { entry } = (event as CustomEvent<IssueOriginEventDetail>).detail;
+      setOrigin(issueOrigin(entry, identifier));
+    };
+    window.addEventListener(ISSUE_ORIGIN_EVENT, onOrigin);
+    return () => window.removeEventListener(ISSUE_ORIGIN_EVENT, onOrigin);
   }, [identifier]);
   // Field visibility (BARY-31) is a per-project setting.
   // Without a side column (`isPhone`, tablets included) it is the phone's
@@ -109,8 +128,13 @@ export function IssueDetailPageView({
   const Frame = layoutControls.preview === "compact" ? PhonePreview : Fragment;
   const showRelations = visibleFields.has("relations");
   const showAttachments = visibleFields.has("attachments");
-  const backLabel = origin
-    ? t("issues.back")
+  const place = origin ? originPlace(origin.href) : null;
+  const backLabel = place
+    ? place.kind === "issue"
+      ? t("nav.backToIssue", { ref: place.ref })
+      : place.kind === "other"
+        ? t("issues.back")
+        : t(`nav.backTo_${place.kind}`)
     : project
       ? t("nav.backToProject", { name: project.name })
       : t("nav.backToWorkspace");
@@ -171,7 +195,21 @@ export function IssueDetailPageView({
         mode="page"
         title={issue.title}
         project={project ? { ...project, href: backHref } : undefined}
-        back={{ href: origin ?? backHref, label: backLabel }}
+        back={{
+          href: origin?.href ?? backHref,
+          label: backLabel,
+          // Back to where it was opened from: the browser's own back while
+          // the entry before this one is that place (its scroll position and
+          // state come back), else a fresh visit.
+          go: () => {
+            if (!origin) return router.push(backHref);
+            if (origin.native) return router.back();
+            // A fresh visit: an issue page there keeps its own way back.
+            const target = issueOnPage(origin.href);
+            if (target) expectIssueOrigin(target, originBehind(origin));
+            router.push(origin.href);
+          },
+        }}
         navigation={navigation}
         workspaceId={data.workspaceId}
         userId={data.me.id}

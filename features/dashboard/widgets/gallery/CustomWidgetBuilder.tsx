@@ -65,7 +65,6 @@ interface Props {
   editing: CustomWidgetEntry | null;
   workspaceId: string;
   unit: BucketUnit;
-  issueBase: string;
   workspaceSlug: string;
   load: (widgets: WidgetModel[]) => Promise<WidgetDataMap | null>;
   lookups: FilterLabelLookups;
@@ -84,7 +83,6 @@ export function CustomWidgetBuilder({
   editing,
   workspaceId,
   unit,
-  issueBase,
   workspaceSlug,
   load,
   lookups,
@@ -158,7 +156,6 @@ export function CustomWidgetBuilder({
               data={data}
               activeElement={activeElement ?? undefined}
               unit={unit}
-              issueBase={issueBase}
               workspaceSlug={workspaceSlug}
             />
           </span>

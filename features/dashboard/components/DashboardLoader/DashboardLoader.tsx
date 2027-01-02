@@ -7,6 +7,8 @@ import { DashboardWidgets } from "@/features/dashboard/widgets/DashboardWidgets"
 import { getDashboard } from "@/features/dashboard/widgets/queries";
 import { WidgetFieldsProvider } from "@/features/dashboard/widgets/tiles/fieldNames";
 import type { DashboardTarget } from "@/features/dashboard/widgets/types";
+import { IssuePeek } from "@/features/issues/detail/IssuePeek/IssuePeek";
+import { getIssueComposerData } from "@/features/issues/editor/editor-data";
 import type { SavedView } from "@/features/views/schema";
 import { viewParams } from "@/features/views/url";
 import {
@@ -59,6 +61,7 @@ export async function DashboardLoader({
     canShare,
     fieldKeys,
     allCustomFields,
+    composer,
   ] = await Promise.all([
     getDashboard(target, params),
     getWorkspaceStatuses(),
@@ -75,6 +78,7 @@ export async function DashboardLoader({
     ),
     getWorkspaceFieldKeys(),
     getWorkspaceCustomFields(),
+    getIssueComposerData(),
   ]);
   // The custom fields that apply here (BARY-197): on a project's dashboard
   // the workspace's and that project's own, as on its board.
@@ -109,7 +113,6 @@ export async function DashboardLoader({
         // range or scope) — the edit mode's draft and the fetched data reset.
         key={JSON.stringify([view.range, view.scope, view.layout.widgets])}
         view={view}
-        issueBase={`/${workspace}/issue`}
         workspaceSlug={workspace}
         lookups={{
           statuses,
@@ -129,6 +132,10 @@ export async function DashboardLoader({
           currentParams,
         }}
       />
+      {/* A widget's issue opens as a side panel here too, as from the
+          list (`issueOpenMode`, BARY-347). No prev/next: a dashboard has
+          no one order of issues. */}
+      {composer && <IssuePeek data={composer} issues={[]} />}
     </WidgetFieldsProvider>
   );
 }

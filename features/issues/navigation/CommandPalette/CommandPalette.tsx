@@ -9,7 +9,7 @@ import { Shortcut } from "@/components/ui/atoms/Shortcut/Shortcut";
 import { shortcutGroups } from "@/features/account/components/AccountShortcuts/shortcutGroups";
 import { searchIssuesForPalette } from "@/features/issues/data/actions";
 import { StatusIcon } from "@/features/issues/fields/IssueIcons/IssueIcons";
-import { issuePath } from "@/features/issues/navigation/issue-links";
+import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import { getRecentIssueIdentifiers } from "@/features/issues/navigation/recent-issues";
 import { listSwitchableViews } from "@/features/views/actions";
 import { viewIconOf } from "@/features/views/icons";
@@ -110,6 +110,7 @@ export function CommandPalette({
   // only lists them.
   const hasKeyboard = useHasKeyboard();
   const router = useRouter();
+  const { open: openIssue } = useIssueOpen(workspaceId);
   const base = `/${workspaceId}`;
   const [q, setQ] = useState("");
   // "Go to view" replaces the palette's content in the same frame (V7).
@@ -390,7 +391,8 @@ export function CommandPalette({
     ) {
       router.push(item.href);
     } else {
-      router.push(issuePath(workspaceId, item.identifier));
+      // As from a list: the person's choice (panel, page, tab).
+      openIssue(item.identifier);
     }
     onClose();
   };

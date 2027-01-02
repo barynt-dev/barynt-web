@@ -413,13 +413,21 @@ export function IssueDetailTopbar({
       label: back?.label ?? t("issues.back"),
       icon: "lucide:arrow-left",
       run:
-        back && ("href" in back ? () => router.push(back.href) : back.onClick),
+        back &&
+        ("href" in back
+          ? (back.go ?? (() => router.push(back.href)))
+          : back.onClick),
       render:
         back && "href" in back
           ? () => (
               <Link
                 className={styles.link}
                 href={back.href}
+                onClick={(event) => {
+                  if (!back.go || isBrowserClick(event)) return;
+                  event.preventDefault();
+                  back.go();
+                }}
                 aria-label={name("back")}
                 title={name("back")}
               >

@@ -16,6 +16,7 @@ import {
   PriorityIcon,
   StatusIcon,
 } from "@/features/issues/fields/IssueIcons/IssueIcons";
+import { useIssueOpen } from "@/features/issues/navigation/issue-links";
 import { Link } from "@/i18n/navigation";
 // `@/lib/audit/actions` and not `@/lib/audit`: this list renders in the
 // browser, and the server part next to it carries `server-only` along with
@@ -31,7 +32,7 @@ import {
   type StatusChangeMeta,
   toAuditAction,
 } from "@/lib/audit/actions";
-import { issuePath, projectPath } from "@/lib/nav";
+import { projectPath } from "@/lib/nav";
 import { useTimeAgo } from "@/lib/utils/useTimeAgo";
 import styles from "./auditLog.module.scss";
 
@@ -431,9 +432,11 @@ export function TargetLabel({
 
   const refNode = ref ? (
     workspaceSlug ? (
-      <Link href={issuePath(workspaceSlug, ref)} className={styles.ref}>
-        {ref}
-      </Link>
+      <IssueRefLink
+        workspaceId={workspaceSlug}
+        issueRef={ref}
+        className={styles.ref}
+      />
     ) : (
       <span className={styles.ref}>{ref}</span>
     )
@@ -526,12 +529,11 @@ export function TargetLabel({
     const relation = meta as RelationChangeMeta | undefined;
     const otherRefNode = relation ? (
       workspaceSlug ? (
-        <Link
-          href={issuePath(workspaceSlug, relation.ref)}
+        <IssueRefLink
+          workspaceId={workspaceSlug}
+          issueRef={relation.ref}
           className={styles.ref}
-        >
-          {relation.ref}
-        </Link>
+        />
       ) : (
         <span className={styles.ref}>{relation.ref}</span>
       )
@@ -818,5 +820,24 @@ export function AuditLog({
         />
       </div>
     </>
+  );
+}
+
+/** An issue's reference as a link that opens it the person's way (panel,
+ *  page, tab), like a list row (BARY-347). */
+function IssueRefLink({
+  workspaceId,
+  issueRef,
+  className,
+}: {
+  workspaceId: string;
+  issueRef: string;
+  className?: string;
+}) {
+  const { linkProps } = useIssueOpen(workspaceId);
+  return (
+    <Link {...linkProps(issueRef)} className={className}>
+      {issueRef}
+    </Link>
   );
 }
